@@ -30,8 +30,9 @@ const A: Input = Input {
 };
 
 /// Every start, so a name that is dropped is noticed.
-const STARTS: [&str; 10] = [
+const STARTS: [&str; 12] = [
     "title", "farm", "growing", "robots", "orders", "tractor", "weld", "full", "launch", "end",
+    "landing", "meadow",
 ];
 
 #[test]
@@ -61,7 +62,7 @@ fn motion_leaves_the_random_numbers_alone() {
     // a picked crop throws earth, an oiled robot throws stars: neither may change what comes
     let mut world = at("robots");
     let rng = world.rng.clone();
-    world.farmer.pos = CRATES[0] + vec2(30.0, 20.0);
+    world.farmer.pos = world.map().crates[0] + vec2(30.0, 20.0);
     world.robots[0].wear = 1.0;
     world.robots[0].pos = world.farmer.pos + vec2(20.0, 4.0);
     let events = hold(&mut world, A, 200);
@@ -73,7 +74,7 @@ fn motion_leaves_the_random_numbers_alone() {
 #[test]
 fn one_button_plants_waters_and_picks() {
     let mut world = at("farm");
-    world.farmer.pos = tile_at(20) + vec2(0.0, 4.0);
+    world.farmer.pos = world.map().tile_at(20) + vec2(0.0, 4.0);
     world.farmer.facing = Facing::Down;
     let tile = |w: &World| w.tiles[20].clone();
     hold(&mut world, A, 1);
@@ -150,11 +151,116 @@ fn a_hundred_crops_earn_the_big_can() {
     assert_eq!(world.farmer.can, world.tuning.big_can);
     assert_eq!(tip(&mut world, 0), 0);
     // a pond fills all of it
-    let (pond, size) = PONDS[0];
+    let (pond, size) = world.map().ponds[0];
     world.farmer.pos = pond + vec2(0.0, size.y + 24.0);
     let events = hold(&mut world, A, 1);
     assert!(events.iter().any(|e| matches!(e, Event::Filled { .. })));
     assert_eq!(world.farmer.can, world.tuning.big_can);
+}
+
+#[test]
+fn a_bellvine_gives_three_pickings_and_a_melon_one() {
+    let picks = |start: &str| {
+        let mut world = at(start);
+        world.robots.clear();
+        let crop = world.crops()[0];
+        for tile in &mut world.tiles {
+            tile.clear();
+        }
+        world.tiles[20].plant(crop);
+        world.farmer.pos = world.map().tile_at(20) + vec2(0.0, 4.0);
+        let mut picks = 0;
+        while world.tiles[20].crop.is_some() {
+            world.tiles[20].stage = RIPE;
+            hold(&mut world, Input::NONE, 30);
+            hold(&mut world, A, 1);
+            picks += 1;
+        }
+        assert_eq!(world.farmer.basket, [picks, 0]);
+        picks
+    };
+    assert_eq!(picks("farm"), 1);
+    assert_eq!(picks("landing"), 3);
+}
+
+#[test]
+fn a_ripe_bellvine_drops_no_seed() {
+    let mut world = at("landing");
+    world.robots.clear();
+    for (tile, crop) in [(1, Crop::Vine), (PLOT + 1, Crop::Root)] {
+        world.tiles[tile].plant(crop);
+        world.tiles[tile].stage = RIPE;
+    }
+    let seconds = world.tuning.reseed as u32 + 1;
+    hold(&mut world, Input::NONE, seconds * 60);
+    let crops = |field: usize| {
+        let tiles = &world.tiles[field * PLOT..][..PLOT];
+        tiles.iter().filter(|t| t.crop.is_some()).count()
+    };
+    assert_eq!((crops(0), crops(1)), (1, 2));
+}
+
+#[test]
+fn it_says_when_the_rocket_has_enough_bellvines() {
+    let mut world = at("landing");
+    world.robots.iter_mut().for_each(|r| r.ordered = true);
+    world.cargo = [world.goal(), 40];
+    (world.by_hand, world.by_robots) = (0, world.goal() + 40);
+    hold(&mut world, Input::NONE, 2);
+    assert_eq!(asked(&world), "next_roots");
+    world.robots[2].order.what = What::Berries;
+    world.robots[2].order.own = false;
+    hold(&mut world, Input::NONE, 1);
+    assert_ne!(asked(&world), "next_roots");
+}
+
+#[test]
+fn a_pinkroot_grows_dry_and_nobody_waters_it() {
+    let mut world = at("landing");
+    world.robots.retain(|r| r.kind == Kind::Waterer);
+    world.robots[0].ordered = true;
+    for i in 0..PLOT {
+        world.tiles[i].plant(Crop::Root);
+    }
+    let seconds = world.tuning.root_stage as u32 + 1;
+    let events = hold(&mut world, Input::NONE, seconds * 60);
+    assert!(!events.iter().any(|e| matches!(e, Event::Watered { .. })));
+    assert_eq!(world.robots[0].nap, Some(Nap::NothingDry));
+    assert!(world.tiles[..PLOT].iter().all(|t| t.stage == 1));
+    world.farmer.pos = world.map().tile_at(8);
+    assert_eq!(world.chore(), Err(Some(Stuck::Growing)));
+}
+
+#[test]
+fn the_rocket_flies_on_with_what_was_won() {
+    let mut world = at("end");
+    let told = world.robots[2].order;
+    hold(&mut world, Input::NONE, 100);
+    let events = hold(&mut world, A, 1);
+    assert!(events.contains(&Event::Landed));
+    assert_eq!((world.planet, world.scene), (1, Scene::Farm));
+    assert_eq!((world.cargo, world.steps), ([0, 0], 0));
+    assert_eq!(world.farmer.can, world.tuning.big_can);
+    assert_eq!(world.robots.len(), 4);
+    assert_eq!(world.robots[2].order.field, told.field);
+    assert!(world.robots.iter().all(|r| !r.ordered));
+    assert_eq!(asked(&world), "");
+    hold(&mut world, Input::NONE, 2);
+    assert_eq!(asked(&world), "next_told");
+    // and from the first planet's end one may stay instead, and lose nothing
+    let mut world = at("end");
+    hold(&mut world, Input::NONE, 100);
+    let b = Input {
+        b: true,
+        ..Input::NONE
+    };
+    let had = world.cargo;
+    hold(&mut world, b, 1);
+    assert_eq!((world.planet, world.scene), (0, Scene::Farm));
+    assert_eq!((world.cargo, world.full()), (had, true));
+    assert_eq!((world.news, world.farmer.facing), (None, Facing::Down));
+    hold(&mut world, Input::NONE, 30);
+    assert_eq!(asked(&world), "launch_door");
 }
 
 #[test]
@@ -280,7 +386,7 @@ fn a_hauler_waits_for_ten_when_told_to() {
 fn with_the_wind_it_goes_round_the_planet() {
     let mut world = lone(Kind::Hauler, order(What::Either, 0, 0, 1, false, true));
     world.crates[1] = [90, 90];
-    world.robots[0].pos = CRATES[1];
+    world.robots[0].pos = world.map().crates[1];
     let mut east = 0.0;
     for _ in 0..60 * 60 {
         let was = world.robots[0].pos;
@@ -290,6 +396,190 @@ fn with_the_wind_it_goes_round_the_planet() {
         east += step;
     }
     assert!(east > W * 1.5, "only {east} pixels east");
+}
+
+#[test]
+fn a_robot_goes_on_to_its_next_field_and_the_first_comes_first() {
+    let then = |then| Order {
+        then: Some(then),
+        ..order(What::Either, 0, 0, 0, false, false)
+    };
+    let dry = |world: &mut World| {
+        for tile in &mut world.tiles {
+            tile.clear();
+            tile.wet = 0.0;
+        }
+        for i in [0, 1, PLOT, PLOT + 1] {
+            world.tiles[i].plant(Crop::Melon);
+        }
+    };
+    let watered = |next: Then| {
+        let mut world = lone(Kind::Waterer, then(next));
+        dry(&mut world);
+        world.robots[0].can = 9;
+        // it stands by the second field, and still sees to the first before it
+        world.robots[0].pos = world.map().tile_at(PLOT) + vec2(0.0, 30.0);
+        let events = hold(&mut world, Input::NONE, 60 * 14);
+        let mut fields = Vec::new();
+        for event in &events {
+            if let Event::Watered { y, .. } = event {
+                fields.push(u8::from(*y > 12.0 * T));
+            }
+        }
+        fields
+    };
+    assert_eq!(watered(Then::Rest), [0, 0]);
+    assert_eq!(watered(Then::Go(1)), [0, 0, 1, 1]);
+}
+
+#[test]
+fn a_waterer_with_two_fields_shares_its_water() {
+    let mut world = lone(
+        Kind::Waterer,
+        Order {
+            then: Some(Then::Go(1)),
+            ..order(What::Either, 0, 0, 0, false, false)
+        },
+    );
+    let mut fields = [0, 0];
+    for _ in 0..60 * 90 {
+        // more than one robot can keep wet
+        for tile in &mut world.tiles[..PLOT * 2] {
+            tile.plant(Crop::Melon);
+            tile.stage = 1;
+        }
+        for event in hold(&mut world, Input::NONE, 1) {
+            if let Event::Watered { y, .. } = event {
+                fields[usize::from(y > 12.0 * T)] += 1;
+            }
+        }
+    }
+    let [north, south] = fields;
+    assert!(north >= south && south * 2 > north, "{fields:?}");
+}
+
+#[test]
+fn no_vine_is_left_for_seed_it_never_drops() {
+    let left = |start: &str| {
+        let mut world = at(start);
+        let crop = world.crops()[0];
+        world.robots.retain(|r| r.kind == Kind::Picker);
+        world.robots[0].order = order(What::Either, 0, 0, 0, true, false);
+        world.robots[0].ordered = true;
+        for tile in &mut world.tiles {
+            tile.clear();
+        }
+        world.tiles[1].plant(crop);
+        world.tiles[1].stage = RIPE;
+        let events = hold(&mut world, Input::NONE, 60 * 12);
+        !events.iter().any(|e| matches!(e, Event::Picked { .. }))
+    };
+    assert!(left("robots"));
+    assert!(!left("meadow"));
+}
+
+#[test]
+fn the_tractor_is_taught_again_where_it_is_cracked_again() {
+    let mut world = at("robots");
+    world.robots.iter_mut().for_each(|r| r.ordered = true);
+    // welded, and only begun on the long row
+    world.tractor.welds = 1;
+    world.round = 0;
+    for tile in &mut world.tiles[PLOT * 2 + 3..] {
+        tile.clear();
+        tile.tilled = false;
+    }
+    hold(&mut world, Input::NONE, 2);
+    let step = |w: &World| {
+        w.lessons
+            .taken
+            .iter()
+            .find(|t| t.lesson == "tractor")
+            .map(|t| t.step)
+    };
+    assert_eq!(step(&world), Some(2));
+    world.scene = Scene::End;
+    world.scene_age = 100;
+    hold(&mut world, A, 1);
+    assert_eq!(world.planet, 1);
+    hold(&mut world, Input::NONE, 1);
+    assert!(step(&world).unwrap_or(0) == 0);
+}
+
+#[test]
+fn the_time_to_fill_the_rocket_stops_when_it_is_full() {
+    let mut world = at("robots");
+    world.robots.clear();
+    let goal = world.goal();
+    world.cargo = [goal, goal - 1];
+    (world.by_hand, world.by_robots) = (0, goal * 2 - 1);
+    world.farmer.pos = HOPPER + vec2(20.0, 24.0);
+    world.farmer.basket = [0, 1];
+    let events = hold(&mut world, A, 1);
+    assert!(events.contains(&Event::Full));
+    let filled = world.filled;
+    assert!(filled > 0);
+    hold(&mut world, Input::NONE, 300);
+    let loaded = World::load(1, Tuning::default(), &world.save().unwrap()).unwrap();
+    assert_eq!((world.filled, loaded.filled), (filled, filled));
+    assert!(world.steps > filled + 200);
+}
+
+#[test]
+fn robots_loaded_in_the_doorway_still_walk_out_of_it() {
+    let mut world = at("end");
+    hold(&mut world, Input::NONE, 100);
+    hold(&mut world, A, 1);
+    let mut loaded = World::load(1, Tuning::default(), &world.save().unwrap()).unwrap();
+    hold(&mut loaded, Input::NONE, 90);
+    hold(&mut world, Input::NONE, 90);
+    for (a, b) in loaded.robots.iter().zip(&world.robots) {
+        assert!((a.pos - b.pos).length() < 1.0, "{:?} {:?}", a.pos, b.pos);
+        assert!((a.pos - DOOR).length() > 40.0);
+    }
+}
+
+#[test]
+fn a_hauler_told_to_empties_both_crates() {
+    let left = |then: Option<Then>| {
+        let mut world = lone(
+            Kind::Hauler,
+            Order {
+                then,
+                ..order(What::Either, 0, 0, 0, false, false)
+            },
+        );
+        world.crates = [[3, 2], [4, 4]];
+        hold(&mut world, Input::NONE, 60 * 40);
+        world.crates
+    };
+    assert_eq!(left(None), [[0, 0], [4, 4]]);
+    assert_eq!(left(Some(Then::Rest)), [[0, 0], [4, 4]]);
+    assert_eq!(left(Some(Then::Go(1))), [[0, 0], [0, 0]]);
+}
+
+#[test]
+fn the_robots_learn_the_word_once() {
+    let mut world = at("robots");
+    assert!(world.robots.iter().all(|r| r.order.then.is_none()));
+    world.cargo = [world.tuning.then_at - 1, 0];
+    (world.by_hand, world.by_robots) = (world.cargo[0], 0);
+    world.farmer.pos = HOPPER + vec2(20.0, 24.0);
+    world.farmer.basket = [1, 0];
+    let events = hold(&mut world, A, 60 * 5);
+    let learned = events.iter().filter(|e| **e == Event::Learned).count();
+    assert_eq!(learned, 1);
+    assert!(
+        world
+            .robots
+            .iter()
+            .all(|r| r.order.then == Some(Then::Rest))
+    );
+    // one is told where to go on, and the lesson is over
+    assert_eq!(asked(&world), "then_order");
+    world.robots[0].order.then = Some(Then::Go(1));
+    hold(&mut world, Input::NONE, 1);
+    assert_ne!(asked(&world), "then_order");
 }
 
 #[test]

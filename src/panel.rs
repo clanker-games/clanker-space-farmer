@@ -1,7 +1,8 @@
 //! The orders: each robot's sentence, with its blanks to fill.
 
+use crate::crop_art::Crop;
 use crate::letters::{self, Face};
-use crate::orders::{Bit, Order};
+use crate::orders::{Bit, Blank, Order};
 use crate::pen::{pal::*, *};
 use crate::robot_art::{Kind, Pose, robot};
 use crate::{Event, Scene, World};
@@ -22,12 +23,12 @@ struct Placed {
     blank: Option<usize>,
 }
 
-fn place(order: &Order, kind: Kind, row: usize) -> Vec<Placed> {
+fn place(order: &Order, kind: Kind, row: usize, crops: [Crop; 2]) -> Vec<Placed> {
     let (left, right) = (CARD.x + 160.0, CARD.right() - 36.0);
     let top = ROW_TOP + ROW * row as f32;
     let mut out = Vec::new();
     let (mut x, mut line, mut blank) = (left, 0, 0);
-    let bits = order.sentence(kind);
+    let bits = order.sentence(kind, crops);
     for (i, bit) in bits.iter().enumerate() {
         let (words, fills) = match bit {
             Bit::Say(words) => (*words, false),
@@ -40,7 +41,9 @@ fn place(order: &Order, kind: Kind, row: usize) -> Vec<Placed> {
             Some(Bit::Say(words)) if words.len() == 1 => 8.0,
             _ => 0.0,
         };
-        if !tight && x + w + next > right {
+        // "then" begins a line, so its blank stays put while it is turned
+        let then = line == 0 && words == "then" && !fills;
+        if !tight && x + w + next > right || then {
             x = left;
             line += 1;
         }
@@ -59,7 +62,7 @@ fn place(order: &Order, kind: Kind, row: usize) -> Vec<Placed> {
         }
         x += w + 8.0;
     }
-    if line == 0 {
+    if line == 0 && order.then.is_none() {
         for bit in &mut out {
             bit.y += 20.0;
         }
@@ -92,7 +95,7 @@ impl World {
         }
         let (mut row, mut blank) = (self.choice.0 as usize, self.choice.1 as usize);
         let kind = self.robots[row].kind;
-        let n = Order::blanks(kind).len();
+        let n = self.robots[row].order.blanks(kind).len();
         let mut turn = 0;
         if pressed.up || pressed.down {
             let rows = self.robots.len();
@@ -101,7 +104,8 @@ impl World {
             } else {
                 (row + rows - 1) % rows
             };
-            blank = blank.min(Order::blanks(self.robots[row].kind).len() - 1);
+            let r = &self.robots[row];
+            blank = blank.min(r.order.blanks(r.kind).len() - 1);
         } else if pressed.right {
             blank = (blank + 1) % n;
         } else if pressed.left {
@@ -115,7 +119,7 @@ impl World {
             let moved = input.pointer != self.prev.pointer;
             if moved || pressed.mouse_left || pressed.mouse_right {
                 let hit = self.robots.iter().enumerate().find_map(|(i, r)| {
-                    let bit = place(&r.order, r.kind, i)
+                    let bit = place(&r.order, r.kind, i, self.crops())
                         .into_iter()
                         .find(|bit| bit.blank.is_some() && bit.pill().contains(at))?;
                     Some((i, bit.blank?))
@@ -134,8 +138,11 @@ impl World {
         }
         if turn != 0 {
             let r = &mut self.robots[row];
-            r.order.turn(r.kind, Order::blanks(r.kind)[blank], turn);
+            r.order.turn(r.kind, r.order.blanks(r.kind)[blank], turn);
+            // what it was at is dropped, half done or not
             r.job = None;
+            r.work = 0.0;
+            r.second = false;
             events.push(Event::Turned);
         }
         if close && self.scene_age > 8 {
@@ -232,7 +239,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
             Kind::Hauler => (0.72, 52.0),
         };
         p.at(px, py + foot, 0.0, scale, scale, |p| robot(p, kind, &pose));
-        for bit in place(&r.order, kind, i) {
+        for bit in place(&r.order, kind, i, world.crops()) {
             let Some(blank) = bit.blank else {
                 letters::text(p.d, Face::Plain, bit.x, bit.y, SIZE, INK, bit.words);
                 continue;
@@ -240,8 +247,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
             let at = bit.pill();
             let on = chosen && world.choice.1 as usize == blank;
             let own = matches!(
-                Order::blanks(kind)[blank],
-                crate::orders::Blank::Own | crate::orders::Blank::Wind
+                r.order.blanks(kind)[blank],
+                Blank::Own | Blank::Wind | Blank::Then
             );
             let color = if on {
                 GOLD
@@ -281,4 +288,72 @@ pub fn draw(world: &World, d: &mut DrawList) {
         BROWN,
         "The farm waits while you read. Green blanks are each robot's own choice.",
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::orders::Then;
+
+    /// Every order there is, by turning each blank through all its words.
+    fn every_order(kind: Kind) -> Vec<Order> {
+        let mut all = vec![Order {
+            then: Some(Then::Rest),
+            ..Order::first(kind)
+        }];
+        let mut seen = 0;
+        while seen < all.len() {
+            let order = all[seen];
+            seen += 1;
+            for &blank in order.blanks(kind) {
+                let mut next = order;
+                next.turn(kind, blank, 1);
+                if !all.contains(&next) {
+                    all.push(next);
+                }
+            }
+        }
+        all
+    }
+
+    #[test]
+    fn a_blank_stays_under_the_pointer_while_it_is_turned() {
+        for kind in Kind::ALL {
+            for order in every_order(kind) {
+                let crops = Crop::PAIRS[0];
+                for (i, &blank) in order.blanks(kind).iter().enumerate() {
+                    let left = |order: &Order| {
+                        let bits = place(order, kind, 0, crops);
+                        let bit = bits.iter().find(|b| b.blank == Some(i)).unwrap();
+                        (bit.x, bit.y)
+                    };
+                    let mut next = order;
+                    next.turn(kind, blank, 1);
+                    // one that grows too long for its line may still go to the next
+                    if blank == Blank::Then || blank == Blank::Field && kind == Kind::Waterer {
+                        assert_eq!(left(&order), left(&next), "{kind:?} {order:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_order_fits_its_card() {
+        for kind in Kind::ALL {
+            for (order, crops) in every_order(kind)
+                .into_iter()
+                .flat_map(|order| Crop::PAIRS.map(|crops| (order, crops)))
+            {
+                for bit in place(&order, kind, 0, crops) {
+                    let (right, bottom) = (bit.x + bit.w, bit.y + 11.0);
+                    assert!(
+                        right < CARD.right() - 16.0 && bottom <= ROW_TOP + ROW - 8.0,
+                        "{kind:?} {order:?}: {} ends at {right}, {bottom}",
+                        bit.words
+                    );
+                }
+            }
+        }
+    }
 }

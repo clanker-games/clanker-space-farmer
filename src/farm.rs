@@ -22,6 +22,8 @@ pub struct Tile {
     pub wet: f32,
     /// Seconds since its crop last changed: how it stands, wet or dry.
     pub since: f32,
+    /// Times this plant has been picked: one that grows back is spent in the end.
+    pub picks: u32,
 }
 
 impl Tile {
@@ -30,12 +32,27 @@ impl Tile {
     }
     /// It would drink: something grows here.
     pub fn thirsty(&self) -> bool {
-        self.crop.is_some() && self.stage < RIPE
+        self.crop.is_some_and(Crop::drinks) && self.stage < RIPE
     }
     pub fn clear(&mut self) {
         self.crop = None;
         self.stage = 0;
         self.grown = 0.0;
+        self.picks = 0;
+    }
+    /// Takes the ripe crop: the plant goes with it, unless it grows back.
+    pub fn pick(&mut self, vine_picks: u32) -> Option<Crop> {
+        let crop = self.ripe()?;
+        self.picks += 1;
+        if crop.regrows() && self.picks < vine_picks {
+            // half grown again, its leaves still on it
+            self.stage = RIPE / 2;
+            self.grown = 0.0;
+            self.since = 0.0;
+        } else {
+            self.clear();
+        }
+        Some(crop)
     }
     pub fn plant(&mut self, crop: Crop) {
         self.clear();
@@ -53,6 +70,7 @@ pub fn field(tilled_ring: bool) -> Vec<Tile> {
             grown: 0.0,
             wet: 0.0,
             since: LONG,
+            picks: 0,
         })
         .collect()
 }
@@ -87,6 +105,7 @@ pub struct Farmer {
     pub can: u32,
     /// The can in hand is the big one.
     pub big_can: bool,
+    pub big_basket: bool,
     pub basket: [u32; 2],
     /// Seconds left of the chore in hand.
     pub busy: f32,
@@ -114,6 +133,7 @@ impl Farmer {
             seed: Crop::Melon,
             can,
             big_can: false,
+            big_basket: false,
             basket: [0, 0],
             busy: 0.0,
             wave: 0.0,
@@ -176,7 +196,7 @@ impl World {
             return Err(None);
         }
         if tile.ripe().is_some() {
-            return if self.farmer.carries() < self.tuning.basket {
+            return if self.farmer.carries() < self.basket_room() {
                 Ok(Chore::Pick(i as u32))
             } else {
                 Err(Some(Stuck::BasketFull))
@@ -185,8 +205,8 @@ impl World {
         if tile.crop.is_none() {
             return Ok(Chore::Plant(i as u32));
         }
-        // a wet tile needs nothing yet
-        if tile.wet > self.tuning.wet * 0.35 {
+        // a wet tile needs nothing yet, and some crops never do
+        if !tile.thirsty() || tile.wet > self.tuning.wet * 0.35 {
             return Err(Some(Stuck::Growing));
         }
         if self.farmer.can > 0 {
@@ -214,7 +234,7 @@ impl World {
         if f.carries() > 0 && far(HOPPER) < 58.0 {
             return Ok(Chore::Tip);
         }
-        for (c, &at) in CRATES.iter().enumerate() {
+        for (c, &at) in self.map().crates.iter().enumerate() {
             let stock: u32 = self.crates[c].iter().sum();
             if far(at) < 48.0 && (f.carries() > 0 || stock > 0) {
                 if f.carries() == 0 {
@@ -232,7 +252,7 @@ impl World {
         let tractor = vec2((e.x.abs() - 46.0).max(0.0), e.y).length();
         let mut best: Option<(f32, Result<Chore, Option<Stuck>>)> = None;
         for i in 0..TILES {
-            let d = far(tile_at(i));
+            let d = far(self.map().tile_at(i));
             if d > 60.0 || !self.tiles[i].tilled {
                 continue;
             }
@@ -259,7 +279,7 @@ impl World {
             }
         }
         if f.can < self.can_room() {
-            for (p, (at, r)) in PONDS.iter().enumerate() {
+            for (p, (at, r)) in self.map().ponds.iter().enumerate() {
                 let e = wrap.delta(*at, f.pos);
                 if vec2(e.x / (r.x + 44.0), e.y / (r.y + 44.0)).length() < 1.0 {
                     return Ok(Chore::Fill(p as u32));
@@ -281,6 +301,15 @@ impl World {
         }
     }
 
+    /// How many crops the farmer carries.
+    pub fn basket_room(&self) -> u32 {
+        if self.farmer.big_basket {
+            self.tuning.big_basket
+        } else {
+            self.tuning.basket
+        }
+    }
+
     /// The big can for the old one, and full.
     pub(crate) fn give_big_can(&mut self) {
         self.farmer.big_can = true;
@@ -289,7 +318,7 @@ impl World {
 
     /// Crops into the rocket.
     pub fn deliver(&mut self, load: [u32; 2], by_hand: bool, from: Vec2, events: &mut Vec<Event>) {
-        for crop in Crop::ALL {
+        for crop in self.crops() {
             let n = load[crop.index()];
             if n > 0 {
                 self.cargo[crop.index()] += n;
@@ -316,8 +345,24 @@ impl World {
             self.stars(self.farmer.pos + vec2(0.0, -44.0), 7, 0.0);
             events.push(Event::BigCan);
         }
+        if self.planet > 0
+            && !self.farmer.big_basket
+            && self.cargo[0] + self.cargo[1] >= self.tuning.big_basket_at
+        {
+            self.farmer.big_basket = true;
+            self.stars(self.farmer.pos + vec2(0.0, -44.0), 7, 0.0);
+            events.push(Event::BigBasket);
+        }
+        if !self.knows_then && self.cargo[0] + self.cargo[1] >= self.tuning.then_at {
+            self.learn_then();
+            for r in &mut self.robots {
+                r.glad = 0.0;
+            }
+            events.push(Event::Learned);
+        }
         if self.full() && !self.told_full {
             self.told_full = true;
+            self.filled = self.steps;
             events.push(Event::Full);
         }
     }
@@ -411,11 +456,10 @@ impl World {
         let flying = self.fx.len();
         match chore {
             Chore::Pick(i) => {
-                let tile = &mut self.tiles[i as usize];
-                if let Some(crop) = tile.ripe() {
-                    tile.clear();
+                let picks = self.tuning.vine_picks;
+                if let Some(crop) = self.tiles[i as usize].pick(picks) {
                     self.farmer.basket[crop.index()] += 1;
-                    let at = tile_at(i as usize);
+                    let at = self.map().tile_at(i as usize);
                     self.pull(crop, at);
                     events.push(Event::Picked {
                         crop,
@@ -430,7 +474,7 @@ impl World {
                 self.tiles[i as usize].plant(crop);
                 // the seeds are still in the hand
                 self.tiles[i as usize].since = -0.16;
-                let at = tile_at(i as usize);
+                let at = self.map().tile_at(i as usize);
                 self.clods(at, 3, 0.3);
                 events.push(Event::Planted {
                     crop,
@@ -442,7 +486,7 @@ impl World {
             Chore::Water(i) => {
                 self.tiles[i as usize].wet = self.tuning.wet;
                 self.farmer.can -= 1;
-                let at = tile_at(i as usize);
+                let at = self.map().tile_at(i as usize);
                 self.splash(at, 0.14);
                 events.push(Event::Watered {
                     by_hand: true,
@@ -478,7 +522,7 @@ impl World {
                     .tuning
                     .crate_room
                     .saturating_sub(self.crates[c].iter().sum());
-                for crop in Crop::ALL {
+                for crop in self.crops() {
                     let n = self.farmer.basket[crop.index()].min(room);
                     room -= n;
                     self.farmer.basket[crop.index()] -= n;
@@ -495,14 +539,14 @@ impl World {
             }
             Chore::Take(c) => {
                 let c = c as usize;
-                let mut room = self.tuning.basket;
-                for crop in Crop::ALL {
+                let mut room = self.basket_room();
+                for crop in self.crops() {
                     let n = self.crates[c][crop.index()].min(room);
                     room -= n;
                     self.crates[c][crop.index()] -= n;
                     self.farmer.basket[crop.index()] += n;
                     if n > 0 {
-                        self.fly(crop, CRATES[c], Fly::Farmer, n);
+                        self.fly(crop, self.map().crates[c], Fly::Farmer, n);
                         self.thuds[c] = 0.0;
                     }
                 }
@@ -580,7 +624,7 @@ impl World {
             if !self.tiles[i].tilled {
                 self.tiles[i].tilled = true;
                 self.tractor.strength = self.tractor.strength.saturating_sub(1);
-                let at = tile_at(i);
+                let at = self.map().tile_at(i);
                 self.dust(at);
                 events.push(Event::Plowed { x: at.x, y: at.y });
                 if self.tiles[PLOT * 2..].iter().all(|t| t.tilled) {
@@ -629,14 +673,15 @@ impl World {
             tile.wet = (tile.wet - DT).max(0.0);
             let Some(crop) = tile.crop else { continue };
             if tile.stage < RIPE {
-                if tile.wet > 0.0 {
+                if tile.wet > 0.0 || !crop.drinks() {
+                    let lasts = self.tuning.stage_of(crop);
                     tile.grown += DT;
-                    if tile.grown >= self.tuning.stage {
+                    if tile.grown >= lasts {
                         tile.grown = 0.0;
                         tile.stage += 1;
                         tile.since = 0.0;
                         if tile.stage == RIPE {
-                            let at = tile_at(i);
+                            let at = self.map().tile_at(i);
                             events.push(Event::Ripened {
                                 crop,
                                 x: at.x,
@@ -645,6 +690,10 @@ impl World {
                         }
                     }
                 }
+                continue;
+            }
+            // what grows back drops no seed, or it would soon stand on every tile
+            if crop.regrows() {
                 continue;
             }
             tile.grown += DT;
@@ -656,7 +705,7 @@ impl World {
             for j in beside(i) {
                 if self.tiles[j].tilled && self.tiles[j].crop.is_none() {
                     self.tiles[j].plant(crop);
-                    let at = tile_at(j);
+                    let at = self.map().tile_at(j);
                     events.push(Event::Reseeded {
                         crop,
                         x: at.x,
@@ -673,6 +722,17 @@ impl World {
         self.robots
             .iter()
             .find(|r| !r.ordered && r.nap == Some(Nap::NoOrder))
+    }
+}
+
+impl crate::Tuning {
+    /// Seconds a crop needs for each stage.
+    pub fn stage_of(&self, crop: Crop) -> f32 {
+        if crop.drinks() {
+            self.stage
+        } else {
+            self.root_stage
+        }
     }
 }
 

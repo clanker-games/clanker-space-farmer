@@ -5,8 +5,12 @@ wrap = "hexagon"           # how the planet's edges meet: "hexagon" or "square"
 
 # What fills the rocket: this many of each crop. It ends the game.
 goal = 120
+next_goal = 160            # the same on the second planet, where the robots work from the start
 # How many crops in the rocket wake the waterer, the picker, the planter and the hauler.
 wakes = [8, 24, 45, 70]
+
+# How many crops in the rocket teach the robots the word "then": a second place to work.
+then_at = 150
 
 # The farmer.
 walk_speed = 185.0         # pixels a second; a tile is 48
@@ -15,11 +19,17 @@ can = 6                    # tiles a can waters
 big_can = 12               # tiles the big can waters
 big_can_at = 100           # how many crops in the rocket earn the big can; the last robot wakes at 70
 basket = 8                 # crops the farmer carries
+big_basket = 16            # crops the big basket carries
+big_basket_at = 80         # how many crops in the rocket earn it, on the second planet
 
 # Crops.
 stage = 9.0                # seconds a crop needs, wet, for each of its four stages
 wet = 20.0                 # seconds a watering lasts
 reseed = 14.0              # seconds until a ripe crop drops a seed on an empty tile beside it
+
+# The second planet's crops.
+vine_picks = 3             # times a bellvine is picked before it is spent
+root_stage = 15.0          # seconds a pinkroot needs for each stage; it never needs water
 
 # Robots, in the order waterer, picker, planter, hauler.
 robot_speed = [130.0, 120.0, 104.0, 150.0]

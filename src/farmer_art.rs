@@ -63,6 +63,9 @@ pub struct Farmer {
     pub big_can: bool,
     /// The crops overhead.
     pub basket: [u32; 2],
+    /// Which crops those are.
+    pub crops: [Crop; 2],
+    pub big_basket: bool,
 }
 
 impl Farmer {
@@ -78,6 +81,8 @@ impl Farmer {
         lamp: false,
         big_can: false,
         basket: [0, 0],
+        crops: Crop::PAIRS[0],
+        big_basket: false,
     };
 }
 
@@ -876,9 +881,9 @@ fn basket(p: &mut Pen, f: &Farmer, bob: f32, x: f32, nod: f32, rock: f32, has: f
     p.at(px, py, turn, 1.0, 1.0, |p| {
         for i in 0..n.min(5) {
             let crop = if i < (f.basket[0] * 5).div_ceil(n).min(f.basket[0]) {
-                Crop::Melon
+                f.crops[0]
             } else {
-                Crop::Berry
+                f.crops[1]
             };
             // each hops on its own beat
             let hop = trig::sin(f.phase * 2.0 - 1.2 - i as f32 * 0.7).max(0.0) * 3.0 * a
@@ -893,7 +898,7 @@ fn basket(p: &mut Pen, f: &Farmer, bob: f32, x: f32, nod: f32, rock: f32, has: f
             );
         }
         p.sh1(
-            WOOD,
+            if f.big_basket { GOLD } else { WOOD },
             2.2,
             poly(&[(-23.0, -9.0), (23.0, -9.0), (18.0, 9.0), (-18.0, 9.0)]),
         );

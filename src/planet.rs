@@ -77,14 +77,6 @@ pub const HOPPER: Vec2 = vec2(HOME.x + 68.0, HOME.y + 8.0);
 pub const DOOR: Vec2 = vec2(HOME.x, HOME.y + 20.0);
 pub const TRACTOR: Vec2 = vec2(21.6 * T, 13.4 * T);
 
-/// The ponds, each a middle and how far it reaches.
-pub const PONDS: [(Vec2, Vec2); 2] = [
-    (vec2(18.4 * T, 6.6 * T), vec2(3.3 * T, 1.7 * T)),
-    (vec2(15.4 * T, 17.0 * T), vec2(1.7 * T, 0.95 * T)),
-];
-/// The red crate and the blue one.
-pub const CRATES: [Vec2; 2] = [vec2(13.0 * T, 12.6 * T), vec2(27.4 * T, 19.2 * T)];
-
 /// The fields: two hand sized ones, and the long row that runs round the planet.
 pub const COLS: usize = 6;
 pub const ROWS: usize = 3;
@@ -94,7 +86,6 @@ pub const TILES: usize = PLOT * 2 + RING;
 pub const RING_Y: f32 = 20.6 * T;
 /// Rows stand apart, so a robot behind one row does not hide the next.
 pub const ROW_PITCH: f32 = 72.0;
-pub const FIELDS: [Vec2; 2] = [vec2(6.5 * T, 8.0 * T), vec2(6.5 * T, 14.6 * T)];
 
 /// Which field a tile is in: 0 north, 1 south, 2 the long row.
 pub fn field_of(tile: usize) -> usize {
@@ -110,73 +101,188 @@ pub fn row_of(tile: usize) -> usize {
     }
 }
 
-pub fn tile_at(tile: usize) -> Vec2 {
-    if tile < PLOT * 2 {
-        let in_field = tile % PLOT;
-        FIELDS[tile / PLOT]
-            + vec2(
-                (in_field % COLS) as f32 * T,
-                (in_field / COLS) as f32 * ROW_PITCH,
-            )
-    } else {
-        vec2(((tile - PLOT * 2) as f32 + 0.5) * T, RING_Y)
+/// What stands where on one planet. The rocket, the tractor and the long row are where they are
+/// on every one.
+pub struct Places {
+    /// The star pond and the little one, each a middle and how far it reaches.
+    pub ponds: [(Vec2, Vec2); 2],
+    /// The red crate and the blue one.
+    pub crates: [Vec2; 2],
+    /// The first tile of the north field and of the south one.
+    pub fields: [Vec2; 2],
+    /// Rocks: where, how large, and which.
+    pub rocks: [(Vec2, f32, u32); 9],
+    /// In tiles.
+    trees: [(f32, f32); 15],
+    /// The ways worn between the door, the fields and the tractor.
+    pub ways: [&'static [Vec2]; 3],
+}
+
+const STEP: Vec2 = vec2(HOME.x, HOME.y + 14.0);
+
+pub static MAPS: [Places; 2] = [
+    Places {
+        ponds: [
+            (vec2(18.4 * T, 6.6 * T), vec2(3.3 * T, 1.7 * T)),
+            (vec2(15.4 * T, 17.0 * T), vec2(1.7 * T, 0.95 * T)),
+        ],
+        crates: [vec2(13.0 * T, 12.6 * T), vec2(27.4 * T, 19.2 * T)],
+        fields: [vec2(6.5 * T, 8.0 * T), vec2(6.5 * T, 14.6 * T)],
+        rocks: [
+            (vec2(0.4 * T, 11.6 * T), 1.25, 1),
+            (vec2(31.2 * T, 13.1 * T), 1.1, 2),
+            (vec2(1.1 * T, 14.6 * T), 1.2, 3),
+            (vec2(31.4 * T, 16.4 * T), 0.9, 4),
+            (vec2(15.2 * T, 1.4 * T), 1.25, 5),
+            (vec2(17.6 * T, 0.7 * T), 1.0, 6),
+            (vec2(13.2 * T, 0.6 * T), 1.0, 7),
+            (vec2(28.6 * T, 8.6 * T), 0.7, 8),
+            (vec2(3.6 * T, 7.4 * T), 0.75, 9),
+        ],
+        trees: [
+            (3.6, 10.4),
+            (13.7, 9.0),
+            (28.7, 13.4),
+            (24.4, 17.4),
+            (3.2, 18.4),
+            (23.2, 8.8),
+            (9.4, 5.4),
+            (12.2, 25.0),
+            (22.6, 25.4),
+            (6.4, 24.2),
+            (18.4, 23.6),
+            (27.6, 2.6),
+            (8.2, 2.8),
+            (29.4, 24.4),
+            (2.6, 3.2),
+        ],
+        ways: [
+            &[
+                STEP,
+                vec2(STEP.x - 60.0, STEP.y + 36.0),
+                vec2(13.0 * T - 10.0, 12.6 * T + 34.0),
+                vec2(12.4 * T, 10.6 * T),
+            ],
+            &[
+                STEP,
+                vec2(STEP.x - 70.0, STEP.y + 44.0),
+                vec2(12.8 * T, 15.0 * T),
+                vec2(12.3 * T, 16.4 * T),
+            ],
+            &[
+                STEP,
+                vec2(STEP.x + 70.0, STEP.y + 50.0),
+                vec2(20.0 * T, 14.6 * T),
+                vec2(TRACTOR.x, TRACTOR.y + 14.0),
+            ],
+        ],
+    },
+    // the fields lie apart, one each side of the rocket, and each has its own crate
+    Places {
+        ponds: [
+            (vec2(8.4 * T, 7.4 * T), vec2(3.3 * T, 1.7 * T)),
+            (vec2(24.8 * T, 17.0 * T), vec2(1.7 * T, 0.95 * T)),
+        ],
+        crates: [vec2(17.3 * T, 9.8 * T), vec2(12.2 * T, 15.4 * T)],
+        fields: [vec2(18.6 * T, 6.2 * T), vec2(4.8 * T, 14.2 * T)],
+        rocks: [
+            (vec2(2.6 * T, 11.8 * T), 1.25, 1),
+            (vec2(30.9 * T, 14.2 * T), 1.1, 2),
+            (vec2(0.8 * T, 15.6 * T), 1.2, 3),
+            (vec2(30.2 * T, 9.0 * T), 0.9, 4),
+            (vec2(20.4 * T, 1.6 * T), 1.25, 5),
+            (vec2(22.8 * T, 0.8 * T), 1.0, 6),
+            (vec2(18.2 * T, 0.7 * T), 1.0, 7),
+            (vec2(14.6 * T, 8.8 * T), 0.7, 8),
+            (vec2(2.2 * T, 6.2 * T), 0.75, 9),
+        ],
+        trees: [
+            (3.4, 9.4),
+            (13.6, 5.0),
+            (28.4, 12.0),
+            (28.6, 17.8),
+            (13.8, 18.4),
+            (27.2, 5.6),
+            (16.4, 4.2),
+            (10.4, 24.6),
+            (20.8, 24.2),
+            (4.6, 25.2),
+            (15.6, 25.6),
+            (28.2, 2.2),
+            (6.2, 3.0),
+            (27.0, 24.8),
+            (0.8, 2.6),
+        ],
+        ways: [
+            &[
+                STEP,
+                vec2(STEP.x - 60.0, STEP.y + 44.0),
+                vec2(12.2 * T + 8.0, 15.4 * T + 34.0),
+                vec2(10.6 * T, 16.6 * T),
+            ],
+            &[
+                STEP,
+                vec2(STEP.x + 96.0, STEP.y + 8.0),
+                vec2(18.2 * T, 11.6 * T),
+                vec2(20.6 * T, 10.6 * T),
+            ],
+            &[
+                STEP,
+                vec2(STEP.x + 70.0, STEP.y + 50.0),
+                vec2(20.0 * T, 14.6 * T),
+                vec2(TRACTOR.x, TRACTOR.y + 14.0),
+            ],
+        ],
+    },
+];
+
+pub fn map(planet: u32) -> &'static Places {
+    &MAPS[planet as usize % MAPS.len()]
+}
+
+impl Places {
+    pub fn tile_at(&self, tile: usize) -> Vec2 {
+        if tile < PLOT * 2 {
+            let in_field = tile % PLOT;
+            self.fields[tile / PLOT]
+                + vec2(
+                    (in_field % COLS) as f32 * T,
+                    (in_field / COLS) as f32 * ROW_PITCH,
+                )
+        } else {
+            vec2(((tile - PLOT * 2) as f32 + 0.5) * T, RING_Y)
+        }
     }
-}
 
-/// Rocks: where, how large, and which.
-pub const ROCKS: [(Vec2, f32, u32); 9] = [
-    (vec2(0.4 * T, 11.6 * T), 1.25, 1),
-    (vec2(31.2 * T, 13.1 * T), 1.1, 2),
-    (vec2(1.1 * T, 14.6 * T), 1.2, 3),
-    (vec2(31.4 * T, 16.4 * T), 0.9, 4),
-    (vec2(15.2 * T, 1.4 * T), 1.25, 5),
-    (vec2(17.6 * T, 0.7 * T), 1.0, 6),
-    (vec2(13.2 * T, 0.6 * T), 1.0, 7),
-    (vec2(28.6 * T, 8.6 * T), 0.7, 8),
-    (vec2(3.6 * T, 7.4 * T), 0.75, 9),
-];
+    pub fn tree(&self, i: usize) -> Vec2 {
+        vec2(self.trees[i].0 * T, self.trees[i].1 * T)
+    }
 
-pub const TREES: [(f32, f32); 15] = [
-    (3.6, 10.4),
-    (13.7, 9.0),
-    (28.7, 13.4),
-    (24.4, 17.4),
-    (3.2, 18.4),
-    (23.2, 8.8),
-    (9.4, 5.4),
-    (12.2, 25.0),
-    (22.6, 25.4),
-    (6.4, 24.2),
-    (18.4, 23.6),
-    (27.6, 2.6),
-    (8.2, 2.8),
-    (29.4, 24.4),
-    (2.6, 3.2),
-];
+    pub fn trees(&self) -> impl Iterator<Item = Vec2> + '_ {
+        (0..self.trees.len()).map(|i| self.tree(i))
+    }
 
-pub fn tree(i: usize) -> Vec2 {
-    vec2(TREES[i].0 * T, TREES[i].1 * T)
-}
-
-/// What nobody walks through: a middle and how far it reaches.
-pub fn blocks() -> Vec<(Vec2, Vec2)> {
-    let mut out: Vec<(Vec2, Vec2)> = PONDS
-        .iter()
-        .map(|&(at, r)| (at, r + vec2(8.0, 10.0)))
-        .collect();
-    out.push((HOME + vec2(0.0, -12.0), vec2(80.0, 24.0)));
-    out.extend(
-        CRATES
+    /// What nobody walks through: a middle and how far it reaches.
+    pub fn blocks(&self) -> Vec<(Vec2, Vec2)> {
+        let mut out: Vec<(Vec2, Vec2)> = self
+            .ponds
             .iter()
-            .map(|&at| (at + vec2(0.0, -5.0), vec2(24.0, 12.0))),
-    );
-    out.extend(
-        ROCKS
-            .iter()
-            .map(|&(at, s, _)| (at + vec2(0.0, -8.0), vec2(42.0, 20.0) * s)),
-    );
-    out.extend((0..TREES.len()).map(|i| (tree(i), vec2(14.0, 8.0))));
-    out
+            .map(|&(at, r)| (at, r + vec2(8.0, 10.0)))
+            .collect();
+        out.push((HOME + vec2(0.0, -12.0), vec2(80.0, 24.0)));
+        out.extend(
+            self.crates
+                .iter()
+                .map(|&at| (at + vec2(0.0, -5.0), vec2(24.0, 12.0))),
+        );
+        out.extend(
+            self.rocks
+                .iter()
+                .map(|&(at, s, _)| (at + vec2(0.0, -8.0), vec2(42.0, 20.0) * s)),
+        );
+        out.extend(self.trees().map(|at| (at, vec2(14.0, 8.0))));
+        out
+    }
 }
 
 /// A walk of `step` from `at`, sliding round what is in the way.
@@ -242,14 +348,37 @@ mod tests {
     }
 
     #[test]
-    fn nothing_stands_in_a_field() {
-        for tile in 0..TILES {
-            for (at, r) in blocks() {
-                let e = Wrap::Hexagon.delta(at, tile_at(tile));
-                assert!(
-                    vec2(e.x / r.x, e.y / r.y).length() > 1.2,
-                    "tile {tile} is in the block at {at:?}"
-                );
+    fn nothing_stands_in_the_way() {
+        let wrap = Wrap::Hexagon;
+        for map in &MAPS {
+            let blocks = map.blocks();
+            let clear = |at: Vec2, who: &str| {
+                for &(middle, r) in &blocks {
+                    let e = wrap.delta(middle, at);
+                    assert!(
+                        vec2(e.x / r.x, e.y / r.y).length() > 1.2,
+                        "{who} at {at:?} is in the block at {middle:?}"
+                    );
+                }
+            };
+            for tile in 0..TILES {
+                clear(map.tile_at(tile), "a tile");
+                let far = wrap.distance(map.tile_at(tile), TRACTOR);
+                assert!(far > 110.0, "the tractor stands on tile {tile}");
+            }
+            // where the farmer lands, where robots wait, the hopper and the tractor
+            for at in [74.0, -38.0, -67.0, -96.0, -125.0] {
+                clear(DOOR + vec2(at, 42.0), "a doorstep");
+            }
+            clear(HOPPER + vec2(20.0, 24.0), "the hopper");
+            clear(TRACTOR, "the tractor");
+            // no two things stand in each other
+            for (i, &(a, r)) in blocks.iter().enumerate() {
+                for &(b, q) in &blocks[..i] {
+                    let e = wrap.delta(a, b);
+                    let near = vec2(e.x / (r.x + q.x), e.y / (r.y + q.y)).length();
+                    assert!(near > 1.0, "{a:?} and {b:?} overlap");
+                }
             }
         }
     }

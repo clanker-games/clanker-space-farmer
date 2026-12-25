@@ -9,6 +9,7 @@ mod farm;
 mod farmer_art;
 mod glyphs;
 mod hud;
+mod kept;
 mod later_art;
 mod launch;
 mod lessons;
@@ -31,7 +32,7 @@ mod weld_art;
 pub use crop_art::{Crop, RIPE};
 pub use farm::{Chore, Facing, Farmer, Stuck, Tile, Tractor};
 pub use lessons::LESSONS;
-pub use orders::{Blank, Order, What};
+pub use orders::{Blank, Order, Then, What};
 pub use planet::*;
 pub use robot_art::Kind;
 pub use robots::{Nap, Robot};
@@ -48,16 +49,22 @@ pub struct Tuning {
     pub start: String,
     pub wrap: Wrap,
     pub goal: u32,
+    pub next_goal: u32,
     pub wakes: [u32; 4],
+    pub then_at: u32,
     pub walk_speed: f32,
     pub chore: f32,
     pub can: u32,
     pub big_can: u32,
     pub big_can_at: u32,
     pub basket: u32,
+    pub big_basket: u32,
+    pub big_basket_at: u32,
     pub stage: f32,
     pub wet: f32,
     pub reseed: f32,
+    pub vine_picks: u32,
+    pub root_stage: f32,
     pub robot_speed: [f32; 4],
     pub robot_chore: f32,
     pub robot_can: u32,
@@ -139,6 +146,9 @@ pub enum Event {
     },
     /// The farmer has the big can.
     BigCan,
+    BigBasket,
+    /// The robots know the word "then".
+    Learned,
     PanelOpened,
     Chose,
     Turned,
@@ -169,6 +179,8 @@ pub enum Event {
     Launched,
     Away,
     Ended,
+    /// The rocket came down on the next planet.
+    Landed,
 }
 
 impl Event {
@@ -276,6 +288,8 @@ pub struct World {
     pub tuning: Tuning,
     pub prev: Input,
     pub scene: Scene,
+    /// 0 the first planet, 1 the second.
+    pub planet: u32,
     /// Steps since the scene began.
     pub scene_age: u32,
     /// Steps on the farm, which the end card tells as the time.
@@ -293,6 +307,8 @@ pub struct World {
     pub by_hand: u32,
     pub by_robots: u32,
     pub robots: Vec<Robot>,
+    /// The robots know the word "then".
+    pub knows_then: bool,
     pub ids: Ids,
     pub tractor: Tractor,
     pub weld: Option<Weld>,
@@ -304,6 +320,8 @@ pub struct World {
     /// Seconds since something landed in each crate.
     pub thuds: [f32; 2],
     pub told_full: bool,
+    /// The step the rocket was full at, 0 until it is.
+    pub filled: u32,
     /// Steps since the furrow met its start, 0 before.
     pub round: u32,
     /// The news across the screen: what it is of, and steps since.
@@ -316,6 +334,8 @@ pub struct World {
 pub enum News {
     Woke(Kind),
     BigCan,
+    BigBasket,
+    Learned,
     Round,
     Cracked,
     Full,
@@ -328,6 +348,7 @@ impl World {
             rng: Rng::new(seed),
             prev: Input::NONE,
             scene: Scene::Title,
+            planet: 0,
             scene_age: 0,
             steps: 0,
             clock: 0,
@@ -340,6 +361,7 @@ impl World {
             by_hand: 0,
             by_robots: 0,
             robots: Vec::new(),
+            knows_then: false,
             ids: Ids::default(),
             tractor: Tractor {
                 pos: TRACTOR,
@@ -361,6 +383,7 @@ impl World {
             gulp: 0.0,
             thuds: [looks::LONG; 2],
             told_full: false,
+            filled: 0,
             round: 0,
             news: None,
             lessons: Lessons::default(),
@@ -370,14 +393,89 @@ impl World {
 
     /// The rocket has all it needs.
     pub fn full(&self) -> bool {
-        self.cargo.iter().all(|&n| n >= self.tuning.goal)
+        self.cargo.iter().all(|&n| n >= self.goal())
+    }
+
+    /// How many of each crop fill the rocket here.
+    pub fn goal(&self) -> u32 {
+        if self.planet == 0 {
+            self.tuning.goal
+        } else {
+            self.tuning.next_goal
+        }
+    }
+
+    /// What stands where here.
+    pub fn map(&self) -> &'static Places {
+        planet::map(self.planet)
+    }
+
+    /// The two crops that grow here.
+    pub fn crops(&self) -> [Crop; 2] {
+        Crop::PAIRS[self.planet as usize % 2]
+    }
+
+    /// Down on the next planet: bare fields, and the robots, what they learned and the tools
+    /// come along.
+    pub(crate) fn fly_on(&mut self) {
+        let was = std::mem::replace(self, World::blank(0, self.tuning.clone()));
+        self.rng = was.rng;
+        self.clock = was.clock;
+        self.lessons = lessons::landed(&was.lessons);
+        self.planet = was.planet + 1;
+        self.scene = Scene::Farm;
+        self.farmer.seed = self.crops()[0];
+        self.farmer.big_basket = was.farmer.big_basket;
+        self.farmer.wave = 1.6;
+        // the robots come out to the left
+        self.farmer.pos = DOOR + vec2(74.0, 40.0);
+        self.cam = self.farmer.pos + vec2(0.0, -30.0);
+        if was.farmer.big_can {
+            self.give_big_can();
+        }
+        for r in was.robots {
+            self.wake(r.kind);
+            if let Some(new) = self.robots.last_mut() {
+                // it keeps its order, and asks if that still holds
+                new.order = r.order;
+            }
+        }
+        if was.knows_then {
+            self.learn_then();
+        }
+    }
+
+    /// Back on the farm the rocket left, as a save of it would be: a new game is begun from the
+    /// menu, which writes over no farm without asking.
+    fn stay(&mut self) {
+        self.go(Scene::Farm);
+        self.lessons = lessons::before_launch(&self.lessons);
+        self.farmer.pos = DOOR + vec2(74.0, 40.0);
+        self.cam = self.farmer.pos + vec2(0.0, -30.0);
+        self.farmer.facing = Facing::Down;
+        self.farmer.moving = 0.0;
+        self.news = None;
+        // the press that chose this does no chore
+        self.farmer.busy = 0.3;
+        self.farmer.wave = 1.1;
     }
 
     pub(crate) fn wake(&mut self, kind: Kind) {
         let id = self.ids.next_id();
         self.robots.push(Robot::new(id, kind));
+        if self.knows_then {
+            self.learn_then();
+        }
         self.steam(DOOR + vec2(0.0, -14.0), 5, 0.0);
         self.stars(DOOR + vec2(0.0, -30.0), 5, 0.12);
+    }
+
+    /// Every robot's order gets the word, with nowhere to go on to yet.
+    pub(crate) fn learn_then(&mut self) {
+        self.knows_then = true;
+        for r in &mut self.robots {
+            r.order.then = r.order.then.or(Some(Then::Rest));
+        }
     }
 
     pub(crate) fn fly(&mut self, crop: Crop, from: Vec2, to: Fly, n: u32) {
@@ -394,7 +492,7 @@ impl World {
             });
         }
         if to == Fly::Rocket {
-            let dy = if crop == Crop::Melon { -70.0 } else { -96.0 };
+            let dy = if crop.index() == 0 { -70.0 } else { -96.0 };
             self.fx.push(Fx {
                 mote: Mote::Plus { n },
                 at: HOPPER + vec2(0.0, dy),
@@ -440,7 +538,7 @@ impl World {
     }
 
     fn step_farm(&mut self, input: &Input, events: &mut Vec<Event>) {
-        let blocks = blocks();
+        let blocks = self.map().blocks();
         self.steps += 1;
         if self.round > 0 {
             self.round = self.round.saturating_add(1);
@@ -528,6 +626,8 @@ impl Game for World {
     const FILL_WINDOW: bool = true;
     const WINDOW_DRAW_MAX: (u32, u32) = (1920, 1080);
     const POINTER: bool = true;
+    const SLOTS: u32 = 3;
+    const SAVE_ANYWHERE: bool = true;
     type Tuning = Tuning;
     type Event = Event;
     type Frame = DrawList;
@@ -560,11 +660,14 @@ impl Game for World {
             Scene::Launch => self.step_launch(events),
             Scene::Sheet => {}
             Scene::End => {
-                if self.scene_age > 90 && (pressed.a || pressed.start) {
-                    let (tuning, seed) = (self.tuning.clone(), u64::from(self.rng.u32()));
-                    let clock = self.clock;
-                    *self = World::blank(seed, tuning);
-                    self.clock = clock;
+                let on = self.planet == 0 && !pressed.b;
+                if self.scene_age > 90 && on && (pressed.a || pressed.start) {
+                    self.fly_on();
+                    // the press that landed plants nothing
+                    self.farmer.busy = 0.3;
+                    events.push(Event::Landed);
+                } else if self.scene_age > 90 && (pressed.a || pressed.start || pressed.b) {
+                    self.stay();
                 }
             }
         }
@@ -577,6 +680,8 @@ impl Game for World {
             let news = match *event {
                 Event::Woke { kind } => News::Woke(kind),
                 Event::BigCan => News::BigCan,
+                Event::BigBasket => News::BigBasket,
+                Event::Learned => News::Learned,
                 Event::Round => News::Round,
                 Event::Cracked { .. } => News::Cracked,
                 Event::Full => News::Full,
@@ -613,47 +718,41 @@ impl Game for World {
 
     fn set_tuning(&mut self, tuning: Tuning) {
         self.tuning = tuning;
+        // a can made smaller holds no more than it can
+        self.farmer.can = self.farmer.can.min(self.can_room());
+    }
+
+    // what a player would hate to do again
+    fn saves(event: &Event) -> bool {
+        matches!(
+            event,
+            Event::Delivered { .. }
+                | Event::PanelClosed { .. }
+                | Event::Welded { .. }
+                | Event::Round
+                | Event::Landed
+        )
+    }
+
+    fn save(&self) -> Option<Save> {
+        Some(Save::of(&self.kept()))
+    }
+
+    fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<Self, String> {
+        World::from_kept(seed, tuning, save.read()?)
+    }
+
+    fn summary(&self) -> Option<String> {
+        Some(self.told())
     }
 
     fn check_invariants(&self) -> Result<(), String> {
-        self.lessons.check(LESSONS)?;
-        if self.tiles.len() != TILES {
-            return Err(format!("{} tiles, not {TILES}", self.tiles.len()));
-        }
-        for (i, tile) in self.tiles.iter().enumerate() {
-            if tile.stage > RIPE
-                || tile.crop.is_none() && tile.stage > 0
-                || tile.crop.is_some() && !tile.tilled
-            {
-                return Err(format!("tile {i} is {tile:?}"));
-            }
-        }
-        let on = |at: Vec2| (0.0..W).contains(&at.x) && (0.0..H).contains(&at.y);
-        if !on(self.farmer.pos) || !on(self.tractor.pos) || !on(self.cam) {
-            return Err(format!(
-                "off the map: farmer {:?}, tractor {:?}",
-                self.farmer.pos, self.tractor.pos
-            ));
-        }
-        if self.farmer.can > self.can_room() || self.farmer.carries() > self.tuning.basket {
+        self.check_farm()?;
+        if self.farmer.can > self.can_room() || self.farmer.carries() > self.basket_room() {
             return Err(format!(
                 "the farmer holds {} water and {} crops",
                 self.farmer.can,
                 self.farmer.carries()
-            ));
-        }
-        for robot in &self.robots {
-            if !on(robot.pos) {
-                return Err(format!(
-                    "robot {} is off the map at {:?}",
-                    robot.id, robot.pos
-                ));
-            }
-        }
-        if self.by_hand + self.by_robots != self.cargo[0] + self.cargo[1] {
-            return Err(format!(
-                "{} by hand and {} by robots are not {:?}",
-                self.by_hand, self.by_robots, self.cargo
             ));
         }
         Ok(())
@@ -672,7 +771,12 @@ impl Game for World {
             Event::Picked { .. } => "pick",
             Event::Crated { .. } | Event::Lifted { .. } => "crate",
             Event::Delivered { .. } => "deliver",
-            Event::Woke { .. } | Event::BigCan | Event::Round | Event::Full => "news",
+            Event::Woke { .. }
+            | Event::BigCan
+            | Event::BigBasket
+            | Event::Learned
+            | Event::Round
+            | Event::Full => "news",
             Event::PanelClosed { ordered } => {
                 if *ordered {
                     "work"
@@ -686,7 +790,7 @@ impl Game for World {
             Event::Plowed { .. } => "plow",
             Event::Cracked { .. } => "crack",
             Event::Launched => "launch",
-            Event::Away | Event::Ended => "news",
+            Event::Away | Event::Ended | Event::Landed => "news",
         })
     }
 

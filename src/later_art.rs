@@ -1,5 +1,5 @@
-//! Drawn ahead, and not in the game yet: eight more crops for later planets, and what waits
-//! in the caves of the mines. `sheet:later` and `sheet:mines` show them. The names are only
+//! Eight crops for later planets, and what waits in the caves of the mines. The bellvine and the
+//! pinkroot grow on the second planet; the rest is drawn ahead, and not in the game yet. `sheet:later` and `sheet:mines` show them. The names are only
 //! names to work with.
 
 use crate::crop_art::{Plant, growing, leaf};
@@ -55,11 +55,11 @@ impl Later {
     }
 }
 
-const SKY: Color = Color::hex(0x67b7e8);
+pub const SKY: Color = Color::hex(0x67b7e8);
 const SKY_S: Color = Color::hex(0x3a86c2);
 const PINE: Color = Color::hex(0x3f7358);
 const PINE_S: Color = Color::hex(0x2c5542);
-const PINK: Color = Color::hex(0xe98bc8);
+pub const PINK: Color = Color::hex(0xe98bc8);
 const PINK_L: Color = Color::hex(0xf8c3e4);
 const PINK_S: Color = Color::hex(0xbb5a9c);
 const DUSK: Color = Color::hex(0x7d6796);
@@ -200,6 +200,66 @@ fn bellvine(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
             }
         });
     }
+}
+
+/// One bell off the vine, standing on its rim.
+pub fn picked_bell(p: &mut Pen) {
+    let bell = p.sh1(
+        SKY,
+        2.0,
+        blob(
+            &[
+                (0.0, -26.0),
+                (8.0, -21.0),
+                (10.0, -9.0),
+                (15.0, 0.0),
+                (6.0, -1.4),
+                (0.0, 1.0),
+                (-6.0, -1.4),
+                (-15.0, 0.0),
+                (-10.0, -9.0),
+                (-8.0, -21.0),
+            ],
+            0.15,
+        ),
+    );
+    p.shade(SKY_S, &bell, &ell_r(10.0, -10.0, 5.6, 15.0, -0.2));
+    p.sh1(
+        PINE,
+        1.7,
+        blob(
+            &[(-7.0, -23.0), (0.0, -31.0), (7.0, -23.0), (0.0, -20.0)],
+            0.18,
+        ),
+    );
+}
+
+/// A pulled root, with its leaves.
+pub fn picked_root(p: &mut Pen) {
+    for (x, lean) in [(-3.0, -0.6), (3.0, 0.6), (0.0, 0.0)] {
+        p.at(x, -21.0, 0.0, 1.0, 1.0, |p| {
+            leaf(p, 0.0, lean, 14.0, 4.6, PINE, false)
+        });
+    }
+    let root = p.sh1(
+        PINK,
+        2.0,
+        blob(
+            &[
+                (-8.0, -21.0),
+                (0.0, -24.0),
+                (8.0, -21.0),
+                (12.0, -12.0),
+                (6.0, -3.0),
+                (0.0, 2.0),
+                (-6.0, -3.0),
+                (-12.0, -12.0),
+            ],
+            0.17,
+        ),
+    );
+    p.shade(PINK_S, &root, &ell_r(10.0, -9.0, 5.0, 14.0, 0.3));
+    p.line(&[(-7.0, -12.0), (-2.0, -10.8)], 1.3, INK);
 }
 
 /// A bush of dark leaves with a pink root under it, which rises out of the ground.

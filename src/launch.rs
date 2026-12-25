@@ -17,7 +17,7 @@ impl World {
         self.tick_looks();
         if self.scene_age < CLIMB {
             // the farm goes on without you
-            let blocks = crate::planet::blocks();
+            let blocks = self.map().blocks();
             let mut unheard = Vec::new();
             self.grow(&mut unheard);
             crate::robots::step(self, &blocks, &mut unheard);
@@ -142,7 +142,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
                 burn: 1.0,
                 ready: true,
                 tall: 1.05,
-                aboard: Some(crate::Crop::Melon),
+                aboard: Some(world.crops()[0]),
                 ..Rocket::STILL
             };
             crate::place_art::rocket(p, &state)
@@ -158,7 +158,12 @@ fn card(world: &World, p: &mut Pen) {
     p.tag("end", 0)
         .sh1(CREAM, 4.0, rr(x - 330.0, y, 660.0, 560.0, 30.0));
     letters::centered(p.d, Face::Loud, x, y + 78.0, 50.0, RED, "Full and away!");
-    let seconds = world.steps / 60;
+    // not the time spent on the farm since
+    let seconds = if world.filled > 0 {
+        world.filled
+    } else {
+        world.steps
+    } / 60;
     letters::centered(
         p.d,
         Face::Plain,
@@ -222,7 +227,11 @@ fn card(world: &World, p: &mut Pen) {
         y + 482.0,
         24.0,
         BROWN_S,
-        "This is as far as the first planet goes.",
+        if world.planet == 0 {
+            "The next planet is just over there."
+        } else {
+            "This is as far as the rocket goes, for now."
+        },
     );
     if world.scene_age > 90 {
         letters::centered(
@@ -232,7 +241,11 @@ fn card(world: &World, p: &mut Pen) {
             y + 526.0,
             25.0,
             INK,
-            "{a} to farm it again",
+            if world.planet == 0 {
+                "{a} to fly on    {b} to stay a while"
+            } else {
+                "{a} to go back to the farm"
+            },
         );
     }
 }

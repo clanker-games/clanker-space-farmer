@@ -13,9 +13,13 @@ v0.3, dated today, and commits nothing. -->
 
 - The first farm: plant, water and pick two crops on a planet you can walk all the way round.
 - Four robots wake as the rocket fills, and each takes an order you write by filling in a sentence.
+- Later still the robots learn the word "then": tell each one where to go on once its first job is done.
 - Late in the game the rocket gives you a big gold watering can, which waters twice as many tiles before it runs dry.
 - Weld the cracked tractor, and plow a furrow that meets its own start.
 - Fill the rocket with both crops and lift off.
+- The rocket flies on to a second, mossy planet, laid out its own way. Bellvines there grow back after a picking, pinkroots never need water, and your robots want new orders for both.
+- A big basket is waiting on the second planet.
+- Your farm is saved as you go, in three slots.
 - Everything moves like an old cartoon: the farmer winds up for each chore, robots jump for an order and droop when they need oil, crops leap as they ripen, and the tractor coughs until it is welded.
 
 ## Interface

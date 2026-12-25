@@ -1,7 +1,9 @@
-//! The two crops, five stages each, after two old pixel crops of the owner's own: a ringed gold
-//! melon, and a berry that droops from a curled stem. A ripe one wakes up, so its eyes say
+//! The crops, two to a planet and five stages each. Drawn here are the first planet's, after two
+//! old pixel crops of the owner's own: a ringed gold melon, and a berry that droops from a curled
+//! stem. `later_art` draws the second's. A ripe one wakes up, so its eyes say
 //! "pick me".
 
+use crate::later_art::{self, Later, PINK, SKY};
 use crate::pen::{pal::*, *};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
@@ -16,30 +18,46 @@ pub const RIPE: u8 = 4;
 pub enum Crop {
     Melon,
     Berry,
+    /// It grows back after a picking, a few times, and drinks as any crop does.
+    Vine,
+    /// It never needs water, and is slow.
+    Root,
 }
 
 impl Crop {
-    pub const ALL: [Crop; 2] = [Crop::Melon, Crop::Berry];
+    /// What grows on each planet.
+    pub const PAIRS: [[Crop; 2]; 2] = [[Crop::Melon, Crop::Berry], [Crop::Vine, Crop::Root]];
+    /// Its place in its planet's pair, and so in the cargo, a basket and a crate.
     pub fn index(self) -> usize {
-        self as usize
+        self as usize % 2
+    }
+    pub fn planet(self) -> usize {
+        self as usize / 2
+    }
+    pub fn drinks(self) -> bool {
+        self != Crop::Root
+    }
+    pub fn regrows(self) -> bool {
+        self == Crop::Vine
     }
     pub fn plural(self) -> &'static str {
         match self {
             Crop::Melon => "gold melons",
             Crop::Berry => "droopberries",
+            Crop::Vine => "bellvines",
+            Crop::Root => "pinkroots",
         }
     }
     pub fn other(self) -> Crop {
-        match self {
-            Crop::Melon => Crop::Berry,
-            Crop::Berry => Crop::Melon,
-        }
+        Crop::PAIRS[self.planet()][1 - self.index()]
     }
     /// Its color where a crop is only a dot or a bar.
     pub fn color(self) -> Color {
         match self {
             Crop::Melon => GOLD,
             Crop::Berry => BERRY,
+            Crop::Vine => SKY,
+            Crop::Root => PINK,
         }
     }
 }
@@ -167,8 +185,12 @@ impl Plant {
 
 /// A crop standing on the ground at the origin.
 pub fn crop(p: &mut Pen, o: &Plant) {
-    let seed = if o.kind == Crop::Melon { SEED } else { BERRY_L };
-    growing(p, o, seed, |p, b| grown(p, o, b));
+    match o.kind {
+        Crop::Melon => growing(p, o, SEED, |p, b| grown(p, o, b)),
+        Crop::Berry => growing(p, o, BERRY_L, |p, b| grown(p, o, b)),
+        Crop::Vine => later_art::crop(p, Later::Bellvine, o),
+        Crop::Root => later_art::crop(p, Later::Pinkroot, o),
+    }
 }
 
 /// What every crop does, whatever it looks like: its seeds drop in, and it swells and leaps
@@ -325,7 +347,7 @@ fn grown(p: &mut Pen, o: &Plant, b: f32) {
             }
         },
         // one curled hose of a stem, and at its end the berry
-        Crop::Berry => {
+        _ => {
             let h = [0.0, 15.0, 30.0, 40.0, 44.0][stage.min(4) as usize];
             if stage >= 2 {
                 for (x, lean) in [(-3.0, -1.15), (4.0, 1.15)] {
@@ -397,5 +419,7 @@ pub fn picked(p: &mut Pen, kind: Crop) {
             stem(p, &[(0.0, -25.0), (2.0, -33.0), (9.0, -33.0)], 3.0);
             p.at(0.0, -27.0, 0.0, 1.0, 1.0, |p| berry(p, 1.1, true));
         }
+        Crop::Vine => later_art::picked_bell(p),
+        Crop::Root => later_art::picked_root(p),
     }
 }

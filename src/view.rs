@@ -50,8 +50,8 @@ fn lump(i: u32, size: f32) -> Out {
     blob(&points, 0.18)
 }
 
-fn in_field(at: Vec2, margin: f32) -> bool {
-    FIELDS.iter().any(|f| {
+fn in_field(w: &World, at: Vec2, margin: f32) -> bool {
+    w.map().fields.iter().any(|f| {
         at.x > f.x - 24.0 - margin
             && at.x < f.x + (COLS as f32 - 0.5) * T + margin
             && at.y > f.y - 24.0 - margin
@@ -59,18 +59,76 @@ fn in_field(at: Vec2, margin: f32) -> bool {
     }) || (at.y - RING_Y).abs() < 24.0 + margin
 }
 
+/// The colors of a planet's ground.
+pub struct Land {
+    pub ground: Color,
+    /// Its shaded side, seen from space.
+    pub dim: Color,
+    pub path: Color,
+    /// Mixed with the ground already: a see-through patch this large costs more to draw.
+    patches: [Color; 3],
+    /// Round a crater, and the light on its lip.
+    rim: Color,
+    lip: Color,
+    tuft: Color,
+    pebble: Color,
+    bank: Color,
+    /// Where the plow is to go.
+    dashes: Color,
+    dust: Color,
+}
+
+const LANDS: [Land; 2] = [
+    // sand
+    Land {
+        ground: GROUND,
+        dim: GROUND_2,
+        path: PATH,
+        patches: [
+            Color::hex(0xdec48e),
+            Color::hex(0xecd9ac),
+            Color::hex(0xcfc591),
+        ],
+        rim: Color::hex(0xc9ab74),
+        lip: Color::hex(0xf3e4bd),
+        tuft: Color::hex(0xa9a468),
+        pebble: Color::hex(0xbda06c),
+        bank: Color::hex(0xc7aa73),
+        dashes: Color::hex(0xb99a62),
+        dust: GROUND_3,
+    },
+    // moss
+    Land {
+        ground: Color::hex(0xc3d6b4),
+        dim: Color::hex(0xaec6a2),
+        path: Color::hex(0xafc199),
+        patches: [
+            Color::hex(0xb7cca9),
+            Color::hex(0xd1e0c1),
+            Color::hex(0xb3cfc0),
+        ],
+        rim: Color::hex(0x9cb58f),
+        lip: Color::hex(0xe2eed3),
+        tuft: Color::hex(0x7f9f78),
+        pebble: Color::hex(0x95ab88),
+        bank: Color::hex(0x9fb890),
+        dashes: Color::hex(0x8fa883),
+        dust: Color::hex(0xdbe7cd),
+    },
+];
+
+pub fn land(w: &World) -> &'static Land {
+    &LANDS[w.planet as usize % LANDS.len()]
+}
+
 fn ground(look: &Look, p: &mut Pen) {
-    p.d.clear(GROUND);
+    let land = land(look.w);
+    p.d.clear(land.ground);
     p.tag("ground", 0);
     for i in 0..30 {
         let at = vec2(hash(i, 1) * W, hash(i, 2) * H);
         let size = 50.0 + hash(i, 3) * 90.0;
-        // mixed with the ground already: a see-through patch this large costs more to draw
-        let color = [
-            Color::hex(0xdec48e),
-            Color::hex(0xecd9ac),
-            Color::hex(0xcfc591),
-        ][(i % 3) as usize];
+        let color = land.patches[(i % 3) as usize];
         look.each(at, size * 1.8, |q| {
             let out = lump(i, size);
             p.at(q.x, q.y, 0.0, 1.0, 1.0, |p| p.fill(color, &out));
@@ -79,24 +137,24 @@ fn ground(look: &Look, p: &mut Pen) {
     for i in 100..117 {
         let at = vec2(hash(i, 1) * W, hash(i, 2) * H);
         let s = 14.0 + hash(i, 3) * 30.0;
-        if in_field(at, s * 1.4) {
+        if in_field(look.w, at, s * 1.4) {
             continue;
         }
         look.each(at, s * 1.5, |q| {
             p.at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
-                p.fill(Color::hex(0xc9ab74), &ell(0.0, 0.0, s * 1.3, s * 0.72));
-                p.fill(PATH, &ell(1.5, s * 0.12, s * 1.12, s * 0.55));
+                p.fill(land.rim, &ell(0.0, 0.0, s * 1.3, s * 0.72));
+                p.fill(land.path, &ell(1.5, s * 0.12, s * 1.12, s * 0.55));
                 p.line(
                     &[(-s * 1.1, s * 0.42), (0.0, s * 0.74), (s * 1.1, s * 0.42)],
                     3.0,
-                    Color::hex(0xf3e4bd),
+                    land.lip,
                 );
             });
         });
     }
     for i in 200..350 {
         let at = vec2(hash(i, 1) * W, hash(i, 2) * H);
-        if in_field(at, 10.0) {
+        if in_field(look.w, at, 10.0) {
             continue;
         }
         let k = hash(i, 3);
@@ -106,55 +164,30 @@ fn ground(look: &Look, p: &mut Pen) {
                     p.path(
                         &[q + vec2(x * 0.5, 0.0), q + vec2(x, -7.0 + x.abs() * 0.4)],
                         2.0,
-                        Color::hex(0xa9a468),
+                        land.tuft,
                     );
                 }
             } else {
-                p.fill(
-                    Color::hex(0xbda06c),
-                    &ell(q.x, q.y, 3.0 + k * 3.0, 2.0 + k * 1.4),
-                );
+                p.fill(land.pebble, &ell(q.x, q.y, 3.0 + k * 3.0, 2.0 + k * 1.4));
             }
         });
     }
-    // the ways worn between the door, the fields and the tractor
-    let (h, c) = (HOME + vec2(0.0, 14.0), CRATES[0]);
-    let ways: [&[Vec2]; 3] = [
-        &[
-            h,
-            h + vec2(-60.0, 36.0),
-            c + vec2(-10.0, 34.0),
-            vec2(12.4 * T, 10.6 * T),
-        ],
-        &[
-            h,
-            h + vec2(-70.0, 44.0),
-            vec2(12.8 * T, 15.0 * T),
-            vec2(12.3 * T, 16.4 * T),
-        ],
-        &[
-            h,
-            h + vec2(70.0, 50.0),
-            vec2(20.0 * T, 14.6 * T),
-            TRACTOR + vec2(0.0, 14.0),
-        ],
-    ];
-    for way in ways {
+    for way in look.w.map().ways {
         look.each(Vec2::ZERO, W, |q| {
             let points: Vec<Vec2> = spline(way).iter().map(|&w| w + q).collect();
-            p.path(&points, 28.0, PATH);
+            p.path(&points, 28.0, land.path);
         });
     }
-    for (i, (at, r)) in PONDS.into_iter().enumerate() {
-        look.each(at, r.x + 30.0, |q| pond(p, q, r, i == 0));
+    for (i, (at, r)) in look.w.map().ponds.into_iter().enumerate() {
+        look.each(at, r.x + 30.0, |q| pond(p, q, r, i == 0, land.bank));
     }
 }
 
-fn pond(p: &mut Pen, q: Vec2, r: Vec2, starry: bool) {
+fn pond(p: &mut Pen, q: Vec2, r: Vec2, starry: bool, bank: Color) {
     p.tag("pond", u32::from(!starry))
         .at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
             let (x, y) = (r.x, r.y);
-            p.fill(Color::hex(0xc7aa73), &ell(0.0, 6.0, x + 16.0, y + 15.0));
+            p.fill(bank, &ell(0.0, 6.0, x + 16.0, y + 15.0));
             let water = p.sh1(
                 if starry {
                     NIGHT_2
@@ -216,7 +249,7 @@ fn soil(look: &Look, p: &mut Pen) {
     // one long bed for each row
     for f in 0..2 {
         for row in 0..ROWS {
-            let first = tile_at(f * PLOT + row * COLS);
+            let first = w.map().tile_at(f * PLOT + row * COLS);
             let middle = first + vec2((COLS as f32 - 1.0) * T / 2.0, 0.0);
             let half = COLS as f32 * T / 2.0 + 5.0;
             look.each(middle, half + 10.0, |q| {
@@ -235,7 +268,7 @@ fn soil(look: &Look, p: &mut Pen) {
     // where the plow is to go, until it has been
     for k in 0..RING {
         let i = PLOT * 2 + k;
-        let at = tile_at(i);
+        let at = w.map().tile_at(i);
         let tilled = w.tiles[i].tilled;
         let (left, right) = (
             w.tiles[PLOT * 2 + (k + RING - 1) % RING].tilled,
@@ -247,7 +280,7 @@ fn soil(look: &Look, p: &mut Pen) {
                 p.path(
                     &[q + vec2(-12.0, 0.0), q + vec2(12.0, 0.0)],
                     6.0,
-                    Color::hex(0xb99a62),
+                    land(w).dashes,
                 );
                 return;
             }
@@ -264,7 +297,7 @@ fn soil(look: &Look, p: &mut Pen) {
         if !tile.tilled {
             continue;
         }
-        look.each(tile_at(i), 40.0, |q| {
+        look.each(w.map().tile_at(i), 40.0, |q| {
             p.tag("tile", i as u32);
             if tile.wet > 0.0 {
                 // it dries from its edges in
@@ -293,7 +326,7 @@ fn mark(look: &Look, p: &mut Pen) {
         return;
     };
     let grow = trig::sin(w.clock as f32 * 0.12) * 1.5;
-    look.each(tile_at(i as usize), 40.0, |q| {
+    look.each(w.map().tile_at(i as usize), 40.0, |q| {
         p.tag("mark", 0);
         for (sx, sy) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
             let c = q + vec2(sx * (24.0 + grow), 1.0 + sy * (21.0 + grow));
@@ -324,26 +357,26 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
     };
     for (i, tile) in w.tiles.iter().enumerate() {
         if tile.crop.is_some() {
-            add(tile_at(i), 60.0, 0.0, &|| Thing::Crop(i));
+            add(w.map().tile_at(i), 60.0, 0.0, &|| Thing::Crop(i));
         }
     }
-    for (i, (at, _, _)) in ROCKS.into_iter().enumerate() {
+    for (i, (at, _, _)) in w.map().rocks.into_iter().enumerate() {
         add(at, 90.0, 0.0, &|| Thing::Rock(i));
     }
-    for i in 0..TREES.len() {
-        add(tree(i), 120.0, 0.0, &|| Thing::Tree(i));
+    for (i, at) in w.map().trees().enumerate() {
+        add(at, 120.0, 0.0, &|| Thing::Tree(i));
     }
     for i in 400..430 {
         let at = vec2(hash(i, 1) * W, hash(i, 2) * H);
-        let wet = PONDS.iter().any(|(c, r)| {
+        let wet = w.map().ponds.iter().any(|(c, r)| {
             vec2((at.x - c.x) / (r.x + 30.0), (at.y - c.y) / (r.y + 30.0)).length() < 1.0
         });
-        if !in_field(at, 26.0) && !wet {
+        if !in_field(look.w, at, 26.0) && !wet {
             add(at, 30.0, 0.0, &|| Thing::Flower(i));
         }
     }
     add(HOME, 230.0, 0.0, &|| Thing::Rocket);
-    for (i, at) in CRATES.into_iter().enumerate() {
+    for (i, at) in w.map().crates.into_iter().enumerate() {
         add(at, 60.0, 0.0, &|| Thing::Crate(i));
     }
     add(w.tractor.pos, 170.0, 6.0, &|| Thing::Tractor);
@@ -408,6 +441,8 @@ fn farmer_pose(w: &World) -> Farmer {
         big_can: f.big_can,
         still: f.still,
         basket,
+        crops: w.crops(),
+        big_basket: f.big_basket,
     }
 }
 
@@ -426,7 +461,7 @@ fn robot_pose(w: &World, r: &crate::Robot) -> Pose {
         },
         work: r.work,
         away_job: !tile,
-        load: r.showing(),
+        load: r.showing(w.crops()),
         full: r.can as f32 / w.tuning.robot_can as f32,
         seed: r.id,
         away: r.away,
@@ -441,7 +476,7 @@ fn robot_pose(w: &World, r: &crate::Robot) -> Pose {
 fn near_crate(w: &World, r: &crate::Robot) -> bool {
     w.tuning
         .wrap
-        .distance(r.pos, CRATES[r.order.crate_ as usize])
+        .distance(r.pos, w.map().crates[r.order.crate_ as usize])
         < 60.0
 }
 
@@ -481,7 +516,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
         Thing::Crop(i) => {
             let tile = &w.tiles[i];
             let Some(kind) = tile.crop else { return };
-            let at = tile_at(i);
+            let at = w.map().tile_at(i);
             let ripe = tile.stage >= RIPE;
             let e = w.tuning.wrap.delta(at, w.farmer.pos);
             let look = if ripe && e.length() < 150.0 {
@@ -497,10 +532,10 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 into: if ripe {
                     0.0
                 } else {
-                    (tile.grown / w.tuning.stage).min(1.0)
+                    (tile.grown / w.tuning.stage_of(kind)).min(1.0)
                 },
                 since: (tile.since * 24.0).floor() / 24.0,
-                dry: tile.wet <= 0.0 && tile.stage > 0 && !ripe,
+                dry: tile.wet <= 0.0 && tile.stage > 0 && tile.thirsty(),
                 seed: (i as u32 * 7) % 45,
                 look,
             };
@@ -516,12 +551,12 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
         }
         Thing::Rock(i) => {
             p.tag("rock", i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
-                place::rock(p, i as u32, ROCKS[i].1)
+                place::rock(p, i as u32, w.map().rocks[i].1)
             });
         }
         Thing::Tree(i) => {
             p.tag("tree", i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
-                place::curl_tree(p, i as u32, gust(p.t, tree(i).x))
+                place::curl_tree(p, i as u32, gust(p.t, w.map().tree(i).x))
             });
         }
         Thing::Flower(i) => {
@@ -555,9 +590,9 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                     [0, 0] => None,
                     [melons, berries] => Some(
                         if ((p.t * 0.3) as u32).is_multiple_of(2) && melons > 0 || berries == 0 {
-                            Crop::Melon
+                            w.crops()[0]
                         } else {
-                            Crop::Berry
+                            w.crops()[1]
                         },
                     ),
                 },
@@ -579,9 +614,9 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
             let stock = w.crates[i];
             let n: u32 = stock.iter().sum();
             let crop = if stock[0] >= stock[1] {
-                Crop::Melon
+                w.crops()[0]
             } else {
-                Crop::Berry
+                w.crops()[1]
             };
             // it gives as a load lands in it, and springs as one is lifted out
             let give = wobble(w.thuds[i] / 0.5, 1.5) * 0.3;
@@ -781,7 +816,7 @@ fn motes(look: &Look, p: &mut Pen) {
                 let end = match to {
                     Fly::Farmer => w.farmer.pos + vec2(0.0, -112.0),
                     Fly::Rocket => HOPPER + vec2(0.0, -122.0),
-                    Fly::Crate(c) => CRATES[c as usize] + vec2(0.0, -26.0),
+                    Fly::Crate(c) => w.map().crates[c as usize] + vec2(0.0, -26.0),
                 };
                 let at = fx.at + wrap.delta(fx.at, end) * u + vec2(0.0, -trig::sin(u * PI) * 46.0);
                 // long as it leaves and as it lands, round at the top
@@ -810,7 +845,7 @@ fn motes(look: &Look, p: &mut Pen) {
                 let at = fx.at + vec2(dx * u * 2.0, -24.0 * u * size.max(0.5));
                 let r = (6.0 + ease(u * 1.6) * 12.0) * size * (1.0 - ease(u * 2.0 - 1.0));
                 look.each(wrap.norm(at), 30.0, |q| {
-                    p.fill(GROUND_3, &ell(q.x, q.y, r, r * 0.82))
+                    p.fill(land(w).dust, &ell(q.x, q.y, r, r * 0.82))
                 });
             }
             Mote::Clod { dx, up } => {
@@ -918,9 +953,12 @@ pub fn farm(w: &World, d: &mut DrawList) {
     motes(&look, &mut p);
     if w.scene == crate::Scene::Farm {
         // a robot that naps says why, when you are near
+        let mut asked = false;
         for r in &w.robots {
             let Some(nap) = r.nap else { continue };
-            if w.tuning.wrap.distance(r.pos, w.farmer.pos) < 130.0 {
+            let near = w.tuning.wrap.distance(r.pos, w.farmer.pos) < 130.0;
+            // of those near enough, one asks for all of them
+            if near && !(nap == crate::Nap::NoOrder && std::mem::replace(&mut asked, true)) {
                 let up = if r.kind == Kind::Hauler { 134.0 } else { 70.0 };
                 p.tag("says", r.id);
                 look.each(r.pos, 60.0, |q| bubble(&mut p, q.x, q.y - up, nap.says()));

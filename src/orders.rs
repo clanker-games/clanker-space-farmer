@@ -8,7 +8,9 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum What {
+    /// The first of the planet's crops: melons, or on the second planet bellvines.
     Melons,
+    /// The second: droopberries, or pinkroots.
     Berries,
     Either,
 }
@@ -17,8 +19,8 @@ impl What {
     pub const ALL: [What; 3] = [What::Melons, What::Berries, What::Either];
     pub fn takes(self, crop: Crop) -> bool {
         match self {
-            What::Melons => crop == Crop::Melon,
-            What::Berries => crop == Crop::Berry,
+            What::Melons => crop.index() == 0,
+            What::Berries => crop.index() == 1,
             What::Either => true,
         }
     }
@@ -33,6 +35,8 @@ const FIELDS: [&str; 4] = [
     "every field",
 ];
 
+const CRATES: [&str; 2] = ["the red crate", "the blue crate"];
+
 /// The robots' order, whatever their kind: each reads the parts its sentence names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Order {
@@ -44,6 +48,19 @@ pub struct Order {
     pub own: bool,
     /// The hauler's way: with the wind, always east.
     pub wind: bool,
+    /// Where it goes on once the first place wants nothing: a field, or for the hauler a crate.
+    /// None until the robots learn the word.
+    #[serde(default)]
+    pub then: Option<Then>,
+}
+
+/// What comes after the first job.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Then {
+    Rest,
+    /// A field, or for the hauler a crate, by its number.
+    Go(u8),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,6 +71,7 @@ pub enum Blank {
     Crate,
     Own,
     Wind,
+    Then,
 }
 
 /// A bit of an order's sentence.
@@ -78,6 +96,7 @@ impl Order {
             crate_: 0,
             own: false,
             wind: false,
+            then: None,
         }
     }
 
@@ -85,20 +104,48 @@ impl Order {
         self.field == EVERY || self.field as usize == field
     }
 
-    pub fn blanks(kind: Kind) -> &'static [Blank] {
-        match kind {
-            Kind::Waterer => &[Blank::Field, Blank::Pond, Blank::Own],
-            Kind::Picker => &[Blank::What, Blank::Field, Blank::Crate, Blank::Own],
-            Kind::Planter => &[Blank::What, Blank::Field, Blank::Own],
-            Kind::Hauler => &[Blank::What, Blank::Crate, Blank::Own, Blank::Wind],
+    /// The place it turns to once the first wants nothing.
+    pub fn next_place(&self) -> Option<u8> {
+        match self.then {
+            Some(Then::Go(place)) => Some(place),
+            _ => None,
         }
     }
 
-    fn words(&self, kind: Kind, blank: Blank) -> &'static str {
+    /// The blanks of its sentence, in the order they are read.
+    pub fn blanks(&self, kind: Kind) -> &'static [Blank] {
+        let all = Order::all_blanks(kind);
+        // after every field there is nowhere left to go
+        let last = self.then.is_some() && (kind == Kind::Hauler || self.field != EVERY);
+        if last { all } else { &all[..all.len() - 1] }
+    }
+
+    fn all_blanks(kind: Kind) -> &'static [Blank] {
+        match kind {
+            Kind::Waterer => &[Blank::Field, Blank::Pond, Blank::Own, Blank::Then],
+            Kind::Picker => &[
+                Blank::What,
+                Blank::Field,
+                Blank::Crate,
+                Blank::Own,
+                Blank::Then,
+            ],
+            Kind::Planter => &[Blank::What, Blank::Field, Blank::Own, Blank::Then],
+            Kind::Hauler => &[
+                Blank::What,
+                Blank::Crate,
+                Blank::Own,
+                Blank::Wind,
+                Blank::Then,
+            ],
+        }
+    }
+
+    fn words(&self, kind: Kind, blank: Blank, crops: [Crop; 2]) -> &'static str {
         match blank {
             Blank::What => match self.what {
-                What::Melons => "gold melons",
-                What::Berries => "droopberries",
+                What::Melons => crops[0].plural(),
+                What::Berries => crops[1].plural(),
                 What::Either => {
                     if kind == Kind::Picker {
                         "whatever is ripe"
@@ -109,7 +156,12 @@ impl Order {
             },
             Blank::Field => FIELDS[self.field as usize % 4],
             Blank::Pond => ["the star pond", "the little pond"][self.pond as usize % 2],
-            Blank::Crate => ["the red crate", "the blue crate"][self.crate_ as usize % 2],
+            Blank::Crate => CRATES[self.crate_ as usize % 2],
+            Blank::Then => match self.then {
+                Some(Then::Go(place)) if kind == Kind::Hauler => CRATES[place as usize % 2],
+                Some(Then::Go(place)) => FIELDS[place as usize % 4],
+                _ => "rest",
+            },
             Blank::Wind => ["the shortest way", "with the wind"][self.wind as usize],
             Blank::Own => match (kind, self.own) {
                 (Kind::Waterer, false) => "driest first",
@@ -124,11 +176,11 @@ impl Order {
         }
     }
 
-    /// The whole order, as it is read.
-    pub fn sentence(&self, kind: Kind) -> Vec<Bit> {
+    /// The whole order, as it is read on the planet where `crops` grow.
+    pub fn sentence(&self, kind: Kind, crops: [Crop; 2]) -> Vec<Bit> {
         use Bit::{Fill, Say};
-        let fill = |blank| Fill(blank, self.words(kind, blank));
-        match kind {
+        let fill = |blank| Fill(blank, self.words(kind, blank, crops));
+        let mut out = match kind {
             Kind::Waterer => {
                 vec![
                     Say("Water"),
@@ -166,11 +218,10 @@ impl Order {
                     out.pop();
                     out.extend([
                         Say(","),
-                        Say(if self.what == What::Melons {
-                            "with droopberries between."
-                        } else {
-                            "with gold melons between."
-                        }),
+                        Say("with"),
+                        Say(self.plants(1, crops).plural()),
+                        Say("between"),
+                        Say("."),
                     ]);
                 }
                 out
@@ -188,7 +239,12 @@ impl Order {
                 fill(Blank::Wind),
                 Say("."),
             ],
+        };
+        if self.blanks(kind).contains(&Blank::Then) {
+            out.pop();
+            out.extend([Say(","), Say("then"), fill(Blank::Then), Say(".")]);
         }
+        out
     }
 
     /// The next answer for a blank, or the one before.
@@ -205,16 +261,36 @@ impl Order {
             Blank::Crate => self.crate_ = next(self.crate_, 2),
             Blank::Own => self.own = !self.own,
             Blank::Wind => self.wind = !self.wind,
+            Blank::Then => {
+                // rest, then every place but the one it begins in
+                let (n, first) = if kind == Kind::Hauler {
+                    (2, self.crate_)
+                } else {
+                    (EVERY, self.field)
+                };
+                let places: Vec<Then> = std::iter::once(Then::Rest)
+                    .chain((0..n).filter(|&place| place != first).map(Then::Go))
+                    .collect();
+                let now = places.iter().position(|&p| Some(p) == self.then);
+                let now = now.unwrap_or(0) as u8;
+                self.then = Some(places[next(now, places.len() as i32) as usize]);
+            }
+        }
+        // the first place has moved to where it would have gone on
+        if self.then.is_some() {
+            if kind == Kind::Hauler {
+                if self.next_place() == Some(self.crate_) {
+                    self.then = Some(Then::Go(1 - self.crate_));
+                }
+            } else if self.field == EVERY || self.next_place() == Some(self.field) {
+                self.then = Some(Then::Rest);
+            }
         }
     }
 
     /// The crop a planter puts in a row.
-    pub fn plants(&self, row: usize) -> Crop {
-        let main = if self.what == What::Berries {
-            Crop::Berry
-        } else {
-            Crop::Melon
-        };
+    pub fn plants(&self, row: usize, crops: [Crop; 2]) -> Crop {
+        let main = crops[usize::from(self.what == What::Berries)];
         if self.own && row % 2 == 1 {
             main.other()
         } else {
@@ -229,7 +305,7 @@ mod tests {
 
     fn read(order: &Order, kind: Kind) -> String {
         let mut out = String::new();
-        for bit in order.sentence(kind) {
+        for bit in order.sentence(kind, Crop::PAIRS[0]) {
             let (Bit::Say(words) | Bit::Fill(_, words)) = bit;
             if !out.is_empty() && !words.starts_with([',', '.']) {
                 out.push(' ');
@@ -263,10 +339,39 @@ mod tests {
     }
 
     #[test]
+    fn a_robot_that_knows_then_goes_on() {
+        let mut order = Order::first(Kind::Waterer);
+        assert!(!order.blanks(Kind::Waterer).contains(&Blank::Then));
+        order.then = Some(Then::Rest);
+        order.turn(Kind::Waterer, Blank::Then, 1);
+        assert_eq!(
+            read(&order, Kind::Waterer),
+            "Water the north field from the star pond, driest first, then the south field."
+        );
+        // it never goes on to where it already is, nor on from everywhere
+        order.turn(Kind::Waterer, Blank::Field, 1);
+        assert_eq!(order.then, Some(Then::Rest));
+        order.turn(Kind::Waterer, Blank::Field, 2);
+        assert_eq!(
+            read(&order, Kind::Waterer),
+            "Water every field from the star pond, driest first."
+        );
+        let mut order = Order {
+            then: Some(Then::Go(1)),
+            ..Order::first(Kind::Hauler)
+        };
+        order.turn(Kind::Hauler, Blank::Crate, 1);
+        assert_eq!(order.then, Some(Then::Go(0)));
+    }
+
+    #[test]
     fn every_blank_turns_and_comes_back() {
         for kind in Kind::ALL {
-            for &blank in Order::blanks(kind) {
-                let first = Order::first(kind);
+            let first = Order {
+                then: Some(Then::Rest),
+                ..Order::first(kind)
+            };
+            for &blank in first.blanks(kind) {
                 let mut order = first;
                 order.turn(kind, blank, 1);
                 assert_ne!(order, first, "{kind:?} {blank:?}");

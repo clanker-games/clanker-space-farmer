@@ -14,11 +14,11 @@ fn planted(w: &World) -> usize {
 
 /// The tile nearest the farmer that passes.
 fn nearest(w: &World, pass: impl Fn(usize) -> bool) -> Option<Marker> {
-    let far = |i: usize| w.tuning.wrap.distance(w.farmer.pos, tile_at(i));
+    let far = |i: usize| w.tuning.wrap.distance(w.farmer.pos, w.map().tile_at(i));
     let tile = (0..TILES)
         .filter(|&i| pass(i))
         .min_by(|&a, &b| far(a).total_cmp(&far(b)))?;
-    Some(Marker::Over(tile_at(tile) + vec2(0.0, -34.0)))
+    Some(Marker::Over(w.map().tile_at(tile) + vec2(0.0, -34.0)))
 }
 
 fn ripe(w: &World) -> bool {
@@ -30,14 +30,14 @@ fn got(w: &World, any: impl Fn(&Farmer) -> bool) -> bool {
 }
 
 fn pond(w: &World) -> Option<Marker> {
-    let far = |i: &usize| w.tuning.wrap.distance(w.farmer.pos, PONDS[*i].0);
+    let far = |i: &usize| w.tuning.wrap.distance(w.farmer.pos, w.map().ponds[*i].0);
     let i = (0..2).min_by(|a, b| far(a).total_cmp(&far(b)))?;
-    Some(Marker::Over(PONDS[i].0 + vec2(0.0, -10.0)))
+    Some(Marker::Over(w.map().ponds[i].0 + vec2(0.0, -10.0)))
 }
 
 const FIRST: Lesson<World> = Lesson::new(
     "first_crops",
-    |w| w.scene == Scene::Farm,
+    |w| w.scene == Scene::Farm && w.planet == 0,
     &[
         Step::new(
             "first_plant",
@@ -106,7 +106,7 @@ macro_rules! order_lesson {
     ($name:literal, $step:literal, $kind:expr, $text:literal) => {
         Lesson::new(
             $name,
-            |w| w.robots.iter().any(|r| r.kind == $kind),
+            |w| w.planet == 0 && w.robots.iter().any(|r| r.kind == $kind),
             &[Step::new($step, $text, |w| told(w, $kind)).marker(|w| robot(w, $kind))],
         )
     };
@@ -140,6 +140,96 @@ const TRACTOR_DAY: Lesson<World> = Lesson::new(
             |w| w.round > 0,
         ),
     ],
+);
+
+const THEN: Lesson<World> = Lesson::new(
+    "then",
+    |w| w.knows_then && !w.full(),
+    &[Step::new(
+        "then_order",
+        "Press {start} and tell a robot where to go next",
+        // who wants none of it is not asked for ever
+        |w| {
+            w.robots.iter().any(|r| r.order.next_place().is_some())
+                || w.cargo[0] + w.cargo[1] >= w.tuning.then_at + 25
+        },
+    )],
+);
+
+const NEXT_ORDERS: Lesson<World> = Lesson::new(
+    "next_orders",
+    |w| w.planet > 0,
+    &[Step::new(
+        "next_told",
+        "New crops, new orders. Press {start} to tell your robots what to do",
+        |w| w.robots.iter().all(|r| r.ordered),
+    )],
+);
+
+fn of(w: &World, crop: crate::Crop) -> usize {
+    w.tiles.iter().filter(|t| t.crop == Some(crop)).count()
+}
+
+/// Far enough on to have seen it all.
+fn settled(w: &World) -> bool {
+    w.cargo[0] + w.cargo[1] >= 30
+}
+
+const NEXT_CROPS: Lesson<World> = Lesson::new(
+    "next_crops",
+    |w| w.planet > 0,
+    &[
+        Step::new(
+            "next_vine",
+            "Bellvines grow back twice after a picking. Plant a row and water it",
+            |w| of(w, crate::Crop::Vine) >= 6 || settled(w) || planted_full(w),
+        )
+        .marker(|w| nearest(w, |i| w.tiles[i].tilled && w.tiles[i].crop.is_none())),
+        Step::new(
+            "next_root",
+            "Pinkroots never need water. Press {b} and plant a row of them",
+            |w| of(w, crate::Crop::Root) >= 6 || settled(w) || planted_full(w),
+        )
+        .marker(|w| nearest(w, |i| w.tiles[i].tilled && w.tiles[i].crop.is_none())),
+    ],
+);
+
+/// The lessons of a farm whose rocket still stands there: a rocket is launched more than once.
+pub(crate) fn before_launch(lessons: &Lessons) -> Lessons {
+    let mut out = lessons.clone();
+    if out.finished(&LAUNCH) {
+        out.taken.retain(|taken| taken.lesson != LAUNCH.name);
+    }
+    out
+}
+
+/// The lessons to go on with on the next planet, where the tractor is cracked again.
+pub(crate) fn landed(lessons: &Lessons) -> Lessons {
+    let mut out = before_launch(lessons);
+    if !out.finished(&TRACTOR_DAY) {
+        out.taken.retain(|taken| taken.lesson != TRACTOR_DAY.name);
+    }
+    out
+}
+
+/// Every plowed tile has something on it, so nobody can be asked to plant.
+fn planted_full(w: &World) -> bool {
+    !w.tiles.iter().any(|t| t.tilled && t.crop.is_none())
+}
+
+const NEXT_SHORT: Lesson<World> = Lesson::new(
+    "next_short",
+    |w| w.planet > 0 && w.cargo[0] >= w.goal() && w.cargo[1] * 4 < w.goal() * 3,
+    &[Step::new(
+        "next_roots",
+        "That is enough bellvines. Press {start} and have only pinkroots planted",
+        |w| {
+            let planter = w.robots.iter().find(|r| r.kind == Kind::Planter);
+            planter.is_none_or(|r| r.order.what == crate::What::Berries && !r.order.own)
+                || w.cargo[1] >= w.goal()
+        },
+    )
+    .marker(|w| robot(w, Kind::Planter))],
 );
 
 const LAUNCH: Lesson<World> = Lesson::new(
@@ -180,6 +270,10 @@ pub const LESSONS: &[Lesson<World>] = &[
         "Press {start} to give the hauler its order"
     ),
     FIRST,
+    NEXT_ORDERS,
+    NEXT_CROPS,
+    NEXT_SHORT,
+    THEN,
     TRACTOR_DAY,
 ];
 

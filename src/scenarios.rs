@@ -1,6 +1,5 @@
 //! Moments of the game to start from, for tests, pictures and tuning: `start` in tuning.toml.
 
-use crate::crop_art::Crop;
 use crate::farm;
 use crate::looks::LONG;
 use crate::orders::What;
@@ -20,6 +19,19 @@ pub fn build(world: &mut World, name: &str) {
             world.tractor.strength = 0;
         }
         "robots" => robots(world),
+        "landing" => {
+            robots(world);
+            world.farmer.big_can = true;
+            world.learn_then();
+            world.fly_on();
+        }
+        "meadow" => {
+            world.planet = 1;
+            world.farmer.seed = world.crops()[0];
+            robots(world);
+            world.give_big_can();
+            world.learn_then();
+        }
         "orders" => {
             robots(world);
             world.scene = Scene::Orders;
@@ -71,13 +83,14 @@ pub fn build(world: &mut World, name: &str) {
 
 /// Two fields with something at every stage.
 fn growing(world: &mut World) {
+    let [one, two] = world.crops();
     for i in 0..PLOT * 2 {
         let stage = [2, 4, 3, 5, 1, 4, 0, 3][(i * 3 + i / COLS * 5) % 8];
         if stage == 5 {
             continue;
         }
         let tile = &mut world.tiles[i];
-        tile.plant(if i < PLOT { Crop::Melon } else { Crop::Berry });
+        tile.plant(if i < PLOT { one } else { two });
         tile.stage = stage;
         tile.since = LONG;
         tile.grown = world.rng.range_f32(0.0, 6.0);
@@ -93,12 +106,14 @@ fn growing(world: &mut World) {
 pub fn robots(world: &mut World) {
     world.tiles = farm::field(true);
     growing(world);
+    let [one, two] = world.crops();
     for i in PLOT * 2..TILES {
-        world.tiles[i].plant(if i % 4 < 2 { Crop::Melon } else { Crop::Berry });
+        world.tiles[i].plant(if i % 4 < 2 { one } else { two });
         world.tiles[i].stage = (i % 5) as u8;
         world.tiles[i].since = LONG;
         world.tiles[i].wet = (i * 7 % 18) as f32;
     }
+    let north = world.map().fields[0];
     for (i, kind) in Kind::ALL.into_iter().enumerate() {
         world.wake(kind);
         let r = &mut world.robots[i];
@@ -106,7 +121,7 @@ pub fn robots(world: &mut World) {
         r.nap = None;
         r.age = 1000;
         r.pos = [
-            vec2(9.0 * T, 9.0 * T),
+            north + vec2(2.5 * T, T),
             vec2(10.0 * T, 15.2 * T),
             vec2(7.0 * T, 12.0 * T),
             vec2(12.0 * T, 11.0 * T),
@@ -127,8 +142,9 @@ pub fn robots(world: &mut World) {
 }
 
 fn fill(world: &mut World) {
-    world.cargo = [world.tuning.goal; 2];
-    world.by_robots = world.tuning.goal * 2 - world.by_hand;
+    world.cargo = [world.goal(); 2];
+    world.by_robots = world.goal() * 2 - world.by_hand;
     world.told_full = true;
     world.give_big_can();
+    world.learn_then();
 }

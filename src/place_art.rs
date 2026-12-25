@@ -1,6 +1,6 @@
 //! What stands on the planet: the rocket, curled trees, swirled rocks, star flowers.
 
-use crate::crop_art::{BERRY, Crop, RUST};
+use crate::crop_art::{Crop, RUST};
 use crate::pen::{pal::*, *};
 use engine::prelude::*;
 use std::f32::consts::PI;
@@ -151,10 +151,9 @@ pub fn rocket(p: &mut Pen, o: &Rocket) {
         };
         match o.aboard {
             Some(crop) if peek > 0.1 => {
-                let (skin, leaf) = if crop == Crop::Melon {
-                    (GOLD_L, RUST)
-                } else {
-                    (BERRY, LEAF)
+                let (skin, leaf) = match crop {
+                    Crop::Melon => (GOLD_L, RUST),
+                    crop => (crop.color(), LEAF),
                 };
                 let y = -96.0 + (1.0 - peek) * 14.0 - bounce(t) * peek;
                 p.shade(leaf, &glass, &ell(0.0, y - 10.0, 2.4, 5.0));

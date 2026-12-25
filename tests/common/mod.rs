@@ -14,6 +14,8 @@ pub struct Bot {
     pub idle: u64,
     /// It stops farming once all four robots have their orders and the furrow is round.
     pub rests: bool,
+    /// It flies on to the next planet.
+    pub flies_on: bool,
     beat: u64,
     was: Vec2,
     round_it: u32,
@@ -27,6 +29,7 @@ pub fn order(what: What, field: u8, pond: u8, crate_: u8, own: bool, wind: bool)
         crate_,
         own,
         wind,
+        then: None,
     }
 }
 
@@ -43,6 +46,7 @@ impl Bot {
             tractor: true,
             idle: 0,
             rests: false,
+            flies_on: false,
             beat: 0,
             was: Vec2::ZERO,
             round_it: 0,
@@ -80,7 +84,7 @@ impl Bot {
         }
         match w.scene {
             Scene::Title | Scene::Launch | Scene::End | Scene::Sheet => Input {
-                a: tap && w.scene == Scene::Title,
+                a: tap && (w.scene == Scene::Title || w.scene == Scene::End && self.flies_on),
                 ..Input::NONE
             },
             Scene::Orders => self.fill_in(w, tap),
@@ -112,7 +116,7 @@ impl Bot {
             return Input::NONE;
         }
         for (i, r) in w.robots.iter().enumerate() {
-            for (b, &blank) in Order::blanks(r.kind).iter().enumerate() {
+            for (b, &blank) in r.order.blanks(r.kind).iter().enumerate() {
                 let (now, want) = (r.order, self.orders[i]);
                 let same = match blank {
                     Blank::What => now.what == want.what,
@@ -121,6 +125,8 @@ impl Bot {
                     Blank::Crate => now.crate_ == want.crate_,
                     Blank::Own => now.own == want.own,
                     Blank::Wind => now.wind == want.wind,
+                    // it takes the word as it comes, unless it was told where
+                    Blank::Then => want.then.is_none() || now.then == want.then,
                 };
                 if same {
                     continue;
@@ -187,14 +193,15 @@ impl Bot {
             return Input::NONE;
         }
         let carries = w.farmer.carries();
-        if carries >= w.tuning.basket {
+        if carries >= w.basket_room() {
             return Bot::toward(w, HOPPER + vec2(20.0, 24.0), 20.0).unwrap_or(hold);
         }
         if self.tractor && w.robots.len() >= 2 && w.round == 0 {
             return Bot::toward(w, w.tractor.pos + vec2(0.0, -20.0), 16.0).unwrap_or(press);
         }
         // the nearest tile with something to do
-        let lacks = |crop: Crop| w.cargo[crop.index()] < w.tuning.goal;
+        let lacks = |crop: Crop| w.cargo[crop.index()] < w.goal();
+        let [one, two] = w.crops();
         let dry = w.tuning.wet * 0.3;
         let mut best: Option<(f32, usize)> = None;
         for (i, tile) in w.tiles.iter().enumerate() {
@@ -212,12 +219,12 @@ impl Bot {
                 if cared(Kind::Picker) { 400.0 } else { 0.0 }
             } else if tile.crop.is_none() {
                 if cared(Kind::Planter) { 400.0 } else { 30.0 }
-            } else if tile.wet < dry && w.farmer.can > 0 {
+            } else if tile.thirsty() && tile.wet < dry && w.farmer.can > 0 {
                 if cared(Kind::Waterer) { 300.0 } else { 20.0 }
             } else {
                 continue;
             };
-            let cost = cost + wrap.distance(w.farmer.pos, tile_at(i));
+            let cost = cost + wrap.distance(w.farmer.pos, w.map().tile_at(i));
             if best.is_none_or(|b| cost < b.0) {
                 best = Some((cost, i));
             }
@@ -236,7 +243,7 @@ impl Bot {
         // when a hauler is not there yet, empty the crates by hand
         let hauled = w.robots.iter().any(|r| r.kind == Kind::Hauler);
         if carries == 0 && !hauled && w.crates[0].iter().sum::<u32>() >= 8 {
-            return Bot::toward(w, CRATES[0] + vec2(0.0, 22.0), 12.0).unwrap_or(press);
+            return Bot::toward(w, w.map().crates[0] + vec2(0.0, 22.0), 12.0).unwrap_or(press);
         }
         let Some((_, i)) = best else {
             if carries > 0 {
@@ -245,10 +252,10 @@ impl Bot {
             return Input::NONE;
         };
         // the seed the rocket lacks most
-        let want = if field_of(i) == 1 && lacks(Crop::Berry) || !lacks(Crop::Melon) {
-            Crop::Berry
+        let want = if field_of(i) == 1 && lacks(two) || !lacks(one) {
+            two
         } else {
-            Crop::Melon
+            one
         };
         if w.tiles[i].crop.is_none() && w.farmer.seed != want {
             return Input {
@@ -256,13 +263,13 @@ impl Bot {
                 ..Input::NONE
             };
         }
-        Bot::toward(w, tile_at(i) + vec2(0.0, 6.0), 16.0)
+        Bot::toward(w, w.map().tile_at(i) + vec2(0.0, 6.0), 16.0)
             .map_or(hold, |way| Input { a: true, ..way })
     }
 }
 
 fn bank_of(w: &World, i: usize) -> Vec2 {
-    let (at, r) = PONDS[i];
+    let (at, r) = w.map().ponds[i];
     let e = w.tuning.wrap.delta(at, w.farmer.pos);
     let q = vec2(e.x / r.x, e.y / r.y).normalized();
     at + vec2(q.x * (r.x + 24.0), q.y * (r.y + 24.0))
