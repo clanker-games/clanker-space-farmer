@@ -1,0 +1,165 @@
+//! Welding the tractor, close up. Metal builds while the flame sits on a spot: too quick
+//! leaves a gap, too slow burns through.
+
+use engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+/// Spots along the crack, less one.
+pub const SEAM: usize = 72;
+/// Less metal than this is a gap, and more than the other burns through.
+pub const GAP: f32 = 0.55;
+pub const BURNT: f32 = 3.4;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Spark {
+    pub pos: Vec2,
+    pub vel: Vec2,
+    pub left: f32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Weld {
+    pub points: Vec<Vec2>,
+    pub metal: Vec<f32>,
+    pub torch: Vec2,
+    /// Where the hand is going.
+    pub aim: Vec2,
+    pub pointer: Option<(i32, i32)>,
+    pub on: bool,
+    /// The spot under the flame.
+    pub near: Option<u32>,
+    pub sparks: Vec<Spark>,
+    pub steps: u32,
+    /// Steps since the crack was closed, 0 before.
+    pub done: u32,
+}
+
+impl Weld {
+    pub fn new(rng: &mut Rng) -> Weld {
+        let mut jag = 0.0;
+        let points = (0..=SEAM)
+            .map(|i| {
+                jag = jag * 0.72 + (rng.f32() - 0.5) * 26.0;
+                let u = i as f32 / SEAM as f32;
+                vec2(
+                    250.0 + u * 780.0,
+                    372.0 + trig::sin(u * 5.2 + 0.5) * 62.0 + jag,
+                )
+            })
+            .collect();
+        Weld {
+            points,
+            metal: vec![0.0; SEAM + 1],
+            torch: vec2(236.0, 330.0),
+            aim: vec2(236.0, 330.0),
+            pointer: None,
+            on: false,
+            near: None,
+            sparks: Vec::new(),
+            steps: 0,
+            done: 0,
+        }
+    }
+
+    /// The share of the crack with any metal in it.
+    pub fn filled(&self) -> f32 {
+        self.metal.iter().filter(|&&m| m > GAP).count() as f32 / self.metal.len() as f32
+    }
+
+    /// The share that is neither a gap nor burnt.
+    pub fn clean(&self) -> f32 {
+        self.metal.iter().filter(|&&m| m > GAP && m < BURNT).count() as f32
+            / self.metal.len() as f32
+    }
+
+    pub fn step(&mut self, input: &Input, rng: &mut Rng, speed: f32) {
+        self.steps += 1;
+        // the hand follows the mouse once it moves or presses, and the arrows otherwise
+        if let Some((x, y)) = input.pointer {
+            if input.mouse_left || self.pointer.is_some_and(|was| was != (x, y)) {
+                self.aim = vec2(x as f32, y as f32);
+            }
+            self.pointer = input.pointer;
+        }
+        self.aim += vec2(input.axis_x(), input.axis_y()) * (speed * DT);
+        self.aim = vec2(
+            self.aim.x.clamp(120.0, 1160.0),
+            self.aim.y.clamp(200.0, 620.0),
+        );
+        self.torch = self.torch + (self.aim - self.torch) * 0.31;
+        self.on = (input.a || input.mouse_left) && self.done == 0 && self.steps > 12;
+        let mut near = (f32::MAX, 0);
+        for (i, &p) in self.points.iter().enumerate() {
+            let d = p.distance(self.torch);
+            if d < near.0 {
+                near = (d, i);
+            }
+        }
+        self.near = (near.0 < 46.0).then_some(near.1 as u32);
+        if self.on {
+            if self.near.is_some() {
+                for i in near.1.saturating_sub(1)..=(near.1 + 1).min(SEAM) {
+                    self.metal[i] += DT * if i == near.1 { 7.5 } else { 4.2 };
+                }
+            }
+            let a = -std::f32::consts::PI * rng.range_f32(0.1, 0.9);
+            let v = rng.range_f32(160.0, 490.0);
+            self.sparks.push(Spark {
+                pos: self.torch,
+                vel: Vec2::from_angle(a) * v,
+                left: rng.range_f32(0.3, 0.8),
+            });
+        }
+        for spark in &mut self.sparks {
+            spark.left -= DT;
+            spark.pos += spark.vel * DT;
+            spark.vel.y += 900.0 * DT;
+        }
+        self.sparks.retain(|spark| spark.left > 0.0);
+        if self.done > 0 || self.filled() > 0.97 {
+            self.done += 1;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Sweeps the crack from end to end, a spot every so many steps.
+    fn sweep(steps: f32) -> Weld {
+        let mut rng = Rng::new(3);
+        let mut weld = Weld::new(&mut rng);
+        for _ in 0..30 {
+            weld.aim = weld.points[0];
+            weld.step(&Input::NONE, &mut rng, 0.0);
+        }
+        for i in 0..(steps * SEAM as f32) as usize + 40 {
+            weld.aim = weld.points[((i as f32 / steps) as usize).min(SEAM)];
+            weld.step(
+                &Input {
+                    a: true,
+                    ..Input::NONE
+                },
+                &mut rng,
+                0.0,
+            );
+        }
+        weld
+    }
+
+    #[test]
+    fn a_steady_hand_closes_the_crack_and_a_slow_one_burns_it() {
+        let steady = sweep(4.0);
+        assert!(
+            steady.done > 0 && steady.clean() > 0.85,
+            "{} {}",
+            steady.filled(),
+            steady.clean()
+        );
+        let slow = sweep(16.0);
+        assert!(slow.clean() < 0.4, "{}", slow.clean());
+        let quick = sweep(1.0);
+        assert!(quick.clean() < 0.8 && quick.done == 0, "{}", quick.clean());
+    }
+}

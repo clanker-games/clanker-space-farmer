@@ -1,0 +1,36 @@
+# The numbers to change while you watch. `cargo play` reads this file again as it is saved.
+
+start = "title"            # where the game starts: "title", "farm", or a name in src/scenarios.rs
+wrap = "hexagon"           # how the planet's edges meet: "hexagon" or "square"
+
+# What fills the rocket: this many of each crop. It ends the game.
+goal = 120
+# How many crops in the rocket wake the waterer, the picker, the planter and the hauler.
+wakes = [8, 24, 45, 70]
+
+# The farmer.
+walk_speed = 185.0         # pixels a second; a tile is 48
+chore = 0.32               # seconds a chore by hand takes
+can = 6                    # tiles a can waters
+basket = 8                 # crops the farmer carries
+
+# Crops.
+stage = 9.0                # seconds a crop needs, wet, for each of its four stages
+wet = 20.0                 # seconds a watering lasts
+reseed = 14.0              # seconds until a ripe crop drops a seed on an empty tile beside it
+
+# Robots, in the order waterer, picker, planter, hauler.
+robot_speed = [130.0, 120.0, 104.0, 150.0]
+robot_chore = 0.55         # seconds a robot's chore takes
+robot_can = 10
+picker_load = 8
+hauler_load = 10
+crate_room = 40            # crops a crate holds
+wind = 0.4                 # how much faster the hauler flies east, and slower west
+robot_life = 260.0         # seconds of walking until a robot is worn out
+wear_slows = 0.45          # how much slower a worn out robot is; it never stops
+
+# The tractor.
+drive_speed = 210.0
+weld_tiles = 40.0          # tiles a perfect weld plows before it cracks again: once round is 32
+torch_speed = 300.0        # how fast the arrow keys move the torch

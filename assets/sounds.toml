@@ -1,0 +1,78 @@
+# Every sound of the farm. Each comment says what it is of. Nobody has judged them by ear yet.
+
+# a boot in dry soil
+step = { preset = "thud", energy = -44, vary = 1.0, pitch = 1.7 }
+# a seed pushed into the earth
+plant = { preset = "thud", energy = -31, vary = 1.0, pitch = 1.3 }
+# water on soil
+water = { preset = "splat", energy = -32, vary = 1.0, pitch = 1.2 }
+# a can dipped in a pond
+fill = { preset = "splat", energy = -28, vary = 0.6, pitch = 0.6, stretch = 1.6 }
+# a crop pulled up
+pick = { preset = "pluck", energy = -29, vary = 0.8, pitch = 1.2 }
+# a crop opens its eyes
+ripe = { preset = "bar", energy = -36, pitch = 1.5 }
+# crops tumble into a wooden crate
+crate = { preset = "knock", energy = -29, vary = 0.8 }
+# a load goes down the rocket's funnel
+deliver = { preset = "bar", energy = -25 }
+# news: a robot wakes, the furrow closes
+news = { preset = "bell", energy = -25 }
+# the orders open
+open = { preset = "whoosh", energy = -34 }
+# from one blank to the next
+tick = { preset = "knock", energy = -38, pitch = 1.8 }
+# a blank turns
+turn = { preset = "pluck", energy = -32, pitch = 1.6 }
+# to work
+work = { preset = "hand_bell", energy = -30 }
+# oil and a wipe
+oil = { preset = "pipe", energy = -32, pitch = 1.4 }
+# a hand on the tractor's hood
+clank = { preset = "hand_bell", energy = -30, pitch = 0.5 }
+# the crack is closed
+welded = { preset = "bell", energy = -25, pitch = 1.3 }
+# the plow bites
+plow = { preset = "drag", energy = -31, vary = 1.0 }
+# the weld gives
+crack = { preset = "crack", energy = -31 }
+# lift off
+launch = { preset = "fireball", energy = -22, pitch = 0.6, stretch = 2.0 }
+
+# the tractor's engine, a low hum
+[engine]
+loop = 2.0
+blend = 0.25
+energy = -16
+
+[[engine.layer]]
+kind = "modes"
+hz = 56
+modes = [[1, 0.55, 10], [2, 0.8, 10], [3, 0.7, 10], [4, 0.3, 10]]
+hold = 2.3
+
+# the torch, a steady hiss
+[torch]
+loop = 2.0
+blend = 0.25
+energy = -24
+
+[[torch.layer]]
+kind = "noise"
+filter = "band"
+hz = 2400
+hold = 2.3
+decay = 0.1
+
+# the rocket from close by
+[roar]
+loop = 3.0
+blend = 0.4
+energy = -17
+
+[[roar.layer]]
+kind = "noise"
+filter = "low"
+hz = 420
+hold = 3.5
+decay = 0.1

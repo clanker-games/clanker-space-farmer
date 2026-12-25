@@ -1,0 +1,119 @@
+//! Moments of the game to start from, for tests, pictures and tuning: `start` in tuning.toml.
+
+use crate::crop_art::Crop;
+use crate::farm;
+use crate::orders::What;
+use crate::planet::*;
+use crate::robot_art::Kind;
+use crate::weld::Weld;
+use crate::{Scene, World};
+use engine::prelude::*;
+
+/// Panics on a name it does not know.
+pub fn build(world: &mut World, name: &str) {
+    match name {
+        "title" => return,
+        "farm" => {}
+        "growing" => {
+            growing(world);
+            world.tractor.strength = 0;
+        }
+        "robots" => robots(world),
+        "orders" => {
+            robots(world);
+            world.scene = Scene::Orders;
+            return;
+        }
+        "tractor" => {
+            growing(world);
+            world.tractor.strength = 40;
+            world.tractor.welds = 1;
+            world.tractor.pos = vec2(9.0 * T, RING_Y + 14.0);
+            world.farmer.driving = true;
+            world.farmer.pos = world.tractor.pos;
+        }
+        "weld" => {
+            world.weld = Some(Weld::new(&mut world.rng));
+            world.scene = Scene::Weld;
+            return;
+        }
+        "full" => {
+            robots(world);
+            fill(world);
+        }
+        "launch" => {
+            robots(world);
+            fill(world);
+            world.scene = Scene::Launch;
+            return;
+        }
+        "end" => {
+            robots(world);
+            fill(world);
+            world.scene = Scene::End;
+            world.steps = 14 * 3600 + 1200;
+            return;
+        }
+        _ => panic!("no start is named {name}: see src/scenarios.rs"),
+    }
+    world.scene = Scene::Farm;
+    world.cam = world.farmer.pos + vec2(0.0, -30.0);
+}
+
+/// Two fields with something at every stage.
+fn growing(world: &mut World) {
+    for i in 0..PLOT * 2 {
+        let stage = [2, 4, 3, 5, 1, 4, 0, 3][(i * 3 + i / COLS * 5) % 8];
+        if stage == 5 {
+            continue;
+        }
+        let tile = &mut world.tiles[i];
+        tile.plant(if i < PLOT { Crop::Melon } else { Crop::Berry });
+        tile.stage = stage;
+        tile.grown = world.rng.range_f32(0.0, 6.0);
+        tile.wet = if stage < 4 && world.rng.chance(0.7) {
+            world.rng.range_f32(4.0, 18.0)
+        } else {
+            0.0
+        };
+    }
+}
+
+/// All four robots at work, and the long row plowed.
+pub fn robots(world: &mut World) {
+    world.tiles = farm::field(true);
+    growing(world);
+    for i in PLOT * 2..TILES {
+        world.tiles[i].plant(if i % 4 < 2 { Crop::Melon } else { Crop::Berry });
+        world.tiles[i].stage = (i % 5) as u8;
+        world.tiles[i].wet = (i * 7 % 18) as f32;
+    }
+    for (i, kind) in Kind::ALL.into_iter().enumerate() {
+        world.wake(kind);
+        let r = &mut world.robots[i];
+        r.ordered = true;
+        r.nap = None;
+        r.pos = [
+            vec2(9.0 * T, 9.0 * T),
+            vec2(10.0 * T, 15.2 * T),
+            vec2(7.0 * T, 12.0 * T),
+            vec2(12.0 * T, 11.0 * T),
+        ][i];
+        r.order.field = [0, 1, 3, 0][i];
+        r.order.own = i == 2;
+    }
+    world.robots[3].order.what = What::Either;
+    world.crates = [[9, 6], [4, 0]];
+    world.cargo = [41, 33];
+    world.by_hand = 30;
+    world.by_robots = 44;
+    world.round = 1000;
+    world.tractor.strength = 9;
+    world.tractor.welds = 1;
+}
+
+fn fill(world: &mut World) {
+    world.cargo = [world.tuning.goal; 2];
+    world.by_robots = world.tuning.goal * 2 - world.by_hand;
+    world.told_full = true;
+}

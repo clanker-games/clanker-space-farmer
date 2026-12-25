@@ -1,0 +1,328 @@
+//! What is written over the farm: the cargo, what is in hand, what A would do, and the planet.
+
+use crate::crop_art::{Crop, picked};
+use crate::farm::{Chore, Stuck};
+use crate::letters::{self, Face};
+use crate::pen::{pal::*, *};
+use crate::planet::*;
+use crate::robot_art::Kind;
+use crate::{LESSONS, News, World};
+use engine::prelude::*;
+use std::f32::consts::PI;
+
+pub fn draw(w: &World, d: &mut DrawList) {
+    let t = (w.clock / 5) as f32 / 12.0;
+    let mut p = Pen::new(d, t);
+    cargo(w, &mut p);
+    tools(w, &mut p);
+    does(w, &mut p);
+    planet_at(w, &mut p, vec2(1190.0, 630.0), 62.0, false);
+    if let Some((news, age)) = w.news {
+        banner(w, &mut p, news, age);
+    } else {
+        lesson(w, &mut p);
+    }
+}
+
+fn cargo(w: &World, p: &mut Pen) {
+    p.tag("cargo", 0)
+        .sh1(CREAM, 3.0, rr(18.0, 18.0, 272.0, 126.0, 18.0));
+    for crop in Crop::ALL {
+        let i = crop.index();
+        let y = 34.0 + i as f32 * 36.0;
+        let (n, goal) = (w.cargo[i], w.tuning.goal);
+        p.at(40.0, y + 24.0, 0.0, 0.72, 0.72, |p| picked(p, crop));
+        p.sh1(GLOVE_S, 2.0, rr(60.0, y, 122.0, 22.0, 9.0));
+        let full = 122.0 * (n as f32 / goal as f32).min(1.0);
+        if full > 6.0 {
+            p.fill(
+                if n >= goal { LEAF } else { crop.color() },
+                &rr(60.0, y, full, 22.0, 9.0),
+            );
+        }
+        letters::text(
+            p.d,
+            Face::Loud,
+            192.0,
+            y + 18.0,
+            17.0,
+            INK,
+            &format!("{}/{goal}", n.min(goal)),
+        );
+    }
+    let words = if w.full() {
+        "The rocket is full".to_string()
+    } else if w.robots.len() < 4 {
+        let left = w.tuning.wakes[w.robots.len()].saturating_sub(w.cargo[0] + w.cargo[1]);
+        format!(
+            "{left} more wake the {}",
+            Kind::ALL[w.robots.len()].name().to_lowercase()
+        )
+    } else {
+        "Fill the rocket".to_string()
+    };
+    letters::text(p.d, Face::Plain, 34.0, 130.0, 19.0, BROWN_S, &words);
+}
+
+/// The seed, the can and the basket.
+fn tools(w: &World, p: &mut Pen) {
+    let f = &w.farmer;
+    p.tag("tools", 0)
+        .sh1(CREAM, 3.0, rr(18.0, 626.0, 330.0, 76.0, 18.0));
+    p.sh1(GOLD_L, 2.0, rr(28.0, 634.0, 88.0, 60.0, 12.0));
+    p.at(60.0, 684.0, 0.0, 0.95, 0.95, |p| picked(p, f.seed));
+    letters::text(p.d, Face::Plain, 88.0, 670.0, 17.0, INK, "{b}");
+    // the can, and how much is in it
+    p.at(146.0, 680.0, 0.0, 1.0, 1.0, |p| {
+        p.line(&[(12.0, -8.0), (22.0, -20.0)], 7.0, INK);
+        p.line(&[(12.0, -8.0), (22.0, -20.0)], 3.0, TEAL);
+        p.sh1(TEAL, 2.0, rr(-14.0, -24.0, 28.0, 26.0, 6.0));
+        p.line(&[(-12.0, -25.0), (0.0, -34.0), (12.0, -25.0)], 4.0, INK);
+    });
+    for i in 0..w.tuning.can {
+        let (x, y) = (184.0 + (i % 3) as f32 * 17.0, 652.0 + (i / 3) as f32 * 24.0);
+        let drop = blob(
+            &[
+                (x, y - 11.0),
+                (x + 6.0, y + 1.0),
+                (x, y + 7.0),
+                (x - 6.0, y + 1.0),
+            ],
+            0.18,
+        );
+        if i < f.can {
+            p.sh1(WATER, 1.8, drop)
+        } else {
+            p.sh1(GLOVE_S, 1.4, drop)
+        };
+    }
+    p.at(262.0, 682.0, 0.0, 0.95, 0.95, |p| {
+        p.sh1(
+            WOOD,
+            2.0,
+            poly(&[(-20.0, -20.0), (20.0, -20.0), (15.0, 0.0), (-15.0, 0.0)]),
+        );
+        p.line(&[(-20.0, -20.0), (20.0, -20.0)], 5.0, INK);
+        p.line(&[(-20.0, -20.0), (20.0, -20.0)], 2.0, GOLD_L);
+    });
+    let color = if f.carries() >= w.tuning.basket {
+        RED
+    } else {
+        INK
+    };
+    letters::text(
+        p.d,
+        Face::Loud,
+        290.0,
+        676.0,
+        20.0,
+        color,
+        &format!("{}/{}", f.carries(), w.tuning.basket),
+    );
+}
+
+/// What the buttons do, here and now.
+fn does(w: &World, p: &mut Pen) {
+    let crate_name = |c: u32| if c == 0 { "red" } else { "blue" };
+    let words = if w.farmer.driving {
+        "Arrows drive    {a} climb off".to_string()
+    } else {
+        match w.chore() {
+            Ok(Chore::Pick(_)) => "{a} Pick".into(),
+            Ok(Chore::Plant(_)) => format!("{{a}} Plant {}", w.farmer.seed.plural()),
+            Ok(Chore::Water(_)) => "{a} Water".into(),
+            Ok(Chore::Fill(_)) => "{a} Fill your can".into(),
+            Ok(Chore::Tip) => "{a} Tip it into the rocket".into(),
+            Ok(Chore::Drop(c)) => format!("{{a}} Put it in the {} crate", crate_name(c)),
+            Ok(Chore::Take(c)) => format!("{{a}} Take from the {} crate", crate_name(c)),
+            Ok(Chore::Weld) => "{a} Weld the crack".into(),
+            Ok(Chore::Drive) => "{a} Climb on".into(),
+            Ok(Chore::Oil(_)) => "{a} Oil this worn robot".into(),
+            Ok(Chore::Launch) => "{a} Climb in and launch".into(),
+            Err(Some(Stuck::CanEmpty)) => "Your can is empty".into(),
+            Err(Some(Stuck::BasketFull)) => "Your basket is full".into(),
+            Err(Some(Stuck::CrateFull)) => "This crate is full".into(),
+            Err(Some(Stuck::Growing)) => "Growing".into(),
+            Err(None) => {
+                if w.robots.is_empty() {
+                    return;
+                }
+                "{start} Orders".into()
+            }
+        }
+    };
+    let width = letters::width(Face::Plain, &words, 26.0) + 44.0;
+    p.tag("does", 0).sh1(
+        CREAM,
+        3.0,
+        rr(640.0 - width / 2.0, 652.0, width, 48.0, 16.0),
+    );
+    letters::centered(p.d, Face::Plain, 640.0, 685.0, 26.0, INK, &words);
+}
+
+fn lesson(w: &World, p: &mut Pen) {
+    let Some(now) = w.lessons.now(LESSONS) else {
+        return;
+    };
+    let words = now.step.text;
+    let width = letters::width(Face::Plain, words, 26.0) + 52.0;
+    // it drops in from above
+    let y = 24.0 - 80.0 * (1.0 - (now.age as f32 / 14.0).min(1.0));
+    let x = (292.0 + (1262.0 - 292.0) / 2.0) - width / 2.0;
+    p.tag("lesson", 0)
+        .sh1(GOLD_L, 3.0, rr(x, y, width, 52.0, 18.0));
+    letters::text(p.d, Face::Plain, x + 26.0, y + 35.0, 26.0, INK, words);
+}
+
+fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
+    let k = (age as f32 / 12.0)
+        .min(1.0)
+        .min((210 - age.min(210)) as f32 / 12.0);
+    let y = 150.0 - 190.0 * (1.0 - k);
+    let (big, small) = match news {
+        News::Woke(kind) => (
+            format!("The {} woke up!", kind.name().to_lowercase()),
+            match kind {
+                Kind::Waterer => "It waters what it is told to.",
+                Kind::Picker => "It picks into a crate.",
+                Kind::Planter => "It plants every empty tile.",
+                Kind::Hauler => "It flies crates to the rocket.",
+            },
+        ),
+        News::Round => (
+            "All the way round!".into(),
+            "The furrow meets itself: 32 new tiles.",
+        ),
+        News::Cracked => ("The weld cracked".into(), "Weld it again where it stands."),
+        News::Full => ("The rocket is full!".into(), "Climb in at the door."),
+    };
+    p.tag("news", 0);
+    letters::inked(p.d, Face::Loud, 777.0, y, 52.0, GOLD, 6.0, &big);
+    letters::inked(p.d, Face::Plain, 777.0, y + 42.0, 28.0, CREAM, 4.0, small);
+    let _ = w;
+}
+
+pub fn cursor(d: &mut DrawList, x: f32, y: f32) {
+    let mut p = Pen::new(d, 0.0);
+    p.tag("cursor", 0).at(x, y, -2.2, 0.95, 0.95, |p| {
+        p.at(-26.0, 3.5, 0.0, 1.0, 1.0, |p| {
+            p.sh(
+                GLOVE,
+                2.2,
+                &[
+                    ell(0.0, 0.0, 9.0, 8.0),
+                    rr(4.0, -7.0, 21.0, 7.0, 3.5),
+                    ell(5.0, 4.0, 5.0, 4.4),
+                    ell_r(-1.0, -8.0, 3.4, 5.0, 0.5),
+                ],
+            );
+            p.sh1(RED, 1.8, ell(-9.0, 0.0, 3.4, 7.4));
+        });
+    });
+}
+
+/// The planet as a ball, turned so the farmer is in its middle: the map, and in the launch the
+/// view. Half the way round fits on the side that shows.
+pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
+    let wrap = w.tuning.wrap;
+    let reach = W * 0.5;
+    let big = r > 100.0;
+    let from = if title { HOME } else { w.farmer.pos };
+    // where a place shows on the ball, unless it is on the far side
+    let on = |at: Vec2| {
+        let e = wrap.delta(from, at);
+        let d = e.length() / reach;
+        if d > 0.99 {
+            return None;
+        }
+        let k = if d < 0.001 {
+            r / reach * PI / 2.0
+        } else {
+            trig::sin(d * PI / 2.0) / d * r / reach
+        };
+        Some(c + e * k)
+    };
+    p.tag("planet", 0);
+    if !big {
+        p.sh1(NIGHT, 3.0, ell(c.x, c.y, r + 11.0, r + 11.0));
+        for i in 0..9 {
+            let (s, co) = trig::sin_cos(i as f32 * 2.1);
+            p.fill(
+                CREAM,
+                &ell(c.x + co * (r + 6.0), c.y + s * (r + 6.0), 1.1, 1.1),
+            );
+        }
+    }
+    let ink = if big { 5.0 } else { 1.8 };
+    let ball = p.sh1(
+        GROUND,
+        ink,
+        ell_n(c.x, c.y, r, r, 0.0, if big { 96 } else { 40 }),
+    );
+    let dim = clipped(
+        &ball,
+        &ell_n(c.x + r * 0.55, c.y + r * 0.6, r * 1.0, r * 1.0, 0.0, 40),
+    );
+    p.fill(GROUND_2, &dim);
+    // craters on the big one
+    if big {
+        for i in 0..9 {
+            let a = i as f32 * 2.4 + 0.6;
+            let k = 0.25 + 0.08 * i as f32;
+            let (s, co) = trig::sin_cos(a);
+            let q = c + vec2(co, s) * (r * k);
+            p.fill(PATH, &ell(q.x, q.y, r * 0.07, r * 0.05));
+        }
+    }
+    if title {
+        return;
+    }
+    let k = r / reach * PI / 2.0;
+    for (at, size) in PONDS {
+        if let Some(q) = on(at) {
+            p.fill(NIGHT_2, &ell(q.x, q.y, size.x * k, size.y * k));
+        }
+    }
+    for field in FIELDS {
+        let middle = field + vec2(2.5 * T, ROW_PITCH);
+        if let Some(q) = on(middle) {
+            let (hw, hh) = (3.1 * T * k, 2.0 * T * k);
+            p.fill(
+                SOIL,
+                &rr(q.x - hw, q.y - hh, hw * 2.0, hh * 2.0, 3.0 * r / 62.0),
+            );
+        }
+    }
+    for i in 0..RING {
+        if w.tiles[PLOT * 2 + i].tilled
+            && let Some(q) = on(tile_at(PLOT * 2 + i))
+        {
+            p.fill(SOIL, &ell(q.x, q.y, r * 0.05, r * 0.034));
+        }
+    }
+    for tile in 0..TILES {
+        if let Some(crop) = w.tiles[tile].ripe()
+            && let Some(q) = on(tile_at(tile))
+        {
+            p.fill(crop.color(), &ell(q.x, q.y, r * 0.022, r * 0.022));
+        }
+    }
+    let mut dot = |at: Vec2, color: Color, size: f32| {
+        if let Some(q) = on(at) {
+            let s = size * if big { r / 90.0 } else { 1.0 };
+            p.sh1(color, 1.2, ell(q.x, q.y, s, s));
+        }
+    };
+    dot(CRATES[0], Color::hex(0xd8694f), 2.4);
+    dot(CRATES[1], BLUE, 2.4);
+    if big {
+        return;
+    }
+    dot(HOME, CREAM, 4.0);
+    dot(w.tractor.pos, RED, 3.0);
+    for robot in &w.robots {
+        let color = [TEAL_L, RED_L, GOLD, PLUM][robot.kind as usize];
+        dot(robot.pos, color, 2.2);
+    }
+    dot(w.farmer.pos, GLOVE, 3.4);
+}
