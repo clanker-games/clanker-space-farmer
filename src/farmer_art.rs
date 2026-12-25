@@ -359,7 +359,8 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
     });
     let bob = -(up - 0.25) * 6.5 * a + sg * 1.1 + down - tug * 1.5;
     let sq = (1.0 + (up - 0.5) * 0.12 * a - sg * 0.022 + rock * 0.05) * tall;
-    let steps = [0.0, PI].map(|late| step(ph + late, STANCE[usize::from(!side)]));
+    let stance = STANCE[usize::from(!side)];
+    let steps = [0.0, PI].map(|late| step(ph + late, stance));
     let feet = [0, 1].map(|i| {
         let (o, k) = (&steps[i], if i == 0 { -1.0 } else { 1.0 });
         let rest = if side {
@@ -398,21 +399,23 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
         shoe(p, fx, fy, side, !back, roll - tap * 0.4);
     };
     let overhead = f.basket != [0, 0];
+    // a hand is ahead when the other side's foot is, and back when that one is: the foot is
+    // farthest ahead at phase 0, and farthest back at the end of its stance
+    let beat = ph - (stance - 0.5) * PI;
+    let near = trig::cos(beat - 0.15);
+    // seen from the front, the arm that is back goes behind the body
+    let hidden = (!side && !back && a > 0.5 && f.act == Act::None && !overhead)
+        .then_some(usize::from(near < 0.0));
     let arm = |p: &mut Pen, i: usize| {
         let out = if i == 1 { 1.0 } else { -1.0 };
-        // each hand goes with the other side's foot, a little late, and the wrists after it
-        let dc = trig::cos(ph - 0.45);
-        let swing = if i == 1 { dc } else { -dc };
-        let drag = if i == 1 {
-            trig::cos(ph - 1.1)
-        } else {
-            -trig::cos(ph - 1.1)
-        };
+        let swing = out * near;
+        // the wrist follows a little after
+        let drag = out * trig::cos(beat - 0.8);
         let sx = if side { 0.0 } else { 12.0 * out };
         let (mut hx, mut hy, mut an, mut hand) = if side {
             (
                 swing * 21.0 * a + 6.0,
-                sho + 23.0 - dc.abs() * 8.0 * a + sg * 1.6 + rock * 5.0,
+                sho + 23.0 - swing.abs() * 8.0 * a + sg * 1.6 + rock * 5.0,
                 1.0 - drag * 1.0 * a,
                 Hand::Open,
             )
@@ -420,7 +423,9 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
             (
                 // the one in front comes in across the body
                 out * (22.0 - swing * 6.0 * a + rock * 4.0),
-                sho + 23.0 - swing * 9.0 * a + sg * 1.6,
+                // farther off is higher on the screen: ahead as you see the back, behind as
+                // you see the front
+                sho + 23.0 + swing * if back { -9.0 } else { 9.0 } * a + sg * 1.6,
                 PI / 2.0 - out * (0.35 + drag * 0.3 * a),
                 Hand::Open,
             )
@@ -502,6 +507,8 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
     } else if back {
         arm(p, 0);
         arm(p, 1);
+    } else if let Some(i) = hidden {
+        arm(p, i);
     }
     if !driving {
         // seen from the front or the back, the foot farther off goes behind
@@ -717,8 +724,11 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
     if side {
         arm(p, 1);
     } else if !back {
-        arm(p, 0);
-        arm(p, 1);
+        for i in 0..2 {
+            if hidden != Some(i) {
+                arm(p, i);
+            }
+        }
     }
     if overhead || f.act == Act::Tip && has > 0.0 {
         basket(
