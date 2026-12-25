@@ -98,6 +98,8 @@ pub struct Farmer {
     pub spent: f32,
     pub idle: f32,
     pub still: f32,
+    /// How far the walk goes in a radian of its phase.
+    pub stride: Vec2,
 }
 
 impl Farmer {
@@ -118,6 +120,7 @@ impl Farmer {
             spent: LONG,
             idle: 0.0,
             still: LONG,
+            stride: Vec2::ZERO,
         }
     }
     pub fn carries(&self) -> u32 {
@@ -133,6 +136,9 @@ fn lean_x(facing: Facing) -> f32 {
         _ => 0.0,
     }
 }
+
+/// Radians of the walk in a second: two steps to a turn.
+const STEPS: f32 = 12.5;
 
 /// What A would do, here and now.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -320,7 +326,8 @@ impl World {
             );
             let (was, faced) = (f.phase, f.facing);
             let mut stepped = false;
-            f.phase += DT * 12.5;
+            f.phase += DT * STEPS;
+            f.stride = way.normalized() * (self.tuning.walk_speed / STEPS);
             f.moving = (f.moving + DT * 9.0).min(1.0);
             if (was / std::f32::consts::PI).floor() != (f.phase / std::f32::consts::PI).floor() {
                 events.push(Event::Stepped);

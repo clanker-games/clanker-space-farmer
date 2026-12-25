@@ -13,9 +13,9 @@ use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::TAU;
 
-pub const SHEETS: [&str; 10] = [
-    "later", "mines", "ahead", "farmer", "farmer2", "robots", "robots2", "crops", "machines",
-    "cast",
+pub const SHEETS: [&str; 11] = [
+    "walk", "later", "mines", "ahead", "farmer", "farmer2", "robots", "robots2", "crops",
+    "machines", "cast",
 ];
 
 /// A row of frames: its name, how long it lasts, and how a frame of it is drawn at a moment.
@@ -47,6 +47,11 @@ pub fn draw(world: &World, d: &mut DrawList) {
                     view,
                     phase: u * TAU,
                     moving: 1.0,
+                    stride: if view == View::Front {
+                        vec2(0.0, 14.8)
+                    } else {
+                        vec2(14.8, 0.0)
+                    },
                     basket,
                     ..Farmer::STILL
                 },
@@ -352,6 +357,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
             );
         }
         "ahead" => ahead(world, d),
+        "walk" => stroll(world, d),
         _ => cast(world, d),
     }
 }
@@ -391,7 +397,7 @@ fn cast(world: &World, d: &mut DrawList) {
     }
     let o = Farmer {
         view: View::Side,
-        phase: (t * 12.5 * 1.9).floor() / 1.9,
+        phase: world.clock as f32 / 60.0 * 12.5,
         moving: 1.0,
         ..Farmer::STILL
     };
@@ -626,4 +632,58 @@ fn ahead(world: &World, d: &mut DrawList) {
     p.at(930.0, 655.0, 0.0, 1.9, 1.9, |p| {
         later_art::extractor(p, &Extractor { on: true, full })
     });
+}
+
+/// The farmer alone and large, walking right, left, toward you and away, two and a half
+/// seconds each, over ground that goes by at the speed of the walk: a foot that skids shows.
+fn stroll(world: &World, d: &mut DrawList) {
+    const BIG: f32 = 3.6;
+    let clock = world.clock % 600;
+    let ways = [
+        (vec2(1.0, 0.0), View::Side, 1.0, "Right"),
+        (vec2(-1.0, 0.0), View::Side, -1.0, "Left"),
+        (vec2(0.0, 1.0), View::Front, 1.0, "Toward you"),
+        (vec2(0.0, -1.0), View::Back, 1.0, "Away"),
+    ];
+    let (way, view, face, name) = ways[(clock / 150) as usize];
+    let seconds = (clock % 150) as f32 / 60.0;
+    let speed = world.tuning.walk_speed;
+    let gone = way * (seconds * speed * BIG);
+    let mut p = Pen::new(d, (world.clock / 5) as f32 / 12.0);
+    // stones and tufts in a grid, each a little off it
+    let gap = vec2(160.0, 90.0);
+    for i in -1i32..10 {
+        for j in -1i32..10 {
+            let k = (i * 7 + j * 13).rem_euclid(5) as f32;
+            let at =
+                |v: f32, n: i32, gap: f32, all: f32| (n as f32 * gap - v).rem_euclid(all) - gap;
+            let (x, y) = (
+                at(gone.x, i + 1, gap.x, gap.x * 10.0) + k * 9.0,
+                at(gone.y, j + 1, gap.y, gap.y * 10.0) + k * 7.0,
+            );
+            if k < 2.0 {
+                p.sh1(ROCK, 2.4, ell(x, y, 13.0 + k * 5.0, 8.0 + k * 2.0));
+            } else if k < 4.0 {
+                for e in [-9.0f32, 0.0, 9.0] {
+                    p.path(
+                        &[vec2(x + e * 0.4, y), vec2(x + e, y - 17.0 + e.abs() * 0.5)],
+                        5.0,
+                        Color::hex(0xa9a468),
+                    );
+                }
+            } else {
+                p.fill(PATH, &ell(x, y, 22.0, 11.0));
+            }
+        }
+    }
+    let stride = speed / 12.5;
+    let o = Farmer {
+        view,
+        phase: seconds * 12.5,
+        moving: 1.0,
+        stride: vec2(way.x * face * stride, way.y * stride),
+        ..Farmer::STILL
+    };
+    p.at(640.0, 560.0, 0.0, BIG * face, BIG, |p| farmer(p, &o));
+    letters::text(d, Face::Loud, 34.0, 60.0, 34.0, INK, name);
 }

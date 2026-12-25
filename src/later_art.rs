@@ -665,9 +665,9 @@ pub fn brute(p: &mut Pen, act: Brutal, u: f32) {
             1.0 + (s.abs() - 0.5) * 0.1,
             s * 0.1,
             26.0 + c * 6.0,
-            62.0 - s.max(0.0) * 16.0,
-            -26.0 + c * 6.0,
             62.0 + s.min(0.0) * 16.0,
+            -26.0 + c * 6.0,
+            62.0 - s.max(0.0) * 16.0,
         ],
         Brutal::Swipe => keys(
             u,

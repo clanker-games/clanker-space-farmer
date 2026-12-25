@@ -33,6 +33,8 @@ impl Kind {
 pub struct Pose {
     pub phase: f32,
     pub moving: f32,
+    /// How far it goes in a radian of its phase, as it is drawn: +x is ahead.
+    pub stride: Vec2,
     /// How far through its job it is, 0 when it is not at one.
     pub work: f32,
     /// The job is at a pond, a crate or the rocket, not at a tile.
@@ -59,6 +61,7 @@ impl Pose {
     pub const STILL: Pose = Pose {
         phase: 0.0,
         moving: 0.0,
+        stride: vec2(10.1, 0.0),
         work: 0.0,
         away_job: false,
         load: None,
@@ -146,6 +149,9 @@ pub fn robot(p: &mut Pen, kind: Kind, o: &Pose) {
     }
 }
 
+/// The share of the waterer's walk that a foot stands: it scurries.
+const SCURRY: f32 = 0.36;
+
 /// A walking watering can.
 fn waterer(p: &mut Pen, o: &Pose) {
     let (t, a, w) = (p.t, o.moving, o.work);
@@ -190,28 +196,26 @@ fn waterer(p: &mut Pen, o: &Pose) {
     } else {
         0.0
     };
-    let bob = -(s.abs() - 0.3) * 5.0 * a + o.beat(t) * (1.0 - a) + duck + hop;
-    let sq = tall * (1.0 + (s.abs() - 0.5) * 0.1 * a);
+    let up = trig::sin(o.phase - 0.6).abs();
+    let bob = -(up - 0.3) * 5.0 * a + o.beat(t) * (1.0 - a) + duck + hop;
+    let sq = tall * (1.0 + (up - 0.5) * 0.1 * a);
     for i in [0.0, 1.0] {
-        let (fs, fc) = trig::sin_cos(o.phase + i * PI);
+        let foot = step(o.phase + i * PI, SCURRY);
         let hx = i * 12.0 - 6.0;
-        let (fx, fy) = (hx + fc * 9.0 * a, -fs.max(0.0) * 9.0 * a + hop * 0.75);
-        p.hose((hx, -19.0 + bob), (fx, fy - 5.0), 19.0, 1.0, 5.6, None);
-        // the shoes flap
-        p.at(
-            fx,
-            fy,
-            (-fc * 0.4 * (fs + 0.5).clamp(0.0, 1.0)) * a - hop * 0.02,
-            1.0,
-            1.0,
-            |p| {
-                p.sh(
-                    RED,
-                    1.6,
-                    &[ell(3.6, -3.4, 6.0, 3.9), rr(-5.4, -6.4, 9.0, 6.4, 2.6)],
-                );
-            },
+        let tip = trig::sin(foot.roll.abs()) * if foot.roll > 0.0 { 8.0 } else { 4.0 };
+        let (fx, fy) = (
+            hx + foot.ahead * o.stride.x * a,
+            (foot.ahead * o.stride.y - foot.lift * 8.0 - tip) * a + hop * 0.75,
         );
+        p.hose((hx, -19.0 + bob), (fx, fy - 5.0), 19.0, -1.0, 5.6, None);
+        // the shoes flap
+        p.at(fx, fy, foot.roll * a - hop * 0.02, 1.0, 1.0, |p| {
+            p.sh(
+                RED,
+                1.6,
+                &[ell(3.6, -3.4, 6.0, 3.9), rr(-5.4, -6.4, 9.0, 6.4, 2.6)],
+            );
+        });
     }
     let open = o.open(t);
     let wide = belly + gulp + (1.0 - sq) * 0.6;
@@ -255,7 +259,7 @@ fn waterer(p: &mut Pen, o: &Pose) {
         p.shade(TEAL_S, &tank, &ell_r(16.0, -14.0, 7.0, 30.0, 0.1));
         p.fill(TEAL_L, &ell_r(-11.0, -26.0, 2.0, 9.0, 0.1));
         // the lid hops off its rim on a landing
-        let lid = (s.abs() - 0.7).max(0.0) * 6.0 * a
+        let lid = trig::sin(o.phase * 2.0 + 1.45).max(0.0) * 2.0 * a
             + (-hop * 0.12)
             + if o.oiled < 1.0 {
                 wobble(o.oiled, 4.0).abs() * 9.0
@@ -490,6 +494,9 @@ fn planter(p: &mut Pen, o: &Pose) {
     }
 }
 
+/// How big the picker's wheel is.
+pub const WHEEL: f32 = 10.0;
+
 /// Long arms, one wheel, a basket for a hat.
 fn picker(p: &mut Pen, o: &Pose) {
     let (t, w) = (p.t, o.work);
@@ -525,7 +532,7 @@ fn picker(p: &mut Pen, o: &Pose) {
         [16.0, -50.0 + beat * 2.0, -1.5 + beat * 0.2, 0.0, 1.0]
     } else {
         // the arms hang and swing against the wheel
-        let sway = trig::sin(o.phase * 0.7) * o.moving;
+        let sway = trig::sin(o.phase * 0.45) * o.moving;
         [
             21.0 - o.moving * 5.0 - sway * 5.0,
             -9.0 + beat - o.moving * 3.0,
@@ -541,7 +548,7 @@ fn picker(p: &mut Pen, o: &Pose) {
     p.shadow(0.0, 0.0, 15.0 + hop * 0.25, 5.0 + hop * 0.1);
     let wheel = 1.0 + (1.0 - sq) * 0.35;
     p.at(0.0, hop, 0.0, wheel, 1.0 / wheel, |p| {
-        p.sh1(TIRE, 2.0, ell(0.0, -10.0, 10.0, 10.0));
+        p.sh1(TIRE, 2.0, ell(0.0, -WHEEL, WHEEL, WHEEL));
         p.at(0.0, -10.0, o.phase, 1.0, 1.0, |p| {
             for i in 0..3 {
                 let (s, c) = trig::sin_cos(i as f32 * 1.05);
@@ -606,7 +613,7 @@ fn picker(p: &mut Pen, o: &Pose) {
                     &[(0.0, [0.0]), (0.45, [0.35]), (0.75, [0.35]), (1.0, [0.0])],
                 )[0]
             } else {
-                -lean * 0.4 + trig::sin(o.phase * 0.7 - 0.8) * 0.05 * o.moving
+                -lean * 0.4 + trig::sin(o.phase * 0.45 - 0.8) * 0.05 * o.moving
             };
             let jump = if picks {
                 keys(

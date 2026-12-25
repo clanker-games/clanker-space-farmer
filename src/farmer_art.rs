@@ -38,11 +38,18 @@ pub enum Act {
     Drive,
 }
 
+/// The share of the walk a foot stands, seen from the side, and up or down the screen where a
+/// long step looks longer: under half, so for a moment neither does.
+const STANCE: [f32; 2] = [0.42, 0.33];
+
 pub struct Farmer {
     pub view: View,
     /// The walk's phase, in radians, and how much of a walk it is, 0 to 1.
     pub phase: f32,
     pub moving: f32,
+    /// How far the walk goes in a radian of its phase, as the figure is drawn: +x is ahead in a
+    /// side view, +y toward you.
+    pub stride: Vec2,
     pub act: Act,
     /// How far through the act: past 1 it is done and the arms fall back.
     pub u: f32,
@@ -59,6 +66,7 @@ impl Farmer {
         view: View::Front,
         phase: 0.0,
         moving: 0.0,
+        stride: vec2(14.8, 0.0),
         act: Act::None,
         u: 0.0,
         idle: 0.0,
@@ -310,7 +318,10 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
     let t = p.t;
     let (side, back) = (f.view == View::Side, f.view == View::Back);
     let (ph, a) = (f.phase, f.moving);
-    let (s, c) = trig::sin_cos(ph);
+    // foot 0 stands while this is above 0, foot 1 while it is below
+    let s = trig::sin(ph);
+    // the body is lowest just after a foot lands, and highest before the next one does
+    let up = trig::sin(ph - 0.6).abs();
     let sg = bounce(t) * (1.0 - a);
     let driving = f.act == Act::Drive;
     let held = hold(f.act, f.u, t);
@@ -341,26 +352,32 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
     };
     if !driving {
         // the shadow draws in as both feet leave the ground
-        p.shadow(0.0, 0.0, 21.0 - s.abs() * 3.0 * a, 6.5 - s.abs() * a);
+        p.shadow(0.0, 0.0, 21.0 - up * 3.0 * a, 6.5 - up * a);
     }
     let (down, tall, tilt) = held.as_ref().map_or((0.0, 1.0, 0.0), |h| {
         (h.down * h.has, 1.0 + (h.tall - 1.0) * h.has, h.lean * h.has)
     });
-    // the walk is a bounce: low as a foot lands, high as the other passes
-    let bob = -(s.abs() - 0.25) * 6.5 * a + sg * 1.1 + down - tug * 1.5;
-    let sq = (1.0 + (s.abs() - 0.5) * 0.12 * a - sg * 0.022 + rock * 0.05) * tall;
-    let lift = |v: f32| -v.max(0.0) * 12.0 * a;
-    let feet = if side {
-        [
-            (c * 17.0 * a - 1.0 - (1.0 - a) * 5.0, lift(s)),
-            (-c * 17.0 * a - 1.0 + (1.0 - a) * 6.0, lift(-s)),
-        ]
-    } else {
-        [
-            (-8.5 - s.max(0.0) * 2.0 * a, lift(s)),
-            (8.5 + (-s).max(0.0) * 2.0 * a, lift(-s)),
-        ]
-    };
+    let bob = -(up - 0.25) * 6.5 * a + sg * 1.1 + down - tug * 1.5;
+    let sq = (1.0 + (up - 0.5) * 0.12 * a - sg * 0.022 + rock * 0.05) * tall;
+    let steps = [0.0, PI].map(|late| step(ph + late, STANCE[usize::from(!side)]));
+    let feet = [0, 1].map(|i| {
+        let (o, k) = (&steps[i], if i == 0 { -1.0 } else { 1.0 });
+        let rest = if side {
+            -1.0 + k * 5.5 * (1.0 - a)
+        } else {
+            k * 8.5
+        };
+        // up on its toe or back on its heel, the shoe turns about what touches the ground
+        let tip = if side {
+            trig::sin(o.roll.abs()) * if o.roll > 0.0 { 11.0 } else { 5.0 }
+        } else {
+            0.0
+        };
+        (
+            rest + o.ahead * f.stride.x * a,
+            (o.ahead * f.stride.y - o.lift * 11.0 - tip - if side { 0.0 } else { 3.0 }) * a,
+        )
+    });
     let hip = -25.0 + bob * 0.8;
     let sho = -49.0 * sq + bob;
     let leg = |p: &mut Pen, i: usize| {
@@ -371,27 +388,21 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
             (hx, hip),
             (fx, fy - 7.0),
             27.0,
-            if side { 1.0 } else { sign * 0.8 },
+            // knees bend ahead
+            if side { -1.0 } else { sign * 0.8 },
             7.4,
             Some(SUIT),
         );
-        // the toe comes up to land and drags as it leaves
-        let (up, ahead) = if i == 0 { (s, c) } else { (-s, -c) };
-        let roll = if side {
-            (-up.max(0.0) * 0.25 - ahead * 0.38 * (up + 0.6).clamp(0.0, 1.0)) * a
-        } else {
-            0.0
-        };
+        let roll = if side { steps[i].roll * a } else { 0.0 };
         let tap = if i == 1 { tap } else { 0.0 };
         shoe(p, fx, fy, side, !back, roll - tap * 0.4);
     };
     let overhead = f.basket != [0, 0];
     let arm = |p: &mut Pen, i: usize| {
         let out = if i == 1 { 1.0 } else { -1.0 };
-        // the hands swing a little after the feet, and the wrists after the hands
-        let (ds, dc) = trig::sin_cos(ph - 0.45);
+        // each hand goes with the other side's foot, a little late, and the wrists after it
+        let dc = trig::cos(ph - 0.45);
         let swing = if i == 1 { dc } else { -dc };
-        let rise = if i == 0 { ds } else { -ds };
         let drag = if i == 1 {
             trig::cos(ph - 1.1)
         } else {
@@ -407,13 +418,15 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
             )
         } else {
             (
-                out * (22.0 + ds * 2.0 * a + rock * 4.0),
-                sho + 23.0 - rise * 10.0 * a + sg * 1.6,
+                // the one in front comes in across the body
+                out * (22.0 - swing * 6.0 * a + rock * 4.0),
+                sho + 23.0 - swing * 9.0 * a + sg * 1.6,
                 PI / 2.0 - out * (0.35 + drag * 0.3 * a),
                 Hand::Open,
             )
         };
-        let mut bend = if side { -1.0 } else { -out };
+        // elbows bend behind
+        let mut bend = if side { 1.0 } else { -out };
         let mut length = 27.0;
         if overhead {
             (hx, hy, an, hand) = (
@@ -491,13 +504,16 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
         arm(p, 1);
     }
     if !driving {
-        leg(p, 0);
-        leg(p, 1);
+        // seen from the front or the back, the foot farther off goes behind
+        let first = usize::from(!side && feet[0].1 > feet[1].1);
+        leg(p, first);
+        leg(p, 1 - first);
     }
     let lean = if side {
         0.09 * a + tilt - rock * 0.16
     } else {
-        s * 0.07 * a + rock * 0.06
+        // over the foot that stands
+        -s * 0.07 * a + rock * 0.06
     };
     let thin = 1.0 / sq.sqrt();
     p.at(0.0, bob, lean, thin, sq, |p| {
@@ -551,16 +567,16 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
         }
     });
     // the head follows the body, late
-    let nod = trig::sin(ph * 2.0 - 0.7) * a;
+    let nod = trig::sin(ph * 2.0 - 0.33) * a;
     let hx = if side {
         2.0 + tilt * 46.0 + a * 1.5 - rock * 6.0
     } else {
-        s * 2.0 * a
+        -s * 2.0 * a
     };
     let turn = if side {
         0.04 * a + nod * 0.035 + tilt * 0.45 - rock * 0.2
     } else {
-        s * 0.06 * a + rock * 0.08
+        -s * 0.06 * a + rock * 0.08
     };
     p.at(
         hx,
@@ -649,14 +665,14 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
                 GLOVE,
             );
             // the hat floats up as the head drops, and lands after it
-            let float = trig::sin(ph * 2.0 - 1.5).max(0.0) * 3.4 * a
+            let float = trig::sin(ph * 2.0 + 1.45).max(0.0) * 3.4 * a
                 + (1.0 - tall).max(0.0) * has * 26.0
                 + tug * 7.0;
             let hop = Y - 17.0 + sg * 0.3 - float - rock.abs() * 3.0;
             let tip = if side {
                 -0.07 - nod * 0.05 + rock * 0.3
             } else {
-                -0.05 + s * 0.05 * a
+                -0.05 - s * 0.05 * a
             } + tug * 0.18;
             p.at(if side { -1.0 } else { 0.0 }, hop, tip, 1.0, 1.0, |p| {
                 let brim = p.sh1(

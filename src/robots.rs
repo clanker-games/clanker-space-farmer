@@ -69,6 +69,8 @@ pub struct Robot {
     pub oiled: f32,
     pub run: f32,
     pub turn: f32,
+    /// How far it goes in a radian of its phase.
+    pub stride: Vec2,
 }
 
 impl Robot {
@@ -95,6 +97,7 @@ impl Robot {
             oiled: LONG,
             run: 0.0,
             turn: 1.0,
+            stride: Vec2::ZERO,
         }
     }
 
@@ -328,7 +331,9 @@ pub fn step(world: &mut World, blocks: &[(Vec2, Vec2)], events: &mut Vec<Event>)
                     let k = i as f32;
                     let step = vec2(-0.55 - 0.42 * k, 0.62) * (pace * 60.0 * DT);
                     r.pos = world.tuning.wrap.norm(r.pos + step);
-                    r.phase += DT * if r.kind == Kind::Planter { 1.6 } else { 9.0 };
+                    let turns = if r.kind == Kind::Planter { 1.6 } else { 9.0 };
+                    r.phase += DT * turns;
+                    r.stride = step / (DT * turns);
                     r.moving = 1.0;
                 }
             }
@@ -375,13 +380,14 @@ fn go(world: &mut World, i: usize, blocks: &[(Vec2, Vec2)], to: Vec2, pace: f32)
         walk(wrap, blocks, r.pos, step)
     };
     r.moving = (r.moving + DT * 6.0).min(1.0);
-    r.phase += pace
-        * DT
-        * match r.kind {
-            Kind::Planter => 1.6,
-            Kind::Picker => 8.8,
-            _ => 11.0,
-        };
+    let turns = match r.kind {
+        Kind::Planter => 1.6,
+        // its wheel rolls just as far as it goes
+        Kind::Picker => speeds[r.kind as usize] / (crate::robot_art::WHEEL * crate::view::SMALL),
+        _ => 15.0,
+    };
+    r.phase += pace * DT * turns;
+    r.stride = step / (pace * DT * turns);
     if way.x.abs() > 8.0 {
         r.face = way.x.signum();
     }

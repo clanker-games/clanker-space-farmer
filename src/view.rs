@@ -16,7 +16,7 @@ use std::f32::consts::{PI, TAU};
 
 pub const VIEW: Vec2 = vec2(1280.0, 720.0);
 /// The robots are small.
-const SMALL: f32 = 0.86;
+pub const SMALL: f32 = 0.86;
 
 /// A number from 0 to 1 that is always the same for the same two.
 fn hash(i: u32, k: u32) -> f32 {
@@ -394,8 +394,13 @@ fn farmer_pose(w: &World) -> Farmer {
     }
     Farmer {
         view: f.facing.view(),
-        phase: (f.phase * 1.9).floor() / 1.9,
+        // feet go by the frame and not on twos, or they would skid
+        phase: f.phase,
         moving: f.moving,
+        stride: vec2(
+            f.stride.x * if f.facing == Facing::Left { -1.0 } else { 1.0 },
+            f.stride.y,
+        ),
         act,
         u,
         idle: f.idle,
@@ -410,11 +415,8 @@ fn robot_pose(w: &World, r: &crate::Robot) -> Pose {
         || r.kind == Kind::Picker && r.work >= 0.5 && !near_crate(w, r);
     let oiled = through(r.oiled, 0.9);
     Pose {
-        phase: if r.kind == Kind::Planter {
-            r.phase
-        } else {
-            (r.phase * 1.3).floor() / 1.3
-        },
+        phase: r.phase,
+        stride: vec2(r.stride.x * r.face, r.stride.y) / SMALL,
         moving: if r.kind == Kind::Planter {
             r.moving
         } else {

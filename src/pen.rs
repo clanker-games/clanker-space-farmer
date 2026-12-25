@@ -294,6 +294,39 @@ pub fn spline(p: &[Vec2]) -> Vec<Vec2> {
     out
 }
 
+/// Drawn larger than this, a figure's curves get twice their points.
+const CLOSE: f32 = 1.9;
+
+/// The same line with a point more between every two, on the curve through them. A real
+/// corner stays one.
+fn finer(p: &[Vec2], closed: bool) -> Vec<Vec2> {
+    let n = p.len();
+    if n < 3 {
+        return p.to_vec();
+    }
+    let sharp = |i: usize| {
+        if !closed && (i == 0 || i == n - 1) {
+            return true;
+        }
+        let (a, b) = (p[i] - p[(i + n - 1) % n], p[(i + 1) % n] - p[i]);
+        a.dot(b) < 0.62 * a.length() * b.length()
+    };
+    let mut out = Vec::with_capacity(n * 2);
+    for i in 0..n {
+        out.push(p[i]);
+        let j = (i + 1) % n;
+        if j == 0 && !closed {
+            break;
+        }
+        if sharp(i) || sharp(j) {
+            continue;
+        }
+        let ends = p[(i + n - 1) % n] + p[(j + 1) % n];
+        out.push((p[i] + p[j]) * 0.5625 - ends * 0.0625);
+    }
+    out
+}
+
 /// What a glove does.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Hand {
@@ -355,7 +388,10 @@ impl<'a> Pen<'a> {
         if out.len() < 3 {
             return;
         }
-        let points: Vec<Vec2> = out.iter().map(|&p| self.m.at(p)).collect();
+        let mut points: Vec<Vec2> = out.iter().map(|&p| self.m.at(p)).collect();
+        if self.m.grow() > CLOSE {
+            points = finer(&points, true);
+        }
         self.d.polygon(&points, color).tag(self.tag.0, self.tag.1);
     }
 
@@ -391,7 +427,10 @@ impl<'a> Pen<'a> {
     }
 
     pub fn path(&mut self, points: &[Vec2], w: f32, color: Color) {
-        let placed: Vec<Vec2> = points.iter().map(|&p| self.m.at(p)).collect();
+        let mut placed: Vec<Vec2> = points.iter().map(|&p| self.m.at(p)).collect();
+        if self.m.grow() > CLOSE {
+            placed = finer(&placed, false);
+        }
         let out = ribbon(&placed, w * self.m.grow() / 2.0);
         self.d.polygon(&out, color).tag(self.tag.0, self.tag.1);
     }
@@ -571,6 +610,43 @@ pub fn pop(u: f32) -> f32 {
     1.0 + v * v * (2.7 * v + 1.7)
 }
 
+/// Where one foot of a walk is.
+pub struct Step {
+    /// Ahead of the hip, and behind it below 0, in radians of the walk's phase: times how far
+    /// the walker goes in a radian, it is a distance.
+    pub ahead: f32,
+    /// How high off the ground, 0 to 1.
+    pub lift: f32,
+    /// The shoe's tilt, facing right: below 0 the toe is up, above 0 the heel.
+    pub roll: f32,
+}
+
+/// The foot that lands at phase 0. It stands for `stance` of the walk, and as it stands it
+/// goes back under the walker just as fast as the walker goes on, so it stays where it is on
+/// the ground. Then it is lifted, and only then does it swing forward.
+pub fn step(phase: f32, stance: f32) -> Step {
+    let q = (phase / TAU).rem_euclid(1.0);
+    let reach = stance * PI;
+    if q < stance {
+        let u = q / stance;
+        return Step {
+            ahead: reach * (1.0 - 2.0 * u),
+            lift: 0.0,
+            // it lands on its heel, and leaves by its toe
+            roll: -0.42 * (1.0 - ease(u / 0.18)) + 0.7 * ease((u - 0.6) / 0.4),
+        };
+    }
+    let v = (q - stance) / (1.0 - stance);
+    Step {
+        ahead: reach * (2.0 * ease(v) - 1.0),
+        lift: trig::sin(v * PI),
+        roll: keys(
+            v,
+            &[(0.0, [0.7]), (0.25, [0.85]), (0.75, [-0.3]), (1.0, [-0.42])],
+        )[0],
+    }
+}
+
 /// The value at `u` between key poses, each a time and its numbers, eased from one to the
 /// next. Before the first and after the last it holds.
 pub fn keys<const N: usize>(u: f32, poses: &[(f32, [f32; N])]) -> [f32; N] {
@@ -599,5 +675,29 @@ pub fn blink(t: f32, seed: u32) -> f32 {
         0.0
     } else {
         1.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A walk goes forward: the foot in the air travels ahead, and the one that stands goes
+    /// back under the walker exactly as fast as the walker goes on.
+    #[test]
+    fn a_standing_foot_does_not_skid_and_a_lifted_one_goes_ahead() {
+        for stance in [0.33, 0.36, 0.42] {
+            let small = 0.001;
+            for i in 0..628 {
+                let phase = i as f32 * 0.01;
+                let (a, b) = (step(phase, stance), step(phase + small, stance));
+                let speed = (b.ahead - a.ahead) / small;
+                if a.lift == 0.0 && b.lift == 0.0 {
+                    assert!((speed + 1.0).abs() < 0.02, "it skids at {phase}: {speed}");
+                } else {
+                    assert!(speed > -0.05, "a lifted foot goes back at {phase}: {speed}");
+                }
+            }
+        }
     }
 }
