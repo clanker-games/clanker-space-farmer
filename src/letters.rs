@@ -82,6 +82,22 @@ pub fn width(face: Face, text: &str, size: f32) -> f32 {
         .sum()
 }
 
+/// The outlines of a word whose middle is at `x` on the line `y`, for a pen to paint on a sign.
+pub fn outlines(face: Face, x: f32, y: f32, size: f32, text: &str) -> Vec<Vec<Vec2>> {
+    let k = size / 1000.0;
+    let mut x = x - width(face, text, size) / 2.0;
+    let mut out = Vec::new();
+    for c in text.chars() {
+        let (step, parts) = glyph(face, c);
+        out.extend(parts.iter().map(|part| {
+            let at = |&(px, py): &(i16, i16)| vec2(x + f32::from(px) * k, y + f32::from(py) * k);
+            part.iter().map(at).collect::<Vec<Vec2>>()
+        }));
+        x += f32::from(*step) * k;
+    }
+    out
+}
+
 /// Draws `text` from `x` on the line `y` its letters stand on, and gives where it ends.
 pub fn text(
     d: &mut DrawList,

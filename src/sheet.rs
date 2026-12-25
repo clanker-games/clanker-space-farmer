@@ -5,19 +5,21 @@ use crate::cave::{self, DEN, HALL};
 use crate::cave_art::{self, Ore, WayIn};
 use crate::crop_art::{self, Crop, Plant};
 use crate::farmer_art::{Act, Farmer, View, farmer};
+use crate::folk_art::{Folk, LEAP, Mood, Who, folk};
 use crate::later_art::{self, Brutal, Extractor, Later};
 use crate::letters::{self, Face};
 use crate::pen::{pal::*, *};
 use crate::place_art::{self, Rocket};
 use crate::robot_art::{Kind, Pose, robot};
+use crate::town_art::{self, House, Prop, Stand};
 use crate::tractor_art;
 use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::TAU;
 
-pub const SHEETS: [&str; 16] = [
-    "hall", "cave", "cleared", "caves", "mine", "walk", "later", "mines", "ahead", "farmer",
-    "farmer2", "robots", "robots2", "crops", "machines", "cast",
+pub const SHEETS: [&str; 19] = [
+    "folk", "folk2", "town", "hall", "cave", "cleared", "caves", "mine", "walk", "later", "mines",
+    "ahead", "farmer", "farmer2", "robots", "robots2", "crops", "machines", "cast",
 ];
 
 /// A row of frames: its name, how long it lasts, and how a frame of it is drawn at a moment.
@@ -135,6 +137,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
         }
     };
     match SHEETS[world.choice.0 as usize] {
+        "folk" => townsfolk(world, d),
+        "folk2" => frames(d),
+        "town" => buildings(world, d),
         "farmer" => rows(
             d,
             0.95,
@@ -1054,6 +1059,136 @@ fn caves(world: &World, d: &mut DrawList) {
             p.t = 1.4 - i as f32 * 1.7 + (was % 2.0);
             cave_art::peepers(p, i, (-0.7, 0.3), false);
             p.t = was;
+        });
+    }
+}
+
+/// Everyone in town, large and in motion: at ease, walking, talking, waving and glad.
+fn townsfolk(world: &World, d: &mut DrawList) {
+    let now = world.clock as f32 / 60.0;
+    let mut p = Pen::new(d, (world.clock / 5) as f32 / 12.0);
+    let clip = (now % 2.4, now % 3.2);
+    for (i, who) in Who::ALL.into_iter().enumerate() {
+        let x = 170.0 + i as f32 * 240.0;
+        let big = if who == Who::Blip { 2.3 } else { 1.95 };
+        p.tag("folk", i as u32).at(x, 268.0, 0.0, big, big, |p| {
+            folk(
+                p,
+                &Folk {
+                    talks: clip.1 > 2.0,
+                    ..Folk::still(who)
+                },
+            )
+        });
+        letters::centered(p.d, Face::Loud, x, 306.0, 24.0, INK, who.name());
+        // the walk stays under the name, its ground going by
+        let walk = Folk {
+            side: true,
+            phase: now * 7.6,
+            moving: 1.0,
+            stride: 6.0,
+            ..Folk::still(who)
+        };
+        p.at(x - 58.0, 500.0, 0.0, 1.25, 1.25, |p| folk(p, &walk));
+        let mood = if clip.0 < 1.2 { Mood::Wave } else { Mood::Glad };
+        let o = Folk {
+            mood,
+            spent: if mood == Mood::Glad {
+                clip.0 - 1.2
+            } else {
+                clip.0
+            },
+            ..Folk::still(who)
+        };
+        p.at(x + 62.0, 500.0, 0.0, 1.25, 1.25, |p| folk(p, &o));
+        // as large as in the game
+        p.at(x - 40.0, 660.0, 0.0, -1.0, 1.0, |p| folk(p, &walk));
+        p.at(x + 40.0, 660.0, 0.0, 1.0, 1.0, |p| {
+            folk(
+                p,
+                &Folk {
+                    look: (-0.8, 0.0),
+                    ..Folk::still(who)
+                },
+            )
+        });
+    }
+    let _ = LEAP;
+}
+
+/// The walks of the town, frame by frame.
+fn frames(d: &mut DrawList) {
+    let walk = |who: Who| {
+        move |p: &mut Pen, u: f32| {
+            folk(
+                p,
+                &Folk {
+                    side: true,
+                    phase: u * TAU,
+                    moving: 1.0,
+                    ..Folk::still(who)
+                },
+            )
+        }
+    };
+    rows(
+        d,
+        1.12,
+        8,
+        &[
+            ("Crumb", 0.8, &walk(Who::Crumb)),
+            ("Burr", 0.8, &walk(Who::Burr)),
+            ("Dash", 0.8, &walk(Who::Dash)),
+            ("Gasket", 0.8, &walk(Who::Gasket)),
+            ("Blip", 0.8, &walk(Who::Blip)),
+        ],
+    );
+}
+
+/// The houses and shops, and below them what stands in a street, as large as in the game.
+fn buildings(world: &World, d: &mut DrawList) {
+    let mut p = Pen::new(d, (world.clock / 5) as f32 / 12.0);
+    let up = |i: usize| Stand {
+        flag: 1.0,
+        potted: true,
+        seed: i as u32,
+    };
+    for (i, what) in House::ALL.into_iter().enumerate() {
+        let x = [118.0, 336.0, 548.0, 770.0, 1000.0, 1186.0][i];
+        p.at(x, 260.0, 0.0, 1.12, 1.12, |p| {
+            town_art::house(p, what, &up(i))
+        });
+    }
+    for (i, what) in Prop::ALL.into_iter().enumerate() {
+        let x = [90.0, 215.0, 370.0, 545.0, 740.0, 890.0, 1010.0][i];
+        p.at(x, 440.0, 0.0, 1.2, 1.2, |p| town_art::prop(p, what, 0));
+    }
+    town_art::bunting(&mut p, vec2(1080.0, 340.0), vec2(1260.0, 350.0), 7);
+    let goods: [&dyn Fn(&mut Pen); 5] = [
+        &town_art::boot,
+        &town_art::grease,
+        &town_art::rods,
+        &town_art::boards,
+        &|p: &mut Pen| town_art::ribbon(p, BLUE),
+    ];
+    for (i, good) in goods.into_iter().enumerate() {
+        p.at(1090.0 + i as f32 * 42.0, 440.0, 0.0, 1.1, 1.1, |p| good(p));
+    }
+    // the farmer and a neighbor by a door, to see the size of things
+    for (i, what) in [House::Pies, House::Tools, House::Melon]
+        .into_iter()
+        .enumerate()
+    {
+        let x = 220.0 + i as f32 * 420.0;
+        p.at(x, 670.0, 0.0, 1.0, 1.0, |p| {
+            town_art::house(p, what, &up(i))
+        });
+        p.at(x - 120.0, 690.0, 0.0, 1.0, 1.0, |p| {
+            farmer(p, &Farmer::STILL)
+        });
+        let who = [Who::Crumb, Who::Burr, Who::Blip][i];
+        p.at(x + 120.0, 690.0, 0.0, 1.0, 1.0, |p| {
+            folk(p, &Folk::still(who))
         });
     }
 }
