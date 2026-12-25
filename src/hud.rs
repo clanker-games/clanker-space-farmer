@@ -58,6 +58,9 @@ fn cargo(w: &World, p: &mut Pen) {
             "{left} more wake the {}",
             Kind::ALL[w.robots.len()].name().to_lowercase()
         )
+    } else if !w.farmer.big_can {
+        let left = w.tuning.big_can_at.saturating_sub(w.cargo[0] + w.cargo[1]);
+        format!("{left} more earn a big can")
     } else {
         "Fill the rocket".to_string()
     };
@@ -73,20 +76,32 @@ fn tools(w: &World, p: &mut Pen) {
     p.at(60.0, 684.0, 0.0, 0.95, 0.95, |p| picked(p, f.seed));
     letters::text(p.d, Face::Plain, 88.0, 670.0, 17.0, INK, "{b}");
     // the can, and how much is in it
+    let tin = if f.big_can { GOLD } else { TEAL };
     p.at(146.0, 680.0, 0.0, 1.0, 1.0, |p| {
         p.line(&[(12.0, -8.0), (22.0, -20.0)], 7.0, INK);
-        p.line(&[(12.0, -8.0), (22.0, -20.0)], 3.0, TEAL);
-        p.sh1(TEAL, 2.0, rr(-14.0, -24.0, 28.0, 26.0, 6.0));
+        p.line(&[(12.0, -8.0), (22.0, -20.0)], 3.0, tin);
+        p.sh1(tin, 2.0, rr(-14.0, -24.0, 28.0, 26.0, 6.0));
         p.line(&[(-12.0, -25.0), (0.0, -34.0), (12.0, -25.0)], 4.0, INK);
     });
-    for i in 0..w.tuning.can {
-        let (x, y) = (184.0 + (i % 3) as f32 * 17.0, 652.0 + (i / 3) as f32 * 24.0);
+    // more drops than two rows of three hold are smaller, in three rows
+    let room = w.can_room();
+    let (per_row, dx, dy, top, k) = if room > 6 {
+        let per_row = room.div_ceil(3);
+        (per_row, 39.0 / (per_row - 1) as f32, 18.0, 648.0, 0.75)
+    } else {
+        (3, 17.0, 24.0, 652.0, 1.0)
+    };
+    for i in 0..room {
+        let (x, y) = (
+            184.0 + (i % per_row) as f32 * dx,
+            top + (i / per_row) as f32 * dy,
+        );
         let drop = blob(
             &[
-                (x, y - 11.0),
-                (x + 6.0, y + 1.0),
-                (x, y + 7.0),
-                (x - 6.0, y + 1.0),
+                (x, y - 11.0 * k),
+                (x + 6.0 * k, y + k),
+                (x, y + 7.0 * k),
+                (x - 6.0 * k, y + k),
             ],
             0.18,
         );
@@ -188,6 +203,10 @@ fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
                 Kind::Planter => "It plants every empty tile.",
                 Kind::Hauler => "It flies crates to the rocket.",
             },
+        ),
+        News::BigCan => (
+            "A bigger watering can!".into(),
+            "It waters twice as much before it runs dry.",
         ),
         News::Round => (
             "All the way round!".into(),

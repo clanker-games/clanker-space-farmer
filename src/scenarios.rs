@@ -130,4 +130,5 @@ fn fill(world: &mut World) {
     world.cargo = [world.tuning.goal; 2];
     world.by_robots = world.tuning.goal * 2 - world.by_hand;
     world.told_full = true;
+    world.give_big_can();
 }

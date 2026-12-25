@@ -59,6 +59,8 @@ pub struct Farmer {
     pub still: f32,
     /// A lamp on the hat, for the caves.
     pub lamp: bool,
+    /// The can is the big gold one.
+    pub big_can: bool,
     /// The crops overhead.
     pub basket: [u32; 2],
 }
@@ -74,6 +76,7 @@ impl Farmer {
         idle: 0.0,
         still: 9.0,
         lamp: false,
+        big_can: false,
         basket: [0, 0],
     };
 }
@@ -501,7 +504,7 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
         }
         p.hose((sx, sho + 1.0), (hx, hy), length, bend, 6.8, Some(SUIT));
         if i == 1 && has > 0.25 {
-            tool(p, f.act, hx, hy, an, side, f.u, t);
+            tool(p, f.act, hx, hy, an, side, f.big_can, f.u, t);
         }
         p.glove(hx, hy, an, 1.0, out < 0.0 || side, hand, RED);
     };
@@ -761,22 +764,28 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
 
 /// What the hand holds in a chore.
 #[allow(clippy::too_many_arguments)]
-fn tool(p: &mut Pen, act: Act, x: f32, y: f32, turn: f32, side: bool, u: f32, t: f32) {
+fn tool(p: &mut Pen, act: Act, x: f32, y: f32, turn: f32, side: bool, big: bool, u: f32, t: f32) {
     let turn = if side { turn } else { 0.25 };
     match act {
         Act::Water | Act::Fill => {
-            p.at(x + 2.0, y - 2.0, turn, 1.0, 1.0, |p| {
+            let (size, tin, dark, rose) = if big {
+                (1.3, GOLD, GOLD_S, RED)
+            } else {
+                (1.0, TEAL, TEAL_S, GOLD)
+            };
+            p.at(x + 2.0, y - 2.0, turn, size, size, |p| {
                 p.line(&[(8.0, 13.0), (17.0, 8.0), (22.0, -1.0)], 6.4, INK);
-                p.line(&[(8.0, 13.0), (17.0, 8.0), (22.0, -1.0)], 2.8, TEAL);
-                p.sh1(GOLD, 1.6, ell_r(23.0, -2.4, 2.4, 5.0, 0.5));
-                let tank = p.sh1(TEAL, 2.0, rr(-10.0, 3.0, 20.0, 17.0, 5.0));
-                p.shade(TEAL_S, &tank, &rr(4.0, 0.0, 8.0, 24.0, 0.0));
+                p.line(&[(8.0, 13.0), (17.0, 8.0), (22.0, -1.0)], 2.8, tin);
+                p.sh1(rose, 1.6, ell_r(23.0, -2.4, 2.4, 5.0, 0.5));
+                let tank = p.sh1(tin, 2.0, rr(-10.0, 3.0, 20.0, 17.0, 5.0));
+                p.shade(dark, &tank, &rr(4.0, 0.0, 8.0, 24.0, 0.0));
                 p.line(&[(-8.0, 5.0), (0.0, -2.0), (8.0, 5.0)], 3.4, INK);
             });
             if act == Act::Water && (0.2..0.95).contains(&u) {
                 // an arc of drops out of the rose
                 let (s, c) = trig::sin_cos(turn);
-                let (rx, ry) = (x + 2.0 + 25.0 * c + 2.0 * s, y - 2.0 + 25.0 * s - 2.0 * c);
+                let (out, up) = (25.0 * size, 2.0 * size);
+                let (rx, ry) = (x + 2.0 + out * c + up * s, y - 2.0 + out * s - up * c);
                 for i in 0..5 {
                     let q = (t * 3.4 + i as f32 / 5.0).fract();
                     let d = (i % 3) as f32 - 1.0;

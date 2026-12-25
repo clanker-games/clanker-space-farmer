@@ -128,6 +128,36 @@ fn the_first_lessons_come_one_at_a_time() {
 }
 
 #[test]
+fn a_hundred_crops_earn_the_big_can() {
+    let mut world = at("robots");
+    world.robots.clear();
+    let earns = world.tuning.big_can_at;
+    let tip = |world: &mut World, short: u32| {
+        world.cargo = [earns - 1 - short, 0];
+        (world.by_hand, world.by_robots) = (earns - 1 - short, 0);
+        world.farmer.pos = HOPPER + vec2(20.0, 24.0);
+        world.farmer.basket = [1, 0];
+        world.farmer.can = 2;
+        let events = hold(world, A, 1);
+        assert_eq!(world.farmer.basket, [0, 0], "nothing was tipped");
+        hold(world, Input::NONE, 60);
+        events.iter().filter(|e| **e == Event::BigCan).count()
+    };
+    assert_eq!(tip(&mut world, 1), 0);
+    assert_eq!((world.farmer.can, world.can_room()), (2, world.tuning.can));
+    // it comes full, and only once
+    assert_eq!(tip(&mut world, 0), 1);
+    assert_eq!(world.farmer.can, world.tuning.big_can);
+    assert_eq!(tip(&mut world, 0), 0);
+    // a pond fills all of it
+    let (pond, size) = PONDS[0];
+    world.farmer.pos = pond + vec2(0.0, size.y + 24.0);
+    let events = hold(&mut world, A, 1);
+    assert!(events.iter().any(|e| matches!(e, Event::Filled { .. })));
+    assert_eq!(world.farmer.can, world.tuning.big_can);
+}
+
+#[test]
 fn b_swaps_the_seed() {
     let mut world = at("farm");
     hold(

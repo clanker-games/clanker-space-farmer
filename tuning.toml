@@ -12,6 +12,8 @@ wakes = [8, 24, 45, 70]
 walk_speed = 185.0         # pixels a second; a tile is 48
 chore = 0.32               # seconds a chore by hand takes
 can = 6                    # tiles a can waters
+big_can = 12               # tiles the big can waters
+big_can_at = 100           # how many crops in the rocket earn the big can; the last robot wakes at 70
 basket = 8                 # crops the farmer carries
 
 # Crops.

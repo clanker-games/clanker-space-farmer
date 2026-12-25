@@ -52,6 +52,8 @@ pub struct Tuning {
     pub walk_speed: f32,
     pub chore: f32,
     pub can: u32,
+    pub big_can: u32,
+    pub big_can_at: u32,
     pub basket: u32,
     pub stage: f32,
     pub wet: f32,
@@ -135,6 +137,8 @@ pub enum Event {
     Woke {
         kind: Kind,
     },
+    /// The farmer has the big can.
+    BigCan,
     PanelOpened,
     Chose,
     Turned,
@@ -311,6 +315,7 @@ pub struct World {
 #[serde(rename_all = "snake_case")]
 pub enum News {
     Woke(Kind),
+    BigCan,
     Round,
     Cracked,
     Full,
@@ -571,6 +576,7 @@ impl Game for World {
             }
             let news = match *event {
                 Event::Woke { kind } => News::Woke(kind),
+                Event::BigCan => News::BigCan,
                 Event::Round => News::Round,
                 Event::Cracked { .. } => News::Cracked,
                 Event::Full => News::Full,
@@ -629,7 +635,7 @@ impl Game for World {
                 self.farmer.pos, self.tractor.pos
             ));
         }
-        if self.farmer.can > self.tuning.can || self.farmer.carries() > self.tuning.basket {
+        if self.farmer.can > self.can_room() || self.farmer.carries() > self.tuning.basket {
             return Err(format!(
                 "the farmer holds {} water and {} crops",
                 self.farmer.can,
@@ -666,7 +672,7 @@ impl Game for World {
             Event::Picked { .. } => "pick",
             Event::Crated { .. } | Event::Lifted { .. } => "crate",
             Event::Delivered { .. } => "deliver",
-            Event::Woke { .. } | Event::Round | Event::Full => "news",
+            Event::Woke { .. } | Event::BigCan | Event::Round | Event::Full => "news",
             Event::PanelClosed { ordered } => {
                 if *ordered {
                     "work"

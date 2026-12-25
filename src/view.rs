@@ -405,6 +405,7 @@ fn farmer_pose(w: &World) -> Farmer {
         u,
         idle: f.idle,
         lamp: false,
+        big_can: f.big_can,
         still: f.still,
         basket,
     }

@@ -85,6 +85,8 @@ pub struct Farmer {
     /// The seed in hand.
     pub seed: Crop,
     pub can: u32,
+    /// The can in hand is the big one.
+    pub big_can: bool,
     pub basket: [u32; 2],
     /// Seconds left of the chore in hand.
     pub busy: f32,
@@ -111,6 +113,7 @@ impl Farmer {
             moving: 0.0,
             seed: Crop::Melon,
             can,
+            big_can: false,
             basket: [0, 0],
             busy: 0.0,
             wave: 0.0,
@@ -255,7 +258,7 @@ impl World {
                 return Ok(Chore::Oil(r.id));
             }
         }
-        if f.can < self.tuning.can {
+        if f.can < self.can_room() {
             for (p, (at, r)) in PONDS.iter().enumerate() {
                 let e = wrap.delta(*at, f.pos);
                 if vec2(e.x / (r.x + 44.0), e.y / (r.y + 44.0)).length() < 1.0 {
@@ -267,6 +270,21 @@ impl World {
             Some((_, stuck)) => stuck,
             None => Err(None),
         }
+    }
+
+    /// How many tiles a full can waters.
+    pub fn can_room(&self) -> u32 {
+        if self.farmer.big_can {
+            self.tuning.big_can
+        } else {
+            self.tuning.can
+        }
+    }
+
+    /// The big can for the old one, and full.
+    pub(crate) fn give_big_can(&mut self) {
+        self.farmer.big_can = true;
+        self.farmer.can = self.can_room();
     }
 
     /// Crops into the rocket.
@@ -292,6 +310,11 @@ impl World {
             let kind = crate::robot_art::Kind::ALL[self.robots.len()];
             self.wake(kind);
             events.push(Event::Woke { kind });
+        }
+        if !self.farmer.big_can && self.cargo[0] + self.cargo[1] >= self.tuning.big_can_at {
+            self.give_big_can();
+            self.stars(self.farmer.pos + vec2(0.0, -44.0), 7, 0.0);
+            events.push(Event::BigCan);
         }
         if self.full() && !self.told_full {
             self.told_full = true;
@@ -428,7 +451,7 @@ impl World {
                 });
             }
             Chore::Fill(p) => {
-                self.farmer.can = self.tuning.can;
+                self.farmer.can = self.can_room();
                 self.fills += 1;
                 self.farmer.busy = 0.45;
                 let at = bank(self, p as usize, from);

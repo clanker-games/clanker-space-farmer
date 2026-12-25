@@ -8,6 +8,7 @@ One tiny planet, about fifteen minutes, one question: is it fun to watch the rob
 - Two crops, after two old pixel crops of the owner's own: gold melons and droopberries.
 - One button does the chore at hand: plant, water, pick, fill the can, tip the basket. The other swaps the seed.
 - A waterer, a picker, a planter and a hauler wake as the rocket fills. Each has one order.
+- A big can, once a hundred crops are in the rocket: it waters twelve tiles, not six. The owner, playing, wanted one by the end.
 - The weld: a clean one plows more tiles before the tractor cracks again.
 - The rocket takes 120 of each crop. Launching it ends the game.
 
