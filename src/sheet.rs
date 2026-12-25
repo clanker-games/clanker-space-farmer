@@ -1,6 +1,8 @@
 //! Model sheets: every pose laid out like the frames of a film, to judge motion by.
 //! `start` in tuning.toml names one, such as "sheet:farmer". No player comes here.
 
+use crate::cave::{self, DEN, HALL};
+use crate::cave_art::{self, Ore, WayIn};
 use crate::crop_art::{self, Crop, Plant};
 use crate::farmer_art::{Act, Farmer, View, farmer};
 use crate::later_art::{self, Brutal, Extractor, Later};
@@ -13,9 +15,9 @@ use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::TAU;
 
-pub const SHEETS: [&str; 11] = [
-    "walk", "later", "mines", "ahead", "farmer", "farmer2", "robots", "robots2", "crops",
-    "machines", "cast",
+pub const SHEETS: [&str; 16] = [
+    "hall", "cave", "cleared", "caves", "mine", "walk", "later", "mines", "ahead", "farmer",
+    "farmer2", "robots", "robots2", "crops", "machines", "cast",
 ];
 
 /// A row of frames: its name, how long it lasts, and how a frame of it is drawn at a moment.
@@ -350,6 +352,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
                             &Extractor {
                                 on: true,
                                 full: 0.1 + u * 0.8,
+                                ore: later_art::GOO,
                             },
                         )
                     }),
@@ -357,6 +360,11 @@ pub fn draw(world: &World, d: &mut DrawList) {
             );
         }
         "ahead" => ahead(world, d),
+        "cave" => den(world, d, false),
+        "cleared" => den(world, d, true),
+        "caves" => caves(world, d),
+        "mine" => mine(world, d),
+        "hall" => hall(world, d),
         "walk" => stroll(world, d),
         _ => cast(world, d),
     }
@@ -630,7 +638,14 @@ fn ahead(world: &World, d: &mut DrawList) {
     }
     let full = ((t % 10.0) / 7.0).min(1.0);
     p.at(930.0, 655.0, 0.0, 1.9, 1.9, |p| {
-        later_art::extractor(p, &Extractor { on: true, full })
+        later_art::extractor(
+            p,
+            &Extractor {
+                on: true,
+                full,
+                ore: later_art::GOO,
+            },
+        )
     });
 }
 
@@ -686,4 +701,359 @@ fn stroll(world: &World, d: &mut DrawList) {
     };
     p.at(640.0, 560.0, 0.0, BIG * face, BIG, |p| farmer(p, &o));
     letters::text(d, Face::Loud, 34.0, 60.0, 34.0, INK, name);
+}
+
+/// The den at play size, as you find it or with its lamps lit.
+fn den(world: &World, d: &mut DrawList, cleared: bool) {
+    let t = (world.clock / 5) as f32 / 12.0;
+    let slow = (t * 0.14).fract();
+    let lamps = [1.0; 5];
+    let works = [0.86, 0.45, 1.0, 0.3 + slow * 0.6, 0.62];
+    let o = Farmer {
+        lamp: true,
+        ..Farmer::STILL
+    };
+    let scene = cave::Scene {
+        plan: &DEN,
+        lamps: if cleared { &lamps } else { &[] },
+        works: if cleared { &works } else { &[] },
+        brute: (!cleared).then(|| (lair(), Brutal::Idle, 0.0)),
+        farmer: Some(if cleared {
+            (
+                lair() + vec2(20.0, 60.0),
+                vec2(0.0, 1.0),
+                Farmer {
+                    act: Act::Wave,
+                    ..o
+                },
+            )
+        } else {
+            (
+                vec2(414.0, 428.0),
+                vec2(1.0, 0.0),
+                Farmer {
+                    view: View::Side,
+                    ..o
+                },
+            )
+        }),
+        cam: vec2(16.0 * 48.0, 8.6 * 48.0),
+        cleared: if cleared { 1.0 } else { 0.0 },
+    };
+    cave::draw(d, t, &scene);
+}
+
+/// Where the brute waits.
+fn lair() -> Vec2 {
+    cave::spots(&DEN, "B")[0].1
+}
+
+/// The hall: another plan, another cave.
+fn hall(world: &World, d: &mut DrawList) {
+    let t = (world.clock / 5) as f32 / 12.0;
+    let scene = cave::Scene {
+        plan: &HALL,
+        lamps: &[],
+        works: &[],
+        brute: None,
+        farmer: Some((
+            vec2(330.0, 340.0),
+            vec2(1.0, 0.0),
+            Farmer {
+                view: View::Side,
+                lamp: true,
+                ..Farmer::STILL
+            },
+        )),
+        cam: vec2(480.0, 330.0),
+        cleared: 0.0,
+    };
+    cave::draw(d, t, &scene);
+}
+
+/// A visit to a cave, 24 seconds of it: in, who is there, and what it is like once they have
+/// had enough. What happens between is for the game.
+fn mine(world: &World, d: &mut DrawList) {
+    const PACE: f32 = 185.0;
+    let now = world.clock as f32 / 60.0;
+    // drawn on twos, but for what travels, or feet would skid
+    let t = (world.clock / 5) as f32 / 12.0;
+    let middle = crate::view::VIEW * 0.5;
+    let walks = |on: bool, side: bool| Farmer {
+        view: if side { View::Side } else { View::Front },
+        phase: if on { now * 12.5 } else { 0.0 },
+        moving: if on { 1.0 } else { 0.0 },
+        lamp: true,
+        still: 0.4,
+        ..Farmer::STILL
+    };
+    let open = |u: f32| ease(u) * 1100.0;
+    let mut hole = (middle, 900.0);
+    if now < 4.3 {
+        d.clear(GROUND);
+        let mut p = Pen::new(d, t);
+        for i in 0..16u32 {
+            let k = |n| crate::view::hash(i, n);
+            let color = [GROUND_2, GROUND_3][i as usize % 2];
+            let (x, y, r) = (k(1) * 1280.0, k(2) * 720.0, 60.0 + k(3) * 80.0);
+            p.fill(color, &ell(x, y, r * 1.6, r * 0.7));
+        }
+        for i in 40..90u32 {
+            let k = |n| crate::view::hash(i, n);
+            let q = vec2(k(1) * 1280.0, k(2) * 720.0);
+            for x in [-4.0f32, 0.0, 4.0] {
+                p.path(
+                    &[q + vec2(x * 0.5, 0.0), q + vec2(x, -7.0 + x.abs() * 0.4)],
+                    2.0,
+                    Color::hex(0xa9a468),
+                );
+            }
+        }
+        let door = vec2(840.0, 400.0);
+        let from = 260.0;
+        let there = 0.3 + (door.x - from) / PACE;
+        let along = ((now - 0.3) * PACE).clamp(0.0, door.x - from);
+        let up = ((now - there) * PACE).clamp(0.0, 78.0);
+        p.path(
+            &spline(&[
+                vec2(-20.0, 520.0),
+                vec2(300.0, 500.0),
+                vec2(620.0, 506.0),
+                vec2(820.0, 480.0),
+                door,
+            ]),
+            34.0,
+            PATH,
+        );
+        let look = (vec2(from + along, 400.0) - door).normalized();
+        let gulp = ((now - there - 0.35) * 1.8).clamp(0.0, 1.0);
+        p.at(
+            door.x,
+            door.y,
+            0.0,
+            cave_art::WAY_IN,
+            cave_art::WAY_IN,
+            |p| {
+                cave_art::way_in(
+                    p,
+                    &WayIn {
+                        cleared: false,
+                        look: (look.x, 0.3),
+                        gulp,
+                    },
+                )
+            },
+        );
+        let on = now > 0.3;
+        let f = Farmer {
+            view: if up > 0.0 { View::Back } else { View::Side },
+            stride: if up > 0.0 {
+                vec2(0.0, -14.8)
+            } else {
+                vec2(14.8, 0.0)
+            },
+            ..walks(on, true)
+        };
+        p.at(from + along, 488.0 - up, 0.0, 1.0, 1.0, |p| farmer(p, &f));
+        hole = (
+            door - vec2(0.0, 56.0),
+            1100.0 * (1.0 - ease((now - 3.6) / 0.65)),
+        );
+    } else if now < 12.4 {
+        let s = now - 4.3;
+        let go = (s * PACE).min(620.0);
+        let flee = ((s - 6.2) * PACE).max(0.0);
+        let at = vec2(230.0 + go - flee, 550.0);
+        let runs = flee > 0.0;
+        let on = go < 620.0 || runs;
+        let (act, u) = match s {
+            ..4.0 => (Brutal::Idle, 0.0),
+            ..5.25 => (Brutal::Stomp, (s - 4.0) * 1.6),
+            ..7.25 => (Brutal::Roar, (s - 5.25) / 2.0),
+            _ => (Brutal::Idle, 0.0),
+        };
+        let cam = vec2(
+            (at.x + 200.0 + ease((s - 2.6) / 1.4) * 60.0 + flee).clamp(640.0, 896.0),
+            392.0,
+        );
+        // the ground jumps when he puts a foot down
+        let thud = if act == Brutal::Stomp {
+            (1.0 - (u * 2.0).fract()) * 5.0
+        } else {
+            0.0
+        };
+        let scene = cave::Scene {
+            plan: &DEN,
+            lamps: &[],
+            works: &[],
+            brute: Some((lair(), act, u)),
+            farmer: Some((
+                at,
+                vec2(if runs { -1.0 } else { 1.0 }, 0.0),
+                walks(on, true),
+            )),
+            cam: cam + vec2(0.0, thud),
+            cleared: 0.0,
+        };
+        cave::draw(d, t, &scene);
+        let on_screen = |q: Vec2| q - cam + middle;
+        hole = if s < 4.0 {
+            (on_screen(at - vec2(0.0, 50.0)), 60.0 + open(s / 0.9) * 1.2)
+        } else {
+            (
+                on_screen(lair() - vec2(0.0, 116.0)),
+                1300.0 * (1.0 - ease((s - 7.3) / 0.7)),
+            )
+        };
+    } else if now < 18.0 {
+        let s = now - 12.4;
+        let lit = [0, 1, 2, 3, 4].map(|i: i32| {
+            let u = (s - 1.7 - i as f32 * 0.4) / 0.3;
+            if u <= 0.0 {
+                0.001
+            } else {
+                ease(u) + pop((u - 0.6) * 0.8) * 0.12
+            }
+        });
+        let scene = cave::Scene {
+            plan: &DEN,
+            lamps: &lit,
+            works: &[],
+            brute: Some((lair() + vec2(0.0, 30.0), Brutal::Beaten, 0.0)),
+            farmer: Some((
+                lair() + vec2(-140.0, 146.0),
+                vec2(0.0, 1.0),
+                Farmer {
+                    act: if s > 1.0 { Act::Wave } else { Act::None },
+                    ..walks(false, false)
+                },
+            )),
+            cam: vec2(896.0, 392.0),
+            cleared: ease((s - 1.7) / 1.9),
+        };
+        cave::draw(d, t, &scene);
+        let at = lair() - vec2(256.0, 80.0) - vec2(0.0, 32.0);
+        hole = (
+            at,
+            if s < 4.0 {
+                open(s / 0.7) * 1.2
+            } else {
+                1300.0 * (1.0 - ease((s - 4.9) / 0.65))
+            },
+        );
+    } else {
+        let s = now - 18.0;
+        let go = (s * PACE).min(560.0);
+        let full = |a: f32| (a + s * 0.09).min(1.0);
+        let on = go < 560.0;
+        let scene = cave::Scene {
+            plan: &DEN,
+            lamps: &[1.0; 5],
+            works: &[full(0.72), full(0.2), full(0.62), full(0.4), full(0.1)],
+            brute: None,
+            farmer: Some((
+                vec2(300.0 + go, 550.0),
+                if on { vec2(1.0, 0.0) } else { vec2(0.0, 1.0) },
+                Farmer {
+                    act: if s > 3.4 { Act::Wave } else { Act::None },
+                    lamp: true,
+                    ..walks(on, on)
+                },
+            )),
+            cam: vec2(768.0, 392.0),
+            cleared: 1.0,
+        };
+        cave::draw(d, t, &scene);
+        if s < 1.0 {
+            hole = (vec2(400.0, 420.0), open(s / 0.8) * 1.4);
+        }
+    }
+    if hole.1 < 1200.0 {
+        cave::iris(&mut Pen::new(d, t), hole.0, hole.1);
+    }
+}
+
+/// Everything in a cave by itself, the way in, and who stands how tall beside whom.
+fn caves(world: &World, d: &mut DrawList) {
+    let t = (world.clock / 5) as f32 / 12.0;
+    let mut p = Pen::new(d, t);
+    let p = &mut p;
+    for (x, cleared) in [(262.0, false), (668.0, true)] {
+        p.at(x, 296.0, 0.0, cave_art::WAY_IN, cave_art::WAY_IN, |p| {
+            cave_art::way_in(
+                p,
+                &WayIn {
+                    cleared,
+                    look: (0.8, 0.2),
+                    gulp: 0.0,
+                },
+            )
+        });
+    }
+    // side by side, at play size
+    p.at(890.0, 316.0, 0.0, 1.0, 1.0, |p| {
+        farmer(
+            p,
+            &Farmer {
+                lamp: true,
+                ..Farmer::STILL
+            },
+        )
+    });
+    p.at(1060.0, 290.0, 0.0, cave::BRUTE, cave::BRUTE, |p| {
+        later_art::brute(p, Brutal::Idle, 0.0)
+    });
+    p.at(1222.0, 316.0, 0.0, 0.86, 0.86, |p| {
+        later_art::extractor(
+            p,
+            &Extractor {
+                on: true,
+                full: 0.6,
+                ore: later_art::GOO,
+            },
+        )
+    });
+    p.fill(NIGHT, &rr(0.0, 360.0, 1280.0, 360.0, 0.0));
+    for (i, kind) in Ore::ALL.into_iter().enumerate() {
+        let x = 130.0 + i as f32 * 200.0;
+        p.at(x, 520.0, 0.0, 2.0, 2.0, |p| {
+            cave_art::ore(p, kind, i as u32)
+        });
+        letters::centered(p.d, Face::Plain, x, 590.0, 22.0, CREAM, kind.name());
+        // and with an extractor at work on it
+        p.at(x, 690.0, 0.0, 0.6, 0.6, |p| {
+            later_art::extractor(
+                p,
+                &Extractor {
+                    on: true,
+                    full: 0.7,
+                    ore: kind.colors()[0],
+                },
+            )
+        });
+    }
+    for i in 0..2 {
+        let k = i as f32;
+        p.at(700.0 + k * 130.0, 520.0, 0.0, 1.9, 1.9, |p| {
+            cave_art::mushrooms(p, i)
+        });
+        p.at(700.0 + k * 130.0, 690.0, 0.0, 1.6, 1.6, |p| {
+            cave_art::stalagmite(p, i, 44.0 + k * 18.0)
+        });
+        p.at(930.0 + k * 80.0, 376.0, 0.0, 1.7, 1.7, |p| {
+            cave_art::stalactite(p, i * 3 + 1, 30.0 + k * 14.0, 86.0)
+        });
+        p.at(1110.0 + k * 90.0, 540.0, 0.0, 1.6, 1.6, |p| {
+            cave_art::lamp(p, k, i)
+        });
+    }
+    p.at(1090.0, 366.0, 0.0, 1.0, 1.0, |p| cave_art::spider(p, 2));
+    for i in 0..3 {
+        p.at(960.0 + i as f32 * 110.0, 650.0, 0.0, 2.2, 2.2, |p| {
+            let was = p.t;
+            p.t = 1.4 - i as f32 * 1.7 + (was % 2.0);
+            cave_art::peepers(p, i, (-0.7, 0.3), false);
+            p.t = was;
+        });
+    }
 }

@@ -57,6 +57,8 @@ pub struct Farmer {
     pub idle: f32,
     /// Seconds since the walk stopped or turned round.
     pub still: f32,
+    /// A lamp on the hat, for the caves.
+    pub lamp: bool,
     /// The crops overhead.
     pub basket: [u32; 2],
 }
@@ -71,6 +73,7 @@ impl Farmer {
         u: 0.0,
         idle: 0.0,
         still: 9.0,
+        lamp: false,
         basket: [0, 0],
     };
 }
@@ -718,6 +721,19 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
                 p.shade(STRAW_S, &crown, &ell_r(13.0, -9.0, 5.5, 13.0, 0.1));
                 let band = clipped(&crown, &rr(-17.0, -6.0, 34.0, 12.0, 0.0));
                 p.fill(RED, &band);
+                if f.lamp && !back {
+                    let x = if side { 13.0 } else { 0.0 };
+                    p.sh1(STEEL, 1.8, ell(x, -5.0, if side { 4.4 } else { 6.6 }, 6.6));
+                    p.fill(
+                        Color::hex(0xfff6d6),
+                        &ell(
+                            x + if side { 1.2 } else { 0.0 },
+                            -5.0,
+                            if side { 2.8 } else { 4.4 },
+                            4.6,
+                        ),
+                    );
+                }
             });
         },
     );

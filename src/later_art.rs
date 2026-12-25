@@ -1048,6 +1048,9 @@ fn face(p: &mut Pen, act: Brutal, u: f32, t: f32, roar: bool, beaten: bool) {
     }
 }
 
+/// What an extractor draws up, unless it stands on something else.
+pub const GOO: Color = Color::hex(0x64d3c0);
+
 /// What an extractor is at.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Extractor {
@@ -1055,6 +1058,8 @@ pub struct Extractor {
     pub on: bool,
     /// How full its glass is, 0 to 1.
     pub full: f32,
+    /// The color of what it draws up.
+    pub ore: Color,
 }
 
 /// The machine you leave in a cave once it is clear: a drill on three hose legs, with a glass
@@ -1187,7 +1192,7 @@ pub fn extractor(p: &mut Pen, o: &Extractor) {
             let top = -32.0 - o.full * 29.0;
             let slop = trig::sin(t * 10.0) * if works { 2.2 } else { 0.6 };
             p.shade(
-                Color::hex(0x64d3c0),
+                o.ore,
                 &glass,
                 &poly(&[
                     (-30.0, top + slop),
@@ -1202,7 +1207,7 @@ pub fn extractor(p: &mut Pen, o: &Extractor) {
                 let by = -34.0 - q * (o.full * 27.0);
                 if works && by > top + 3.0 {
                     p.fill(
-                        Color::hex(0xc6f5e8),
+                        mix(o.ore, GLOVE, 0.6),
                         &ell(-10.0 + i as f32 * 10.0 + trig::sin(q * 9.0) * 2.0, by, r, r),
                     );
                 }

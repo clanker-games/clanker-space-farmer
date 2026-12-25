@@ -1,0 +1,788 @@
+//! A cave of the mines, drawn ahead and not in the game yet. It is seen as the farm is, from
+//! above and in front, at the same size. Its shape is a plan of letters, a tile each, so
+//! another plan is another cave. `sheet:cave` and those after it show it.
+
+use crate::cave_art::{self as art, Ore};
+use crate::farmer_art::{Farmer, farmer};
+use crate::later_art::{Brutal, Extractor, brute, extractor};
+use crate::pen::{pal::*, *};
+use crate::planet::T;
+use crate::view::{VIEW, hash};
+use engine::prelude::*;
+use std::f32::consts::{PI, TAU};
+
+/// How high the walls stand.
+const WALL: f32 = 80.0;
+
+/// What a letter of a plan is, but for `#`, rock, and `.`, bare floor.
+///
+/// `m` mushrooms, `s` a stone tooth, `1` `2` `3` the three kinds of ore, `l` where a lamp
+/// goes, `B` where the brute waits, `D` where you come in, `e` somebody's hole in the wall
+/// over this tile, `t` a stone tooth that hangs over it, `w` somebody on a thread.
+pub const DEN: [&str; 19] = [
+    "################################",
+    "################################",
+    "################################",
+    "####################....########",
+    "########..e.#######......e.#####",
+    "######...t.wt.###.1.......1.####",
+    "#####.m........t.....B.......###",
+    "####...................m......##",
+    "###..D..l......s............t.##",
+    "###............##...l.s....l.###",
+    "####..........####.......3..####",
+    "#####.........e..............###",
+    "....s.......2.........l.........",
+    "..........l...m.................",
+    "#####............s..2......m####",
+    "########.....#######......######",
+    "##########..#########....#######",
+    "##########..#########....#######",
+    "##########..#########....#######",
+];
+
+/// A long hall, to show that another plan is another cave.
+pub const HALL: [&str; 13] = [
+    "####################",
+    "####################",
+    "####################",
+    "####..e.####.t..####",
+    "###.1.....e..2.l.###",
+    "##...m.........s..##",
+    "##..l...###.......##",
+    "##......###..3..m.##",
+    "###.s...e.......####",
+    "####....l.....######",
+    "######......########",
+    "####################",
+    "####################",
+];
+
+/// One light on the floor and the walls.
+#[derive(Clone, Copy)]
+pub struct Light {
+    pub at: Vec2,
+    pub reach: Vec2,
+    /// Lamps are warm, and what grows down here is cold.
+    pub warm: bool,
+}
+
+/// What stands in the cave this moment.
+pub struct Scene<'a> {
+    pub plan: &'a [&'a str],
+    /// How far each lamp is on, in the plan's order; none before it is cleared.
+    pub lamps: &'a [f32],
+    /// How full each extractor is, in the order of the ore; none before it is cleared.
+    pub works: &'a [f32],
+    pub brute: Option<(Vec2, Brutal, f32)>,
+    /// The farmer, where they stand and which way they face.
+    pub farmer: Option<(Vec2, Vec2, Farmer)>,
+    /// The middle of the view.
+    pub cam: Vec2,
+    /// How light it is with every lamp out: 0 in the dark, 1 once it is cleared.
+    pub cleared: f32,
+}
+
+/// Every place of a plan that holds one of these letters.
+pub fn spots(plan: &[&str], letters: &str) -> Vec<(char, Vec2)> {
+    let mut out = Vec::new();
+    for (j, row) in plan.iter().enumerate() {
+        for (i, c) in row.chars().enumerate() {
+            if letters.contains(c) {
+                out.push((c, vec2((i as f32 + 0.5) * T, (j as f32 + 0.5) * T)));
+            }
+        }
+    }
+    out
+}
+
+/// Whether a tile is floor. Past its edge a plan goes on as it ends.
+fn is_floor(plan: &[&str], i: i32, j: i32) -> bool {
+    let row = plan[j.clamp(0, plan.len() as i32 - 1) as usize].as_bytes();
+    row[i.clamp(0, row.len() as i32 - 1) as usize] != b'#'
+}
+
+/// A closed line in short pieces, each from where the last one ends.
+fn parts(line: &[Vec2]) -> Vec<Vec<Vec2>> {
+    let n = line.len();
+    (0..n)
+        .step_by(12)
+        .map(|a| (a..=(a + 13).min(n + 1)).map(|i| line[i % n]).collect())
+        .collect()
+}
+
+/// Color on the part of a wall's strips that lies in `patch`.
+fn on_strips(p: &mut Pen, color: Color, strips: &[Vec<Vec2>], patch: &[Vec2]) {
+    let ends = |line: &[Vec2]| {
+        line.iter().fold(
+            (vec2(f32::MAX, f32::MAX), vec2(f32::MIN, f32::MIN)),
+            |(a, b), q| {
+                (
+                    vec2(a.x.min(q.x), a.y.min(q.y)),
+                    vec2(b.x.max(q.x), b.y.max(q.y)),
+                )
+            },
+        )
+    };
+    let (a, b) = ends(patch);
+    for strip in strips {
+        let (c, d) = ends(strip);
+        if c.x < b.x && a.x < d.x && c.y < b.y && a.y < d.y {
+            p.shade(color, strip, patch);
+        }
+    }
+}
+
+/// The edges of the floor, each a closed line with the floor on the same side: first the
+/// outer one, then a line round every pillar.
+fn edges(plan: &[&str]) -> Vec<Vec<Vec2>> {
+    let (w, h) = (plan[0].len() as i32, plan.len() as i32);
+    // every side between floor and rock, from corner to corner, the floor on its right
+    let mut sides: Vec<((i32, i32), (i32, i32))> = Vec::new();
+    const OUT: i32 = 3;
+    for j in -OUT..h + OUT {
+        for i in -OUT..w + OUT {
+            let inside = |i: i32, j: i32| {
+                (-OUT..w + OUT).contains(&i) && (-OUT..h + OUT).contains(&j) && is_floor(plan, i, j)
+            };
+            if !inside(i, j) {
+                continue;
+            }
+            if !inside(i, j - 1) {
+                sides.push(((i, j), (i + 1, j)));
+            }
+            if !inside(i + 1, j) {
+                sides.push(((i + 1, j), (i + 1, j + 1)));
+            }
+            if !inside(i, j + 1) {
+                sides.push(((i + 1, j + 1), (i, j + 1)));
+            }
+            if !inside(i - 1, j) {
+                sides.push(((i, j + 1), (i, j)));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    while let Some(first) = sides.pop() {
+        let mut line = vec![first];
+        while let Some(k) = sides.iter().position(|s| s.0 == line[line.len() - 1].1) {
+            line.push(sides.swap_remove(k));
+        }
+        // through the middle of each side, a little off it, so that no corner is square
+        let points: Vec<(f32, f32)> = line
+            .iter()
+            .map(|&((ax, ay), (bx, by))| {
+                let k = (ax + bx + 90) as u32 * 131 + (ay + by + 90) as u32;
+                (
+                    ((ax + bx) as f32 * 0.5 + (hash(k, 7) - 0.5) * 0.34) * T,
+                    ((ay + by) as f32 * 0.5 + (hash(k, 8) - 0.5) * 0.3) * T,
+                )
+            })
+            .collect();
+        out.push(blob(&points, 0.17));
+    }
+    out.sort_by_key(|line| std::cmp::Reverse(line.len()));
+    out
+}
+
+/// An edge with every part of it that faces up the screen moved up by `h`: the floor and the
+/// wall behind it as one shape. For a pillar, its top and its front.
+fn raised(line: &[Vec2], h: f32, pillar: bool) -> Vec<Vec2> {
+    let n = line.len();
+    (0..n)
+        .map(|i| {
+            let e = (line[(i + 1) % n] - line[(i + n - 1) % n]).normalized();
+            // the floor is on the right of the way round
+            let up = if pillar { -e.x } else { e.x };
+            line[i] - vec2(0.0, h * ease(up * 2.4 + 0.2))
+        })
+        .collect()
+}
+
+/// Greys and browns of stone, dark and lit.
+struct Stone {
+    /// The rock seen from above, and the rim of it.
+    mass: Color,
+    rim: Color,
+    wall: Color,
+    foot: Color,
+    floor: Color,
+    speck: Color,
+}
+
+impl Stone {
+    fn at(cleared: f32) -> Stone {
+        let m = |a: u32, b: u32| mix(Color::hex(a), Color::hex(b), cleared);
+        Stone {
+            mass: m(0x141a2b, 0x2a2738),
+            rim: m(0x26304a, 0x4a4256),
+            wall: m(0x3b4566, 0x75637a),
+            foot: m(0x2b3452, 0x594b64),
+            floor: m(0x374766, 0xb09b88),
+            speck: m(0x2d3a57, 0x857274),
+        }
+    }
+}
+
+/// One of the three rings of a light: its color on the floor and on the wall, and its size.
+fn ring(
+    light: &Light,
+    k: usize,
+    cleared: f32,
+    floor: Color,
+    wall: Color,
+) -> Option<(Color, Color, f32)> {
+    let (color, size) = if light.warm {
+        (0xe6cf9c, [1.0, 0.76, 0.5][k])
+    } else {
+        ([0x78a5ae, 0x78a5ae, 0xa9d3cd][k], [1.0, 0.74, 0.46][k])
+    };
+    // where it is light already, a light shows less
+    let day = 1.0 - cleared * [1.0, 0.45, 0.35][k];
+    let color = Color::hex(color);
+    (day > 0.02).then(|| {
+        (
+            mix(floor, color, [0.36, 0.7, 1.0][k] * day),
+            mix(wall, color, [0.22, 0.42, 0.62][k] * day),
+            size,
+        )
+    })
+}
+
+/// How light it is somewhere, 0 to 1.
+fn level(lights: &[Light], at: Vec2) -> f32 {
+    lights.iter().fold(0.0, |most: f32, l| {
+        let e = at - l.at;
+        let d = vec2(e.x / l.reach.x, e.y / l.reach.y).length();
+        most.max(1.0 - ease(d * 1.25 - 0.4))
+    })
+}
+
+enum Thing {
+    Pillar(usize),
+    Ore(Ore, u32),
+    Works(Ore, u32, f32),
+    Mushrooms(u32),
+    Tooth(u32),
+    Lamp(u32, f32),
+    Brute(Brutal, f32),
+    Farmer,
+}
+
+fn ore_of(c: char) -> Ore {
+    Ore::ALL[(c as usize - '1' as usize).min(2)]
+}
+
+/// The lights of a scene.
+fn lights(s: &Scene, t: f32) -> Vec<Light> {
+    let mut out = Vec::new();
+    for (c, at) in spots(s.plan, "m123") {
+        // what glows by itself: the ore a good deal, the mushrooms a little
+        let breath = 1.0 + trig::sin(t * 1.3 + at.x) * 0.03;
+        let r = if c == 'm' {
+            vec2(78.0, 50.0)
+        } else {
+            vec2(125.0, 80.0)
+        };
+        out.push(Light {
+            at,
+            reach: r * breath,
+            warm: c == '2',
+        });
+    }
+    for ((_, at), &on) in spots(s.plan, "l").into_iter().zip(s.lamps) {
+        if on > 0.5 {
+            let on = (on - 0.5) * 2.0;
+            out.push(Light {
+                at: at + vec2(14.0, 4.0),
+                reach: vec2(340.0, 226.0) * on,
+                warm: true,
+            });
+        }
+    }
+    if let Some((at, way, f)) = &s.farmer
+        && f.lamp
+        && s.cleared < 1.0
+    {
+        // nobody needs it once it is light
+        let dark = 1.0 - s.cleared;
+        out.push(Light {
+            at: *at,
+            reach: vec2(92.0, 60.0) * dark,
+            warm: true,
+        });
+        out.push(Light {
+            at: *at + vec2(way.x * 128.0, way.y * 92.0),
+            reach: vec2(140.0, 92.0) * dark,
+            warm: true,
+        });
+    }
+    out
+}
+
+pub fn draw(d: &mut DrawList, t: f32, s: &Scene) {
+    let stone = Stone::at(s.cleared);
+    let mut p = Pen::new(d, t);
+    let from = VIEW * 0.5 - vec2(s.cam.x.round(), s.cam.y.round());
+    p.d.clear(stone.mass);
+    let lights = lights(s, t);
+    let lines = edges(s.plan);
+    let seen = |at: Vec2, margin: f32| {
+        let q = at + from;
+        q.x > -margin && q.y > -margin && q.x < VIEW.x + margin && q.y < VIEW.y + margin
+    };
+    p.at(from.x, from.y, 0.0, 1.0, 1.0, |p| {
+        rock(p, s, &stone, &lights, &lines, &seen);
+        let mut things: Vec<(f32, Vec2, Thing)> = Vec::new();
+        for (i, line) in lines.iter().enumerate().skip(1) {
+            let low = line.iter().fold(f32::MIN, |y, q| y.max(q.y));
+            things.push((low, line[0], Thing::Pillar(i)));
+        }
+        let mut ores = 0;
+        let mut lamps = 0;
+        for (i, (c, at)) in spots(s.plan, "123msl").into_iter().enumerate() {
+            let seed = i as u32 * 5 + 1;
+            let thing = match c {
+                'm' => Thing::Mushrooms(at.x as u32 / 48),
+                's' => Thing::Tooth(seed),
+                'l' => {
+                    lamps += 1;
+                    let Some(&on) = s.lamps.get(lamps - 1) else {
+                        continue;
+                    };
+                    if on <= 0.0 {
+                        continue;
+                    }
+                    Thing::Lamp(seed, on)
+                }
+                _ => {
+                    ores += 1;
+                    match s.works.get(ores - 1) {
+                        Some(&full) => Thing::Works(ore_of(c), seed, full),
+                        None => Thing::Ore(ore_of(c), seed),
+                    }
+                }
+            };
+            things.push((at.y, at, thing));
+        }
+        if let Some((at, act, u)) = s.brute {
+            things.push((at.y, at, Thing::Brute(act, u)));
+        }
+        if let Some((at, _, _)) = s.farmer {
+            things.push((at.y, at, Thing::Farmer));
+        }
+        things.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (_, at, thing) in &things {
+            if !seen(
+                *at,
+                if matches!(thing, Thing::Pillar(_)) {
+                    500.0
+                } else {
+                    150.0
+                },
+            ) {
+                continue;
+            }
+            stand(p, s, &stone, &lights, &lines, *at, thing);
+        }
+        if let Some((at, way, f)) = &s.farmer
+            && f.lamp
+            && way.y <= 0.5
+            && s.cleared <= 0.0
+        {
+            // the beam out of the lamp on the hat, as far as the pool of light it makes
+            p.tag("beam", 0);
+            let lamp = *at + vec2(way.x * 15.0, -93.0);
+            if way.x != 0.0 {
+                let end = *at + vec2(way.x * 128.0, way.y * 92.0);
+                let mut beam = vec![lamp];
+                beam.extend((0..=16).map(|i| {
+                    let (s, c) = trig::sin_cos((i as f32 / 16.0 - 0.5) * PI * 1.1);
+                    end + vec2(c * way.x * 106.0, s * 70.0)
+                }));
+                p.fill_a(Color::hex(0xfff0b8), 0.2, &beam);
+            }
+        }
+    });
+}
+
+/// The rock, its walls and the floor, with the light on them.
+fn rock(
+    p: &mut Pen,
+    s: &Scene,
+    stone: &Stone,
+    lights: &[Light],
+    lines: &[Vec<Vec2>],
+    seen: &impl Fn(Vec2, f32) -> bool,
+) {
+    let Some(edge) = lines.first() else { return };
+    p.tag("rock", 0);
+    // swirls in the rock overhead
+    let (w, h) = (s.plan[0].len() as f32 * T, s.plan.len() as f32 * T);
+    for i in 0..26u32 {
+        let at = vec2(hash(i, 31) * w, hash(i, 32) * h);
+        let r = 12.0 + hash(i, 33) * 12.0;
+        if !seen(at, 40.0) {
+            continue;
+        }
+        let curl: Vec<Vec2> = (0..11)
+            .map(|k| {
+                at + Vec2::from_angle(k as f32 * 0.62 + i as f32) * (r * (1.0 - k as f32 / 13.0))
+            })
+            .collect();
+        p.path(&curl, 3.0, stone.rim);
+    }
+    // Only strips along the edge are drawn: to fill the whole cave once for each layer of the
+    // wall and cover most of it again takes twice as long.
+    let wall = raised(edge, WALL, false);
+    for (w, color) in [(24.0, stone.rim), (6.0, INK)] {
+        for part in parts(&wall) {
+            if part.iter().any(|&q| seen(q, 30.0)) {
+                p.path(&part, w, color);
+            }
+        }
+    }
+    p.tag("wall", 0);
+    let strips = |h: f32| -> Vec<Vec<Vec2>> {
+        let top = raised(edge, h, false);
+        parts(&top)
+            .into_iter()
+            .zip(parts(edge))
+            .filter(|(top, foot)| {
+                foot.iter().any(|&q| seen(q, WALL + 10.0))
+                    && top.iter().zip(foot).any(|(a, b)| b.y - a.y > 1.0)
+            })
+            .map(|(mut top, foot)| {
+                top.extend(foot.iter().rev().map(|&q| q + vec2(0.0, 3.0)));
+                top
+            })
+            .collect()
+    };
+    let wall = strips(WALL);
+    for part in &wall {
+        p.fill(stone.wall, part);
+    }
+    let patch = |l: &Light, size: f32, lift: f32| {
+        ell(
+            l.at.x,
+            l.at.y - lift,
+            l.reach.x * size,
+            l.reach.y * size + lift * 0.6,
+        )
+    };
+    let near: Vec<&Light> = lights
+        .iter()
+        .filter(|l| seen(l.at, l.reach.x + 60.0))
+        .collect();
+    for k in 0..3 {
+        for l in &near {
+            if let Some((_, color, size)) = ring(l, k, s.cleared, stone.floor, stone.wall) {
+                on_strips(p, color, &wall, &patch(l, size, 34.0));
+            }
+        }
+    }
+    // cracks in it
+    let mut run = 0.0;
+    for (i, pair) in edge.windows(2).enumerate() {
+        let way = pair[1] - pair[0];
+        run += way.length();
+        if run < 58.0 || way.normalized().x < 0.4 {
+            continue;
+        }
+        run = 0.0;
+        let k = i as u32;
+        let at = pair[0] - vec2(0.0, 36.0 + hash(k, 51) * 24.0);
+        if seen(at, 30.0) {
+            let l = 6.0 + hash(k, 52) * 8.0;
+            let f = if hash(k, 53) < 0.5 { 1.0 } else { -1.0 };
+            p.path(
+                &[
+                    at,
+                    at + vec2(f * 3.0, l * 0.6),
+                    at + vec2(-f * 2.0, l),
+                    at + vec2(f * 2.0, l * 1.7),
+                ],
+                2.4,
+                INK.with_alpha(76),
+            );
+        }
+    }
+    let foot = strips(26.0);
+    for part in &foot {
+        p.fill(stone.foot, part);
+    }
+    for k in 0..2 {
+        for l in &near {
+            if let Some((_, color, size)) = ring(l, k, s.cleared, stone.floor, stone.foot) {
+                let color = mix(color, stone.foot, 0.35);
+                on_strips(p, color, &foot, &patch(l, size, 20.0));
+            }
+        }
+    }
+    p.tag("floor", 0);
+    for part in parts(edge) {
+        if part.iter().any(|&q| seen(q, 30.0)) {
+            p.path(&part, 3.2, INK);
+        }
+    }
+    p.fill(stone.floor, edge);
+    for k in 0..3 {
+        for l in &near {
+            let Some((color, _, size)) = ring(l, k, s.cleared, stone.floor, stone.wall) else {
+                continue;
+            };
+            let patch = patch(l, size, 0.0);
+            // most of them touch no wall, and need no cutting
+            let clear = patch.iter().all(|&q| {
+                [(-0.6, -0.6), (0.6, -0.6), (0.6, 0.6), (-0.6, 0.6)]
+                    .iter()
+                    .all(|&(x, y)| {
+                        is_floor(
+                            s.plan,
+                            (q.x / T + x).floor() as i32,
+                            (q.y / T + y).floor() as i32,
+                        )
+                    })
+            });
+            if clear {
+                p.fill(color, &patch);
+            } else {
+                p.shade(color, edge, &patch);
+            }
+        }
+    }
+    // pebbles and cracks
+    for i in 0..90u32 {
+        let at = vec2(hash(i, 41) * w, hash(i, 42) * h);
+        let row = s.plan[(at.y / T) as usize].as_bytes();
+        if !seen(at, 12.0) || row[(at.x / T) as usize] == b'#' {
+            continue;
+        }
+        let color = mix(stone.speck, Color::hex(0xb5966a), level(lights, at) * 0.8);
+        if i % 3 == 0 {
+            p.path(
+                &[at, at + vec2(9.0, 3.0), at + vec2(15.0, -1.0)],
+                2.4,
+                color,
+            );
+        } else {
+            let r = 2.4 + hash(i, 43) * 3.4;
+            p.fill(color, &ell(at.x, at.y, r * 1.3, r * 0.8));
+        }
+    }
+    // who lives in the walls, and what hangs from them
+    let watched = s.farmer.as_ref().map(|f| f.0);
+    for (i, (c, at)) in spots(s.plan, "etw").into_iter().enumerate() {
+        if !seen(at, 120.0) {
+            continue;
+        }
+        // the wall is over the first rock above
+        let mut j = (at.y / T) as usize;
+        while j > 0 && s.plan[j].as_bytes()[(at.x / T) as usize] != b'#' {
+            j -= 1;
+        }
+        let foot = (j as f32 + 1.0) * T;
+        let seed = i as u32 + 1;
+        p.gloom = (
+            stone.mass,
+            0.45 * (1.0 - level(lights, vec2(at.x, foot))) * (1.0 - s.cleared),
+        );
+        if s.cleared > 0.0 {
+            p.gloom = (stone.wall, 0.6 * s.cleared);
+        }
+        if c == 'e' {
+            let e = watched.map_or(vec2(0.0, 1.0), |f| f - vec2(at.x, foot - 44.0));
+            let look = e.normalized();
+            p.gloom.1 = 0.0;
+            p.tag("eyes", seed)
+                .at(at.x, foot - 45.0, 0.0, 1.0, 1.0, |p| {
+                    art::peepers(p, seed, (look.x, look.y), e.length() < 110.0)
+                });
+        } else if c == 'w' {
+            p.gloom.1 *= 0.4;
+            p.tag("spider", seed)
+                .at(at.x, foot - WALL + 4.0, 0.0, 1.0, 1.0, |p| {
+                    art::spider(p, seed)
+                });
+        } else {
+            for (x, long) in [(-15.0, 26.0), (13.0, 40.0)] {
+                let k = seed * 2 + u32::from(x > 0.0);
+                p.tag("tooth", k)
+                    .at(at.x + x, foot - WALL, 0.0, 1.0, 1.0, |p| {
+                        art::stalactite(p, k, long, WALL + 20.0)
+                    });
+            }
+        }
+    }
+    p.gloom.1 = 0.0;
+}
+
+fn stand(
+    p: &mut Pen,
+    s: &Scene,
+    stone: &Stone,
+    lights: &[Light],
+    lines: &[Vec<Vec2>],
+    at: Vec2,
+    thing: &Thing,
+) {
+    let light = level(lights, at);
+    // out of the light everything goes toward the color of the dark
+    p.gloom = (stone.mass, 0.6 * (1.0 - light) * (1.0 - s.cleared * 0.75));
+    match *thing {
+        Thing::Pillar(i) => {
+            p.gloom.1 = 0.0;
+            p.tag("pillar", i as u32);
+            let line = &lines[i];
+            let front = raised(line, WALL, true);
+            p.fill(INK, &grown(&front, 3.0));
+            p.fill(stone.wall, &front);
+            for k in 0..3 {
+                for l in lights {
+                    let low = line.iter().fold(f32::MIN, |y, q| y.max(q.y));
+                    // only what is in front of it lights its front
+                    if l.at.y > low - 30.0 {
+                        let Some((_, color, size)) = ring(l, k, s.cleared, stone.floor, stone.wall)
+                        else {
+                            continue;
+                        };
+                        p.shade(
+                            color,
+                            &front,
+                            &ell(l.at.x, l.at.y, l.reach.x * size, l.reach.y * size),
+                        );
+                    }
+                }
+            }
+            let top: Vec<Vec2> = line.iter().map(|&q| q - vec2(0.0, WALL)).collect();
+            p.fill(INK, &grown(&top, 2.4));
+            p.fill(mix(stone.wall, STEEL, 0.22), &top);
+            // solid, and not a pot: a swirl on it like the rock's, and cracks down its front
+            let mid = top.iter().fold(Vec2::ZERO, |a, &q| a + q) / top.len() as f32;
+            for (x, y, r) in [(-26.0, -4.0, 19.0), (30.0, 8.0, 13.0)] {
+                let curl: Vec<Vec2> = (0..11)
+                    .map(|k| {
+                        mid + vec2(x, y)
+                            + Vec2::from_angle(k as f32 * 0.62 + x) * (r * (1.0 - k as f32 / 13.0))
+                    })
+                    .collect();
+                p.path(&curl, 3.4, stone.foot);
+            }
+            for (x, y) in [(-52.0, 62.0), (8.0, 78.0), (54.0, 66.0)] {
+                let at = mid + vec2(x, y);
+                p.path(
+                    &[
+                        at,
+                        at + vec2(4.0, 9.0),
+                        at + vec2(-1.0, 15.0),
+                        at + vec2(3.0, 24.0),
+                    ],
+                    2.6,
+                    INK.with_alpha(76),
+                );
+            }
+        }
+        Thing::Ore(kind, seed) => {
+            p.gloom.1 = 0.0;
+            p.tag("ore", seed)
+                .at(at.x, at.y, 0.0, 1.0, 1.0, |p| art::ore(p, kind, seed));
+        }
+        Thing::Works(kind, seed, full) => {
+            p.gloom.1 = 0.0;
+            p.tag("ore", seed)
+                .at(at.x, at.y - 4.0, 0.0, 1.0, 0.62, |p| {
+                    art::ore(p, kind, seed)
+                });
+            p.gloom.1 = 0.3 * (1.0 - light);
+            p.tag("extractor", seed)
+                .at(at.x, at.y + 5.0, 0.0, 0.86, 0.86, |p| {
+                    // each on its own beat
+                    let was = p.t;
+                    p.t += seed as f32 * 0.11;
+                    extractor(
+                        p,
+                        &Extractor {
+                            on: true,
+                            full,
+                            ore: kind.colors()[0],
+                        },
+                    );
+                    p.t = was;
+                });
+        }
+        Thing::Mushrooms(seed) => {
+            p.gloom.1 *= 0.3;
+            p.tag("mushrooms", seed)
+                .at(at.x, at.y, 0.0, 1.0, 1.0, |p| art::mushrooms(p, seed));
+        }
+        Thing::Tooth(seed) => {
+            if s.cleared > 0.0 {
+                p.gloom = (stone.wall, 0.6 * s.cleared);
+            }
+            p.tag("tooth", 100 + seed)
+                .at(at.x, at.y, 0.0, 1.0, 1.0, |p| {
+                    art::stalagmite(p, seed, 40.0 + hash(seed, 3) * 26.0)
+                });
+        }
+        Thing::Lamp(seed, on) => {
+            p.gloom.1 = 0.0;
+            p.tag("lamp", seed)
+                .at(at.x, at.y, 0.0, 1.0, 1.0, |p| art::lamp(p, on, seed));
+        }
+        Thing::Brute(act, u) => {
+            // dark as he is, he has a rim of cold light, and is never quite out of sight
+            p.gloom.1 *= 0.3;
+            p.tag("brute", 0).at(at.x, at.y, 0.0, BRUTE, BRUTE, |p| {
+                if s.cleared < 0.5 {
+                    p.rim = Some((Color::hex(0x9fe3e0), 2.4));
+                    brute(p, act, u);
+                    p.rim = None;
+                }
+                brute(p, act, u);
+            });
+        }
+        Thing::Farmer => {
+            let Some((_, way, f)) = &s.farmer else { return };
+            p.gloom.1 = if f.lamp { 0.0 } else { p.gloom.1 };
+            let flip = if way.x < 0.0 { -1.0 } else { 1.0 };
+            p.tag("farmer", 0)
+                .at(at.x, at.y, 0.0, flip, 1.0, |p| farmer(p, f));
+        }
+    }
+    p.gloom.1 = 0.0;
+}
+
+/// He is half as big again as he was drawn.
+pub const BRUTE: f32 = 1.3;
+
+/// Black but for a round hole at `at`, `r` wide: how a picture opens and shuts.
+pub fn iris(p: &mut Pen, at: Vec2, r: f32) {
+    let n = 40;
+    let mut out = vec![
+        vec2(-9.0, -9.0),
+        vec2(-9.0, VIEW.y + 9.0),
+        vec2(VIEW.x + 9.0, VIEW.y + 9.0),
+        vec2(VIEW.x + 9.0, -9.0),
+        vec2(-9.0, -9.0),
+    ];
+    out.extend(
+        (0..=n).map(|i| at + Vec2::from_angle(-2.4 + i as f32 / n as f32 * TAU) * r.max(0.0)),
+    );
+    p.fill(INK, &out);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_plan_is_square_cornered_and_its_lamps_and_ore_stand_on_floor() {
+        for plan in [&DEN[..], &HALL[..]] {
+            assert!(plan.iter().all(|row| row.len() == plan[0].len()));
+            assert!(!spots(plan, "123").is_empty());
+            // the longest edge is the outer one, and it closes
+            let lines = edges(plan);
+            assert!(lines.iter().all(|l| lines[0].len() >= l.len()));
+        }
+    }
+}

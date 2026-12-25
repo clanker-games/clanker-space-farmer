@@ -19,7 +19,7 @@ pub const VIEW: Vec2 = vec2(1280.0, 720.0);
 pub const SMALL: f32 = 0.86;
 
 /// A number from 0 to 1 that is always the same for the same two.
-fn hash(i: u32, k: u32) -> f32 {
+pub fn hash(i: u32, k: u32) -> f32 {
     let mut a = i.wrapping_mul(0x9e37_79b1) ^ k.wrapping_mul(0x85eb_ca77).wrapping_add(0x6d2b_79f5);
     a = (a ^ (a >> 15)).wrapping_mul(0x2c1b_3c6d);
     a = (a ^ (a >> 12)).wrapping_mul(0x297a_2d39);
@@ -404,6 +404,7 @@ fn farmer_pose(w: &World) -> Farmer {
         act,
         u,
         idle: f.idle,
+        lamp: false,
         still: f.still,
         basket,
     }

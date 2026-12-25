@@ -2,6 +2,8 @@
 //!
 //! `tuning.toml` holds the numbers. `docs/plan.md` says what this first playable is for.
 
+mod cave;
+mod cave_art;
 mod crop_art;
 mod farm;
 mod farmer_art;

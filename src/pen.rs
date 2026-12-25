@@ -342,6 +342,22 @@ pub struct Pen<'a> {
     tag: (&'static str, u32),
     /// The clock of poses, in seconds: it moves 12 times a second, as film did.
     pub t: f32,
+    /// What light there is: every color goes this far toward this one, 0 for full day.
+    pub gloom: (Color, f32),
+    /// Draws only this one color, and every shape this much larger. A figure drawn so and then
+    /// drawn again as itself has a rim of light.
+    pub rim: Option<(Color, f32)>,
+}
+
+/// The color a share of the way from one to another.
+pub fn mix(a: Color, b: Color, k: f32) -> Color {
+    let part = |a: u8, b: u8| (a as f32 + (b as f32 - a as f32) * k.clamp(0.0, 1.0)).round() as u8;
+    Color {
+        r: part(a.r, b.r),
+        g: part(a.g, b.g),
+        b: part(a.b, b.b),
+        a: a.a,
+    }
 }
 
 impl<'a> Pen<'a> {
@@ -359,6 +375,8 @@ impl<'a> Pen<'a> {
             m,
             tag: ("art", 0),
             t,
+            gloom: (INK, 0.0),
+            rim: None,
         }
     }
 
@@ -392,7 +410,23 @@ impl<'a> Pen<'a> {
         if self.m.grow() > CLOSE {
             points = finer(&points, true);
         }
+        let mut color = self.lit(color);
+        if let Some((rim, wide)) = self.rim {
+            if color.a < 255 {
+                return;
+            }
+            points = grown(&points, wide);
+            color = rim;
+        }
         self.d.polygon(&points, color).tag(self.tag.0, self.tag.1);
+    }
+
+    fn lit(&self, color: Color) -> Color {
+        if self.gloom.1 <= 0.0 {
+            color
+        } else {
+            mix(color, self.gloom.0, self.gloom.1)
+        }
     }
 
     pub fn fill_a(&mut self, color: Color, alpha: f32, out: &[Vec2]) {
@@ -417,6 +451,9 @@ impl<'a> Pen<'a> {
 
     /// Color on the part of `on` that lies in `patch`, a convex outline.
     pub fn shade(&mut self, color: Color, on: &[Vec2], patch: &[Vec2]) {
+        if self.rim.is_some() {
+            return;
+        }
         self.fill(color, &clipped(on, patch));
     }
 
@@ -431,7 +468,13 @@ impl<'a> Pen<'a> {
         if self.m.grow() > CLOSE {
             placed = finer(&placed, false);
         }
-        let out = ribbon(&placed, w * self.m.grow() / 2.0);
+        let mut half = w * self.m.grow() / 2.0;
+        let mut color = self.lit(color);
+        if let Some((rim, wide)) = self.rim {
+            half += wide;
+            color = rim;
+        }
+        let out = ribbon(&placed, half);
         self.d.polygon(&out, color).tag(self.tag.0, self.tag.1);
     }
 
