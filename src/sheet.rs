@@ -3,6 +3,7 @@
 
 use crate::crop_art::{self, Crop, Plant};
 use crate::farmer_art::{Act, Farmer, View, farmer};
+use crate::later_art::{self, Brutal, Extractor, Later};
 use crate::letters::{self, Face};
 use crate::pen::{pal::*, *};
 use crate::place_art::{self, Rocket};
@@ -12,8 +13,9 @@ use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::TAU;
 
-pub const SHEETS: [&str; 7] = [
-    "farmer", "farmer2", "robots", "robots2", "crops", "machines", "cast",
+pub const SHEETS: [&str; 10] = [
+    "later", "mines", "ahead", "farmer", "farmer2", "robots", "robots2", "crops", "machines",
+    "cast",
 ];
 
 /// A row of frames: its name, how long it lasts, and how a frame of it is drawn at a moment.
@@ -322,6 +324,34 @@ pub fn draw(world: &World, d: &mut DrawList) {
                 ],
             );
         }
+        "later" => later(d),
+        "mines" => {
+            let act = |act| {
+                move |p: &mut Pen, u: f32| {
+                    p.at(0.0, 0.0, 0.0, 0.95, 0.95, |p| later_art::brute(p, act, u))
+                }
+            };
+            rows(
+                d,
+                1.0,
+                8,
+                &[
+                    ("Stomps", 1.0, &act(Brutal::Stomp)),
+                    ("Swipes", 1.0, &act(Brutal::Swipe)),
+                    ("Roars", 1.0, &act(Brutal::Roar)),
+                    ("Works", 0.62, &|p, u| {
+                        later_art::extractor(
+                            p,
+                            &Extractor {
+                                on: true,
+                                full: 0.1 + u * 0.8,
+                            },
+                        )
+                    }),
+                ],
+            );
+        }
+        "ahead" => ahead(world, d),
         _ => cast(world, d),
     }
 }
@@ -522,5 +552,78 @@ fn cast(world: &World, d: &mut DrawList) {
                 ..Rocket::STILL
             },
         )
+    });
+}
+
+/// The crops drawn for later planets, a row each, from seed to ripe.
+fn later(d: &mut DrawList) {
+    for (i, kind) in Later::ALL.into_iter().enumerate() {
+        let (x, y) = (
+            16.0 + (i % 2) as f32 * 628.0,
+            165.0 + (i / 2) as f32 * 172.0,
+        );
+        letters::text(d, Face::Plain, x, y - 60.0, 19.0, INK, kind.name());
+        for stage in 0..=RIPE {
+            let mut p = Pen::new(d, 0.3);
+            let plant = Plant {
+                stage,
+                into: 0.4,
+                ..later_art::ripe(4)
+            };
+            p.at(x + 158.0 + stage as f32 * 101.0, y, 0.0, 1.7, 1.7, |p| {
+                p.fill(SOIL, &ell(0.0, 3.0, 27.0, 9.0));
+                later_art::crop(p, kind, &plant)
+            });
+        }
+    }
+}
+
+/// Everything drawn ahead, moving.
+fn ahead(world: &World, d: &mut DrawList) {
+    let t = (world.clock as f32 / 60.0 * 24.0).floor() / 24.0;
+    let mut p = Pen::new(d, (world.clock / 5) as f32 / 12.0);
+    for (i, kind) in Later::ALL.into_iter().enumerate() {
+        let life = (t + i as f32 * 0.35) % 7.0;
+        let stage = (life / 0.9).min(RIPE as f32).floor();
+        let plant = Plant {
+            stage: stage as u8,
+            into: (life / 0.9).fract(),
+            since: life - stage * 0.9,
+            ..later_art::ripe(i as u32 * 11)
+        };
+        p.at(85.0 + i as f32 * 158.0, 200.0, 0.0, 1.9, 1.9, |p| {
+            p.fill(SOIL, &ell(0.0, 3.0, 27.0, 9.0));
+            later_art::crop(p, kind, &plant)
+        });
+    }
+    // the cave: the brute goes through all it does, and an extractor fills
+    p.fill(NIGHT, &rr(0.0, 262.0, 1280.0, 458.0, 0.0));
+    p.fill(NIGHT_2, &rr(0.0, 560.0, 1280.0, 160.0, 0.0));
+    p.fill(ROCK_S, &rr(0.0, 600.0, 1280.0, 120.0, 0.0));
+    let acts = [
+        (Brutal::Idle, 1.4),
+        (Brutal::Stomp, 0.8),
+        (Brutal::Stomp, 0.8),
+        (Brutal::Roar, 1.1),
+        (Brutal::Swipe, 1.0),
+        (Brutal::Idle, 0.6),
+        (Brutal::Swipe, 1.0),
+        (Brutal::Reel, 0.7),
+        (Brutal::Reel, 0.7),
+        (Brutal::Beaten, 1.9),
+    ];
+    let mut at = t % 10.0;
+    for (act, lasts) in acts {
+        if at < lasts {
+            p.at(400.0, 655.0, 0.0, 1.9, 1.9, |p| {
+                later_art::brute(p, act, at / lasts)
+            });
+            break;
+        }
+        at -= lasts;
+    }
+    let full = ((t % 10.0) / 7.0).min(1.0);
+    p.at(930.0, 655.0, 0.0, 1.9, 1.9, |p| {
+        later_art::extractor(p, &Extractor { on: true, full })
     });
 }

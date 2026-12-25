@@ -52,7 +52,7 @@ const BERRY_S: Color = Color::hex(0x7c3f99);
 const BERRY_L: Color = Color::hex(0xd59be6);
 
 /// A leaf from the ground, leaning.
-fn leaf(p: &mut Pen, x: f32, lean: f32, h: f32, w: f32, color: Color, vein: bool) {
+pub fn leaf(p: &mut Pen, x: f32, lean: f32, h: f32, w: f32, color: Color, vein: bool) {
     p.at(x, 0.0, lean, 1.0, 1.0, |p| {
         p.sh1(
             color,
@@ -167,6 +167,13 @@ impl Plant {
 
 /// A crop standing on the ground at the origin.
 pub fn crop(p: &mut Pen, o: &Plant) {
+    let seed = if o.kind == Crop::Melon { SEED } else { BERRY_L };
+    growing(p, o, seed, |p, b| grown(p, o, b));
+}
+
+/// What every crop does, whatever it looks like: its seeds drop in, and it swells and leaps
+/// from stage to stage. `draw` is given the beat it bobs to.
+pub fn growing(p: &mut Pen, o: &Plant, seeds: Color, draw: impl FnOnce(&mut Pen, f32)) {
     let t = p.t;
     let (ripe, seed) = (o.stage >= RIPE, o.seed);
     let b = if ripe {
@@ -175,7 +182,6 @@ pub fn crop(p: &mut Pen, o: &Plant) {
         trig::sin(t * 2.0 + seed as f32) * 0.4
     };
     if o.stage == 0 {
-        let color = if o.kind == Crop::Melon { SEED } else { BERRY_L };
         for (i, (x, y, r)) in [(-7.0, 0.0, 0.5), (6.0, 2.0, -0.6), (0.0, -6.0, 0.1)]
             .into_iter()
             .enumerate()
@@ -187,7 +193,7 @@ pub fn crop(p: &mut Pen, o: &Plant) {
                 &[(0.0, [24.0]), (0.45, [0.0]), (0.7, [5.0]), (1.0, [0.0])],
             );
             p.sh1(
-                color,
+                seeds,
                 1.2,
                 ell_r(x * (1.0 - up * 0.02), y - up, 2.8, 2.1, r + up * 0.2),
             );
@@ -233,7 +239,7 @@ pub fn crop(p: &mut Pen, o: &Plant) {
         if o.dry { 0.15 + b * 0.05 } else { 0.0 },
         wide,
         tall,
-        |p| grown(p, o, b),
+        |p| draw(p, b),
     );
     if ripe && (0.05..0.5).contains(&o.since) {
         // a burst of short lines: it is ready

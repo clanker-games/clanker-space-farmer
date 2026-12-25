@@ -7,6 +7,7 @@ mod farm;
 mod farmer_art;
 mod glyphs;
 mod hud;
+mod later_art;
 mod launch;
 mod lessons;
 mod letters;
