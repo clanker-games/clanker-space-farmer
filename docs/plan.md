@@ -23,7 +23,7 @@ Each is easy to change.
 | What you work toward | filling the rocket | `goal` |
 | Whether robots wear out | slowly: they get slower and never stop, and a press of A beside one oils it | `robot_life`, `wear_slows` |
 | Fighting | none here; it comes later, in the mines | |
-| A town | not in the first playable | |
+| A town | a street of five houses past the long row, whose people ask for favors | `src/asks.rs`, `src/town.rs` |
 | Crops ripe and left | drop a seed on the empty tile beside them | `reseed` |
 
 ## The second planet
@@ -43,9 +43,23 @@ The end card never begins a new game, since that would save over the farm: it fl
 
 It takes 160 of each, and a big basket comes at 80 crops.
 
+## The town
+
+The owner asked for people to meet, quests, and houses and shops for them. He has not said who they are: the people, their names, their words, the favors, the pay and the prices are all proposals, and each is one line to change in `src/asks.rs`, `src/town.rs` or `tuning.toml`.
+
+- It stands in the strip past the long row, which is a straight way round the planet over the top edge: he wanted towns in those ways.
+- Dash, the mail snail, comes to the rocket when the first robot wakes, with four letters that lead you to town. Whoever goes there sooner can.
+- A favor never blocks the rocket and never fails. What it asks for is a test on the farm, so one done before it was asked is thanked for at once.
+- They lean on what the farm does already: crops from the basket, the weld, the furrow, a robot told to look after every field, oil, and a walk round the planet for what is lost.
+- Pay is cogs, spent on five things at Burr's shop, which come along to the next planet. The street's flags go up for good once everyone has had pie, and Blip's berry grows in its pot.
+- On the second planet there is only a mail stop, with Dash and Blip, three favors, and Burr's shelf to order from. Favors left open at home stay there: the launch says how many are open.
+- Four houses are only to look at: nobody can go in. The market stall, the board and the pump do nothing either.
+
+A bot that does every favor has nine of the eleven at home done in about six minutes. The last two wait for robots to wear and to haul, so it launches after about fourteen, where one that does none launches after nine and a half.
+
 ## Not in it
 
-Building robots from parts, an "only when" on an order, a town.
+Building robots from parts, an "only when" on an order.
 
 ## How long it takes
 

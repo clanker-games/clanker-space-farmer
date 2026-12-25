@@ -5,7 +5,7 @@ use crate::cave::{self, DEN, HALL};
 use crate::cave_art::{self, Ore, WayIn};
 use crate::crop_art::{self, Crop, Plant};
 use crate::farmer_art::{Act, Farmer, View, farmer};
-use crate::folk_art::{Folk, LEAP, Mood, Who, folk};
+use crate::folk_art::{Folk, Mood, Who, folk};
 use crate::later_art::{self, Brutal, Extractor, Later};
 use crate::letters::{self, Face};
 use crate::pen::{pal::*, *};
@@ -1089,7 +1089,9 @@ fn townsfolk(world: &World, d: &mut DrawList) {
             stride: 6.0,
             ..Folk::still(who)
         };
-        p.at(x - 58.0, 500.0, 0.0, 1.25, 1.25, |p| folk(p, &walk));
+        // a snail is long
+        let k = if who == Who::Dash { 0.92 } else { 1.2 };
+        p.at(x - 58.0, 500.0, 0.0, k, k, |p| folk(p, &walk));
         let mood = if clip.0 < 1.2 { Mood::Wave } else { Mood::Glad };
         let o = Folk {
             mood,
@@ -1100,20 +1102,20 @@ fn townsfolk(world: &World, d: &mut DrawList) {
             },
             ..Folk::still(who)
         };
-        p.at(x + 62.0, 500.0, 0.0, 1.25, 1.25, |p| folk(p, &o));
-        // as large as in the game
-        p.at(x - 40.0, 660.0, 0.0, -1.0, 1.0, |p| folk(p, &walk));
-        p.at(x + 40.0, 660.0, 0.0, 1.0, 1.0, |p| {
+        p.at(x + 62.0, 500.0, 0.0, k, k, |p| folk(p, &o));
+        // as large as in the game, one after the other
+        const PACE: f32 = 46.0;
+        let u = (now * PACE / 1380.0 + i as f32 * 0.2 + 0.08).fract();
+        p.at(1380.0 * u - 60.0, 670.0, 0.0, 1.0, 1.0, |p| {
             folk(
                 p,
                 &Folk {
-                    look: (-0.8, 0.0),
-                    ..Folk::still(who)
+                    phase: now * PACE / 6.0,
+                    ..walk
                 },
             )
         });
     }
-    let _ = LEAP;
 }
 
 /// The walks of the town, frame by frame.
@@ -1161,7 +1163,7 @@ fn buildings(world: &World, d: &mut DrawList) {
     }
     for (i, what) in Prop::ALL.into_iter().enumerate() {
         let x = [90.0, 215.0, 370.0, 545.0, 740.0, 890.0, 1010.0][i];
-        p.at(x, 440.0, 0.0, 1.2, 1.2, |p| town_art::prop(p, what, 0));
+        p.at(x, 440.0, 0.0, 1.2, 1.2, |p| town_art::prop(p, what, 0, 0));
     }
     town_art::bunting(&mut p, vec2(1080.0, 340.0), vec2(1260.0, 350.0), 7);
     let goods: [&dyn Fn(&mut Pen); 5] = [

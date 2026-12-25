@@ -56,9 +56,8 @@ pub fn build(world: &mut World, name: &str) {
         "town" => town(world),
         "talk" => {
             town(world);
-            world.town.told[Ask::FirstPie as usize].stage = Stage::Waiting;
             world.farmer.basket = [0, 0];
-            speak(world, Who::Crumb);
+            speak(world, Who::Burr);
             return;
         }
         "shop" => {
@@ -81,6 +80,14 @@ pub fn build(world: &mut World, name: &str) {
             (world.by_hand, world.by_robots) = (10, 0);
             world.town.find_mut(Who::Dash).expect("Dash").pos = DOORSTEP + vec2(60.0, 120.0);
             world.farmer.pos = DOORSTEP + vec2(-110.0, 10.0);
+        }
+        "moss" => {
+            build(world, "meadow");
+            world.town.told[Ask::Postcards as usize].stage = Stage::Taken;
+            world.town.told[Ask::Soup as usize].stage = Stage::Done;
+            world.town.met = [0b11111, 0b100];
+            world.town.cogs = 41;
+            world.farmer.pos = vec2(14.2 * T, 27.2 * T);
         }
         "flags" => {
             town(world);
@@ -207,7 +214,7 @@ fn town(world: &mut World) {
     };
     world.town.met = [0b11111, 0];
     world.town.cogs = 57;
-    world.farmer.basket = [2, 4];
+    world.farmer.basket = [3, 5];
     world.farmer.pos = vec2(15.0 * T, 27.2 * T);
 }
 

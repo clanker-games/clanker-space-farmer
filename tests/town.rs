@@ -66,7 +66,7 @@ fn stage(world: &World, ask: Ask) -> Stage {
 
 #[test]
 fn every_start_in_town_steps_and_draws() {
-    for start in ["town", "talk", "shop", "notes", "mail", "flags"] {
+    for start in ["town", "talk", "shop", "notes", "mail", "flags", "moss"] {
         let mut world = at(start);
         hold(&mut world, Input::NONE, 90);
         let mut list = DrawList::default();
@@ -364,6 +364,25 @@ fn the_townsfolk_keep_to_the_street() {
             }
         }
     }
+}
+
+/// The snap of a walk: the foot on the ground stays there as the villager goes on.
+#[test]
+fn a_stroll_steps_as_far_as_it_goes() {
+    let mut world = at("robots");
+    world.farmer.pos = vec2(9.0 * T, 6.0 * T);
+    let mut far = 0.0;
+    let first = world.town.folk.clone();
+    for _ in 0..60 * 40 {
+        let was: Vec<Vec2> = world.town.folk.iter().map(|v| v.pos).collect();
+        hold(&mut world, Input::NONE, 1);
+        far += world.tuning.wrap.distance(was[0], world.town.folk[0].pos);
+    }
+    let turned = (world.town.folk[0].phase - first[0].phase) * STRIDE;
+    assert!(
+        far > 60.0 && (turned - far).abs() < 1.0,
+        "{far} px in {turned} px of steps"
+    );
 }
 
 /// What is lost can be walked to, and lies on no field.

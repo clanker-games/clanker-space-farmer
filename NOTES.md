@@ -19,6 +19,9 @@ v0.3, dated today, and commits nothing. -->
 - Fill the rocket with both crops and lift off.
 - The rocket flies on to a second, mossy planet, laid out its own way. Bellvines there grow back after a picking, pinkroots never need water, and your robots want new orders for both.
 - A big basket is waiting on the second planet.
+- There is a town past the long row: Auntie Crumb bakes, Burr mends and sells, Dash brings the mail, Gasket is retired, and Blip lives in a melon.
+- They ask for favors, fourteen in all on two planets, and pay in cogs. Burr's shelf has springy boots, good grease, strong rods, crate boards and a blue ribbon.
+- A notebook keeps track of who asked for what. Press Q, or Y on a gamepad.
 - Your farm is saved as you go, in three slots.
 - Everything moves like an old cartoon: the farmer winds up for each chore, robots jump for an order and droop when they need oil, crops leap as they ripen, and the tractor coughs until it is welded.
 

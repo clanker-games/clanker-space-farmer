@@ -771,7 +771,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
         Thing::Prop(i) => {
             let (what, _) = w.map().props[i];
             p.tag("prop", i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
-                town_art::prop(p, what, i as u32)
+                town_art::prop(p, what, i as u32, w.planet)
             });
         }
         Thing::Folk(i) => {

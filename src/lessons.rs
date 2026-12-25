@@ -159,7 +159,7 @@ const MAIL: Lesson<World> = Lesson::new(
         )
         .marker(|w| {
             Some(Marker::Over(
-                w.town.find(Who::Dash)?.pos + vec2(6.0, -130.0),
+                w.town.find(Who::Dash)?.pos + vec2(6.0, -158.0),
             ))
         }),
         Step::new(
@@ -175,7 +175,7 @@ const MAIL: Lesson<World> = Lesson::new(
                 .iter()
                 .filter(|v| w.letter_for(v.who))
                 .min_by(|a, b| far(a).total_cmp(&far(b)))?;
-            Some(Marker::Over(v.pos + vec2(0.0, -30.0 - v.who.tall())))
+            Some(Marker::Over(v.pos + vec2(0.0, -62.0 - v.who.tall())))
         }),
     ],
 );

@@ -357,7 +357,7 @@ impl World {
                 if !looks {
                     v.wait -= DT;
                 }
-                if v.wait <= 0.0 && !errand {
+                if v.wait <= 0.0 && !errand && way.length() < 5.0 {
                     // the next stroll: where to and after how long come from its number
                     v.trips += 1;
                     let k = hash(v.trips, 71 + i as u32) * 2.0 - 1.0;
@@ -557,7 +557,7 @@ pub static HOUSES: [&[(House, Vec2)]; 2] = [
 
 pub static PROPS: [&[(Prop, Vec2)]; 2] = [
     &[
-        (Prop::Signpost, vec2(18.5 * T, 17.3 * T)),
+        (Prop::Signpost, vec2(20.9 * T, 18.2 * T)),
         (Prop::Lamp, vec2(6.75 * T, 25.6 * T)),
         (Prop::Lamp, vec2(17.35 * T, 25.6 * T)),
         (Prop::Barrel, vec2(29.0 * T, 25.3 * T)),
@@ -568,7 +568,7 @@ pub static PROPS: [&[(Prop, Vec2)]; 2] = [
         (Prop::Stall, vec2(23.6 * T, 1.5 * T)),
     ],
     &[
-        (Prop::Signpost, vec2(18.5 * T, 17.3 * T)),
+        (Prop::Signpost, vec2(20.9 * T, 18.2 * T)),
         (Prop::Lamp, vec2(18.4 * T, 25.2 * T)),
         (Prop::Bench, vec2(9.4 * T, 25.6 * T)),
     ],

@@ -187,7 +187,7 @@ impl Bot {
             let who = v.who;
             let brings = w.open_ask(who).is_some_and(|ask| {
                 let lacks = w.progress(ask).1 - w.progress(ask).0;
-                w.ready(ask) || wanted(w, ask) >= lacks.min(6).max(1)
+                w.ready(ask) || wanted(w, ask) >= lacks.clamp(1, 6)
             });
             w.letter_for(who) || brings || w.open_ask(who).is_none() && w.next_ask(who).is_some()
         });

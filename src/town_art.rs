@@ -200,8 +200,8 @@ fn pies(p: &mut Pen) {
     );
     // the filling shows between the strips
     for (lean, xs) in [
-        (0.52f32, [-84.0, -42.0, 0.0, 42.0, 84.0]),
-        (-0.52, [-84.0, -42.0, 0.0, 42.0, 84.0]),
+        (0.52f32, [-93.0, -46.5, 0.0, 46.5]),
+        (-0.52, [-46.5, 0.0, 46.5, 93.0]),
     ] {
         for x in xs {
             let (s, c) = trig::sin_cos(lean);
@@ -488,7 +488,7 @@ pub fn ribbon(p: &mut Pen, color: Color) {
 /// The post office is a mailbox, its flag up when there is something for you.
 fn post(p: &mut Pen, o: &Stand) {
     // the flag, on the box's side
-    let up = -PI / 2.0 * (1.0 - ease(o.flag)) * -1.0;
+    let up = PI / 2.0 * (1.0 - ease(o.flag));
     p.at(74.0, -82.0, up, 1.0, 1.0, |p| {
         p.path(&[vec2(0.0, 0.0), vec2(0.0, -56.0)], 9.0, INK);
         p.path(&[vec2(0.0, 0.0), vec2(0.0, -56.0)], 4.6, RED);
@@ -796,7 +796,7 @@ impl Prop {
     }
 }
 
-pub fn prop(p: &mut Pen, what: Prop, seed: u32) {
+pub fn prop(p: &mut Pen, what: Prop, seed: u32, planet: u32) {
     let t = p.t;
     match what {
         Prop::Signpost => {
@@ -816,7 +816,14 @@ pub fn prop(p: &mut Pen, what: Prop, seed: u32) {
                         (-34.0, 12.0),
                     ]),
                 );
-                sign(p, -1.0, 5.2, 14.0, INK, "TOWN");
+                sign(
+                    p,
+                    -1.0,
+                    5.2,
+                    14.0,
+                    INK,
+                    if planet == 0 { "TOWN" } else { "MAIL" },
+                );
             });
             p.at(0.0, -36.0, -nod, 1.0, 1.0, |p| {
                 p.sh1(

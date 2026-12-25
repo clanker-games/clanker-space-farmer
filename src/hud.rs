@@ -128,13 +128,12 @@ fn asks(w: &World, p: &mut Pen) {
     }
 }
 
-/// The seed, the can and the basket.
-
 /// Two numbers of two digits want more room.
 fn tools_width(big_basket: bool) -> f32 {
     if big_basket { 366.0 } else { 330.0 }
 }
 
+/// The seed, the can and the basket.
 fn tools(w: &World, p: &mut Pen) {
     let f = &w.farmer;
     let wide = tools_width(f.big_basket);
