@@ -141,6 +141,9 @@ impl World {
         if close && self.scene_age > 8 {
             let fresh = self.robots.iter().any(|r| !r.ordered);
             for r in &mut self.robots {
+                if !r.ordered {
+                    r.glad = 0.0;
+                }
                 r.ordered = true;
             }
             self.scene = Scene::Farm;
@@ -216,11 +219,12 @@ pub fn draw(world: &World, d: &mut DrawList) {
             );
             continue;
         };
-        let mut pose = Pose {
-            phase: 0.0,
+        let pose = Pose {
+            seed: i as u32,
+            asks: !r.ordered,
+            wear: r.wear,
             ..Pose::STILL
         };
-        pose.seed = i as u32;
         let (scale, foot) = match kind {
             Kind::Waterer => (0.86, 33.0),
             Kind::Picker => (0.92, 34.0),

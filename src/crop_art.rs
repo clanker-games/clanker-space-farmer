@@ -4,6 +4,7 @@
 
 use crate::pen::{pal::*, *};
 use engine::prelude::*;
+use std::f32::consts::{PI, TAU};
 
 /// The last stage: ripe.
 pub const RIPE: u8 = 4;
@@ -43,22 +44,24 @@ impl Crop {
     }
 }
 
-const RUST: Color = Color::hex(0xd97a3a);
+pub const RUST: Color = Color::hex(0xd97a3a);
 const STEM: Color = Color::hex(0x5b9fb5);
 const STEM_S: Color = Color::hex(0x3a7489);
-const BERRY: Color = Color::hex(0xa35cc0);
+pub const BERRY: Color = Color::hex(0xa35cc0);
 const BERRY_S: Color = Color::hex(0x7c3f99);
 const BERRY_L: Color = Color::hex(0xd59be6);
 
 /// A leaf from the ground, leaning.
-fn leaf(p: &mut Pen, x: f32, lean: f32, h: f32, w: f32, color: Color) {
+fn leaf(p: &mut Pen, x: f32, lean: f32, h: f32, w: f32, color: Color, vein: bool) {
     p.at(x, 0.0, lean, 1.0, 1.0, |p| {
         p.sh1(
             color,
             1.7,
             blob(&[(0.0, 2.0), (-w, -h * 0.5), (0.0, -h), (w, -h * 0.5)], 0.2),
         );
-        p.line(&[(0.0, -h * 0.15), (0.0, -h * 0.62)], 1.3, INK);
+        if vein {
+            p.path(&[vec2(0.0, -h * 0.15), vec2(0.0, -h * 0.62)], 1.3, INK);
+        }
     });
 }
 
@@ -76,10 +79,10 @@ fn melon(p: &mut Pen, r: f32, green: bool) {
     };
     let y = -r * 0.82;
     let ball = p.sh1(skin, 2.2, ell(0.0, y, r, r * 0.86));
-    // its rings
-    for x in [-0.62, 0.0, 0.62] {
-        let ring = ell_r(x * r * 1.05, y, r * 0.15, r * 0.95, x * 0.42);
-        p.shade(dark, &ball, &ring);
+    // its rings, narrow enough to lie inside it
+    for x in [-0.6, 0.0, 0.6] {
+        let long = if x == 0.0 { 0.8 } else { 0.66 };
+        p.fill(dark, &ell_r(x * r, y, r * 0.14, r * long, x * 0.36));
     }
     if !green {
         p.shade(GOLD_S, &ball, &ell(r * 0.35, r * 0.08, r * 0.95, r * 0.34));
@@ -133,58 +136,184 @@ fn berry(p: &mut Pen, s: f32, ripe: bool) {
     });
 }
 
+/// A growing crop, as it is this moment.
+pub struct Plant {
+    pub kind: Crop,
+    pub stage: u8,
+    /// How far through this stage it is, 0 to 1.
+    pub into: f32,
+    /// Seconds in this stage; for a ripe one, since it last dropped a seed.
+    pub since: f32,
+    /// It has had no water for a while.
+    pub dry: bool,
+    pub seed: u32,
+    /// Where its eyes go.
+    pub look: (f32, f32),
+}
+
+impl Plant {
+    pub fn ripe(kind: Crop, seed: u32) -> Plant {
+        Plant {
+            kind,
+            stage: RIPE,
+            into: 0.0,
+            since: 5.0,
+            dry: false,
+            seed,
+            look: (0.0, 0.0),
+        }
+    }
+}
+
 /// A crop standing on the ground at the origin.
-pub fn crop(p: &mut Pen, kind: Crop, stage: u8, seed: u32) {
+pub fn crop(p: &mut Pen, o: &Plant) {
     let t = p.t;
-    let ripe = stage >= RIPE;
+    let (ripe, seed) = (o.stage >= RIPE, o.seed);
     let b = if ripe {
         bounce(t + seed as f32 * 0.013)
     } else {
         trig::sin(t * 2.0 + seed as f32) * 0.4
     };
-    if stage == 0 {
-        let color = if kind == Crop::Melon { SEED } else { BERRY_L };
-        for (x, y, r) in [(-7.0, 0.0, 0.5), (6.0, 2.0, -0.6), (0.0, -6.0, 0.1)] {
-            p.sh1(color, 1.2, ell_r(x, y, 2.8, 2.1, r));
+    if o.stage == 0 {
+        let color = if o.kind == Crop::Melon { SEED } else { BERRY_L };
+        for (i, (x, y, r)) in [(-7.0, 0.0, 0.5), (6.0, 2.0, -0.6), (0.0, -6.0, 0.1)]
+            .into_iter()
+            .enumerate()
+        {
+            // they drop in one after another, and bounce once
+            let u = (o.since - i as f32 * 0.05) / 0.3;
+            let [up] = keys(
+                u,
+                &[(0.0, [24.0]), (0.45, [0.0]), (0.7, [5.0]), (1.0, [0.0])],
+            );
+            p.sh1(
+                color,
+                1.2,
+                ell_r(x * (1.0 - up * 0.02), y - up, 2.8, 2.1, r + up * 0.2),
+            );
         }
         return;
     }
-    match kind {
+    // it leaps from one stage into the next, and swells through each
+    let [y, tall] = if ripe {
+        keys(
+            o.since,
+            &[
+                (0.0, [0.0, 0.72]),
+                (0.14, [-13.0, 1.3]),
+                (0.3, [0.0, 0.8]),
+                (0.42, [-4.0, 1.1]),
+                (0.55, [0.0, 0.94]),
+                (0.7, [0.0, 1.0]),
+            ],
+        )
+    } else {
+        let quiver = if o.into > 0.95 {
+            trig::sin(t * 60.0) * 0.05
+        } else {
+            0.0
+        };
+        let [tall] = keys(
+            o.since,
+            &[
+                (0.0, [0.62]),
+                (0.12, [1.34]),
+                (0.26, [0.84]),
+                (0.4, [1.08]),
+                (0.55, [1.0]),
+            ],
+        );
+        [0.0, tall * (0.92 + o.into * 0.14) + quiver]
+    };
+    let tall = if o.dry { tall * 0.86 } else { tall };
+    let wide = 1.0 + (1.0 - tall) * 0.7 + o.into * if ripe { 0.0 } else { 0.05 };
+    p.at(
+        0.0,
+        y,
+        if o.dry { 0.15 + b * 0.05 } else { 0.0 },
+        wide,
+        tall,
+        |p| grown(p, o, b),
+    );
+    if ripe && (0.05..0.5).contains(&o.since) {
+        // a burst of short lines: it is ready
+        let u = (o.since - 0.05) / 0.45;
+        for i in 0..5 {
+            let way = Vec2::from_angle(-PI * (0.1 + 0.2 * i as f32));
+            let from = vec2(0.0, -20.0) + way * (26.0 + 12.0 * u);
+            p.path(
+                &[from, from + way * (9.0 * (1.0 - u))],
+                4.6 * (1.0 - u),
+                INK,
+            );
+            p.path(
+                &[from, from + way * (9.0 * (1.0 - u))],
+                2.0 * (1.0 - u),
+                GOLD_L,
+            );
+        }
+    }
+}
+
+fn grown(p: &mut Pen, o: &Plant, b: f32) {
+    let (stage, ripe) = (o.stage, o.stage >= RIPE);
+    // the eyes come open with the leap
+    let open = if ripe && o.since < 0.12 {
+        0.0
+    } else if ripe && o.since < 0.6 {
+        1.15
+    } else {
+        blink(p.t, o.seed)
+    };
+    match o.kind {
         // round rusty leaves low on the ground, then the melon among them
         Crop::Melon => match stage {
             1 => {
                 for x in [-1.0, 1.0] {
-                    leaf(p, x, x * 0.95 + b * 0.04, 13.0, 5.0, RUST);
+                    leaf(p, x, x * 0.95 + b * 0.04, 13.0, 5.0, RUST, false);
                 }
             }
             2 => {
                 for (x, lean) in [(-7.0, -1.1), (7.0, 1.1), (-3.0, -0.4), (3.0, 0.45)] {
-                    leaf(p, x, lean + b * 0.04, 19.0, 6.0, RUST);
+                    leaf(p, x, lean + b * 0.04, 19.0, 6.0, RUST, x.abs() < 5.0);
                 }
             }
             _ => {
                 let r = if ripe { 17.5 } else { 11.0 };
                 for x in [-1.0, 1.0] {
-                    leaf(p, x * r * 0.55, x * 0.95 + b * 0.04, 18.0, 6.0, RUST);
+                    // the leaves flap against the beat
+                    leaf(
+                        p,
+                        x * r * 0.55,
+                        x * (0.95 - b * if ripe { 0.14 } else { 0.05 }),
+                        18.0,
+                        6.0,
+                        RUST,
+                        false,
+                    );
                 }
-                let q = if ripe { b * 0.05 } else { 0.0 };
+                let q = if ripe { b * 0.06 } else { 0.0 };
                 p.at(0.0, 5.0, 0.0, 1.0 - q, 1.0 + q, |p| {
                     // the tendril curls up from its top
                     let y = -r * 1.62;
+                    let bob = if ripe {
+                        trig::sin(p.t * TAU * 1.6 - 1.1) * 1.6
+                    } else {
+                        0.0
+                    };
                     let curl = [
                         (0.0, y),
                         (2.0, y - 7.0),
-                        (8.0, y - 9.0),
-                        (9.0, y - 3.5),
-                        (5.0, y - 3.6),
+                        (8.0 + bob, y - 9.0 - bob),
+                        (9.0 + bob, y - 3.5),
+                        (5.0 + bob, y - 3.6),
                     ];
                     p.line(&curl, 5.2, INK);
                     p.line(&curl, 2.0, RUST);
                     melon(p, r, !ripe);
                     if ripe {
-                        let open = blink(t, seed);
-                        p.eye_ink(-4.4, -15.5, 3.9, 5.4, (0.0, 0.0), open, 1.4);
-                        p.eye_ink(4.4, -15.5, 3.9, 5.4, (0.0, 0.0), open, 1.4);
+                        p.eye_ink(-4.4, -15.5, 3.9, 5.4, o.look, open, 1.4);
+                        p.eye_ink(4.4, -15.5, 3.9, 5.4, o.look, open, 1.4);
                     }
                 });
             }
@@ -194,13 +323,13 @@ pub fn crop(p: &mut Pen, kind: Crop, stage: u8, seed: u32) {
             let h = [0.0, 15.0, 30.0, 40.0, 44.0][stage.min(4) as usize];
             if stage >= 2 {
                 for (x, lean) in [(-3.0, -1.15), (4.0, 1.15)] {
-                    leaf(p, x, lean, 11.0 + h * 0.12, 4.6, STEM_S);
+                    leaf(p, x, lean, 11.0 + h * 0.12, 4.6, STEM_S, false);
                 }
             }
-            let sway = b * if ripe { 1.6 } else { 0.8 };
+            let sway = b * if ripe { 1.8 } else { 0.8 };
             if stage <= 2 {
-                // a fiddlehead, still wound up
-                let k = h / 30.0;
+                // a fiddlehead, which unwinds as it grows
+                let k = h / 30.0 * (1.0 - o.into * 0.12);
                 let top = -h + 6.0 * k;
                 stem(
                     p,
@@ -217,7 +346,16 @@ pub fn crop(p: &mut Pen, kind: Crop, stage: u8, seed: u32) {
                 );
                 return;
             }
-            let end = (-9.0 + sway * 1.8, -h + 11.0);
+            // the berry nods on the stem, a little after it
+            let nod = if ripe {
+                trig::sin(p.t * TAU * 1.6 - 0.9 + o.seed as f32 * 0.13)
+            } else {
+                b
+            };
+            let end = (
+                -9.0 + sway * 1.8,
+                -h + 11.0 + nod * if ripe { 2.2 } else { 0.5 },
+            );
             stem(
                 p,
                 &[
@@ -230,12 +368,11 @@ pub fn crop(p: &mut Pen, kind: Crop, stage: u8, seed: u32) {
                 ],
                 4.4,
             );
-            p.at(end.0, end.1, sway * 0.07, 1.0, 1.0, |p| {
-                berry(p, if ripe { 1.12 } else { 0.62 }, ripe);
+            p.at(end.0, end.1, nod * 0.11, 1.0, 1.0, |p| {
+                berry(p, if ripe { 1.12 } else { 0.62 + o.into * 0.1 }, ripe);
                 if ripe {
-                    let open = blink(t, seed);
-                    p.eye_ink(-3.6, 15.0, 3.5, 4.9, (0.0, 0.0), open, 1.3);
-                    p.eye_ink(3.8, 15.0, 3.5, 4.9, (0.0, 0.0), open, 1.3);
+                    p.eye_ink(-3.6, 15.0, 3.5, 4.9, o.look, open, 1.3);
+                    p.eye_ink(3.8, 15.0, 3.5, 4.9, o.look, open, 1.3);
                 }
             });
         }

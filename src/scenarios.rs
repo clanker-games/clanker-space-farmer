@@ -2,6 +2,7 @@
 
 use crate::crop_art::Crop;
 use crate::farm;
+use crate::looks::LONG;
 use crate::orders::What;
 use crate::planet::*;
 use crate::robot_art::Kind;
@@ -54,6 +55,14 @@ pub fn build(world: &mut World, name: &str) {
             world.steps = 14 * 3600 + 1200;
             return;
         }
+        _ if name.starts_with("sheet:") => {
+            let Some(i) = crate::sheet::SHEETS.iter().position(|s| *s == &name[6..]) else {
+                panic!("no sheet is named {name}: see src/sheet.rs");
+            };
+            world.scene = Scene::Sheet;
+            world.choice.0 = i as u32;
+            return;
+        }
         _ => panic!("no start is named {name}: see src/scenarios.rs"),
     }
     world.scene = Scene::Farm;
@@ -70,6 +79,7 @@ fn growing(world: &mut World) {
         let tile = &mut world.tiles[i];
         tile.plant(if i < PLOT { Crop::Melon } else { Crop::Berry });
         tile.stage = stage;
+        tile.since = LONG;
         tile.grown = world.rng.range_f32(0.0, 6.0);
         tile.wet = if stage < 4 && world.rng.chance(0.7) {
             world.rng.range_f32(4.0, 18.0)
@@ -86,6 +96,7 @@ pub fn robots(world: &mut World) {
     for i in PLOT * 2..TILES {
         world.tiles[i].plant(if i % 4 < 2 { Crop::Melon } else { Crop::Berry });
         world.tiles[i].stage = (i % 5) as u8;
+        world.tiles[i].since = LONG;
         world.tiles[i].wet = (i * 7 % 18) as f32;
     }
     for (i, kind) in Kind::ALL.into_iter().enumerate() {
@@ -93,6 +104,7 @@ pub fn robots(world: &mut World) {
         let r = &mut world.robots[i];
         r.ordered = true;
         r.nap = None;
+        r.age = 1000;
         r.pos = [
             vec2(9.0 * T, 9.0 * T),
             vec2(10.0 * T, 15.2 * T),
@@ -102,6 +114,8 @@ pub fn robots(world: &mut World) {
         r.order.field = [0, 1, 3, 0][i];
         r.order.own = i == 2;
     }
+    // they came long ago
+    world.fx.clear();
     world.robots[3].order.what = What::Either;
     world.crates = [[9, 6], [4, 0]];
     world.cargo = [41, 33];

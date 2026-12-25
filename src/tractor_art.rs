@@ -30,144 +30,318 @@ pub struct Pose {
     /// It has been welded before: the seam shows.
     pub welded: bool,
     pub roll: f32,
-    pub moving: bool,
+    /// How much it is under way, 0 to 1.
+    pub run: f32,
+    /// How far its nose is up, as it pulls off, or down, as it stops.
+    pub nose: f32,
+    /// How far through its joy at a fresh weld it is, from 0 to 1, or past it.
+    pub glad: f32,
+    /// The plow is in the ground.
+    pub down: bool,
 }
 
 /// `rider` draws whoever sits in it, about the seat.
 pub fn tractor(p: &mut Pen, o: &Pose, rider: impl FnOnce(&mut Pen)) {
     let t = p.t;
-    let shake = if o.broken {
-        trig::sin(t * 31.0) * if trig::sin(t * 3.0) > 0.0 { 0.8 } else { 0.16 }
+    // broken it wheezes, and every three seconds it coughs
+    let cough = (t % 3.0) / 0.7;
+    let coughs = o.broken && cough < 1.0;
+    let [leap, joy] = keys(
+        o.glad,
+        &[
+            (0.0, [0.0, 0.8]),
+            (0.15, [-20.0, 1.16]),
+            (0.32, [0.0, 0.84]),
+            (0.45, [-9.0, 1.08]),
+            (0.6, [0.0, 0.93]),
+            (0.8, [0.0, 1.0]),
+        ],
+    );
+    let leap = if o.glad < 1.0 { leap } else { 0.0 };
+    let beat = if o.broken {
+        1.0 - if coughs {
+            wobble(cough, 2.0) * 0.12
+        } else {
+            trig::sin(t * 31.0) * 0.004
+        }
     } else {
-        bounce(t) * 1.4
+        // the engine turns over on the farm's beat, and quicker under way
+        (1.0 + bounce(t * (1.0 + o.run)) * 0.03 + trig::sin(t * 26.0) * 0.008 * o.run)
+            * if o.glad < 1.0 { joy } else { 1.0 }
     };
-    let j = shake
-        + if o.moving {
-            trig::sin(t * 26.0) * 0.7
-        } else {
-            0.0
-        };
-    p.shadow(4.0, 0.0, 72.0, 10.0);
-    p.line(&[(-52.0, -22.0), (-68.0, -20.0)], 7.0, INK); // the hitch
-    p.line(&[(-52.0, -22.0), (-68.0, -20.0)], 2.6, STEEL);
-    wheel(p, -30.0, 30.0, 11, o.roll);
-    p.at(0.0, j, if o.broken { 0.03 } else { 0.0 }, 1.0, 1.0, |p| {
-        p.line(&[(34.0, -66.0), (34.0, -88.0)], 10.0, INK);
-        p.line(&[(34.0, -66.0), (34.0, -88.0)], 5.4, STEEL);
-        p.sh1(STEEL, 1.8, rr(28.6, -93.0, 11.0, 5.0, 2.0));
-        p.sh1(
-            BROWN,
-            2.2,
-            blob(
+    let gallop = trig::sin(o.roll * 2.2) * o.run;
+    p.shadow(4.0, 0.0, 72.0 + leap * 0.8, 10.0 + leap * 0.15);
+    let hitch = -21.0 + gallop * 1.2;
+    p.path(&[vec2(-52.0, -22.0), vec2(-68.0, hitch)], 7.0, INK);
+    p.path(&[vec2(-52.0, -22.0), vec2(-68.0, hitch)], 2.6, STEEL);
+    p.at(
+        0.0,
+        leap * 0.7 - gallop.max(0.0) * 1.6,
+        0.0,
+        1.0,
+        1.0,
+        |p| wheel(p, -30.0, 30.0, 11, o.roll),
+    );
+    // the body rocks about the back axle
+    p.at(
+        -30.0,
+        -26.0 + leap,
+        -o.nose + gallop * 0.012 + if o.broken { 0.035 } else { 0.0 },
+        2.0 - beat,
+        beat,
+        |p| {
+            p.at(30.0, 26.0, 0.0, 1.0, 1.0, |p| {
+                body(p, o, t, if coughs { cough } else { 1.0 }, gallop, rider)
+            });
+        },
+    );
+    p.at(
+        0.0,
+        leap * 0.8 - (-gallop).max(0.0) * 1.8,
+        0.0,
+        1.0,
+        1.0,
+        |p| wheel(p, 46.0, 17.0, 8, o.roll),
+    );
+    exhaust(p, o, t, if coughs { cough } else { 1.0 }, leap);
+}
+
+fn exhaust(p: &mut Pen, o: &Pose, t: f32, cough: f32, leap: f32) {
+    let grey = Color::hex(0x8a8078);
+    // round puffs that swell and then shrink away: nothing see-through, which would show the rims
+    let ball = |p: &mut Pen, x: f32, y: f32, u: f32, big: f32, color: Color| {
+        let s = (3.0 + ease(u * 1.7) * big) * (1.0 - ease(u * 2.2 - 1.2));
+        if s > 0.6 {
+            p.sh(
+                color,
+                1.7,
                 &[
-                    (-50.0, -80.0),
-                    (-42.0, -82.0),
-                    (-38.0, -60.0),
-                    (-20.0, -58.0),
-                    (-20.0, -51.0),
-                    (-46.0, -50.0),
+                    ell(x, y, s, s * 0.92),
+                    ell(x + s * 0.8, y + s * 0.4, s * 0.7, s * 0.64),
                 ],
-                0.12,
-            ),
-        );
-        p.at(-30.0, -32.0, 0.0, 0.8, 0.8, rider);
-        p.line(&[(-2.0, -56.0), (-9.0, -78.0)], 4.4, INK);
-        p.line(&[(-18.0, -76.0), (-2.0, -82.0)], 6.0, INK);
-        p.line(&[(-18.0, -76.0), (-2.0, -82.0)], 2.0, STEEL_S);
-        let hood = p.sh1(
-            RED,
-            2.6,
-            blob(
-                &[
-                    (-14.0, -56.0),
-                    (6.0, -64.0),
-                    (48.0, -66.0),
-                    (64.0, -60.0),
-                    (68.0, -40.0),
-                    (62.0, -24.0),
-                    (20.0, -20.0),
-                    (-14.0, -22.0),
-                    (-22.0, -38.0),
-                ],
-                0.13,
-            ),
-        );
-        p.shade(RED_S, &hood, &rr(-30.0, -32.0, 110.0, 20.0, 0.0));
-        p.fill(RED_L, &rr(8.0, -61.0, 28.0, 3.4, 1.7));
-        let mut fender = Vec::new();
-        for i in 0..=10 {
-            let (s, c) = trig::sin_cos(PI + i as f32 / 10.0 * PI);
-            fender.push(vec2(-31.0 + c * 37.0, -33.0 + s * 33.0));
-        }
-        for i in (0..=10).rev() {
-            let (s, c) = trig::sin_cos(PI + i as f32 / 10.0 * PI);
-            fender.push(vec2(-30.0 + c * 26.0, -29.0 + s * 25.0));
-        }
-        p.sh1(RED, 2.6, fender);
-        let crack = [
-            (12.0, -61.0),
-            (18.0, -52.0),
-            (13.0, -45.0),
-            (22.0, -38.0),
-            (18.0, -28.0),
-            (25.0, -23.0),
-        ];
-        if o.broken {
-            let crack: Vec<Vec2> = crack.iter().map(|&(x, y)| vec2(x, y)).collect();
-            p.path(&crack, 4.4, INK);
-            p.line(&[(18.0, -52.0), (26.0, -50.0)], 2.6, INK);
-            p.line(&[(22.0, -38.0), (31.0, -41.0)], 2.6, INK);
-        } else if o.welded {
-            p.line(&crack, 6.4, STEEL_S);
-            for (x, y) in crack {
-                p.fill(STEEL, &ell(x, y + 1.0, 2.0, 1.5));
-            }
-        }
-        p.sh1(STEEL, 2.2, rr(61.0, -48.0, 9.0, 22.0, 4.0));
-        if o.broken {
-            p.eye(42.0, -60.0, 8.0, 10.5, (0.2, 0.4), 0.62);
-            p.eye(58.0, -59.0, 7.0, 10.0, (0.2, 0.4), 0.62);
-            p.line(&[(33.0, -70.0), (48.0, -76.0)], 3.0, INK);
-            p.line(&[(53.0, -74.0), (67.0, -66.0)], 3.0, INK);
-            p.smile(50.0, -43.0, 8.0, -4.0);
-        } else {
-            p.eye(42.0, -62.0, 8.0, 11.0, (0.5, 0.0), blink(t, 5));
-            p.eye(58.0, -61.0, 7.0, 10.5, (0.5, 0.0), blink(t, 5));
-            p.grin(50.0, -45.0, 10.0, 3.2);
-        }
-    });
-    wheel(p, 46.0, 17.0, 8, o.roll);
-    for i in 0..3 {
-        let q = (t * if o.broken { 0.55 } else { 0.9 } + i as f32 / 3.0).fract();
-        let s = 4.0 + q * 9.0;
-        let (x, y) = (34.0 - q * 16.0, -98.0 - q * 34.0);
-        let color = if o.broken {
-            Color::hex(0x8a8078)
-        } else {
-            CREAM
-        };
-        let a = 1.0 - q;
-        for (dx, dy, k) in [(0.0, 0.0, 1.0), (s * 0.8, 3.0, 0.7)] {
-            p.fill_a(
-                INK,
-                a * 0.8,
-                &ell(x + dx, y + dy, s * k + 1.5, s * k * 0.92 + 1.5),
             );
         }
-        for (dx, dy, k) in [(0.0, 0.0, 1.0), (s * 0.8, 3.0, 0.7)] {
-            p.fill_a(color, a, &ell(x + dx, y + dy, s * k, s * k * 0.92));
+    };
+    if o.broken {
+        if cough < 1.0 {
+            // one black cloud, coughed out and hanging there
+            let q = ease(cough);
+            for i in 0..3 {
+                let d = i as f32 - 1.0;
+                ball(
+                    p,
+                    34.0 + d * 15.0 * q,
+                    -98.0 - q * (22.0 + (1.0 - d.abs()) * 12.0),
+                    cough,
+                    12.0,
+                    Color::hex(0x5a514b),
+                );
+            }
+        } else {
+            let q = (t * 0.55).fract();
+            ball(p, 34.0 - q * 10.0, -98.0 - q * 24.0, q, 5.0, grey);
+        }
+        return;
+    }
+    // puffs that trail behind it as it goes
+    for i in 0..3 {
+        let q = (t * (0.9 + o.run * 1.1) + i as f32 / 3.0).fract();
+        ball(
+            p,
+            34.0 - q * (14.0 + 44.0 * o.run),
+            -99.0 + leap - q * (34.0 + 12.0 * o.run),
+            q,
+            7.0,
+            CREAM,
+        );
+    }
+}
+
+fn body(p: &mut Pen, o: &Pose, t: f32, cough: f32, gallop: f32, rider: impl FnOnce(&mut Pen)) {
+    p.path(&[vec2(34.0, -66.0), vec2(34.0, -88.0)], 10.0, INK);
+    p.path(&[vec2(34.0, -66.0), vec2(34.0, -88.0)], 5.4, STEEL);
+    // the cap on the pipe claps with each puff
+    let clap = if o.broken {
+        if cough < 1.0 {
+            (1.0 - cough) * 1.2
+        } else {
+            0.05
+        }
+    } else {
+        trig::sin(t * TAU * (0.9 + o.run * 1.1) * 3.0).max(0.0) * 0.6
+    };
+    p.at(29.0, -90.0, -clap, 1.0, 1.0, |p| {
+        p.sh1(STEEL, 1.8, rr(-0.4, -3.0, 11.0, 5.0, 2.0));
+    });
+    p.sh1(
+        BROWN,
+        2.2,
+        blob(
+            &[
+                (-50.0, -84.0),
+                (-43.0, -86.0),
+                (-39.0, -70.0),
+                (-22.0, -68.0),
+                (-22.0, -60.0),
+                (-47.0, -59.0),
+            ],
+            0.12,
+        ),
+    );
+    p.at(
+        -30.0,
+        -43.0 + gallop.max(0.0) * -2.4,
+        o.nose * 0.6,
+        0.8,
+        0.8,
+        rider,
+    );
+    // the handlebars, swept back to the hands
+    let bars = [(9.0, -58.0), (11.0, -72.0), (4.0, -80.0), (-8.0, -75.0)];
+    p.line(&bars, 6.4, INK);
+    p.line(&bars, 2.6, STEEL);
+    p.path(&[vec2(-15.0, -72.4), vec2(-7.0, -75.6)], 7.4, INK);
+    p.path(&[vec2(-15.0, -72.4), vec2(-7.0, -75.6)], 3.6, BROWN);
+    let hood = p.sh1(
+        RED,
+        2.6,
+        blob(
+            &[
+                (-14.0, -54.0),
+                (4.0, -61.0),
+                (30.0, -67.0),
+                (54.0, -65.0),
+                (68.0, -54.0),
+                (69.0, -36.0),
+                (60.0, -24.0),
+                (20.0, -20.0),
+                (-14.0, -22.0),
+                (-22.0, -38.0),
+            ],
+            0.14,
+        ),
+    );
+    p.shade(RED_S, &hood, &rr(-30.0, -32.0, 110.0, 20.0, 0.0));
+    p.line(&[(2.0, -56.0), (16.0, -60.0), (32.0, -61.5)], 3.4, RED_L);
+    // the long cowl over the back wheel, swept up to a tail
+    let whip = gallop * 1.5;
+    let cowl = blob(
+        &[
+            (12.0, -31.0),
+            (8.0, -48.0),
+            (-5.0, -62.0),
+            (-30.0, -72.0),
+            (-52.0, -70.0),
+            (-74.0, -74.0 + whip),
+            (-90.0, -86.0 + whip * 2.0),
+            (-84.0, -66.0 + whip * 1.4),
+            (-71.0, -50.0),
+            (-66.0, -35.0),
+            (-59.0, -37.0),
+            (-51.0, -54.0),
+            (-30.0, -62.0),
+            (-10.0, -54.0),
+            (1.0, -42.0),
+            (4.0, -31.0),
+        ],
+        0.13,
+    );
+    p.sh1(RED, 2.6, cowl);
+    p.line(
+        &[
+            (-22.0, -67.6),
+            (-44.0, -66.6),
+            (-66.0, -67.6 + whip),
+            (-80.0, -75.0 + whip * 2.0),
+        ],
+        2.8,
+        RED_L,
+    );
+    let crack = [
+        (12.0, -61.0),
+        (18.0, -52.0),
+        (13.0, -45.0),
+        (22.0, -38.0),
+        (18.0, -28.0),
+        (25.0, -23.0),
+    ];
+    if o.broken {
+        let crack: Vec<Vec2> = crack.iter().map(|&(x, y)| vec2(x, y)).collect();
+        p.path(&crack, 4.4 + (1.0 - cough) * 2.0, INK);
+        p.path(&[vec2(18.0, -52.0), vec2(26.0, -50.0)], 2.6, INK);
+        p.path(&[vec2(22.0, -38.0), vec2(31.0, -41.0)], 2.6, INK);
+    } else if o.welded {
+        // the new seam glows, then cools
+        let hot = (1.0 - o.glad * 0.6).max(0.0);
+        p.line(&crack, 6.4, STEEL_S);
+        for (x, y) in crack {
+            p.fill(STEEL, &ell(x, y + 1.0, 2.0, 1.5));
+        }
+        if o.glad < 1.6 {
+            let line: Vec<Vec2> = crack.iter().map(|&(x, y)| vec2(x, y)).collect();
+            p.path(&line, 5.0, FLAME.with_alpha((hot.min(1.0) * 255.0) as u8));
+        }
+    }
+    p.sh1(STEEL, 2.2, rr(63.0, -47.0, 9.0, 21.0, 4.0));
+    if o.broken {
+        let shut = if (0.0..0.6).contains(&cough) {
+            0.0
+        } else {
+            0.62
+        };
+        p.eye(42.0, -60.0, 8.0, 10.5, (0.2, 0.4), shut);
+        p.eye(58.0, -59.0, 7.0, 10.0, (0.2, 0.4), shut);
+        p.path(&[vec2(33.0, -70.0), vec2(48.0, -76.0)], 3.0, INK);
+        p.path(&[vec2(53.0, -74.0), vec2(67.0, -66.0)], 3.0, INK);
+        if cough < 0.6 {
+            p.oh(50.0, -45.0, 9.0, 3.4)
+        } else {
+            p.smile(50.0, -43.0, 8.0, -4.0)
+        }
+    } else {
+        let wide = if o.glad < 1.0 { 1.15 } else { blink(t, 5) };
+        let look = (0.5, if o.down { 0.5 } else { -o.nose * 6.0 });
+        p.eye(42.0, -62.0, 8.0, 11.0, look, wide);
+        p.eye(58.0, -61.0, 7.0, 10.5, look, wide);
+        // it sets its teeth to plow
+        if o.down {
+            p.oh(50.0, -45.0, 11.0, 2.4)
+        } else {
+            p.grin(50.0, -45.0, 10.0, 3.2)
         }
     }
 }
 
 /// Towed behind, its hitch to the right of the origin.
-pub fn plow(p: &mut Pen, down: bool) {
+pub fn plow(p: &mut Pen, down: bool, roll: f32, run: f32) {
     p.shadow(-8.0, 0.0, 30.0, 6.0);
     let y = if down { 0.0 } else { -7.0 };
-    p.line(&[(24.0, -20.0), (-24.0, -20.0 + y * 0.6)], 8.0, INK);
-    p.line(&[(24.0, -20.0), (-24.0, -20.0 + y * 0.6)], 3.6, TEAL);
-    for x in [-22.0, -6.0, 10.0] {
-        p.line(&[(x, -20.0 + y), (x - 2.0, -8.0 + y)], 5.0, INK);
+    let jolt = trig::sin(roll * 5.0) * run;
+    if down {
+        // a wave of soil turns over behind the blades
+        for i in 0..3 {
+            let q = (roll * 0.9 + i as f32 / 3.0).fract();
+            let (x, up) = (-24.0 - q * 20.0, trig::sin(q * PI) * 15.0);
+            p.sh1(
+                SOIL,
+                1.6,
+                ell_r(x, -up, 6.4 - q * 3.0, 4.8 - q * 2.0, q * 3.0),
+            );
+        }
+    }
+    p.path(
+        &[vec2(24.0, -20.0), vec2(-24.0, -20.0 + y * 0.6 + jolt)],
+        8.0,
+        INK,
+    );
+    p.path(
+        &[vec2(24.0, -20.0), vec2(-24.0, -20.0 + y * 0.6 + jolt)],
+        3.6,
+        TEAL,
+    );
+    for (i, x) in [-22.0, -6.0, 10.0].into_iter().enumerate() {
+        let y = y + trig::sin(roll * 5.0 + i as f32 * 1.7) * run * 1.3;
+        p.path(&[vec2(x, -20.0 + y), vec2(x - 2.0, -8.0 + y)], 5.0, INK);
         p.sh1(
             STEEL,
             2.0,

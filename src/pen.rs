@@ -392,9 +392,8 @@ impl<'a> Pen<'a> {
 
     pub fn path(&mut self, points: &[Vec2], w: f32, color: Color) {
         let placed: Vec<Vec2> = points.iter().map(|&p| self.m.at(p)).collect();
-        self.d
-            .polygon(&ribbon(&placed, w * self.m.grow() / 2.0), color)
-            .tag(self.tag.0, self.tag.1);
+        let out = ribbon(&placed, w * self.m.grow() / 2.0);
+        self.d.polygon(&out, color).tag(self.tag.0, self.tag.1);
     }
 
     pub fn shadow(&mut self, x: f32, y: f32, rx: f32, ry: f32) {
@@ -505,17 +504,22 @@ impl<'a> Pen<'a> {
             );
             return;
         }
+        let open = open.max(0.25);
         let white = self.sh1(GLOVE, w, ell(x, y, rx, ry * open));
         let (px, py) = (x + look.0 * rx * 0.36, y + look.1 * ry * 0.34);
         let (prx, pry) = (rx * 0.66, ry * 0.68);
-        let pupil = clipped(&white, &ell(px, py, prx, pry));
-        self.fill(INK, &pupil);
-        let pie = poly(&[
-            (px - prx * 0.1, py + pry * 0.12),
-            (px + prx * 0.55, py - pry * 1.7),
-            (px + prx * 1.9, py - pry * 0.8),
-        ]);
-        self.shade(GLOVE, &pupil, &pie);
+        // the slice is left out of the pupil, so an eye is three shapes and not four
+        let n = corners(prx.max(pry));
+        let mut pupil = vec![vec2(px - prx * 0.1, py + pry * 0.12)];
+        for i in 0..=n {
+            let (s, c) = trig::sin_cos(-0.4 + (TAU - 0.82) * i as f32 / n as f32);
+            pupil.push(vec2(px + prx * c, py + pry * s));
+        }
+        if look.0.abs() > 0.3 || look.1.abs() > 0.3 || open < 1.0 {
+            self.shade(INK, &pupil, &white);
+        } else {
+            self.fill(INK, &pupil);
+        }
     }
 
     pub fn grin(&mut self, x: f32, y: f32, w: f32, h: f32) {
@@ -545,6 +549,43 @@ impl<'a> Pen<'a> {
     pub fn smile(&mut self, x: f32, y: f32, w: f32, h: f32) {
         self.line(&[(x - w, y), (x, y + h), (x + w, y)], 2.2, INK);
     }
+}
+
+/// From 0 to 1 and level at both ends.
+pub fn ease(u: f32) -> f32 {
+    let u = u.clamp(0.0, 1.0);
+    u * u * (3.0 - 2.0 * u)
+}
+
+/// A swing that dies down: 0 at 0, `n` swings to and fro, 0 from 1 on.
+pub fn wobble(u: f32, n: f32) -> f32 {
+    if !(0.0..1.0).contains(&u) {
+        return 0.0;
+    }
+    (1.0 - u) * (1.0 - u) * trig::sin(u * n * TAU)
+}
+
+/// From 0 past 1 and back to it: how a thing pops into being.
+pub fn pop(u: f32) -> f32 {
+    let v = u.clamp(0.0, 1.0) - 1.0;
+    1.0 + v * v * (2.7 * v + 1.7)
+}
+
+/// The value at `u` between key poses, each a time and its numbers, eased from one to the
+/// next. Before the first and after the last it holds.
+pub fn keys<const N: usize>(u: f32, poses: &[(f32, [f32; N])]) -> [f32; N] {
+    let last = poses[poses.len() - 1];
+    if u <= poses[0].0 {
+        return poses[0].1;
+    }
+    for pair in poses.windows(2) {
+        let ((a, from), (b, to)) = (pair[0], pair[1]);
+        if u < b {
+            let k = ease((u - a) / (b - a));
+            return std::array::from_fn(|i| from[i] + (to[i] - from[i]) * k);
+        }
+    }
+    last.1
 }
 
 /// The beat the whole farm bobs to, from -1 to 1.

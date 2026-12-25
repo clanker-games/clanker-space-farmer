@@ -1,6 +1,7 @@
 //! The robots at work. Each reads its order, picks a job nobody else has, and walks there.
 
 use crate::crop_art::Crop;
+use crate::looks::LONG;
 use crate::orders::Order;
 use crate::planet::*;
 use crate::robot_art::Kind;
@@ -62,6 +63,12 @@ pub struct Robot {
     pub nap: Option<Nap>,
     /// Steps since it came.
     pub age: u32,
+    /// For the eye alone, as `looks.rs` says: seconds since it got its first order and since it
+    /// was oiled, how much it is under way, and how far round it has turned.
+    pub glad: f32,
+    pub oiled: f32,
+    pub run: f32,
+    pub turn: f32,
 }
 
 impl Robot {
@@ -84,6 +91,10 @@ impl Robot {
             wear: 0.0,
             nap: Some(Nap::NoOrder),
             age: 0,
+            glad: LONG,
+            oiled: LONG,
+            run: 0.0,
+            turn: 1.0,
         }
     }
 
@@ -417,6 +428,7 @@ fn half_way(world: &mut World, i: usize, events: &mut Vec<Event>) {
                 world.tiles[tile].clear();
                 world.robots[i].load[crop.index()] += 1;
                 world.robots[i].job = None;
+                world.clods(tile_at(tile), 4, 0.0);
                 events.push(Event::Picked {
                     crop,
                     by_hand: false,
@@ -433,6 +445,7 @@ fn half_way(world: &mut World, i: usize, events: &mut Vec<Event>) {
                     row_of(tile)
                 });
                 world.tiles[tile].plant(crop);
+                world.clods(tile_at(tile) + vec2(0.0, 2.0), 3, 0.0);
                 events.push(Event::Planted {
                     crop,
                     by_hand: false,
@@ -488,6 +501,7 @@ fn finish(world: &mut World, i: usize, events: &mut Vec<Event>) {
                     world.crates[c][crop.index()] += n;
                     if n > 0 {
                         world.fly(crop, pos + vec2(0.0, -40.0), Fly::Crate(c as u32), n);
+                        world.thuds[c] = -0.4;
                     }
                 }
                 events.push(Event::Crated { x: pos.x, y: pos.y });
@@ -513,6 +527,7 @@ fn finish(world: &mut World, i: usize, events: &mut Vec<Event>) {
                     }
                 }
                 if world.robots[i].loaded() > 0 {
+                    world.thuds[c] = 0.0;
                     events.push(Event::Lifted { x: pos.x, y: pos.y });
                 }
             }

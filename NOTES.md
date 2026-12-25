@@ -15,6 +15,7 @@ v0.3, dated today, and commits nothing. -->
 - Four robots wake as the rocket fills, and each takes an order you write by filling in a sentence.
 - Weld the cracked tractor, and plow a furrow that meets its own start.
 - Fill the rocket with both crops and lift off.
+- Everything moves like an old cartoon: the farmer winds up for each chore, robots jump for an order and droop when they need oil, crops leap as they ripen, and the tractor coughs until it is welded.
 
 ## Interface
 

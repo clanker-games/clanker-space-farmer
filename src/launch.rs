@@ -1,8 +1,9 @@
 //! The launch: the rocket lifts off the farm, the planet falls away, and a card tells how it went.
 
-use crate::farmer_art::{Act, View, farmer};
+use crate::farmer_art::{Act, Farmer, farmer};
 use crate::letters::{self, Face};
 use crate::pen::{pal::*, *};
+use crate::place_art::Rocket;
 use crate::{Event, Scene, World, view};
 use engine::prelude::*;
 
@@ -13,6 +14,7 @@ const SPACE: u32 = 330;
 
 impl World {
     pub(crate) fn step_launch(&mut self, events: &mut Vec<Event>) {
+        self.tick_looks();
         if self.scene_age < CLIMB {
             // the farm goes on without you
             let blocks = crate::planet::blocks();
@@ -42,6 +44,25 @@ impl World {
     pub(crate) fn lifting(&self) -> bool {
         self.scene == Scene::Launch
     }
+}
+
+/// How the rocket holds itself at a step of the launch: a squash at each count, a deep one
+/// before it goes, then drawn out long by its own speed.
+pub fn tall(age: u32) -> f32 {
+    let third = SHAKE as f32 / 3.0;
+    let age = age as f32;
+    if age < third * 2.0 {
+        return 1.0 - 0.05 * ease((age % third) / 6.0) * (1.0 - ease((age % third - 6.0) / 14.0));
+    }
+    let k = [
+        (0.0, [1.0]),
+        (20.0, [0.84]),
+        (27.0, [0.84]),
+        (36.0, [1.2]),
+        (60.0, [1.09]),
+        (90.0, [1.12]),
+    ];
+    keys(age - third * 2.0, &k)[0]
 }
 
 fn smooth(t: f32) -> f32 {
@@ -116,7 +137,15 @@ pub fn draw(world: &World, d: &mut DrawList) {
     );
     p.tag("rocket", 0)
         .at(to.x, to.y, 0.12 + 0.1 * smooth(u), k, k, |p| {
-            crate::place_art::rocket(p, 0.0, true, true)
+            let state = Rocket {
+                fire: true,
+                burn: 1.0,
+                ready: true,
+                tall: 1.05,
+                aboard: Some(crate::Crop::Melon),
+                ..Rocket::STILL
+            };
+            crate::place_art::rocket(p, &state)
         });
     if world.scene == Scene::End {
         card(world, &mut p);
@@ -166,11 +195,9 @@ fn card(world: &World, p: &mut Pen) {
     p.at(x - 120.0, y + 430.0, 0.0, 1.35, 1.35, |p| {
         farmer(
             p,
-            &crate::farmer_art::Farmer {
-                view: View::Front,
-                phase: 0.0,
-                moving: 0.0,
+            &Farmer {
                 act: Act::Wave,
+                ..Farmer::STILL
             },
         );
     });

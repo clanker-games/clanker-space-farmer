@@ -46,6 +46,31 @@ fn every_start_steps_and_draws() {
 }
 
 #[test]
+fn every_model_sheet_draws() {
+    for sheet in SHEETS {
+        let mut world = at(&format!("sheet:{sheet}"));
+        hold(&mut world, Input::NONE, 40);
+        let mut list = DrawList::default();
+        world.draw(&mut list);
+        assert!(!list.is_empty(), "{sheet} draws nothing");
+    }
+}
+
+#[test]
+fn motion_leaves_the_random_numbers_alone() {
+    // a picked crop throws earth, an oiled robot throws stars: neither may change what comes
+    let mut world = at("robots");
+    let rng = world.rng.clone();
+    world.farmer.pos = CRATES[0] + vec2(30.0, 20.0);
+    world.robots[0].wear = 1.0;
+    world.robots[0].pos = world.farmer.pos + vec2(20.0, 4.0);
+    let events = hold(&mut world, A, 200);
+    assert!(events.len() > 5, "nothing happened");
+    assert!(!world.fx.is_empty(), "nothing flew");
+    assert_eq!(world.rng, rng);
+}
+
+#[test]
 fn one_button_plants_waters_and_picks() {
     let mut world = at("farm");
     world.farmer.pos = tile_at(20) + vec2(0.0, 4.0);

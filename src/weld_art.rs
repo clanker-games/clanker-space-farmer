@@ -16,6 +16,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
     p.tag("weld", 0);
     hood(&mut p, k, t);
     seam(&mut p, k);
+    steam(&mut p, k, t);
     for pass in 0..2 {
         for s in &k.sparks {
             let tail = s.pos - s.vel * 0.03;
@@ -71,12 +72,17 @@ fn hood(p: &mut Pen, k: &Weld, t: f32) {
     // the eyes: it watches, and does not like it
     let look = ((k.torch.x - 640.0) / 420.0).clamp(-1.0, 1.0);
     let happy = k.done > 0;
+    // mended, it jumps for joy
+    let joy = wobble(k.done as f32 / 70.0, 3.0) * if happy { 1.0 } else { 0.0 };
+    // and until then it winces whenever the flame is on it
+    let wince = if k.on { trig::sin(t * 60.0) * 2.0 } else { 0.0 };
     for x in [548.0, 734.0] {
+        let x = x + wince;
         p.eye_ink(
             x,
-            74.0,
-            84.0,
-            108.0,
+            74.0 - joy * 26.0,
+            84.0 * (1.0 - joy * 0.22),
+            108.0 * (1.0 + joy * 0.3),
             (look, 0.75),
             if happy { 1.0 } else { 0.86 },
             8.0,
@@ -209,6 +215,32 @@ fn seam(p: &mut Pen, k: &Weld) {
             Color::hex(0xe8ebe9),
             &ell_r(q.x - 1.0, q.y - r * 0.5, 4.0, 2.4, -0.4),
         );
+    }
+}
+
+/// Hot metal smokes: at the flame, and all along the seam as it is done.
+fn steam(p: &mut Pen, k: &Weld, t: f32) {
+    p.tag("steam", 0);
+    let puff = |p: &mut Pen, at: Vec2, u: f32, big: f32| {
+        let r = (6.0 + ease(u * 2.0) * big) * (1.0 - ease(u * 2.0 - 1.0));
+        if r > 1.0 {
+            let x = at.x + trig::sin(u * 7.0 + at.x) * 9.0;
+            p.sh1(CREAM, 4.0, ell(x, at.y - 24.0 - u * 110.0, r, r * 0.9));
+        }
+    };
+    if k.on {
+        for i in 0..3 {
+            let u = (t * 1.1 + i as f32 / 3.0).fract();
+            puff(p, k.torch + vec2(-26.0, 0.0), u, 13.0);
+        }
+    }
+    if (1..70).contains(&k.done) {
+        for (i, &at) in k.points.iter().step_by(9).enumerate() {
+            let u = k.done as f32 / 56.0 - (i % 3) as f32 * 0.12;
+            if (0.0..1.0).contains(&u) {
+                puff(p, at, u, 20.0);
+            }
+        }
     }
 }
 

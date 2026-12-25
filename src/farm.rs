@@ -1,11 +1,12 @@
 //! The soil, and the farmer's own hands.
 
 use crate::crop_art::{Crop, RIPE};
-use crate::farmer_art::View;
+use crate::farmer_art::{Act, View};
+use crate::looks::LONG;
 use crate::planet::*;
 use crate::robots::{Nap, bank};
 use crate::weld::Weld;
-use crate::{Event, Fly, Scene, World};
+use crate::{Event, Fly, Mote, Scene, World};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -19,6 +20,8 @@ pub struct Tile {
     pub grown: f32,
     /// Seconds until it is dry.
     pub wet: f32,
+    /// Seconds since its crop last changed: how it stands, wet or dry.
+    pub since: f32,
 }
 
 impl Tile {
@@ -37,6 +40,7 @@ impl Tile {
     pub fn plant(&mut self, crop: Crop) {
         self.clear();
         self.crop = Some(crop);
+        self.since = 0.0;
     }
 }
 
@@ -48,6 +52,7 @@ pub fn field(tilled_ring: bool) -> Vec<Tile> {
             stage: 0,
             grown: 0.0,
             wet: 0.0,
+            since: LONG,
         })
         .collect()
 }
@@ -86,6 +91,13 @@ pub struct Farmer {
     /// Seconds left of a wave.
     pub wave: f32,
     pub driving: bool,
+    /// For the eye alone, as `looks.rs` says: the chore last begun and the seconds since, the
+    /// seconds with nothing to do, and since the walk last stopped or turned round.
+    pub act: Act,
+    pub tipped: [u32; 2],
+    pub spent: f32,
+    pub idle: f32,
+    pub still: f32,
 }
 
 impl Farmer {
@@ -101,10 +113,24 @@ impl Farmer {
             busy: 0.0,
             wave: 0.0,
             driving: false,
+            act: Act::None,
+            tipped: [0, 0],
+            spent: LONG,
+            idle: 0.0,
+            still: LONG,
         }
     }
     pub fn carries(&self) -> u32 {
         self.basket[0] + self.basket[1]
+    }
+}
+
+/// Which way the front of a side view is; 0 seen from the front or the back.
+fn lean_x(facing: Facing) -> f32 {
+    match facing {
+        Facing::Left => -1.0,
+        Facing::Right => 1.0,
+        _ => 0.0,
     }
 }
 
@@ -292,11 +318,13 @@ impl World {
                 f.pos,
                 way.normalized() * (self.tuning.walk_speed * DT),
             );
-            let was = f.phase;
+            let (was, faced) = (f.phase, f.facing);
+            let mut stepped = false;
             f.phase += DT * 12.5;
             f.moving = (f.moving + DT * 9.0).min(1.0);
             if (was / std::f32::consts::PI).floor() != (f.phase / std::f32::consts::PI).floor() {
                 events.push(Event::Stepped);
+                stepped = true;
             }
             f.facing = match (way.x != 0.0, way.x > 0.0, way.y > 0.0) {
                 (true, true, _) => Facing::Right,
@@ -304,7 +332,24 @@ impl World {
                 (false, _, true) => Facing::Down,
                 (false, _, false) => Facing::Up,
             };
+            if f.facing != faced && f.moving > 0.8 {
+                f.still = 0.0;
+            }
+            if stepped {
+                let heel = f.pos - way.normalized() * 8.0;
+                self.add(
+                    Mote::Dust {
+                        dx: -way.x * 5.0,
+                        size: 0.42,
+                    },
+                    heel,
+                    0.0,
+                );
+            }
         } else {
+            if self.farmer.moving >= 0.9 {
+                self.farmer.still = 0.0;
+            }
             self.farmer.moving = (self.farmer.moving - DT * 9.0).max(0.0);
         }
         if !input.a || self.farmer.busy > 0.0 {
@@ -322,6 +367,18 @@ impl World {
         }
         self.farmer.busy = self.tuning.chore;
         let from = self.farmer.pos;
+        self.farmer.begin(match chore {
+            Chore::Pick(_) => Act::Pick,
+            Chore::Plant(_) => Act::Plant,
+            Chore::Water(_) => Act::Water,
+            Chore::Fill(_) => Act::Fill,
+            Chore::Tip | Chore::Drop(_) => Act::Tip,
+            Chore::Take(_) => Act::Load,
+            Chore::Oil(_) => Act::Oil,
+            Chore::Weld | Chore::Drive | Chore::Launch => Act::None,
+        });
+        self.farmer.tipped = self.farmer.basket;
+        let flying = self.fx.len();
         match chore {
             Chore::Pick(i) => {
                 let tile = &mut self.tiles[i as usize];
@@ -329,7 +386,7 @@ impl World {
                     tile.clear();
                     self.farmer.basket[crop.index()] += 1;
                     let at = tile_at(i as usize);
-                    self.fly(crop, at, Fly::Farmer, 1);
+                    self.pull(crop, at);
                     events.push(Event::Picked {
                         crop,
                         by_hand: true,
@@ -341,7 +398,10 @@ impl World {
             Chore::Plant(i) => {
                 let crop = self.farmer.seed;
                 self.tiles[i as usize].plant(crop);
+                // the seeds are still in the hand
+                self.tiles[i as usize].since = -0.16;
                 let at = tile_at(i as usize);
+                self.clods(at, 3, 0.3);
                 events.push(Event::Planted {
                     crop,
                     by_hand: true,
@@ -353,7 +413,7 @@ impl World {
                 self.tiles[i as usize].wet = self.tuning.wet;
                 self.farmer.can -= 1;
                 let at = tile_at(i as usize);
-                self.splash(at);
+                self.splash(at, 0.14);
                 events.push(Event::Watered {
                     by_hand: true,
                     x: at.x,
@@ -365,7 +425,7 @@ impl World {
                 self.fills += 1;
                 self.farmer.busy = 0.45;
                 let at = bank(self, p as usize, from);
-                self.splash(at);
+                self.splash(at, 0.12);
                 events.push(Event::Filled {
                     by_hand: true,
                     x: from.x,
@@ -375,7 +435,12 @@ impl World {
             Chore::Tip => {
                 let load = std::mem::take(&mut self.farmer.basket);
                 self.farmer.busy = 0.35;
-                self.deliver(load, true, from + vec2(0.0, -40.0), events);
+                self.deliver(
+                    load,
+                    true,
+                    from + vec2(12.0 * lean_x(self.farmer.facing), -104.0),
+                    events,
+                );
             }
             Chore::Drop(c) => {
                 let c = c as usize;
@@ -389,7 +454,8 @@ impl World {
                     self.farmer.basket[crop.index()] -= n;
                     self.crates[c][crop.index()] += n;
                     if n > 0 {
-                        self.fly(crop, from + vec2(0.0, -40.0), Fly::Crate(c as u32), n);
+                        self.fly(crop, from + vec2(0.0, -100.0), Fly::Crate(c as u32), n);
+                        self.thuds[c] = -0.4;
                     }
                 }
                 events.push(Event::Crated {
@@ -407,6 +473,7 @@ impl World {
                     self.farmer.basket[crop.index()] += n;
                     if n > 0 {
                         self.fly(crop, CRATES[c], Fly::Farmer, n);
+                        self.thuds[c] = 0.0;
                     }
                 }
                 events.push(Event::Lifted {
@@ -426,7 +493,9 @@ impl World {
             Chore::Oil(id) => {
                 if let Some(r) = self.robots.iter_mut().find(|r| r.id == id) {
                     r.wear = 0.0;
+                    r.oiled = -0.35;
                     let (x, y) = (r.pos.x, r.pos.y);
+                    self.stars(vec2(x, y - 30.0), 6, 0.4);
                     events.push(Event::Oiled { robot: id, x, y });
                 }
             }
@@ -434,6 +503,12 @@ impl World {
                 self.scene = Scene::Launch;
                 self.scene_age = 0;
                 events.push(Event::Launched);
+            }
+        }
+        if matches!(chore, Chore::Tip | Chore::Drop(_)) {
+            // nothing flies until the basket is over
+            for fx in &mut self.fx[flying..] {
+                fx.age -= 0.16;
             }
         }
     }
@@ -484,6 +559,7 @@ impl World {
                 } else if self.tractor.strength == 0 {
                     events.push(Event::Cracked { x: at.x, y: at.y });
                     self.get_off();
+                    self.steam(self.tractor.pos + vec2(20.0, -50.0), 6, 0.0);
                 }
             }
         }
@@ -528,6 +604,7 @@ impl World {
                     if tile.grown >= self.tuning.stage {
                         tile.grown = 0.0;
                         tile.stage += 1;
+                        tile.since = 0.0;
                         if tile.stage == RIPE {
                             let at = tile_at(i);
                             events.push(Event::Ripened {
@@ -545,6 +622,7 @@ impl World {
                 continue;
             }
             tile.grown = 0.0;
+            tile.since = 0.0;
             for j in beside(i) {
                 if self.tiles[j].tilled && self.tiles[j].crop.is_none() {
                     self.tiles[j].plant(crop);
@@ -596,6 +674,13 @@ pub struct Tractor {
     /// Tiles it will plow before the weld gives.
     pub strength: u32,
     pub welds: u32,
+    /// For the eye alone, as `looks.rs` says: how much it is under way, how far its nose is up
+    /// and how fast that changes, seconds since a weld, and how far round it has turned.
+    pub run: f32,
+    pub nose: f32,
+    pub pitch: f32,
+    pub glad: f32,
+    pub turn: f32,
 }
 
 impl Tractor {

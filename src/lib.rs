@@ -10,6 +10,7 @@ mod hud;
 mod launch;
 mod lessons;
 mod letters;
+mod looks;
 mod orders;
 mod panel;
 mod pen;
@@ -18,6 +19,7 @@ mod planet;
 mod robot_art;
 mod robots;
 mod scenarios;
+mod sheet;
 mod tractor_art;
 mod view;
 mod weld;
@@ -30,6 +32,7 @@ pub use orders::{Blank, Order, What};
 pub use planet::*;
 pub use robot_art::Kind;
 pub use robots::{Nap, Robot};
+pub use sheet::SHEETS;
 pub use weld::{SEAM, Weld};
 
 use engine::prelude::*;
@@ -190,6 +193,8 @@ pub enum Scene {
     Weld,
     Launch,
     End,
+    /// A model sheet, for whoever draws the game.
+    Sheet,
 }
 
 /// Where a flying crop goes.
@@ -205,16 +210,41 @@ pub enum Fly {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Mote {
-    Crop { crop: Crop, to: Fly, late: f32 },
-    Drop { dx: f32 },
-    Dust { dx: f32 },
-    Plus { n: u32 },
+    /// Shows once `late` is over; a rooted one stands in the ground until then.
+    Crop {
+        crop: Crop,
+        to: Fly,
+        late: f32,
+        rooted: bool,
+    },
+    Drop {
+        dx: f32,
+    },
+    Dust {
+        dx: f32,
+        size: f32,
+    },
+    Clod {
+        dx: f32,
+        up: f32,
+    },
+    Steam {
+        dx: f32,
+    },
+    Star {
+        dx: f32,
+        dy: f32,
+    },
+    Plus {
+        n: u32,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Fx {
     pub mote: Mote,
     pub at: Vec2,
+    /// Seconds; below 0 it is still to come.
     pub age: f32,
 }
 
@@ -224,6 +254,9 @@ impl Fx {
             Mote::Crop { late, .. } => 0.45 + late,
             Mote::Drop { .. } => 0.4,
             Mote::Dust { .. } => 0.7,
+            Mote::Clod { .. } => 0.5,
+            Mote::Steam { .. } => 0.9,
+            Mote::Star { .. } => 0.55,
             Mote::Plus { .. } => 1.1,
         }
     }
@@ -261,6 +294,8 @@ pub struct World {
     pub fx: Vec<Fx>,
     /// The rocket's swallow, 1 to 0.
     pub gulp: f32,
+    /// Seconds since something landed in each crate.
+    pub thuds: [f32; 2],
     pub told_full: bool,
     /// Steps since the furrow met its start, 0 before.
     pub round: u32,
@@ -306,11 +341,17 @@ impl World {
                 down: false,
                 strength: 0,
                 welds: 0,
+                run: 0.0,
+                nose: 0.0,
+                pitch: 0.0,
+                glad: looks::LONG,
+                turn: 1.0,
             },
             weld: None,
             choice: (0, 0),
             fx: Vec::new(),
             gulp: 0.0,
+            thuds: [looks::LONG; 2],
             told_full: false,
             round: 0,
             news: None,
@@ -327,6 +368,8 @@ impl World {
     pub(crate) fn wake(&mut self, kind: Kind) {
         let id = self.ids.next_id();
         self.robots.push(Robot::new(id, kind));
+        self.steam(DOOR + vec2(0.0, -14.0), 5, 0.0);
+        self.stars(DOOR + vec2(0.0, -30.0), 5, 0.12);
     }
 
     pub(crate) fn fly(&mut self, crop: Crop, from: Vec2, to: Fly, n: u32) {
@@ -336,6 +379,7 @@ impl World {
                     crop,
                     to,
                     late: i as f32 * 0.07,
+                    rooted: false,
                 },
                 at: from,
                 age: 0.0,
@@ -351,7 +395,7 @@ impl World {
         }
     }
 
-    pub(crate) fn splash(&mut self, at: Vec2) {
+    pub(crate) fn splash(&mut self, at: Vec2, late: f32) {
         for i in 0..7 {
             let at = at + vec2(self.rng.range_f32(-9.0, 9.0), self.rng.range_f32(-7.0, 5.0));
             self.fx.push(Fx {
@@ -359,7 +403,7 @@ impl World {
                     dx: (i as f32 - 3.0) * 26.0,
                 },
                 at,
-                age: 0.0,
+                age: -late,
             });
         }
     }
@@ -374,6 +418,7 @@ impl World {
             self.fx.push(Fx {
                 mote: Mote::Dust {
                     dx: (i as f32 - 2.0) * 12.0,
+                    size: 1.0,
                 },
                 at,
                 age: 0.0,
@@ -392,11 +437,7 @@ impl World {
         if self.round > 0 {
             self.round = self.round.saturating_add(1);
         }
-        self.gulp = (self.gulp - DT * 3.0).max(0.0);
-        for fx in &mut self.fx {
-            fx.age += DT;
-        }
-        self.fx.retain(|fx| fx.age < fx.life());
+        self.tick_looks();
         self.grow(events);
         self.step_farmer(input, &blocks, events);
         self.park();
@@ -458,6 +499,11 @@ impl World {
         if leave {
             self.weld = None;
             self.go(Scene::Farm);
+            if self.tractor.strength > 0 {
+                self.tractor.glad = 0.0;
+                self.stars(self.tractor.pos + vec2(14.0, -40.0), 7, 0.1);
+                self.steam(self.tractor.pos + vec2(18.0, -40.0), 4, 0.0);
+            }
         }
     }
 }
@@ -504,6 +550,7 @@ impl Game for World {
             Scene::Orders => self.step_orders(input, events),
             Scene::Weld => self.step_weld(input, events),
             Scene::Launch => self.step_launch(events),
+            Scene::Sheet => {}
             Scene::End => {
                 if self.scene_age > 90 && (pressed.a || pressed.start) {
                     let (tuning, seed) = (self.tuning.clone(), u64::from(self.rng.u32()));
@@ -543,6 +590,7 @@ impl Game for World {
                 panel::draw(self, d);
             }
             Scene::Weld => weld_art::draw(self, d),
+            Scene::Sheet => sheet::draw(self, d),
             Scene::Launch | Scene::End => launch::draw(self, d),
         }
     }

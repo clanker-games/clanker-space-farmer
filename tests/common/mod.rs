@@ -79,7 +79,7 @@ impl Bot {
             return Input::NONE;
         }
         match w.scene {
-            Scene::Title | Scene::Launch | Scene::End => Input {
+            Scene::Title | Scene::Launch | Scene::End | Scene::Sheet => Input {
                 a: tap && w.scene == Scene::Title,
                 ..Input::NONE
             },

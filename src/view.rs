@@ -1,11 +1,12 @@
 //! The farm as it looks: the ground, the soil, and everything that stands on it, back to front.
 
-use crate::crop_art::{self, Crop};
+use crate::crop_art::{self, Crop, Plant};
 use crate::farm::{Chore, Facing};
-use crate::farmer_art::{Act, farmer};
+use crate::farmer_art::{Act, Farmer, View, farmer};
 use crate::letters::{self, Face};
+use crate::looks::width;
 use crate::pen::{pal::*, *};
-use crate::place_art as place;
+use crate::place_art::{self as place, Rocket};
 use crate::planet::*;
 use crate::robot_art::{self, Kind, Pose, crate_of};
 use crate::robots::Nap;
@@ -361,59 +362,113 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
     out
 }
 
-fn farmer_pose(w: &World) -> crate::farmer_art::Farmer {
+/// How far through something begun `spent` seconds ago, told 24 times a second.
+fn through(spent: f32, lasts: f32) -> f32 {
+    (spent * 24.0).floor() / 24.0 / lasts
+}
+
+fn farmer_pose(w: &World) -> Farmer {
     let f = &w.farmer;
-    let act = if f.busy > w.tuning.chore * 0.3 {
-        Act::Work
+    let u = through(f.spent, f.act.lasts());
+    let act = if f.act != Act::None && u < 1.3 {
+        f.act
     } else if f.wave > 0.0 || w.round > 0 && w.round < 100 {
         Act::Wave
-    } else if f.carries() > 0 {
-        Act::Carry
     } else {
         Act::None
     };
-    crate::farmer_art::Farmer {
+    // what is still in the air is not in the basket yet
+    let mut basket = f.basket;
+    for fx in &w.fx {
+        if let Mote::Crop {
+            crop,
+            to: Fly::Farmer,
+            ..
+        } = fx.mote
+        {
+            basket[crop.index()] = basket[crop.index()].saturating_sub(1);
+        }
+    }
+    if act == Act::Tip && u < 0.35 {
+        basket = f.tipped;
+    }
+    Farmer {
         view: f.facing.view(),
-        phase: (f.phase * 1.6).floor() / 1.6,
+        phase: (f.phase * 1.9).floor() / 1.9,
         moving: f.moving,
         act,
+        u,
+        idle: f.idle,
+        still: f.still,
+        basket,
     }
 }
 
-/// What the farmer carries, over the head.
-fn armful(p: &mut Pen, basket: [u32; 2]) {
-    let n = basket[0] + basket[1];
-    for i in 0..n.min(5) {
-        let crop = if i < (basket[0] * 5).div_ceil(n).min(basket[0]) {
-            Crop::Melon
+fn robot_pose(w: &World, r: &crate::Robot) -> Pose {
+    let tile = r.job.is_some()
+        || r.kind == Kind::Planter
+        || r.kind == Kind::Picker && r.work >= 0.5 && !near_crate(w, r);
+    let oiled = through(r.oiled, 0.9);
+    Pose {
+        phase: if r.kind == Kind::Planter {
+            r.phase
         } else {
-            Crop::Berry
-        };
-        p.at(
-            -14.0 + i as f32 * 7.0,
-            -111.0 - if i % 2 == 1 { 4.0 } else { 0.0 },
-            (i as f32 - 2.0) * 0.22,
-            0.68,
-            0.68,
-            |p| crop_art::picked(p, crop),
-        );
+            (r.phase * 1.3).floor() / 1.3
+        },
+        moving: if r.kind == Kind::Planter {
+            r.moving
+        } else {
+            r.run
+        },
+        work: r.work,
+        away_job: !tile,
+        load: r.showing(),
+        full: r.can as f32 / w.tuning.robot_can as f32,
+        seed: r.id,
+        away: r.away,
+        asleep: r.nap.is_some_and(|nap| nap != Nap::NoOrder),
+        asks: r.nap == Some(Nap::NoOrder) && r.age > 70,
+        wear: r.wear,
+        glad: through(r.glad, 0.95),
+        oiled: if oiled < 0.0 { 1.0 } else { oiled },
     }
-    p.sh1(
-        WOOD,
-        2.2,
-        poly(&[
-            (-23.0, -117.0),
-            (23.0, -117.0),
-            (18.0, -99.0),
-            (-18.0, -99.0),
-        ]),
-    );
-    for i in 0..5 {
-        let x = -16.0 + i as f32 * 8.0;
-        p.line(&[(x, -115.0), (x * 0.82, -101.0)], 1.4, WOOD_S);
+}
+
+fn near_crate(w: &World, r: &crate::Robot) -> bool {
+    w.tuning
+        .wrap
+        .distance(r.pos, CRATES[r.order.crate_ as usize])
+        < 60.0
+}
+
+/// The wind at a place, 0 to 1: gusts that roll round the planet from west to east.
+fn gust(t: f32, x: f32) -> f32 {
+    // two gusts to half the way round, so they meet over every edge
+    let g = trig::sin(t * 1.1 - x / W * TAU * 4.0).max(0.0);
+    g * g * g
+}
+
+/// How far a crop leans from who walks past it.
+fn brushed(w: &World, at: Vec2) -> f32 {
+    let push = |from: Vec2, k: f32| {
+        let e = w.tuning.wrap.delta(from, at);
+        let near = 1.0 - vec2(e.x / 34.0, e.y / 24.0).length();
+        if near > 0.0 {
+            e.x.signum() * near.min(0.7) * k
+        } else {
+            0.0
+        }
+    };
+    let mut lean = 0.0;
+    if !w.farmer.driving {
+        lean += push(w.farmer.pos, 0.2 + w.farmer.moving * 0.35);
     }
-    p.line(&[(-23.0, -117.0), (23.0, -117.0)], 5.4, INK);
-    p.line(&[(-23.0, -117.0), (23.0, -117.0)], 2.2, GOLD_L);
+    for r in &w.robots {
+        if r.kind != Kind::Hauler {
+            lean += push(r.pos, r.run * 0.45);
+        }
+    }
+    lean.clamp(-0.5, 0.5)
 }
 
 fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
@@ -422,17 +477,37 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
         Thing::Crop(i) => {
             let tile = &w.tiles[i];
             let Some(kind) = tile.crop else { return };
-            // it pops as it grows, and droops when it is dry
-            let pop = if tile.stage > 0 && tile.grown < 0.35 {
-                1.0 + trig::sin(tile.grown / 0.35 * PI) * 0.28
+            let at = tile_at(i);
+            let ripe = tile.stage >= RIPE;
+            let e = w.tuning.wrap.delta(at, w.farmer.pos);
+            let look = if ripe && e.length() < 150.0 {
+                // it watches the farmer come
+                let way = e.normalized();
+                (way.x * 0.9, way.y * 0.9)
             } else {
-                1.0
+                (0.0, 0.0)
             };
-            let dry = tile.wet <= 0.0 && tile.stage > 0 && tile.stage < RIPE;
-            let (lean, low) = if dry { (0.16, 0.88) } else { (0.0, 1.0) };
+            let plant = Plant {
+                kind,
+                stage: tile.stage,
+                into: if ripe {
+                    0.0
+                } else {
+                    (tile.grown / w.tuning.stage).min(1.0)
+                },
+                since: (tile.since * 24.0).floor() / 24.0,
+                dry: tile.wet <= 0.0 && tile.stage > 0 && !ripe,
+                seed: (i as u32 * 7) % 45,
+                look,
+            };
+            let lean = if tile.stage == 0 {
+                0.0
+            } else {
+                gust(p.t, at.x) * 0.16 + brushed(w, at)
+            };
             p.tag("crop", i as u32)
-                .at(q.x, q.y + 3.0, lean, 2.0 - pop, pop * low, |p| {
-                    crop_art::crop(p, kind, tile.stage, (i as u32 * 7) % 45);
+                .at(q.x, q.y + 3.0, lean, 1.0, 1.0, |p| {
+                    crop_art::crop(p, &plant)
                 });
         }
         Thing::Rock(i) => {
@@ -441,24 +516,60 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
             });
         }
         Thing::Tree(i) => {
-            p.tag("tree", i as u32)
-                .at(q.x, q.y, 0.0, 1.0, 1.0, |p| place::curl_tree(p, i as u32));
+            p.tag("tree", i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
+                place::curl_tree(p, i as u32, gust(p.t, tree(i).x))
+            });
         }
         Thing::Flower(i) => {
-            p.tag("flower", i)
-                .at(q.x, q.y, 0.0, 1.0, 1.0, |p| place::star_flower(p, i));
+            p.tag("flower", i).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
+                place::star_flower(p, i, gust(p.t, hash(i, 1) * W))
+            });
         }
         Thing::Rocket => {
             let fire = w.lifting();
-            let shake = if fire && w.height() < 60.0 {
+            let up = w.height();
+            let shake = if fire && up < 60.0 {
                 trig::sin(w.clock as f32 * 1.9) * 2.5
             } else {
                 0.0
             };
+            let state = Rocket {
+                gulp: w.gulp,
+                fire,
+                burn: if !fire {
+                    0.0
+                } else {
+                    ease((up - 2.0) / 70.0).max(0.16 + trig::sin(w.scene_age as f32 * 0.9) * 0.08)
+                },
+                ready: w.full(),
+                tall: if fire {
+                    crate::launch::tall(w.scene_age)
+                } else {
+                    1.0
+                },
+                aboard: match w.cargo {
+                    [0, 0] => None,
+                    [melons, berries] => Some(
+                        if ((p.t * 0.3) as u32).is_multiple_of(2) && melons > 0 || berries == 0 {
+                            Crop::Melon
+                        } else {
+                            Crop::Berry
+                        },
+                    ),
+                },
+            };
+            if fire {
+                trail(p, q, w.scene_age, up);
+            }
             p.tag("rocket", 0)
-                .at(q.x + shake, q.y - w.height(), 0.0, 1.0, 1.0, |p| {
-                    place::rocket(p, w.gulp, fire, w.full())
+                .at(q.x + shake, q.y - up, 0.0, 1.0, 1.0, |p| {
+                    place::rocket(p, &state)
                 });
+            if fire {
+                p.tag("billows", 0).at(q.x, q.y + 8.0, 0.0, 1.0, 1.0, |p| {
+                    place::billows(p, w.scene_age as f32 / 230.0)
+                });
+            }
         }
         Thing::Crate(i) => {
             let stock = w.crates[i];
@@ -468,15 +579,24 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
             } else {
                 Crop::Berry
             };
-            p.tag("crate", i as u32).at(q.x, q.y, 0.0, 1.45, 1.45, |p| {
-                p.shadow(0.0, 0.0, 18.0, 5.0);
-                crate_of(
-                    p,
-                    (n > 0).then_some(crop),
-                    n,
-                    if i == 0 { Color::hex(0xd8694f) } else { BLUE },
-                );
-            });
+            // it gives as a load lands in it, and springs as one is lifted out
+            let give = wobble(w.thuds[i] / 0.5, 1.5) * 0.3;
+            p.tag("crate", i as u32).at(
+                q.x,
+                q.y,
+                0.0,
+                1.45 * (1.0 + give * 0.6),
+                1.45 * (1.0 - give),
+                |p| {
+                    p.shadow(0.0, 0.0, 18.0, 5.0);
+                    crate_of(
+                        p,
+                        (n > 0).then_some(crop),
+                        n,
+                        if i == 0 { Color::hex(0xd8694f) } else { BLUE },
+                    );
+                },
+            );
             if n > 0 {
                 p.sh1(CREAM, 2.0, rr(q.x - 17.0, q.y - 21.0, 34.0, 20.0, 8.0));
                 letters::centered(p.d, Face::Loud, q.x, q.y - 5.0, 16.0, INK, &n.to_string());
@@ -488,46 +608,51 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 broken: k.broken(),
                 welded: k.welds > 0,
                 roll: k.roll,
-                moving: k.moving,
+                run: k.run,
+                nose: k.nose,
+                glad: k.glad,
+                down: k.down,
             };
-            p.tag("tractor", 0).at(q.x, q.y, 0.0, k.face, 1.0, |p| {
-                if k.welds > 0 {
-                    p.at(-92.0, 0.0, 0.0, 1.0, 1.0, |p| tractor_art::plow(p, k.down));
-                }
-                tractor_art::tractor(p, &pose, |p| {
-                    if w.farmer.driving {
-                        farmer(
-                            p,
-                            &crate::farmer_art::Farmer {
-                                view: crate::farmer_art::View::Side,
-                                phase: 0.0,
-                                moving: 0.0,
-                                act: Act::Drive,
-                            },
-                        );
+            p.tag("tractor", 0)
+                .at(q.x, q.y, 0.0, width(k.turn), 1.0, |p| {
+                    if k.welds > 0 {
+                        p.at(-92.0, 0.0, 0.0, 1.0, 1.0, |p| {
+                            tractor_art::plow(p, k.down, k.roll, k.run)
+                        });
                     }
+                    tractor_art::tractor(p, &pose, |p| {
+                        if w.farmer.driving {
+                            farmer(
+                                p,
+                                &Farmer {
+                                    view: View::Side,
+                                    act: Act::Drive,
+                                    still: 1.0 - k.run,
+                                    ..Farmer::STILL
+                                },
+                            );
+                        }
+                    });
                 });
-            });
         }
         Thing::Robot(i) => {
             let r = &w.robots[i];
-            let pose = Pose {
-                phase: if r.kind == Kind::Planter {
-                    r.phase
-                } else {
-                    (r.phase * 1.1).floor() / 1.1
-                },
-                moving: r.moving,
-                work: r.work,
-                load: r.showing(),
-                seed: r.id,
-                away: r.away,
-                asleep: r.nap.is_some_and(|nap| nap != Nap::NoOrder),
+            let pose = robot_pose(w, r);
+            // out of the rocket's door with a pop, in an arc
+            let out = r.age as f32 / 26.0;
+            let (big, arc) = if out < 1.0 {
+                (0.35 + 0.65 * pop(out), trig::sin(out * PI) * 24.0)
+            } else {
+                (1.0, 0.0)
             };
-            p.tag("robot", r.id)
-                .at(q.x, q.y, 0.0, r.face * SMALL, SMALL, |p| {
-                    robot_art::robot(p, r.kind, &pose)
-                });
+            p.tag("robot", r.id).at(
+                q.x,
+                q.y - arc,
+                0.0,
+                width(r.turn) * SMALL * big,
+                SMALL * big,
+                |p| robot_art::robot(p, r.kind, &pose),
+            );
             let top = q.y - if r.kind == Kind::Hauler { 128.0 } else { 62.0 };
             if r.nap == Some(Nap::NoOrder) {
                 bubble(p, q.x, top - 6.0, "?");
@@ -570,24 +695,30 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
             } else {
                 1.0
             };
-            let bob = if pose.act == Act::Carry {
-                -trig::sin(pose.phase).abs() * 4.0 * pose.moving
+            p.tag("farmer", 0)
+                .at(q.x, q.y, 0.0, flip, 1.0, |p| farmer(p, &pose));
+        }
+    }
+}
+
+/// The smoke a rocket leaves, from the ground up to its flame.
+fn trail(p: &mut Pen, q: Vec2, age: u32, up: f32) {
+    p.tag("trail", 0);
+    for pass in 0..2 {
+        for i in 0..14 {
+            // each puff is left where the flame was, then spreads
+            let at = i as f32 * 34.0;
+            if up < at + 70.0 {
+                break;
+            }
+            let old = ((up - at - 70.0) / 420.0).min(1.0);
+            let r = (24.0 + old * 20.0) * (1.0 - ease(old * 1.5 - 0.5) * 0.9);
+            let x = q.x + trig::sin(i as f32 * 2.1 + age as f32 * 0.02) * (5.0 + old * 14.0);
+            if pass == 0 {
+                p.fill(INK, &ell(x, q.y - at, r + 2.4, r * 0.9 + 2.4));
             } else {
-                0.0
-            };
-            p.tag("farmer", 0).at(q.x, q.y, 0.0, flip, 1.0, |p| {
-                farmer(p, &pose);
-                if w.farmer.carries() > 0 {
-                    p.at(
-                        0.0,
-                        bob + if pose.act == Act::Work { 8.0 } else { 0.0 },
-                        0.0,
-                        1.0,
-                        1.0,
-                        |p| armful(p, w.farmer.basket),
-                    );
-                }
-            });
+                p.fill(CREAM, &ell(x, q.y - at, r, r * 0.9));
+            }
         }
     }
 }
@@ -609,12 +740,39 @@ fn motes(look: &Look, p: &mut Pen) {
     let wrap = w.tuning.wrap;
     p.tag("mote", 0);
     for fx in &w.fx {
+        if fx.age < 0.0 {
+            continue;
+        }
         let u = (fx.age / fx.life()).clamp(0.0, 1.0);
         match fx.mote {
-            Mote::Crop { crop, to, late } => {
-                if fx.age < late {
-                    continue;
+            Mote::Crop {
+                crop, late, rooted, ..
+            } if fx.age < late => {
+                if rooted {
+                    // holding on: it stretches and shivers under the hand
+                    let k = fx.age / late;
+                    let shiver = trig::sin(fx.age * 95.0) * 0.05 * k;
+                    look.each(fx.at, 50.0, |q| {
+                        p.at(
+                            q.x,
+                            q.y + 3.0,
+                            shiver,
+                            1.0 - k * 0.16,
+                            1.0 + k * 0.26,
+                            |p| {
+                                crop_art::crop(
+                                    p,
+                                    &Plant {
+                                        look: (0.0, -0.9),
+                                        ..Plant::ripe(crop, 0)
+                                    },
+                                )
+                            },
+                        )
+                    });
                 }
+            }
+            Mote::Crop { crop, to, late, .. } => {
                 let u = (fx.age - late) / (fx.life() - late);
                 let end = match to {
                     Fly::Farmer => w.farmer.pos + vec2(0.0, -112.0),
@@ -622,24 +780,65 @@ fn motes(look: &Look, p: &mut Pen) {
                     Fly::Crate(c) => CRATES[c as usize] + vec2(0.0, -26.0),
                 };
                 let at = fx.at + wrap.delta(fx.at, end) * u + vec2(0.0, -trig::sin(u * PI) * 46.0);
+                // long as it leaves and as it lands, round at the top
+                let long = 1.0 + (trig::cos(u * TAU) * 0.5 + 0.5) * 0.34;
                 look.each(wrap.norm(at), 40.0, |q| {
-                    p.at(q.x, q.y, u * 5.0, 0.75, 0.75, |p| crop_art::picked(p, crop))
+                    p.at(q.x, q.y, 0.0, 0.75 / long, 0.75 * long, |p| {
+                        p.at(0.0, -9.0, u * TAU, 1.0, 1.0, |p| {
+                            p.at(0.0, 9.0, 0.0, 1.0, 1.0, |p| crop_art::picked(p, crop))
+                        })
+                    })
                 });
             }
             Mote::Drop { dx } => {
                 let at = fx.at + vec2(dx * u, -34.0 * u + 60.0 * u * u);
+                // drawn out along its way
+                let lean = -dx * 0.016 * (1.0 - u);
                 look.each(wrap.norm(at), 20.0, |q| {
-                    p.sh1(WATER, 1.3, ell(q.x, q.y, 3.0 * (1.2 - u), 4.0 * (1.2 - u)));
+                    p.sh1(
+                        WATER,
+                        1.3,
+                        ell_r(q.x, q.y, 2.7 * (1.2 - u), 4.6 * (1.2 - u), lean),
+                    );
                 });
             }
-            Mote::Dust { dx } => {
-                let at = fx.at + vec2(dx * u * 2.0, -24.0 * u);
+            Mote::Dust { dx, size } => {
+                let at = fx.at + vec2(dx * u * 2.0, -24.0 * u * size.max(0.5));
+                let r = (6.0 + ease(u * 1.6) * 12.0) * size * (1.0 - ease(u * 2.0 - 1.0));
                 look.each(wrap.norm(at), 30.0, |q| {
-                    p.fill_a(
-                        GROUND_3,
-                        0.8 * (1.0 - u),
-                        &ell(q.x, q.y, 6.0 + u * 14.0, 5.0 + u * 11.0),
-                    )
+                    p.fill(GROUND_3, &ell(q.x, q.y, r, r * 0.82))
+                });
+            }
+            Mote::Clod { dx, up } => {
+                let at = fx.at + vec2(dx * u * 1.6, -up * 4.0 * u * (1.0 - u) + 4.0);
+                let r = 3.6 * (1.15 - u * 0.6);
+                look.each(wrap.norm(at), 20.0, |q| {
+                    p.sh1(SOIL, 1.2, ell_r(q.x, q.y, r, r * 0.76, u * 7.0));
+                });
+            }
+            Mote::Steam { dx } => {
+                let at = fx.at
+                    + vec2(
+                        dx * ease(u * 1.5) + trig::sin(u * 6.0 + dx) * 3.0,
+                        -46.0 * u,
+                    );
+                let r = (4.0 + ease(u * 2.0) * 8.0) * (1.0 - ease(u * 2.0 - 1.0));
+                look.each(wrap.norm(at), 30.0, |q| {
+                    p.sh1(CREAM, 1.6, ell(q.x, q.y, r, r * 0.9));
+                });
+            }
+            Mote::Star { dx, dy } => {
+                let go = 1.0 - (1.0 - u) * (1.0 - u);
+                let at = fx.at + vec2(dx, dy) * go;
+                let r = 8.0 * (1.0 - ease(u * 1.6 - 0.6));
+                look.each(wrap.norm(at), 30.0, |q| {
+                    let star: Vec<Vec2> = (0..8)
+                        .map(|i| {
+                            q + Vec2::from_angle(i as f32 * PI / 4.0 + u)
+                                * if i % 2 == 0 { r } else { r * 0.38 }
+                        })
+                        .collect();
+                    p.sh1(GOLD_L, 1.6, star);
                 });
             }
             Mote::Plus { n } => {
@@ -746,11 +945,15 @@ pub fn title(w: &World, d: &mut DrawList) {
         let y = 1010.0 - 560.0 * (1.0 - e * e).max(0.0).sqrt() + 26.0;
         p.at(x, y, e * 0.8, k, k, |p| f(p));
     };
-    on(900.0, 1.0, &mut |p| place::rocket(p, 0.0, false, false));
-    on(300.0, 1.1, &mut |p| place::curl_tree(p, 0));
-    on(1040.0, 1.0, &mut |p| place::curl_tree(p, 1));
-    on(470.0, 1.3, &mut |p| crop_art::crop(p, Crop::Melon, RIPE, 3));
-    on(420.0, 1.3, &mut |p| crop_art::crop(p, Crop::Berry, RIPE, 9));
+    on(900.0, 1.0, &mut |p| place::rocket(p, &Rocket::STILL));
+    on(300.0, 1.1, &mut |p| place::curl_tree(p, 0, 0.0));
+    on(1040.0, 1.0, &mut |p| place::curl_tree(p, 1, 0.0));
+    on(470.0, 1.3, &mut |p| {
+        crop_art::crop(p, &Plant::ripe(Crop::Melon, 3))
+    });
+    on(420.0, 1.3, &mut |p| {
+        crop_art::crop(p, &Plant::ripe(Crop::Berry, 9))
+    });
     for (i, (kind, x)) in [
         (Kind::Waterer, 540.0),
         (Kind::Picker, 365.0),
@@ -772,11 +975,9 @@ pub fn title(w: &World, d: &mut DrawList) {
     on(640.0, 1.5, &mut |p| {
         farmer(
             p,
-            &crate::farmer_art::Farmer {
-                view: crate::farmer_art::View::Front,
-                phase: 0.0,
-                moving: 0.0,
+            &Farmer {
                 act: Act::Wave,
+                ..Farmer::STILL
             },
         );
     });

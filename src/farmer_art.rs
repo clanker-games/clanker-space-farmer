@@ -1,5 +1,6 @@
 //! The farmer: a white space suit under denim overalls, a straw hat on a glass helmet.
 
+use crate::crop_art::{Crop, picked};
 use crate::pen::{pal::*, *};
 use engine::prelude::*;
 use std::f32::consts::PI;
@@ -17,15 +18,23 @@ pub enum View {
     Side,
 }
 
-#[derive(Clone, Copy, PartialEq)]
+/// What the farmer is at. Each chore is a few key poses: a wind-up, the act, a follow-through.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Act {
     None,
-    /// Bent to a chore.
-    Work,
+    Plant,
+    Water,
+    /// Dipping the can in a pond.
+    Fill,
+    Pick,
+    /// Tipping the basket out.
+    Tip,
+    /// Taking a load up, or setting one down.
+    Load,
+    Oil,
     Wave,
-    /// Holding a load over the head.
-    Carry,
-    /// At a steering wheel.
+    /// At the tractor's handlebars.
     Drive,
 }
 
@@ -35,6 +44,242 @@ pub struct Farmer {
     pub phase: f32,
     pub moving: f32,
     pub act: Act,
+    /// How far through the act: past 1 it is done and the arms fall back.
+    pub u: f32,
+    /// Seconds with nothing to do.
+    pub idle: f32,
+    /// Seconds since the walk stopped or turned round.
+    pub still: f32,
+    /// The crops overhead.
+    pub basket: [u32; 2],
+}
+
+impl Farmer {
+    pub const STILL: Farmer = Farmer {
+        view: View::Front,
+        phase: 0.0,
+        moving: 0.0,
+        act: Act::None,
+        u: 0.0,
+        idle: 0.0,
+        still: 9.0,
+        basket: [0, 0],
+    };
+}
+
+/// A hand: where it is from the shoulder, which way it points, what it does.
+#[derive(Clone, Copy)]
+struct Grip {
+    x: f32,
+    y: f32,
+    turn: f32,
+    hand: Hand,
+}
+
+/// How a body holds itself in an act: down, stretched, leaning, and how the hands are.
+struct Hold {
+    down: f32,
+    tall: f32,
+    lean: f32,
+    /// The near hand, and the far one if it is in the act too.
+    near: Grip,
+    far: Option<Grip>,
+    /// How far the act has the body, 1 to 0 as it lets go.
+    has: f32,
+}
+
+/// The key poses of a chore, seen from the side.
+fn hold(act: Act, u: f32, t: f32) -> Option<Hold> {
+    let has = 1.0 - ease((u - 0.8) / 0.5);
+    let grip = |x, y, turn, hand| Grip { x, y, turn, hand };
+    let make = |body: [f32; 3], near, far| {
+        Some(Hold {
+            down: body[0],
+            tall: body[1],
+            lean: body[2],
+            near,
+            far,
+            has,
+        })
+    };
+    match act {
+        // an underhand fling: up and back, then down along the row
+        Act::Plant => {
+            let body = keys(
+                u,
+                &[
+                    (0.0, [-3.0, 1.07, -0.12]),
+                    (0.35, [8.0, 0.88, 0.2]),
+                    (0.6, [6.0, 0.94, 0.16]),
+                    (1.0, [0.0, 1.0, 0.0]),
+                ],
+            );
+            let [x, y, turn] = keys(
+                u,
+                &[
+                    (0.0, [-15.0, -16.0, -2.3]),
+                    (0.3, [25.0, 14.0, 0.5]),
+                    (0.55, [29.0, 27.0, 1.1]),
+                    (1.0, [8.0, 22.0, 1.2]),
+                ],
+            );
+            make(
+                body,
+                grip(x, y, turn, if u < 0.25 { Hand::Fist } else { Hand::Open }),
+                None,
+            )
+        }
+        // lean back and let it pour
+        Act::Water => {
+            let body = keys(
+                u,
+                &[
+                    (0.0, [2.0, 0.97, 0.08]),
+                    (0.3, [-1.0, 1.04, -0.14]),
+                    (0.75, [0.0, 1.03, -0.12]),
+                    (1.0, [0.0, 1.0, 0.0]),
+                ],
+            );
+            let [x, y, turn] = keys(
+                u,
+                &[
+                    (0.0, [15.0, 20.0, 0.1]),
+                    (0.3, [25.0, 8.0, 0.85]),
+                    (0.75, [25.0, 10.0, 0.95]),
+                    (1.0, [12.0, 22.0, 0.2]),
+                ],
+            );
+            let jig = trig::sin(t * 40.0) * 0.05;
+            make(
+                body,
+                grip(x, y, turn + jig, Hand::Fist),
+                Some(grip(x - 8.0, y + 5.0, 0.4, Hand::Hold)),
+            )
+        }
+        Act::Fill => {
+            let body = keys(
+                u,
+                &[
+                    (0.0, [-3.0, 1.06, -0.05]),
+                    (0.3, [12.0, 0.84, 0.28]),
+                    (0.62, [11.0, 0.86, 0.26]),
+                    (0.85, [-3.0, 1.07, -0.08]),
+                    (1.0, [0.0, 1.0, 0.0]),
+                ],
+            );
+            let [x, y, turn] = keys(
+                u,
+                &[
+                    (0.0, [14.0, 2.0, 0.0]),
+                    (0.3, [28.0, 34.0, 0.9]),
+                    (0.62, [27.0, 33.0, 0.5]),
+                    (0.85, [18.0, 2.0, -0.2]),
+                    (1.0, [12.0, 20.0, 0.0]),
+                ],
+            );
+            make(body, grip(x, y, turn, Hand::Fist), None)
+        }
+        // down, a tug against the roots, and up it comes
+        Act::Pick => {
+            let body = keys(
+                u,
+                &[
+                    (0.0, [7.0, 0.92, 0.12]),
+                    (0.22, [13.0, 0.83, 0.26]),
+                    (0.4, [14.0, 0.8, 0.2]),
+                    (0.58, [-9.0, 1.17, -0.16]),
+                    (0.8, [2.0, 0.96, -0.04]),
+                    (1.0, [0.0, 1.0, 0.0]),
+                ],
+            );
+            let [x, y] = keys(
+                u,
+                &[
+                    (0.0, [22.0, 24.0]),
+                    (0.22, [27.0, 33.0]),
+                    (0.4, [25.0, 31.0]),
+                    (0.58, [15.0, -14.0]),
+                    (0.8, [8.0, -42.0]),
+                    (1.0, [8.0, -44.0]),
+                ],
+            );
+            let turn = if u < 0.45 { 1.2 } else { -1.0 };
+            make(
+                body,
+                grip(x, y, turn, Hand::Hold),
+                Some(grip(x - 7.0, y + 3.0, turn, Hand::Hold)),
+            )
+        }
+        Act::Tip => {
+            let body = keys(
+                u,
+                &[
+                    (0.0, [5.0, 0.92, -0.1]),
+                    (0.3, [-8.0, 1.14, 0.14]),
+                    (0.75, [-6.0, 1.1, 0.12]),
+                    (1.0, [0.0, 1.0, 0.0]),
+                ],
+            );
+            let [x, y] = keys(
+                u,
+                &[
+                    (0.0, [4.0, -44.0]),
+                    (0.3, [20.0, -47.0]),
+                    (0.75, [20.0, -45.0]),
+                    (1.0, [8.0, -20.0]),
+                ],
+            );
+            make(
+                body,
+                grip(x, y, -0.9, Hand::Hold),
+                Some(grip(x - 14.0, y - 2.0, -1.4, Hand::Hold)),
+            )
+        }
+        Act::Load => {
+            let body = keys(
+                u,
+                &[
+                    (0.0, [2.0, 0.97, 0.05]),
+                    (0.35, [12.0, 0.85, 0.24]),
+                    (0.7, [-5.0, 1.09, -0.08]),
+                    (1.0, [0.0, 1.0, 0.0]),
+                ],
+            );
+            let [x, y] = keys(
+                u,
+                &[
+                    (0.0, [16.0, 10.0]),
+                    (0.35, [27.0, 24.0]),
+                    (0.7, [16.0, -18.0]),
+                    (1.0, [8.0, -40.0]),
+                ],
+            );
+            make(
+                body,
+                grip(x, y, 0.2, Hand::Hold),
+                Some(grip(x - 8.0, y, 0.2, Hand::Hold)),
+            )
+        }
+        // three squeezes
+        Act::Oil => {
+            let squeeze = trig::sin(u * 3.0 * std::f32::consts::TAU);
+            let body = keys(
+                u,
+                &[
+                    (0.0, [0.0, 1.0, 0.0]),
+                    (0.25, [6.0, 0.92, 0.2]),
+                    (0.8, [6.0, 0.92, 0.2]),
+                    (1.0, [0.0, 1.0, 0.0]),
+                ],
+            );
+            make(
+                [body[0] + squeeze * 1.2, body[1], body[2]],
+                grip(25.0, 12.0 + squeeze, 0.3, Hand::Fist),
+                None,
+            )
+        }
+        Act::None | Act::Wave | Act::Drive => None,
+    }
 }
 
 fn shoe(p: &mut Pen, x: f32, y: f32, side: bool, front: bool, rot: f32) {
@@ -68,22 +313,55 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
     let (s, c) = trig::sin_cos(ph);
     let sg = bounce(t) * (1.0 - a);
     let driving = f.act == Act::Drive;
+    let held = hold(f.act, f.u, t);
+    let has = held.as_ref().map_or(0.0, |h| h.has);
+    // a stop rocks the body back and the hat after it
+    let rock = wobble(f.still / 0.55, 2.0) * (1.0 - a);
+    // nothing to do for a while: a look round, a tug at the hat, a tapping foot
+    let bored = (f.idle - 3.0).max(0.0) % 9.0;
+    let bored = if f.idle < 3.0 || f.act != Act::None || f.basket != [0, 0] {
+        -1.0
+    } else {
+        bored
+    };
+    let looks = if (0.4..2.6).contains(&bored) {
+        if bored < 1.4 { -1.0 } else { 1.0 }
+    } else {
+        0.0
+    };
+    let tug = if (3.4..4.8).contains(&bored) {
+        ease((bored - 3.4) * 4.0) * ease((4.8 - bored) * 4.0)
+    } else {
+        0.0
+    };
+    let tap = if (5.6..8.0).contains(&bored) {
+        (trig::sin((bored - 5.6) * 15.7)).max(0.0)
+    } else {
+        0.0
+    };
     if !driving {
-        p.shadow(0.0, 0.0, 21.0, 6.5);
+        // the shadow draws in as both feet leave the ground
+        p.shadow(0.0, 0.0, 21.0 - s.abs() * 3.0 * a, 6.5 - s.abs() * a);
     }
-    let stoop = if f.act == Act::Work { 5.0 } else { 0.0 };
-    let bob = -s.abs() * 5.0 * a + sg * 1.1 + stoop;
-    let sq = 1.0 + (s.abs() - 0.5) * 0.07 * a - sg * 0.02;
-    let lift = |v: f32| -v.max(0.0) * 11.0 * a;
+    let (down, tall, tilt) = held.as_ref().map_or((0.0, 1.0, 0.0), |h| {
+        (h.down * h.has, 1.0 + (h.tall - 1.0) * h.has, h.lean * h.has)
+    });
+    // the walk is a bounce: low as a foot lands, high as the other passes
+    let bob = -(s.abs() - 0.25) * 6.5 * a + sg * 1.1 + down - tug * 1.5;
+    let sq = (1.0 + (s.abs() - 0.5) * 0.12 * a - sg * 0.022 + rock * 0.05) * tall;
+    let lift = |v: f32| -v.max(0.0) * 12.0 * a;
     let feet = if side {
         [
-            (c * 15.0 * a - 1.0 - (1.0 - a) * 5.0, lift(s)),
-            (-c * 15.0 * a - 1.0 + (1.0 - a) * 6.0, lift(-s)),
+            (c * 17.0 * a - 1.0 - (1.0 - a) * 5.0, lift(s)),
+            (-c * 17.0 * a - 1.0 + (1.0 - a) * 6.0, lift(-s)),
         ]
     } else {
-        [(-8.5, lift(s)), (8.5, lift(-s))]
+        [
+            (-8.5 - s.max(0.0) * 2.0 * a, lift(s)),
+            (8.5 + (-s).max(0.0) * 2.0 * a, lift(-s)),
+        ]
     };
-    let hip = -25.0 + bob;
+    let hip = -25.0 + bob * 0.8;
     let sho = -49.0 * sq + bob;
     let leg = |p: &mut Pen, i: usize| {
         let (fx, fy) = feet[i];
@@ -92,79 +370,118 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
         p.hose(
             (hx, hip),
             (fx, fy - 7.0),
-            25.0,
+            27.0,
             if side { 1.0 } else { sign * 0.8 },
             7.4,
             Some(SUIT),
         );
-        let up = if i == 0 { s } else { -s };
-        shoe(
-            p,
-            fx,
-            fy,
-            side,
-            !back,
-            if side { -up.max(0.0) * 0.5 * a } else { 0.0 },
-        );
+        // the toe comes up to land and drags as it leaves
+        let (up, ahead) = if i == 0 { (s, c) } else { (-s, -c) };
+        let roll = if side {
+            (-up.max(0.0) * 0.25 - ahead * 0.38 * (up + 0.6).clamp(0.0, 1.0)) * a
+        } else {
+            0.0
+        };
+        let tap = if i == 1 { tap } else { 0.0 };
+        shoe(p, fx, fy, side, !back, roll - tap * 0.4);
     };
+    let overhead = f.basket != [0, 0];
     let arm = |p: &mut Pen, i: usize| {
         let out = if i == 1 { 1.0 } else { -1.0 };
-        let swing = if i == 1 { c } else { -c };
-        let rise = if i == 0 { s } else { -s };
+        // the hands swing a little after the feet, and the wrists after the hands
+        let (ds, dc) = trig::sin_cos(ph - 0.45);
+        let swing = if i == 1 { dc } else { -dc };
+        let rise = if i == 0 { ds } else { -ds };
+        let drag = if i == 1 {
+            trig::cos(ph - 1.1)
+        } else {
+            -trig::cos(ph - 1.1)
+        };
         let sx = if side { 0.0 } else { 12.0 * out };
         let (mut hx, mut hy, mut an, mut hand) = if side {
             (
-                swing * 19.0 * a + 6.0,
-                sho + 23.0 - c.abs() * 7.0 * a + sg,
-                1.0 - swing * 0.8 * a,
+                swing * 21.0 * a + 6.0,
+                sho + 23.0 - dc.abs() * 8.0 * a + sg * 1.6 + rock * 5.0,
+                1.0 - drag * 1.0 * a,
                 Hand::Open,
             )
         } else {
             (
-                out * (22.0 + s * 2.0 * a),
-                sho + 23.0 - rise * 9.0 * a + sg,
-                PI / 2.0 - out * 0.35,
+                out * (22.0 + ds * 2.0 * a + rock * 4.0),
+                sho + 23.0 - rise * 10.0 * a + sg * 1.6,
+                PI / 2.0 - out * (0.35 + drag * 0.3 * a),
                 Hand::Open,
             )
         };
         let mut bend = if side { -1.0 } else { -out };
+        let mut length = 27.0;
+        if overhead {
+            (hx, hy, an, hand) = (
+                if side { 4.0 + out * 9.0 } else { out * 19.0 },
+                sho - 50.0 + sg,
+                -PI / 2.0,
+                Hand::Hold,
+            );
+            bend = out;
+            length = 56.0;
+        }
+        if tug > 0.0 && i == 1 {
+            let k = tug;
+            (hx, hy) = (
+                hx + (if side { 16.0 } else { 23.0 } - hx) * k,
+                hy + (sho - 38.0 - hy) * k,
+            );
+            (an, hand) = (
+                if k > 0.5 { -2.0 } else { an },
+                if k > 0.5 { Hand::Hold } else { hand },
+            );
+            length = 27.0 + 18.0 * k;
+        }
         match f.act {
             Act::Wave if i == 1 => {
+                // from the elbow, with the glove flopping after
+                let w = trig::sin(t * 11.0);
                 (hx, hy, an) = (
-                    if side { 20.0 } else { 25.0 },
-                    sho - 24.0,
-                    -PI / 2.0 + trig::sin(t * 12.0) * 0.4,
+                    if side { 20.0 } else { 25.0 } + w * 5.0,
+                    sho - 25.0 - w.abs() * 2.0,
+                    -PI / 2.0 + trig::sin(t * 11.0 - 0.9) * 0.6,
                 );
-            }
-            Act::Work => {
-                (hx, hy, an, hand) = (
-                    if side { 24.0 } else { out * 10.0 },
-                    sho + 25.0,
-                    if side { 0.9 } else { PI / 2.0 },
-                    Hand::Hold,
-                );
-            }
-            Act::Carry => {
-                (hx, hy, an, hand) = (
-                    if side { 4.0 + out * 9.0 } else { out * 19.0 },
-                    sho - 50.0,
-                    -PI / 2.0,
-                    Hand::Hold,
-                );
-                bend = out;
+                length = 31.0;
             }
             Act::Drive => {
+                let jolt = trig::sin(t * 21.0 + out) * 0.9;
                 (hx, hy, an, hand) = (
                     if side { 21.0 } else { out * 9.0 },
-                    sho + 13.0,
+                    sho + 11.0 + jolt,
                     0.2,
                     Hand::Fist,
                 );
             }
             _ => {}
         }
-        let length = if f.act == Act::Carry { 56.0 } else { 27.0 };
+        if let Some(h) = &held
+            && let Some(g) = if i == 1 { Some(h.near) } else { h.far }
+        {
+            // from the front and the back the act is toward you or away: it goes down the middle
+            let (gx, gy) = if side {
+                (g.x, g.y)
+            } else if h.far.is_some() {
+                (out * 10.0, g.y + g.x * 0.22)
+            } else {
+                (6.0 + g.x * 0.3, g.y + g.x * 0.22)
+            };
+            let k = has;
+            (hx, hy) = (hx + (gx - hx) * k, hy + (sho + gy - hy) * k);
+            if k > 0.4 {
+                (an, hand) = (if side { g.turn } else { PI / 2.0 }, g.hand);
+            }
+            let reach = vec2(hx - sx, hy - sho).length();
+            length = (length + (27.0 - length) * k).max(reach);
+        }
         p.hose((sx, sho + 1.0), (hx, hy), length, bend, 6.8, Some(SUIT));
+        if i == 1 && has > 0.25 {
+            tool(p, f.act, hx, hy, an, side, f.u, t);
+        }
         p.glove(hx, hy, an, 1.0, out < 0.0 || side, hand, RED);
     };
     if side {
@@ -178,9 +495,9 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
         leg(p, 1);
     }
     let lean = if side {
-        0.05 * a + stoop * 0.02
+        0.09 * a + tilt - rock * 0.16
     } else {
-        s * 0.06 * a
+        s * 0.07 * a + rock * 0.06
     };
     let thin = 1.0 / sq.sqrt();
     p.at(0.0, bob, lean, thin, sq, |p| {
@@ -233,13 +550,24 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
             p.fill(LEAF, &ell(3.6, -37.7, 1.3, 1.3));
         }
     });
-    let hx = if side { 2.0 + stoop * 0.8 } else { s * 1.5 * a };
+    // the head follows the body, late
+    let nod = trig::sin(ph * 2.0 - 0.7) * a;
+    let hx = if side {
+        2.0 + tilt * 46.0 + a * 1.5 - rock * 6.0
+    } else {
+        s * 2.0 * a
+    };
+    let turn = if side {
+        0.04 * a + nod * 0.035 + tilt * 0.45 - rock * 0.2
+    } else {
+        s * 0.06 * a + rock * 0.08
+    };
     p.at(
         hx,
-        bob * 1.25 - (sq - 1.0) * 50.0,
-        if side { 0.04 * a } else { s * 0.05 * a },
-        1.0,
-        1.0,
+        bob * 1.15 - (sq - 1.0) * 50.0 + nod * 0.8,
+        turn,
+        1.0 + (1.0 - sq) * 0.25,
+        1.0 - (1.0 - sq) * 0.25,
         |p| {
             const Y: f32 = -70.0;
             p.sh1(GOLD, 2.1, ell(0.0, -52.0, 13.0, 4.0)); // the neck ring
@@ -283,16 +611,35 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
                 };
                 p.fill(SKIN, &face);
                 let open = blink(t, 1);
-                let ly = if f.act == Act::Work { 0.7 } else { 0.0 };
+                let busy = has > 0.4;
+                // the eyes stay on the work, up as it comes up
+                let ly = match f.act {
+                    _ if !busy => 0.0,
+                    Act::Tip => -0.6,
+                    Act::Pick if f.u > 0.5 => -0.7,
+                    _ => 0.7,
+                };
+                let lx = looks;
+                let wide = busy
+                    && (0.45..0.95).contains(&f.u)
+                    && matches!(f.act, Act::Pick | Act::Tip | Act::Fill);
                 if side {
-                    p.eye(3.4, Y + 0.4, 4.2, 6.8, (0.5, ly), open);
-                    p.eye(11.6, Y + 0.4, 3.5, 6.4, (0.5, ly), open);
-                    p.grin(8.0, Y + 9.4, 4.6, 1.5);
+                    p.eye(3.4, Y + 0.4, 4.2, 6.8, (0.5 + lx * 0.5, ly), open);
+                    p.eye(11.6, Y + 0.4, 3.5, 6.4, (0.5 + lx * 0.5, ly), open);
+                    if wide {
+                        p.oh(8.0, Y + 9.0, 5.4, 2.0)
+                    } else {
+                        p.grin(8.0, Y + 9.4, 4.6, 1.5)
+                    }
                     p.sh1(TONGUE, 1.5, ell(15.6, Y + 6.2, 3.4, 2.7));
                 } else {
-                    p.eye(-5.4, Y + 0.6, 5.0, 7.0, (0.0, ly), open);
-                    p.eye(5.4, Y + 0.6, 5.0, 7.0, (0.0, ly), open);
-                    p.grin(0.0, Y + 9.4, 6.6, 1.5);
+                    p.eye(-5.4, Y + 0.6, 5.0, 7.0, (lx, ly), open);
+                    p.eye(5.4, Y + 0.6, 5.0, 7.0, (lx, ly), open);
+                    if wide {
+                        p.oh(0.0, Y + 9.0, 6.6, 2.1)
+                    } else {
+                        p.grin(0.0, Y + 9.4, 6.6, 1.5)
+                    }
                     p.sh1(TONGUE, 1.5, ell(0.0, Y + 6.2, 3.4, 2.7));
                 }
             }
@@ -301,52 +648,54 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
                 2.8,
                 GLOVE,
             );
-            let hop = Y - 17.0 + sg * 0.3 - s.abs() * 1.6 * a;
-            p.at(
-                if side { -1.0 } else { 0.0 },
-                hop,
-                if side { -0.07 } else { -0.05 },
-                1.0,
-                1.0,
-                |p| {
-                    let brim = p.sh1(
-                        STRAW,
-                        2.3,
-                        blob(
-                            &[
-                                (-28.0, 1.5),
-                                (-15.0, -3.0),
-                                (15.0, -3.0),
-                                (28.0, 1.5),
-                                (15.0, 5.0),
-                                (-15.0, 5.0),
-                            ],
-                            0.17,
-                        ),
-                    );
-                    p.shade(STRAW_S, &brim, &ell(4.0, 6.6, 28.0, 3.6));
-                    let crown = p.sh1(
-                        STRAW,
-                        2.3,
-                        blob(
-                            &[
-                                (-14.0, 0.0),
-                                (-13.0, -13.0),
-                                (-6.0, -18.5),
-                                (0.0, -16.5),
-                                (6.0, -18.5),
-                                (13.0, -13.0),
-                                (14.0, 0.0),
-                                (0.0, 3.0),
-                            ],
-                            0.15,
-                        ),
-                    );
-                    p.shade(STRAW_S, &crown, &ell_r(13.0, -9.0, 5.5, 13.0, 0.1));
-                    let band = clipped(&crown, &rr(-17.0, -6.0, 34.0, 12.0, 0.0));
-                    p.fill(RED, &band);
-                },
-            );
+            // the hat floats up as the head drops, and lands after it
+            let float = trig::sin(ph * 2.0 - 1.5).max(0.0) * 3.4 * a
+                + (1.0 - tall).max(0.0) * has * 26.0
+                + tug * 7.0;
+            let hop = Y - 17.0 + sg * 0.3 - float - rock.abs() * 3.0;
+            let tip = if side {
+                -0.07 - nod * 0.05 + rock * 0.3
+            } else {
+                -0.05 + s * 0.05 * a
+            } + tug * 0.18;
+            p.at(if side { -1.0 } else { 0.0 }, hop, tip, 1.0, 1.0, |p| {
+                let brim = p.sh1(
+                    STRAW,
+                    2.3,
+                    blob(
+                        &[
+                            (-28.0, 1.5),
+                            (-15.0, -3.0),
+                            (15.0, -3.0),
+                            (28.0, 1.5),
+                            (15.0, 5.0),
+                            (-15.0, 5.0),
+                        ],
+                        0.17,
+                    ),
+                );
+                p.shade(STRAW_S, &brim, &ell(4.0, 6.6, 28.0, 3.6));
+                let crown = p.sh1(
+                    STRAW,
+                    2.3,
+                    blob(
+                        &[
+                            (-14.0, 0.0),
+                            (-13.0, -13.0),
+                            (-6.0, -18.5),
+                            (0.0, -16.5),
+                            (6.0, -18.5),
+                            (13.0, -13.0),
+                            (14.0, 0.0),
+                            (0.0, 3.0),
+                        ],
+                        0.15,
+                    ),
+                );
+                p.shade(STRAW_S, &crown, &ell_r(13.0, -9.0, 5.5, 13.0, 0.1));
+                let band = clipped(&crown, &rr(-17.0, -6.0, 34.0, 12.0, 0.0));
+                p.fill(RED, &band);
+            });
         },
     );
     if side {
@@ -355,4 +704,153 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
         arm(p, 0);
         arm(p, 1);
     }
+    if overhead || f.act == Act::Tip && has > 0.0 {
+        basket(
+            p,
+            f,
+            bob - (sq - 1.0) * 60.0,
+            hx + turn * 70.0,
+            nod,
+            rock,
+            has,
+        );
+    }
+}
+
+/// What the hand holds in a chore.
+#[allow(clippy::too_many_arguments)]
+fn tool(p: &mut Pen, act: Act, x: f32, y: f32, turn: f32, side: bool, u: f32, t: f32) {
+    let turn = if side { turn } else { 0.25 };
+    match act {
+        Act::Water | Act::Fill => {
+            p.at(x + 2.0, y - 2.0, turn, 1.0, 1.0, |p| {
+                p.line(&[(8.0, 13.0), (17.0, 8.0), (22.0, -1.0)], 6.4, INK);
+                p.line(&[(8.0, 13.0), (17.0, 8.0), (22.0, -1.0)], 2.8, TEAL);
+                p.sh1(GOLD, 1.6, ell_r(23.0, -2.4, 2.4, 5.0, 0.5));
+                let tank = p.sh1(TEAL, 2.0, rr(-10.0, 3.0, 20.0, 17.0, 5.0));
+                p.shade(TEAL_S, &tank, &rr(4.0, 0.0, 8.0, 24.0, 0.0));
+                p.line(&[(-8.0, 5.0), (0.0, -2.0), (8.0, 5.0)], 3.4, INK);
+            });
+            if act == Act::Water && (0.2..0.95).contains(&u) {
+                // an arc of drops out of the rose
+                let (s, c) = trig::sin_cos(turn);
+                let (rx, ry) = (x + 2.0 + 25.0 * c + 2.0 * s, y - 2.0 + 25.0 * s - 2.0 * c);
+                for i in 0..5 {
+                    let q = (t * 3.4 + i as f32 / 5.0).fract();
+                    let d = (i % 3) as f32 - 1.0;
+                    p.sh1(
+                        WATER,
+                        1.2,
+                        ell_r(rx + q * (9.0 + d * 5.0), ry + q * q * 30.0, 2.1, 3.2, -0.4),
+                    );
+                }
+            }
+        }
+        Act::Plant if u < 0.75 => {
+            // the seeds leave the hand
+            let q = ((u - 0.2) / 0.5).clamp(0.0, 1.0);
+            if u > 0.2 {
+                for i in 0..3 {
+                    let d = i as f32 - 1.0;
+                    p.sh1(
+                        SEED,
+                        1.1,
+                        ell(
+                            x + 8.0 + q * 6.0 + d * (2.0 + q * 4.0),
+                            y + 4.0 + q * q * 16.0 - d.abs(),
+                            2.4,
+                            2.0,
+                        ),
+                    );
+                }
+            }
+        }
+        Act::Oil => {
+            p.at(x + 4.0, y - 3.0, 0.15, 1.0, 1.0, |p| {
+                p.line(&[(6.0, 0.0), (22.0, -7.0)], 4.6, INK);
+                p.line(&[(6.0, 0.0), (22.0, -7.0)], 1.8, GOLD_L);
+                p.sh1(
+                    GOLD,
+                    1.8,
+                    blob(
+                        &[
+                            (-7.0, 9.0),
+                            (-5.0, -2.0),
+                            (0.0, -6.0),
+                            (5.0, -2.0),
+                            (7.0, 9.0),
+                            (0.0, 11.0),
+                        ],
+                        0.14,
+                    ),
+                );
+            });
+            let q = (u * 3.0).fract();
+            p.sh1(
+                INK,
+                0.6,
+                ell(x + 27.0 + q * 7.0, y - 10.0 + q * q * 20.0, 2.0, 2.6),
+            );
+        }
+        _ => {}
+    }
+}
+
+/// The basket overhead: it lags the walk, and its crops hop in it.
+fn basket(p: &mut Pen, f: &Farmer, bob: f32, x: f32, nod: f32, rock: f32, has: f32) {
+    let n = f.basket[0] + f.basket[1];
+    let a = f.moving;
+    let (mut px, mut py, mut turn) = (
+        x + rock * 7.0,
+        -108.0 + bob - nod * 1.8,
+        trig::sin(f.phase - 1.0) * 0.07 * a + rock * 0.2,
+    );
+    if f.act == Act::Tip {
+        let side = f.view == View::Side;
+        let k = keys(
+            f.u,
+            &[
+                (0.0, [0.0, 0.0, 0.0]),
+                (0.3, [20.0, -4.0, 2.0]),
+                (0.75, [20.0, -3.0, 2.1]),
+                (1.05, [2.0, 6.0, 0.0]),
+            ],
+        );
+        (px, py) = (px + k[0], py + k[1] + ease((f.u - 0.95) * 3.0) * 60.0);
+        turn += if side { k[2] } else { k[2] * 0.5 };
+        if has < 0.15 {
+            return;
+        }
+    }
+    p.at(px, py, turn, 1.0, 1.0, |p| {
+        for i in 0..n.min(5) {
+            let crop = if i < (f.basket[0] * 5).div_ceil(n).min(f.basket[0]) {
+                Crop::Melon
+            } else {
+                Crop::Berry
+            };
+            // each hops on its own beat
+            let hop = trig::sin(f.phase * 2.0 - 1.2 - i as f32 * 0.7).max(0.0) * 3.0 * a
+                + (rock * 6.0).max(0.0);
+            p.at(
+                -14.0 + i as f32 * 7.0,
+                -3.0 - if i % 2 == 1 { 4.0 } else { 0.0 } - hop,
+                (i as f32 - 2.0) * 0.22,
+                0.68,
+                0.68,
+                |p| picked(p, crop),
+            );
+        }
+        p.sh1(
+            WOOD,
+            2.2,
+            poly(&[(-23.0, -9.0), (23.0, -9.0), (18.0, 9.0), (-18.0, 9.0)]),
+        );
+        for i in 0..5 {
+            let x = -16.0 + i as f32 * 8.0;
+            p.line(&[(x, -7.0), (x * 0.82, 7.0)], 1.4, WOOD_S);
+        }
+        p.line(&[(-23.0, -9.0), (23.0, -9.0)], 5.4, INK);
+        p.line(&[(-23.0, -9.0), (23.0, -9.0)], 2.2, GOLD_L);
+    });
 }
