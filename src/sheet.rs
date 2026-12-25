@@ -333,13 +333,13 @@ pub fn draw(world: &World, d: &mut DrawList) {
         "mines" => {
             let act = |act| {
                 move |p: &mut Pen, u: f32| {
-                    p.at(0.0, 0.0, 0.0, 0.95, 0.95, |p| later_art::brute(p, act, u))
+                    p.at(0.0, 0.0, 0.0, 0.86, 0.86, |p| later_art::brute(p, act, u))
                 }
             };
             rows(
                 d,
                 1.0,
-                8,
+                6,
                 &[
                     ("Stomps", 1.0, &act(Brutal::Stomp)),
                     ("Swipes", 1.0, &act(Brutal::Swipe)),
