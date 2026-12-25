@@ -61,7 +61,12 @@ fn cap_scale(size: f32) -> u32 {
 
 fn cap_width(mark: &str, size: f32) -> f32 {
     let s = cap_scale(size) as f32;
-    buttons::shown_len(mark) as f32 * 8.0 * s + 6.0 * s
+    // an action of the game's own is as wide as the longer of its two names
+    let own = <crate::World as Game>::ACTIONS
+        .iter()
+        .find(|action| action.mark() == mark)
+        .map(buttons::field_of);
+    own.unwrap_or_else(|| buttons::shown_len(mark)) as f32 * 8.0 * s + 6.0 * s
 }
 
 pub fn width(face: Face, text: &str, size: f32) -> f32 {

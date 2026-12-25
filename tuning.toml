@@ -46,3 +46,12 @@ wear_slows = 0.45          # how much slower a worn out robot is; it never stops
 drive_speed = 210.0
 weld_tiles = 40.0          # tiles a perfect weld plows before it cracks again: once round is 32
 torch_speed = 300.0        # how fast the arrow keys move the torch
+
+# The town.
+folk_speed = 46.0          # how fast its people stroll
+# What Burr asks for the boots, the grease, the rods, the boards and the ribbon, in cogs.
+prices = [30, 25, 25, 20, 10]
+boots = 1.2                # how much faster the boots walk
+grease = 0.5               # how fast greased robots wear out, against 1 without
+rods = 1.5                 # how much longer a weld with the strong rods holds
+boards = 20                # crops a crate holds more with the boards

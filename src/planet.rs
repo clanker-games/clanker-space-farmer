@@ -1,5 +1,7 @@
 //! The planet: one map whose edges meet, and where everything on it is.
 
+use crate::town::{HOUSE, HOUSES, PROPS};
+use crate::town_art::{House, Prop};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -115,7 +117,10 @@ pub struct Places {
     /// In tiles.
     trees: [(f32, f32); 15],
     /// The ways worn between the door, the fields and the tractor.
-    pub ways: [&'static [Vec2]; 3],
+    pub ways: &'static [&'static [Vec2]],
+    /// The street's houses, and what stands about in it.
+    pub houses: &'static [(House, Vec2)],
+    pub props: &'static [(Prop, Vec2)],
 }
 
 const STEP: Vec2 = vec2(HOME.x, HOME.y + 14.0);
@@ -147,16 +152,16 @@ pub static MAPS: [Places; 2] = [
             (3.2, 18.4),
             (23.2, 8.8),
             (9.4, 5.4),
-            (12.2, 25.0),
-            (22.6, 25.4),
-            (6.4, 24.2),
-            (18.4, 23.6),
+            (12.4, 24.3),
+            (23.4, 24.2),
+            (1.0, 24.4),
+            (16.2, 22.9),
             (27.6, 2.6),
             (8.2, 2.8),
-            (29.4, 24.4),
+            (30.4, 25.0),
             (2.6, 3.2),
         ],
-        ways: [
+        ways: &[
             &[
                 STEP,
                 vec2(STEP.x - 60.0, STEP.y + 36.0),
@@ -175,7 +180,24 @@ pub static MAPS: [Places; 2] = [
                 vec2(20.0 * T, 14.6 * T),
                 vec2(TRACTOR.x, TRACTOR.y + 14.0),
             ],
+            // past the long row to town, and along its street
+            &[
+                vec2(20.0 * T, 14.7 * T),
+                vec2(19.7 * T, 17.6 * T),
+                vec2(19.0 * T, 20.6 * T),
+                vec2(18.7 * T, 23.6 * T),
+                vec2(18.4 * T, 26.6 * T),
+            ],
+            &[
+                vec2(3.0 * T, 26.7 * T),
+                vec2(9.0 * T, 26.9 * T),
+                vec2(15.0 * T, 26.6 * T),
+                vec2(21.0 * T, 26.9 * T),
+                vec2(28.6 * T, 26.7 * T),
+            ],
         ],
+        houses: HOUSES[0],
+        props: PROPS[0],
     },
     // the fields lie apart, one each side of the rocket, and each has its own crate
     Places {
@@ -205,15 +227,15 @@ pub static MAPS: [Places; 2] = [
             (27.2, 5.6),
             (16.4, 4.2),
             (10.4, 24.6),
-            (20.8, 24.2),
+            (21.4, 24.2),
             (4.6, 25.2),
-            (15.6, 25.6),
+            (17.0, 23.4),
             (28.2, 2.2),
             (6.2, 3.0),
             (27.0, 24.8),
             (0.8, 2.6),
         ],
-        ways: [
+        ways: &[
             &[
                 STEP,
                 vec2(STEP.x - 60.0, STEP.y + 44.0),
@@ -232,7 +254,22 @@ pub static MAPS: [Places; 2] = [
                 vec2(20.0 * T, 14.6 * T),
                 vec2(TRACTOR.x, TRACTOR.y + 14.0),
             ],
+            // past the long row to town, and along its street
+            &[
+                vec2(20.0 * T, 14.7 * T),
+                vec2(19.7 * T, 17.6 * T),
+                vec2(19.0 * T, 20.6 * T),
+                vec2(18.7 * T, 23.6 * T),
+                vec2(18.4 * T, 26.6 * T),
+            ],
+            &[
+                vec2(11.0 * T, 26.1 * T),
+                vec2(14.6 * T, 26.3 * T),
+                vec2(18.4 * T, 26.4 * T),
+            ],
         ],
+        houses: HOUSES[1],
+        props: PROPS[1],
     },
 ];
 
@@ -258,6 +295,19 @@ impl Places {
         vec2(self.trees[i].0 * T, self.trees[i].1 * T)
     }
 
+    /// Whether a place is under a house, or within `margin` of one, or on the street before it.
+    pub fn built(&self, wrap: Wrap, at: Vec2, margin: f32) -> bool {
+        self.houses.iter().any(|&(house, middle)| {
+            let e = wrap.delta(middle, at);
+            let r = house.foot() * HOUSE + vec2(margin, margin);
+            vec2(e.x / r.x, (e.y + 6.0) / r.y).length() < 1.0
+        }) || self.props.iter().any(|&(prop, middle)| {
+            let e = wrap.delta(middle, at);
+            let r = prop.foot() + vec2(margin, margin) * 0.6;
+            vec2(e.x / r.x, e.y / r.y).length() < 1.0
+        })
+    }
+
     pub fn trees(&self) -> impl Iterator<Item = Vec2> + '_ {
         (0..self.trees.len()).map(|i| self.tree(i))
     }
@@ -281,6 +331,16 @@ impl Places {
                 .map(|&(at, s, _)| (at + vec2(0.0, -8.0), vec2(42.0, 20.0) * s)),
         );
         out.extend(self.trees().map(|at| (at, vec2(14.0, 8.0))));
+        out.extend(
+            self.houses
+                .iter()
+                .map(|&(house, at)| (at + vec2(0.0, -12.0), house.foot() * HOUSE)),
+        );
+        out.extend(
+            self.props
+                .iter()
+                .map(|&(prop, at)| (at + vec2(0.0, -3.0), prop.foot())),
+        );
         out
     }
 }

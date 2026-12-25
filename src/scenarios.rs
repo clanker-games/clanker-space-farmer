@@ -1,12 +1,14 @@
 //! Moments of the game to start from, for tests, pictures and tuning: `start` in tuning.toml.
 
 use crate::farm;
+use crate::folk_art::Who;
 use crate::looks::LONG;
 use crate::orders::What;
 use crate::planet::*;
 use crate::robot_art::Kind;
+use crate::town::{DOORSTEP, Good, Stage, Told, Town};
 use crate::weld::Weld;
-use crate::{Scene, World};
+use crate::{Ask, Scene, World};
 use engine::prelude::*;
 
 /// Panics on a name it does not know.
@@ -27,6 +29,7 @@ pub fn build(world: &mut World, name: &str) {
         }
         "meadow" => {
             world.planet = 1;
+            world.town = Town::new(1);
             world.farmer.seed = world.crops()[0];
             robots(world);
             world.give_big_can();
@@ -49,6 +52,41 @@ pub fn build(world: &mut World, name: &str) {
             world.weld = Some(Weld::new(&mut world.rng));
             world.scene = Scene::Weld;
             return;
+        }
+        "town" => town(world),
+        "talk" => {
+            town(world);
+            world.town.told[Ask::FirstPie as usize].stage = Stage::Waiting;
+            world.farmer.basket = [0, 0];
+            speak(world, Who::Crumb);
+            return;
+        }
+        "shop" => {
+            town(world);
+            world.farmer.pos = crate::town::hatch(0);
+            world.cam = world.farmer.pos + vec2(0.0, -30.0);
+            world.scene = Scene::Shop;
+            return;
+        }
+        "notes" => {
+            town(world);
+            world.cam = world.farmer.pos + vec2(0.0, -30.0);
+            world.scene = Scene::Notes;
+            return;
+        }
+        "mail" => {
+            robots(world);
+            world.robots.truncate(1);
+            world.cargo = [6, 4];
+            (world.by_hand, world.by_robots) = (10, 0);
+            world.town.find_mut(Who::Dash).expect("Dash").pos = DOORSTEP + vec2(60.0, 120.0);
+            world.farmer.pos = DOORSTEP + vec2(-110.0, 10.0);
+        }
+        "flags" => {
+            town(world);
+            world.town.told[Ask::StreetPie as usize].stage = Stage::Done;
+            world.town.told[Ask::Friend as usize].stage = Stage::Done;
+            world.town.owns.push(Good::Ribbon);
         }
         "full" => {
             robots(world);
@@ -139,6 +177,47 @@ pub fn robots(world: &mut World) {
     world.round = 1000;
     world.tractor.strength = 9;
     world.tractor.welds = 1;
+}
+
+/// The street, with asks at every stage.
+fn town(world: &mut World) {
+    robots(world);
+    let told = |stage| Told {
+        stage,
+        ..Told::default()
+    };
+    for ask in [
+        Ask::MailRound,
+        Ask::FirstPie,
+        Ask::Jam,
+        Ask::Seam,
+        Ask::EveryField,
+    ] {
+        world.town.told[ask as usize] = told(Stage::Done);
+    }
+    world.town.told[Ask::StreetPie as usize] = Told {
+        given: [5, 3],
+        ..told(Stage::Taken)
+    };
+    world.town.told[Ask::Oil as usize] = told(Stage::Taken);
+    world.town.oiled = 1;
+    world.town.told[Ask::Marbles as usize] = Told {
+        got: 0b10110,
+        ..told(Stage::Taken)
+    };
+    world.town.met = [0b11111, 0];
+    world.town.cogs = 57;
+    world.farmer.basket = [2, 4];
+    world.farmer.pos = vec2(15.0 * T, 27.2 * T);
+}
+
+/// The farmer beside somebody, who begins to speak.
+fn speak(world: &mut World, who: Who) {
+    let at = world.town.find(who).map_or(world.farmer.pos, |v| v.pos);
+    world.farmer.pos = world.tuning.wrap.norm(at + vec2(-40.0, 14.0));
+    world.farmer.facing = crate::Facing::Right;
+    world.cam = world.farmer.pos + vec2(0.0, -30.0);
+    world.begin_talk(who, &mut Vec::new());
 }
 
 fn fill(world: &mut World) {

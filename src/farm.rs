@@ -2,6 +2,7 @@
 
 use crate::crop_art::{Crop, RIPE};
 use crate::farmer_art::{Act, View};
+use crate::folk_art::Who;
 use crate::looks::LONG;
 use crate::planet::*;
 use crate::robots::{Nap, bank};
@@ -177,6 +178,8 @@ pub enum Chore {
     Drive,
     Oil(u32),
     Launch,
+    Talk(Who),
+    Shop,
 }
 
 /// What stops the nearest tile's chore, for the line that says so.
@@ -240,7 +243,7 @@ impl World {
                 if f.carries() == 0 {
                     return Ok(Chore::Take(c as u32));
                 }
-                return if stock < self.tuning.crate_room {
+                return if stock < self.crate_room() {
                     Ok(Chore::Drop(c as u32))
                 } else {
                     Err(Some(Stuck::CrateFull))
@@ -272,6 +275,15 @@ impl World {
         }
         if let Some((_, Ok(chore))) = best {
             return Ok(chore);
+        }
+        // somebody to talk to, or the hatch of the shop
+        let hatch = far(crate::town::hatch(self.planet));
+        let folk = self.at_hand(from);
+        if hatch < 46.0 && folk.is_none_or(|(near, _)| hatch < near) {
+            return Ok(Chore::Shop);
+        }
+        if let Some((_, who)) = folk {
+            return Ok(Chore::Talk(who));
         }
         for r in &self.robots {
             if r.wear > 0.4 && far(r.pos) < 46.0 {
@@ -384,18 +396,21 @@ impl World {
         }
         let way = vec2(input.axis_x(), input.axis_y());
         let held_up = self.farmer.busy > self.tuning.chore * 0.45;
+        // on springs the steps are longer and a little quicker
+        let quick = if self.town.owns(crate::town::Good::Boots) {
+            self.tuning.boots
+        } else {
+            1.0
+        };
+        let speed = self.tuning.walk_speed * quick;
+        let steps = STEPS * quick.sqrt();
         if way != Vec2::ZERO && !held_up {
             let f = &mut self.farmer;
-            f.pos = walk(
-                wrap,
-                blocks,
-                f.pos,
-                way.normalized() * (self.tuning.walk_speed * DT),
-            );
+            f.pos = walk(wrap, blocks, f.pos, way.normalized() * (speed * DT));
             let (was, faced) = (f.phase, f.facing);
             let mut stepped = false;
-            f.phase += DT * STEPS;
-            f.stride = way.normalized() * (self.tuning.walk_speed / STEPS);
+            f.phase += DT * steps;
+            f.stride = way.normalized() * (speed / steps);
             f.moving = (f.moving + DT * 9.0).min(1.0);
             if (was / std::f32::consts::PI).floor() != (f.phase / std::f32::consts::PI).floor() {
                 events.push(Event::Stepped);
@@ -450,7 +465,7 @@ impl World {
             Chore::Tip | Chore::Drop(_) => Act::Tip,
             Chore::Take(_) => Act::Load,
             Chore::Oil(_) => Act::Oil,
-            Chore::Weld | Chore::Drive | Chore::Launch => Act::None,
+            Chore::Weld | Chore::Drive | Chore::Launch | Chore::Talk(_) | Chore::Shop => Act::None,
         });
         self.farmer.tipped = self.farmer.basket;
         let flying = self.fx.len();
@@ -519,8 +534,7 @@ impl World {
             Chore::Drop(c) => {
                 let c = c as usize;
                 let mut room = self
-                    .tuning
-                    .crate_room
+                    .crate_room()
                     .saturating_sub(self.crates[c].iter().sum());
                 for crop in self.crops() {
                     let n = self.farmer.basket[crop.index()].min(room);
@@ -568,11 +582,14 @@ impl World {
                 if let Some(r) = self.robots.iter_mut().find(|r| r.id == id) {
                     r.wear = 0.0;
                     r.oiled = -0.35;
+                    self.town.oiled += 1;
                     let (x, y) = (r.pos.x, r.pos.y);
                     self.stars(vec2(x, y - 30.0), 6, 0.4);
                     events.push(Event::Oiled { robot: id, x, y });
                 }
             }
+            Chore::Talk(who) => self.begin_talk(who, events),
+            Chore::Shop => self.open_shop(events),
             Chore::Launch => {
                 self.scene = Scene::Launch;
                 self.scene_age = 0;

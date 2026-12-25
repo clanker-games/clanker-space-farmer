@@ -1,5 +1,6 @@
 //! What a save keeps: the farm as the player left it. What moves or shines starts afresh.
 
+use crate::asks::Ask;
 use crate::crop_art::Crop;
 use crate::farm::Tile;
 use crate::looks::LONG;
@@ -7,6 +8,7 @@ use crate::orders::{EVERY, Order};
 use crate::planet::*;
 use crate::robot_art::Kind;
 use crate::robots::Robot;
+use crate::town::{Good, Told, Town};
 use crate::{LESSONS, Scene, Tuning, World};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -31,6 +33,21 @@ pub struct Kept {
     told_full: bool,
     filled: u32,
     lessons: Lessons,
+    /// A farm put away before there was a town finds one when it is taken up again.
+    #[serde(default)]
+    town: KeptTown,
+}
+
+/// The asks by name, so one added later breaks no save.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+struct KeptTown {
+    told: Vec<(Ask, Told)>,
+    cogs: u32,
+    owns: Vec<Good>,
+    met: [u32; 2],
+    chats: u32,
+    oiled: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -117,6 +134,18 @@ impl World {
             told_full: self.told_full,
             filled: self.filled,
             lessons: crate::lessons::before_launch(&self.lessons),
+            town: KeptTown {
+                told: Ask::ALL
+                    .into_iter()
+                    .map(|ask| (ask, *self.town.told(ask)))
+                    .filter(|(_, told)| *told != Told::default())
+                    .collect(),
+                cogs: self.town.cogs,
+                owns: self.town.owns.clone(),
+                met: self.town.met,
+                chats: self.town.chats,
+                oiled: self.town.oiled,
+            },
         }
     }
 
@@ -171,12 +200,22 @@ impl World {
         w.round = if kept.round { 1000 } else { 0 };
         w.told_full = kept.told_full;
         w.filled = kept.filled;
+        w.town = Town::new(w.planet);
+        w.town.cogs = kept.town.cogs;
+        w.town.owns = kept.town.owns;
+        w.town.met = kept.town.met;
+        w.town.chats = kept.town.chats;
+        w.town.oiled = kept.town.oiled;
+        for (ask, told) in kept.town.told {
+            w.town.told[ask as usize] = told;
+        }
         w.lessons = kept.lessons;
         // a lesson that is no longer given is no reason to lose a farm
         w.lessons
             .taken
             .retain(|taken| LESSONS.iter().any(|l| l.name == taken.lesson));
         w.check_farm()?;
+        w.check_town()?;
         Ok(w)
     }
 

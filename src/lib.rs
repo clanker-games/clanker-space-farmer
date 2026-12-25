@@ -2,6 +2,7 @@
 //!
 //! `tuning.toml` holds the numbers. `docs/plan.md` says what this first playable is for.
 
+mod asks;
 mod cave;
 mod cave_art;
 mod crop_art;
@@ -25,12 +26,15 @@ mod robot_art;
 mod robots;
 mod scenarios;
 mod sheet;
+mod talk;
+mod town;
 mod town_art;
 mod tractor_art;
 mod view;
 mod weld;
 mod weld_art;
 
+pub use asks::Ask;
 pub use crop_art::{Crop, RIPE};
 pub use farm::{Chore, Facing, Farmer, Stuck, Tile, Tractor};
 pub use folk_art::Who;
@@ -40,6 +44,8 @@ pub use planet::*;
 pub use robot_art::Kind;
 pub use robots::{Nap, Robot};
 pub use sheet::SHEETS;
+pub use talk::{Beat, Talk};
+pub use town::*;
 pub use weld::{SEAM, Weld};
 
 use engine::prelude::*;
@@ -80,6 +86,12 @@ pub struct Tuning {
     pub drive_speed: f32,
     pub weld_tiles: f32,
     pub torch_speed: f32,
+    pub folk_speed: f32,
+    pub prices: [u32; 5],
+    pub boots: f32,
+    pub grease: f32,
+    pub rods: f32,
+    pub boards: u32,
 }
 
 impl Default for Tuning {
@@ -184,6 +196,36 @@ pub enum Event {
     Ended,
     /// The rocket came down on the next planet.
     Landed,
+    Talked {
+        who: Who,
+    },
+    /// A few letters of somebody's words.
+    Said {
+        who: Who,
+    },
+    AskTaken {
+        ask: Ask,
+    },
+    AskDone {
+        ask: Ask,
+    },
+    LetterGiven {
+        who: Who,
+    },
+    /// Something lost, the `n`th of so many.
+    Found {
+        n: u32,
+        of: u32,
+        x: f32,
+        y: f32,
+    },
+    Bought {
+        good: Good,
+    },
+    /// Too few cogs, or it is yours already.
+    Refused,
+    /// Dash has set out for the rocket.
+    MailOut,
 }
 
 impl Event {
@@ -196,6 +238,7 @@ impl Event {
             | Event::Ripened { x, y, .. }
             | Event::Reseeded { x, y, .. }
             | Event::Picked { x, y, .. }
+            | Event::Found { x, y, .. }
             | Event::Crated { x, y }
             | Event::Lifted { x, y }
             | Event::Oiled { x, y, .. }
@@ -215,6 +258,12 @@ pub enum Scene {
     Weld,
     Launch,
     End,
+    /// Somebody in town speaks.
+    Talk,
+    /// Burr's shelf.
+    Shop,
+    /// The notebook of what was asked.
+    Notes,
     /// A model sheet, for whoever draws the game.
     Sheet,
 }
@@ -226,6 +275,7 @@ pub enum Fly {
     Farmer,
     Rocket,
     Crate(u32),
+    Folk(Who),
 }
 
 /// Something small that shows for a moment.
@@ -329,6 +379,10 @@ pub struct World {
     pub round: u32,
     /// The news across the screen: what it is of, and steps since.
     pub news: Option<(News, u32)>,
+    pub town: Town,
+    pub talk: Option<Talk>,
+    /// What is chosen on Burr's shelf.
+    pub pick: u32,
     pub lessons: Lessons,
 }
 
@@ -342,6 +396,10 @@ pub enum News {
     Round,
     Cracked,
     Full,
+    MailOut,
+    Found { n: u32, of: u32 },
+    AskTaken(Ask),
+    AskDone(Ask),
 }
 
 impl World {
@@ -389,6 +447,9 @@ impl World {
             filled: 0,
             round: 0,
             news: None,
+            town: Town::new(0),
+            talk: None,
+            pick: 0,
             lessons: Lessons::default(),
             tuning,
         }
@@ -427,6 +488,7 @@ impl World {
         self.lessons = lessons::landed(&was.lessons);
         self.planet = was.planet + 1;
         self.scene = Scene::Farm;
+        self.move_town(was.town);
         self.farmer.seed = self.crops()[0];
         self.farmer.big_basket = was.farmer.big_basket;
         self.farmer.wave = 1.6;
@@ -535,7 +597,7 @@ impl World {
         }
     }
 
-    fn go(&mut self, scene: Scene) {
+    pub(crate) fn go(&mut self, scene: Scene) {
         self.scene = scene;
         self.scene_age = 0;
     }
@@ -551,6 +613,7 @@ impl World {
         self.step_farmer(input, &blocks, events);
         self.park();
         robots::step(self, &blocks, events);
+        self.step_town(&blocks, events);
         let e = self
             .tuning
             .wrap
@@ -571,6 +634,11 @@ impl World {
             {
                 self.open_orders(Some(i), events);
             }
+        }
+        if self.scene == Scene::Farm && pressed.held(NOTES) && !self.farmer.driving {
+            self.farmer.moving = 0.0;
+            self.go(Scene::Notes);
+            events.push(Event::PanelOpened);
         }
         Lessons::step_in(self, LESSONS, |w| &mut w.lessons);
     }
@@ -597,7 +665,13 @@ impl World {
         if was == 0 && weld.done > 0 {
             events.push(Event::Welded { clean });
             // a poor weld still holds a while
-            self.tractor.strength = ((clean * self.tuning.weld_tiles).round() as u32).max(6);
+            let holds = self.tuning.weld_tiles
+                * if self.town.owns(Good::Rods) {
+                    self.tuning.rods
+                } else {
+                    1.0
+                };
+            self.tractor.strength = ((clean * holds).round() as u32).max(6);
             self.tractor.welds += 1;
         }
         let leave = if weld.done > 0 {
@@ -617,6 +691,9 @@ impl World {
     }
 }
 
+/// The notebook's own button.
+pub(crate) const NOTES: Act = Act::of(World::ACTIONS, "notes");
+
 impl Game for World {
     const NAME: &'static str = "space-farmer";
     const TITLE: &'static str = "Space Farmer";
@@ -631,6 +708,9 @@ impl Game for World {
     const POINTER: bool = true;
     const SLOTS: u32 = 3;
     const SAVE_ANYWHERE: bool = true;
+    const ACTIONS: &'static [Action] = &[Action::new("notes", "Notebook")
+        .key(Bind::Q)
+        .pad(Bind::PadNorth)];
     type Tuning = Tuning;
     type Event = Event;
     type Frame = DrawList;
@@ -661,6 +741,9 @@ impl Game for World {
             Scene::Orders => self.step_orders(input, events),
             Scene::Weld => self.step_weld(input, events),
             Scene::Launch => self.step_launch(events),
+            Scene::Talk => self.step_talk(input, events),
+            Scene::Shop => self.step_shop(input, events),
+            Scene::Notes => self.step_notes(input),
             Scene::Sheet => {}
             Scene::End => {
                 let on = self.planet == 0 && !pressed.b;
@@ -688,6 +771,10 @@ impl Game for World {
                 Event::Round => News::Round,
                 Event::Cracked { .. } => News::Cracked,
                 Event::Full => News::Full,
+                Event::MailOut => News::MailOut,
+                Event::Found { n, of, .. } => News::Found { n, of },
+                Event::AskTaken { ask } => News::AskTaken(ask),
+                Event::AskDone { ask } => News::AskDone(ask),
                 _ => continue,
             };
             self.news = Some((news, 0));
@@ -705,6 +792,18 @@ impl Game for World {
             Scene::Orders => {
                 view::farm(self, d);
                 panel::draw(self, d);
+            }
+            Scene::Talk => {
+                view::farm(self, d);
+                talk::draw_talk(self, d);
+            }
+            Scene::Shop => {
+                view::farm(self, d);
+                talk::draw_shop(self, d);
+            }
+            Scene::Notes => {
+                view::farm(self, d);
+                talk::draw_notes(self, d);
             }
             Scene::Weld => weld_art::draw(self, d),
             Scene::Sheet => sheet::draw(self, d),
@@ -734,6 +833,11 @@ impl Game for World {
                 | Event::Welded { .. }
                 | Event::Round
                 | Event::Landed
+                | Event::AskTaken { .. }
+                | Event::AskDone { .. }
+                | Event::LetterGiven { .. }
+                | Event::Found { .. }
+                | Event::Bought { .. }
         )
     }
 
@@ -751,6 +855,7 @@ impl Game for World {
 
     fn check_invariants(&self) -> Result<(), String> {
         self.check_farm()?;
+        self.check_town()?;
         if self.farmer.can > self.can_room() || self.farmer.carries() > self.basket_room() {
             return Err(format!(
                 "the farmer holds {} water and {} crops",
@@ -793,7 +898,20 @@ impl Game for World {
             Event::Plowed { .. } => "plow",
             Event::Cracked { .. } => "crack",
             Event::Launched => "launch",
-            Event::Away | Event::Ended | Event::Landed => "news",
+            Event::Away | Event::Ended | Event::Landed | Event::MailOut => "news",
+            Event::Talked { .. } => "open",
+            Event::Said { who } => match who {
+                Who::Crumb => "say_crumb",
+                Who::Burr => "say_burr",
+                Who::Dash => "say_dash",
+                Who::Gasket => "say_gasket",
+                Who::Blip => "say_blip",
+            },
+            Event::AskTaken { .. } => "work",
+            Event::AskDone { .. } | Event::Bought { .. } => "paid",
+            Event::LetterGiven { .. } => "letter",
+            Event::Found { .. } => "found",
+            Event::Refused => "refused",
         })
     }
 

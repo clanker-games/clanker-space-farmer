@@ -61,6 +61,8 @@ pub struct Farmer {
     pub lamp: bool,
     /// The can is the big gold one.
     pub big_can: bool,
+    /// The blue ribbon on the hat.
+    pub ribbon: bool,
     /// The crops overhead.
     pub basket: [u32; 2],
     /// Which crops those are.
@@ -80,6 +82,7 @@ impl Farmer {
         still: 9.0,
         lamp: false,
         big_can: false,
+        ribbon: false,
         basket: [0, 0],
         crops: Crop::PAIRS[0],
         big_basket: false,
@@ -728,7 +731,13 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
                 );
                 p.shade(STRAW_S, &crown, &ell_r(13.0, -9.0, 5.5, 13.0, 0.1));
                 let band = clipped(&crown, &rr(-17.0, -6.0, 34.0, 12.0, 0.0));
-                p.fill(RED, &band);
+                p.fill(if f.ribbon { BLUE } else { RED }, &band);
+                if f.ribbon {
+                    let x = if side { -9.0 } else { 9.0 };
+                    p.at(x, 1.0, 0.2, 0.62, 0.62, |p| {
+                        crate::town_art::ribbon(p, BLUE)
+                    });
+                }
                 if f.lamp && !back {
                     let x = if side { 13.0 } else { 0.0 };
                     p.sh1(STEEL, 1.8, ell(x, -5.0, if side { 4.4 } else { 6.6 }, 6.6));

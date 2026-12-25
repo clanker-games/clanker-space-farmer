@@ -78,6 +78,7 @@ impl World {
         self.fx.retain(|fx| fx.age < fx.life());
         self.farmer.tick();
         self.tractor.tick();
+        self.tick_town();
         for r in &mut self.robots {
             r.tick();
         }

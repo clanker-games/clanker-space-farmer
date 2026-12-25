@@ -16,6 +16,8 @@ pub struct Bot {
     pub rests: bool,
     /// It flies on to the next planet.
     pub flies_on: bool,
+    /// It does what the townsfolk ask, and spends its cogs.
+    pub neighbor: bool,
     beat: u64,
     was: Vec2,
     round_it: u32,
@@ -47,6 +49,7 @@ impl Bot {
             idle: 0,
             rests: false,
             flies_on: false,
+            neighbor: false,
             beat: 0,
             was: Vec2::ZERO,
             round_it: 0,
@@ -88,6 +91,16 @@ impl Bot {
                 ..Input::NONE
             },
             Scene::Orders => self.fill_in(w, tap),
+            // yes to everything
+            Scene::Talk => Input {
+                a: tap,
+                ..Input::NONE
+            },
+            Scene::Shop => shop(w, tap),
+            Scene::Notes => Input {
+                b: tap,
+                ..Input::NONE
+            },
             Scene::Weld => weld(w),
             Scene::Farm => {
                 let input = self.farm(w, tap);
@@ -117,7 +130,10 @@ impl Bot {
         }
         for (i, r) in w.robots.iter().enumerate() {
             for (b, &blank) in r.order.blanks(r.kind).iter().enumerate() {
-                let (now, want) = (r.order, self.orders[i]);
+                let (now, mut want) = (r.order, self.orders[i]);
+                if self.neighbor && i == 0 && w.town.told(Ask::EveryField).stage != Stage::Waiting {
+                    want.field = 3;
+                }
                 let same = match blank {
                     Blank::What => now.what == want.what,
                     Blank::Field => now.field == want.field,
@@ -156,6 +172,62 @@ impl Bot {
         }
     }
 
+    /// What the town wants next: a word with somebody, crops for them, something lost, a robot
+    /// told or oiled, or a thing to buy.
+    fn errand(&self, w: &World, tap: bool) -> Option<Input> {
+        let wrap = w.tuning.wrap;
+        let press = Input {
+            a: tap,
+            ..Input::NONE
+        };
+        let far = |at: Vec2| wrap.distance(w.farmer.pos, at);
+        let to = |at: Vec2, near: f32| Some(Bot::toward(w, at, near).unwrap_or(press));
+        // whoever has something new, is owed news, or gets what is in the basket
+        let calls = w.town.folk.iter().filter(|v| {
+            let who = v.who;
+            let brings = w.open_ask(who).is_some_and(|ask| {
+                let lacks = w.progress(ask).1 - w.progress(ask).0;
+                w.ready(ask) || wanted(w, ask) >= lacks.min(6).max(1)
+            });
+            w.letter_for(who) || brings || w.open_ask(who).is_none() && w.next_ask(who).is_some()
+        });
+        if let Some(v) = calls.min_by(|a, b| far(a.pos).total_cmp(&far(b.pos))) {
+            // up to its side, looking at it
+            let side = if wrap.delta(v.pos, w.farmer.pos).x < 0.0 {
+                -1.0
+            } else {
+                1.0
+            };
+            return to(v.pos + vec2(side * 26.0, 6.0), 14.0);
+        }
+        if let Some((ask, places)) = w.finds() {
+            let left = (0..places.len()).filter(|i| w.town.told(ask).got & (1 << i) == 0);
+            if let Some(i) = left.min_by(|&a, &b| far(places[a]).total_cmp(&far(places[b]))) {
+                return Bot::toward(w, places[i], 6.0);
+            }
+        }
+        if Good::ALL
+            .iter()
+            .any(|&good| !w.town.owns(good) && w.town.cogs >= w.price(good))
+        {
+            return to(hatch(w.planet) + vec2(0.0, 8.0), 12.0);
+        }
+        for ask in w.open_asks() {
+            if ask == Ask::EveryField {
+                return Some(Input {
+                    start: tap,
+                    ..Input::NONE
+                });
+            }
+            if ask == Ask::Oil
+                && let Some(r) = w.robots.iter().find(|r| r.wear > 0.5)
+            {
+                return to(r.pos + vec2(0.0, 12.0), 18.0);
+            }
+        }
+        None
+    }
+
     fn farm(&self, w: &World, tap: bool) -> Input {
         let press = Input {
             a: tap,
@@ -186,11 +258,18 @@ impl Bot {
                 ..Input::NONE
             };
         }
-        if w.full() {
+        // who still has favors to do waits with the launch
+        if w.full() && !(self.neighbor && tally(w).0 < tally(w).1) {
             return Bot::toward(w, DOOR + vec2(0.0, 20.0), 14.0).unwrap_or(press);
         }
         if self.rests && w.robots.len() == 4 && w.round > 0 && w.farmer.carries() == 0 {
             return Input::NONE;
+        }
+        if self.neighbor
+            && w.robots.iter().all(|r| r.ordered)
+            && let Some(input) = self.errand(w, tap)
+        {
+            return input;
         }
         let carries = w.farmer.carries();
         if carries >= w.basket_room() {
@@ -293,5 +372,36 @@ pub fn weld(w: &World) -> Input {
         pointer: at(spot),
         mouse_left: true,
         ..Input::NONE
+    }
+}
+
+/// How many crops in the basket an ask would take.
+fn wanted(w: &World, ask: Ask) -> u32 {
+    let Some(want) = ask.wants() else { return 0 };
+    let given = w.town.told(ask).given;
+    (0..2)
+        .map(|i| (want[i] - given[i]).min(w.farmer.basket[i]))
+        .sum()
+}
+
+/// Buys what it can, from the top of the shelf.
+fn shop(w: &World, tap: bool) -> Input {
+    let can = Good::ALL
+        .iter()
+        .position(|&good| !w.town.owns(good) && w.town.cogs >= w.price(good));
+    match can {
+        _ if !tap => Input::NONE,
+        None => Input {
+            b: true,
+            ..Input::NONE
+        },
+        Some(i) if i as u32 != w.pick => Input {
+            down: true,
+            ..Input::NONE
+        },
+        Some(_) => Input {
+            a: true,
+            ..Input::NONE
+        },
     }
 }

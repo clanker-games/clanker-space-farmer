@@ -260,8 +260,7 @@ fn plan(world: &mut World, i: usize) -> Do {
                 find(world, i, ripe, |t| far(world, i, t))
             };
             if job.is_none() && r.loaded() > 0 {
-                let room =
-                    world.tuning.crate_room > world.crates[order.crate_ as usize].iter().sum();
+                let room = world.crate_room() > world.crates[order.crate_ as usize].iter().sum();
                 world.robots[i].job = None;
                 let side = if wrap.delta(at, pos).x < 0.0 {
                     -1.0
@@ -386,7 +385,12 @@ pub fn step(world: &mut World, blocks: &[(Vec2, Vec2)], events: &mut Vec<Event>)
 
 fn go(world: &mut World, i: usize, blocks: &[(Vec2, Vec2)], to: Vec2, pace: f32) {
     let wrap = world.tuning.wrap;
-    let life = world.tuning.robot_life;
+    let life = world.tuning.robot_life
+        / if world.town.owns(crate::town::Good::Grease) {
+            world.tuning.grease
+        } else {
+            1.0
+        };
     let speeds = world.tuning.robot_speed;
     let wind = world.tuning.wind;
     let map = world.map();
@@ -540,8 +544,7 @@ fn finish(world: &mut World, i: usize, events: &mut Vec<Event>) {
             let near = world.tuning.wrap.distance(pos, world.map().crates[c]) < 60.0;
             if near && r.job.is_none() && r.loaded() > 0 {
                 let mut room = world
-                    .tuning
-                    .crate_room
+                    .crate_room()
                     .saturating_sub(world.crates[c].iter().sum());
                 for crop in world.crops() {
                     let n = world.robots[i].load[crop.index()].min(room);

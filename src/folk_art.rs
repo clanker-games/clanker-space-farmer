@@ -550,7 +550,7 @@ fn burr(p: &mut Pen, o: &Folk) {
         cuff: GOLD,
         hand: 1.25,
     };
-    // a nut tossed up and caught, over and over
+    // a cog tossed up and caught, over and over
     let toss = (t * 0.9).fract();
     let rests = if at_ease(o) && !side {
         [
@@ -668,21 +668,24 @@ fn burr(p: &mut Pen, o: &Folk) {
     walker(p, o, &build, rests, body, |p, i, x, y, _| {
         if i == 1 && at_ease(o) && !side {
             let high = 4.0 * toss * (1.0 - toss) * 34.0;
-            nut(p, x + 9.0, y - 8.0 - high, toss * TAU, 1.0);
+            cog(p, x + 9.0, y - 8.0 - high, toss * TAU, 1.0);
         }
     });
 }
 
-/// A gold bolt's nut: what the town pays with.
-pub fn nut(p: &mut Pen, x: f32, y: f32, turn: f32, s: f32) {
+/// A cog: what the town pays with.
+pub fn cog(p: &mut Pen, x: f32, y: f32, turn: f32, s: f32) {
     p.at(x, y, turn, s, s, |p| {
-        let six: Vec<Vec2> = (0..6)
-            .map(|i| Vec2::from_angle(i as f32 * TAU / 6.0) * 7.6)
+        let teeth: Vec<Vec2> = (0..24)
+            .map(|i| {
+                let r = if i % 3 == 0 { 6.6 } else { 9.2 };
+                Vec2::from_angle(i as f32 * TAU / 24.0) * r
+            })
             .collect();
-        let out = p.sh1(GOLD, 1.9, six);
-        p.shade(GOLD_S, &out, &ell(3.0, 4.6, 7.0, 4.0));
-        p.fill(GOLD_L, &ell_r(-3.0, -4.6, 2.2, 1.1, -0.5));
-        p.fill(INK, &ell(0.0, 0.0, 3.4, 3.4));
+        p.sh1(GOLD, 1.9, teeth);
+        p.fill(GOLD_L, &ell(-0.6, -0.8, 5.4, 5.2));
+        p.fill(GOLD, &ell(0.4, 0.6, 5.0, 4.8));
+        p.fill(INK, &ell(0.0, 0.0, 2.8, 2.8));
     });
 }
 

@@ -1,9 +1,10 @@
 //! What the game asks of a new player, one thing at a time.
 
 use crate::farm::Farmer;
+use crate::folk_art::Who;
 use crate::planet::*;
 use crate::robot_art::Kind;
-use crate::{Scene, World};
+use crate::{Ask, Scene, World};
 use engine::prelude::*;
 
 type Step = LessonStep<World>;
@@ -142,6 +143,43 @@ const TRACTOR_DAY: Lesson<World> = Lesson::new(
     ],
 );
 
+/// Past the point where the mail is news: who would rather farm is not asked for ever.
+fn past_mail(w: &World) -> bool {
+    w.robots.len() >= 4 || w.planet > 0
+}
+
+const MAIL: Lesson<World> = Lesson::new(
+    "mail",
+    |w| w.mail_is_out() && w.robots.iter().all(|r| r.ordered),
+    &[
+        Step::new(
+            "mail_dash",
+            "The mail is on its way to you. Press {a} beside Dash",
+            |w| !w.mail_is_out() || past_mail(w),
+        )
+        .marker(|w| {
+            Some(Marker::Over(
+                w.town.find(Who::Dash)?.pos + vec2(6.0, -130.0),
+            ))
+        }),
+        Step::new(
+            "mail_town",
+            "Take the letters to town, straight down past the long row",
+            |w| w.progress(Ask::MailRound).0 > 0 || past_mail(w),
+        )
+        .marker(|w| {
+            let far = |v: &&crate::Villager| w.tuning.wrap.distance(v.pos, w.farmer.pos);
+            let v = w
+                .town
+                .folk
+                .iter()
+                .filter(|v| w.letter_for(v.who))
+                .min_by(|a, b| far(a).total_cmp(&far(b)))?;
+            Some(Marker::Over(v.pos + vec2(0.0, -30.0 - v.who.tall())))
+        }),
+    ],
+);
+
 const THEN: Lesson<World> = Lesson::new(
     "then",
     |w| w.knows_then && !w.full(),
@@ -275,6 +313,7 @@ pub const LESSONS: &[Lesson<World>] = &[
     NEXT_SHORT,
     THEN,
     TRACTOR_DAY,
+    MAIL,
 ];
 
 #[cfg(test)]

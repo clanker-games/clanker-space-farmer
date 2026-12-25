@@ -6,7 +6,7 @@ use crate::letters::{self, Face};
 use crate::pen::{pal::*, *};
 use crate::planet::*;
 use crate::robot_art::Kind;
-use crate::{LESSONS, News, World};
+use crate::{Ask, LESSONS, News, World};
 use engine::prelude::*;
 use std::f32::consts::PI;
 
@@ -14,6 +14,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
     let t = (w.clock / 5) as f32 / 12.0;
     let mut p = Pen::new(d, t);
     cargo(w, &mut p);
+    asks(w, &mut p);
     tools(w, &mut p);
     does(w, &mut p);
     planet_at(w, &mut p, vec2(1190.0, 630.0), 62.0, false);
@@ -76,7 +77,59 @@ fn cargo(w: &World, p: &mut Pen) {
     letters::text(p.d, Face::Plain, 34.0, 130.0, 19.0, BROWN_S, &words);
 }
 
+/// The asks under way, below the cargo, and the cogs in hand.
+fn asks(w: &World, p: &mut Pen) {
+    let open: Vec<Ask> = w.open_asks().collect();
+    if !open.is_empty() {
+        // the newest few; the notebook has them all
+        let shown = open.len().min(4);
+        let high = 14.0 + shown as f32 * 30.0;
+        p.tag("asks", 0)
+            .sh1(CREAM, 3.0, rr(18.0, 156.0, 272.0, high, 16.0));
+        for (i, &ask) in open.iter().rev().take(shown).enumerate() {
+            let y = 163.0 + i as f32 * 30.0;
+            let ready = w.ready(ask);
+            p.sh1(ask.card().who.color(), 1.8, ell(38.0, y + 15.0, 7.0, 7.0));
+            letters::text(
+                p.d,
+                Face::Plain,
+                54.0,
+                y + 21.0,
+                18.0,
+                if ready { LEAF } else { INK },
+                ask.card().short,
+            );
+            let (n, of) = w.progress(ask);
+            if ready {
+                crate::talk::tick(p, 268.0, y + 15.0);
+            } else if of > 1 {
+                let words = format!("{n}/{of}");
+                let wide = letters::width(Face::Loud, &words, 15.0);
+                letters::text(p.d, Face::Loud, 280.0 - wide, y + 20.0, 15.0, INK, &words);
+            }
+        }
+    }
+    let known = w.town.met.iter().any(|&met| met != 0);
+    if known {
+        let mine = w.town.cogs.to_string();
+        let wide = letters::width(Face::Loud, &mine, 21.0) + 48.0;
+        let notes = letters::width(Face::Plain, "{notes}", 17.0);
+        p.tag("purse", 0)
+            .sh1(CREAM, 3.0, rr(18.0, 574.0, wide + notes + 48.0, 42.0, 15.0));
+        crate::talk::purse(p, 38.0, 603.0, 21.0, INK, &mine);
+        // the notebook, and its button
+        let x = 18.0 + wide;
+        p.sh1(RED_L, 2.0, rr(x + 4.0, 583.0, 20.0, 24.0, 3.0));
+        for k in 0..3 {
+            let y = 589.0 + k as f32 * 5.6;
+            p.path(&[vec2(x + 9.0, y), vec2(x + 19.0, y)], 1.8, INK);
+        }
+        letters::text(p.d, Face::Plain, x + 32.0, 601.0, 17.0, INK, "{notes}");
+    }
+}
+
 /// The seed, the can and the basket.
+
 /// Two numbers of two digits want more room.
 fn tools_width(big_basket: bool) -> f32 {
     if big_basket { 366.0 } else { 330.0 }
@@ -168,7 +221,33 @@ fn does(w: &World, p: &mut Pen) {
             Ok(Chore::Weld) => "{a} Weld the crack".into(),
             Ok(Chore::Drive) => "{a} Climb on".into(),
             Ok(Chore::Oil(_)) => "{a} Oil this worn robot".into(),
-            Ok(Chore::Launch) => "{a} Climb in and launch".into(),
+            Ok(Chore::Launch) => match w.open_asks().count() {
+                0 => "{a} Climb in and launch".into(),
+                1 => "{a} Climb in and launch, with one favor still open".into(),
+                n => format!("{{a}} Climb in and launch, with {n} favors still open"),
+            },
+            Ok(Chore::Talk(who)) => {
+                let brings = w.letter_for(who)
+                    || w.open_ask(who).is_some_and(|ask| {
+                        w.ready(ask)
+                            || matches!(ask.card().need, crate::asks::Need::Crops(_))
+                                && w.farmer.carries() > 0
+                    });
+                if w.letter_for(who) {
+                    format!("{{a}} Give {} the letter", who.name())
+                } else if brings {
+                    format!("{{a}} Show {}", who.name())
+                } else {
+                    format!("{{a}} Talk to {}", who.name())
+                }
+            }
+            Ok(Chore::Shop) => {
+                if w.planet == 0 {
+                    "{a} Look at Burr's shelf".into()
+                } else {
+                    "{a} Look in Burr's book".into()
+                }
+            }
             Err(Some(Stuck::CanEmpty)) => "Your can is empty".into(),
             Err(Some(Stuck::BasketFull)) => "Your basket is full".into(),
             Err(Some(Stuck::CrateFull)) => "This crate is full".into(),
@@ -237,6 +316,24 @@ fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
         ),
         News::Cracked => ("The weld cracked".into(), "Weld it again where it stands."),
         News::Full => ("The rocket is full!".into(), "Climb in at the door."),
+        News::MailOut => (
+            "The mail is here!".into(),
+            "Somebody slow waits by the rocket.",
+        ),
+        News::Found { n, of } => (
+            if n == of {
+                "That's all of them!".into()
+            } else {
+                format!("Found {n} of {of}!")
+            },
+            if n == of { "Bring them back." } else { "" },
+        ),
+        News::AskTaken(ask) => (ask.card().title.into(), ask.card().todo),
+        News::AskDone(Ask::StreetPie) => (
+            "The flags are up!".into(),
+            "There's pie for the whole street.",
+        ),
+        News::AskDone(ask) => (format!("+{} cogs", ask.card().pay), ask.card().title),
     };
     p.tag("news", 0);
     letters::inked(p.d, Face::Loud, 777.0, y, 52.0, GOLD, 6.0, &big);
@@ -361,11 +458,28 @@ pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
     if big {
         return;
     }
+    for &(house, at) in w.map().houses {
+        dot(at, house.color(), 3.0);
+    }
     dot(HOME, CREAM, 4.0);
     dot(w.tractor.pos, RED, 3.0);
     for robot in &w.robots {
         let color = [TEAL_L, RED_L, GOLD, PLUM][robot.kind as usize];
         dot(robot.pos, color, 2.2);
+    }
+    // whoever has something for you, or wants to hear of something
+    let beat = 3.0 + trig::sin(w.clock as f32 * 0.12) * 0.7;
+    for v in &w.town.folk {
+        if crate::view::calls(w, v.who).is_some() {
+            dot(v.pos, GOLD, beat);
+        }
+    }
+    if let Some((ask, places)) = w.finds() {
+        for (i, &at) in places.iter().enumerate() {
+            if w.town.told(ask).got & (1 << i) == 0 {
+                dot(at, GLOVE, 1.8);
+            }
+        }
     }
     dot(w.farmer.pos, GLOVE, 3.4);
 }

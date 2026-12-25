@@ -1,8 +1,10 @@
 //! The farm as it looks: the ground, the soil, and everything that stands on it, back to front.
 
+use crate::asks::Need;
 use crate::crop_art::{self, Crop, Plant};
 use crate::farm::{Chore, Facing};
 use crate::farmer_art::{Act, Farmer, View, farmer};
+use crate::folk_art::{Folk, Who, folk};
 use crate::letters::{self, Face};
 use crate::looks::width;
 use crate::pen::{pal::*, *};
@@ -10,6 +12,7 @@ use crate::place_art::{self as place, Rocket};
 use crate::planet::*;
 use crate::robot_art::{self, Kind, Pose, crate_of};
 use crate::robots::Nap;
+use crate::town_art::{self, House, Stand};
 use crate::{Fly, Mote, RIPE, World, tractor_art};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
@@ -137,7 +140,7 @@ fn ground(look: &Look, p: &mut Pen) {
     for i in 100..117 {
         let at = vec2(hash(i, 1) * W, hash(i, 2) * H);
         let s = 14.0 + hash(i, 3) * 30.0;
-        if in_field(look.w, at, s * 1.4) {
+        if in_field(look.w, at, s * 1.4) || look.w.map().built(look.w.tuning.wrap, at, s * 1.4) {
             continue;
         }
         look.each(at, s * 1.5, |q| {
@@ -346,6 +349,10 @@ enum Thing {
     Crate(usize),
     Tractor,
     Robot(usize),
+    House(usize),
+    Prop(usize),
+    Folk(usize),
+    Lost(usize),
     Farmer,
 }
 
@@ -371,11 +378,27 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
         let wet = w.map().ponds.iter().any(|(c, r)| {
             vec2((at.x - c.x) / (r.x + 30.0), (at.y - c.y) / (r.y + 30.0)).length() < 1.0
         });
-        if !in_field(look.w, at, 26.0) && !wet {
+        if !in_field(look.w, at, 26.0) && !wet && !w.map().built(w.tuning.wrap, at, 26.0) {
             add(at, 30.0, 0.0, &|| Thing::Flower(i));
         }
     }
     add(HOME, 230.0, 0.0, &|| Thing::Rocket);
+    for (i, &(_, at)) in w.map().houses.iter().enumerate() {
+        add(at, 250.0, 0.0, &|| Thing::House(i));
+    }
+    for (i, &(_, at)) in w.map().props.iter().enumerate() {
+        add(at, 130.0, 0.0, &|| Thing::Prop(i));
+    }
+    for (i, v) in w.town.folk.iter().enumerate() {
+        add(v.pos, 140.0, 0.0, &|| Thing::Folk(i));
+    }
+    if let Some((ask, places)) = w.finds() {
+        for (i, &at) in places.iter().enumerate() {
+            if w.town.told(ask).got & (1 << i) == 0 {
+                add(at, 40.0, 0.0, &|| Thing::Lost(i));
+            }
+        }
+    }
     for (i, at) in w.map().crates.into_iter().enumerate() {
         add(at, 60.0, 0.0, &|| Thing::Crate(i));
     }
@@ -439,6 +462,7 @@ fn farmer_pose(w: &World) -> Farmer {
         idle: f.idle,
         lamp: false,
         big_can: f.big_can,
+        ribbon: w.town.owns(crate::Good::Ribbon),
         still: f.still,
         basket,
         crops: w.crops(),
@@ -727,6 +751,107 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 }
             }
         }
+        Thing::House(i) => {
+            let (what, _) = w.map().houses[i];
+            let stand = Stand {
+                // up while somebody has mail for you
+                flag: if w.mail_is_out() || !w.robots.is_empty() && calls(w, Who::Dash).is_some() {
+                    1.0
+                } else {
+                    0.0
+                },
+                potted: w.town.told(crate::Ask::Friend).stage == crate::Stage::Done,
+                seed: i as u32,
+            };
+            p.tag("house", i as u32)
+                .at(q.x, q.y, 0.0, crate::HOUSE, crate::HOUSE, |p| {
+                    town_art::house(p, what, &stand)
+                });
+        }
+        Thing::Prop(i) => {
+            let (what, _) = w.map().props[i];
+            p.tag("prop", i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
+                town_art::prop(p, what, i as u32)
+            });
+        }
+        Thing::Folk(i) => {
+            let v = &w.town.folk[i];
+            let speaks = w.talk.as_ref().is_some_and(|t| t.who == v.who);
+            let near = w.tuning.wrap.delta(v.pos, w.farmer.pos);
+            let side = v.moving > 0.3;
+            // only Dash has a left and a right as it stands: the rest face you
+            let face = if side || v.who == Who::Dash {
+                v.turn
+            } else {
+                1.0
+            };
+            let look = if near.length() < 170.0 {
+                let e = near.normalized();
+                (e.x * face.signum() * 0.9, e.y * 0.6)
+            } else {
+                (trig::sin(p.t * 0.7 + i as f32 * 2.0) * 0.6, 0.0)
+            };
+            let pose = Folk {
+                who: v.who,
+                side,
+                phase: v.phase,
+                moving: v.moving,
+                stride: crate::STRIDE,
+                mood: v.mood,
+                spent: (v.spent * 24.0).floor() / 24.0,
+                talks: speaks,
+                look,
+            };
+            p.tag("folk", v.who as u32)
+                .at(q.x, q.y, 0.0, width(face), 1.0, |p| folk(p, &pose));
+            if let Some(call) = calls(w, v.who)
+                && w.scene != crate::Scene::Talk
+                && !w.lifting()
+            {
+                let hop = trig::sin(p.t * 5.0 + i as f32).abs() * 5.0;
+                call_bubble(
+                    p,
+                    q.x + 8.0 * face.signum(),
+                    q.y - v.who.tall() - 8.0 - hop,
+                    call,
+                );
+            }
+        }
+        Thing::Lost(i) => {
+            let hop = (p.t * 0.6 + i as f32 * 0.37).fract();
+            let up = if hop < 0.3 {
+                trig::sin(hop / 0.3 * PI) * 12.0
+            } else {
+                0.0
+            };
+            p.tag("lost", i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
+                p.shadow(0.0, 0.0, 9.0, 3.0);
+                if w.planet == 0 {
+                    let color = [RED, BLUE, LEAF, PLUM, GOLD][i % 5];
+                    let ball = p.sh1(color, 2.0, ell(0.0, -9.0 - up, 9.0, 9.0));
+                    p.shade(
+                        GLOVE,
+                        &ball,
+                        &ell_r(0.0, -9.0 - up, 3.0, 11.0, 0.6 + up * 0.1),
+                    );
+                    p.fill(GLOVE, &ell(-3.6, -13.0 - up, 2.2, 1.6));
+                } else {
+                    crate::folk_art::letter(p, 0.0, -10.0 - up, trig::sin(p.t * 3.0) * 0.12, 1.0);
+                }
+                // it glints
+                let g = (p.t * 0.9 + i as f32 * 0.3).fract();
+                if g < 0.35 {
+                    let r = trig::sin(g / 0.35 * PI) * 8.0;
+                    for (x, y) in [(r, 0.0), (0.0, r)] {
+                        p.path(
+                            &[vec2(9.0 - x, -20.0 - y - up), vec2(9.0 + x, -20.0 + y - up)],
+                            2.6,
+                            GLOVE,
+                        );
+                    }
+                }
+            });
+        }
         Thing::Farmer => {
             let pose = farmer_pose(w);
             let flip = if w.farmer.facing == Facing::Left {
@@ -762,6 +887,60 @@ fn trail(p: &mut Pen, q: Vec2, age: u32, up: f32) {
     }
 }
 
+/// Why somebody in town calls the farmer over.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Call {
+    /// They have something to ask.
+    New,
+    /// What they asked is done, or there is mail for them.
+    Bring,
+}
+
+pub fn calls(w: &World, who: Who) -> Option<Call> {
+    if w.letter_for(who) {
+        return Some(Call::Bring);
+    }
+    if let Some(ask) = w.open_ask(who) {
+        let enough = match ask.card().need {
+            Need::Crops(want) => {
+                (0..2).all(|i| w.farmer.basket[i] + w.town.told(ask).given[i] >= want[i])
+            }
+            _ => w.ready(ask),
+        };
+        return enough.then_some(Call::Bring);
+    }
+    w.next_ask(who).map(|_| Call::New)
+}
+
+fn call_bubble(p: &mut Pen, x: f32, y: f32, call: Call) {
+    let color = if call == Call::New { CREAM } else { GOLD_L };
+    p.sh1(color, 2.4, ell(x, y - 17.0, 17.0, 16.0));
+    p.sh1(
+        color,
+        2.4,
+        poly(&[(x - 6.0, y - 4.0), (x + 6.0, y - 4.0), (x, y + 7.0)]),
+    );
+    p.fill(color, &ell(x, y - 13.0, 12.0, 10.4));
+    if call == Call::New {
+        p.sh1(
+            RED,
+            1.6,
+            blob(
+                &[
+                    (x - 4.0, y - 29.0),
+                    (x + 4.0, y - 29.0),
+                    (x + 2.2, y - 15.0),
+                    (x - 2.2, y - 15.0),
+                ],
+                0.1,
+            ),
+        );
+        p.sh1(RED, 1.6, ell(x, y - 9.0, 2.8, 2.8));
+    } else {
+        crate::talk::tick(p, x, y - 16.0);
+    }
+}
+
 pub fn bubble(p: &mut Pen, x: f32, y: f32, words: &str) {
     let w = letters::width(Face::Plain, words, 20.0) + 24.0;
     p.sh1(CREAM, 2.4, rr(x - w / 2.0, y - 32.0, w, 32.0, 12.0));
@@ -772,6 +951,34 @@ pub fn bubble(p: &mut Pen, x: f32, y: f32, words: &str) {
     );
     p.fill(CREAM, &rr(x - 8.0, y - 8.0, 16.0, 8.0, 0.0));
     letters::centered(p.d, Face::Plain, x, y - 9.0, 20.0, INK, words);
+}
+
+/// The street's flags, up from roof to roof once everyone has had pie.
+fn flags(look: &Look, p: &mut Pen) {
+    if !look.w.street_is_glad() {
+        return;
+    }
+    let roof = |house: House| match house {
+        House::Pies => 170.0,
+        House::Tools => 176.0,
+        House::Post => 172.0,
+        House::Boiler => 130.0,
+        House::Melon => 176.0,
+        House::Stop => 118.0,
+    };
+    for (i, pair) in look.w.map().houses.windows(2).enumerate() {
+        let [(one, a), (two, b)] = pair else { continue };
+        let e = *b - *a;
+        look.each(*a, 330.0, |q| {
+            p.tag("flags", i as u32);
+            town_art::bunting(
+                p,
+                q + vec2(20.0, -roof(*one)),
+                q + e + vec2(-20.0, -roof(*two)),
+                9,
+            );
+        });
+    }
 }
 
 fn motes(look: &Look, p: &mut Pen) {
@@ -817,6 +1024,9 @@ fn motes(look: &Look, p: &mut Pen) {
                     Fly::Farmer => w.farmer.pos + vec2(0.0, -112.0),
                     Fly::Rocket => HOPPER + vec2(0.0, -122.0),
                     Fly::Crate(c) => w.map().crates[c as usize] + vec2(0.0, -26.0),
+                    Fly::Folk(who) => {
+                        w.town.find(who).map_or(w.farmer.pos, |v| v.pos) + vec2(0.0, -44.0)
+                    }
                 };
                 let at = fx.at + wrap.delta(fx.at, end) * u + vec2(0.0, -trig::sin(u * PI) * 46.0);
                 // long as it leaves and as it lands, round at the top
@@ -950,6 +1160,7 @@ pub fn farm(w: &World, d: &mut DrawList) {
     for (_, q, thing) in things(&look) {
         draw_thing(&look, &mut p, q, &thing);
     }
+    flags(&look, &mut p);
     motes(&look, &mut p);
     if w.scene == crate::Scene::Farm {
         // a robot that naps says why, when you are near

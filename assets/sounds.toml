@@ -39,6 +39,21 @@ crack = { preset = "crack", energy = -31 }
 # lift off
 launch = { preset = "fireball", energy = -22, pitch = 0.6, stretch = 2.0 }
 
+# the townsfolk talk: a few letters of a mushroom, a mole, a snail, an old robot and a child
+say_crumb = { preset = "pluck", energy = -40, vary = 1.0, pitch = 1.0 }
+say_burr = { preset = "knock", energy = -38, vary = 1.0, pitch = 0.7 }
+say_dash = { preset = "pluck", energy = -40, vary = 1.0, pitch = 1.5 }
+say_gasket = { preset = "pipe", energy = -40, vary = 1.0, pitch = 0.6 }
+say_blip = { preset = "pluck", energy = -41, vary = 1.0, pitch = 2.2 }
+# cogs in the hand: an ask is done, or a thing is bought
+paid = { preset = "bar", energy = -26, pitch = 1.25 }
+# a letter handed over
+letter = { preset = "whoosh", energy = -33, pitch = 1.6 }
+# something small found in the sand
+found = { preset = "bar", energy = -30, pitch = 1.8 }
+# the shelf keeps what you cannot pay for
+refused = { preset = "knock", energy = -34, pitch = 0.6 }
+
 # the tractor's engine, a low hum
 [engine]
 loop = 2.0

@@ -164,14 +164,6 @@ pub struct Stand {
     pub seed: u32,
 }
 
-impl Stand {
-    pub const STILL: Stand = Stand {
-        flag: 0.0,
-        potted: false,
-        seed: 0,
-    };
-}
-
 pub fn house(p: &mut Pen, what: House, o: &Stand) {
     let breath = 1.0 + bounce(p.t * 0.5 + o.seed as f32 * 0.17) * 0.007;
     let foot = what.foot();
