@@ -15,6 +15,13 @@ fn at(start: &str) -> World {
     )
 }
 
+/// In his cave, with the small ones gone already.
+fn lair(start: &str) -> World {
+    let mut world = at(start);
+    world.mine.pests = WAVES;
+    world
+}
+
 const A: Input = Input {
     a: true,
     ..Input::NONE
@@ -135,7 +142,7 @@ fn the_way_in_is_the_way_out() {
 fn the_brute_can_be_beaten() {
     for start in ["cave", "hall"] {
         for brave in [false, true] {
-            let mut world = at(start);
+            let mut world = lair(start);
             let mut bot = Bot::new();
             bot.brave = brave;
             let (events, steps) = plays(&mut world, &mut bot, 180 * 60, |w| {
@@ -157,6 +164,49 @@ fn the_brute_can_be_beaten() {
                     (12 * 60..90 * 60).contains(&steps),
                     "{start}: {steps} steps"
                 );
+            }
+        }
+    }
+}
+
+/// Who steps aside and hits them on their backs is through with the small ones in half a minute
+/// and hardly hurt. Who only swings gets by as well, or nearly.
+#[test]
+fn the_small_ones_come_first() {
+    for start in ["cave", "hall"] {
+        for brave in [false, true] {
+            let mut world = at(start);
+            let mut bot = Bot::new();
+            bot.brave = brave;
+            let mut least = hearts(&world);
+            let mut events = Vec::new();
+            let mut n = 0;
+            while !world.quiet() && world.scene == Scene::Cave && n < 120 * 60 {
+                let input = bot.input(&world);
+                step(&mut world, input, &mut events);
+                least = least.min(hearts(&world));
+                // through all of it he sleeps
+                if let Some(den) = &world.den {
+                    assert!(!den.foe.as_ref().unwrap().awake());
+                }
+                n += 1;
+            }
+            let gone = count(&events, |e| matches!(e, Event::Swatted { .. }));
+            println!(
+                "{start} brave {brave}: {gone} gone after {} s, {least} hearts left, {} dashes, {} missed",
+                n / 60,
+                count(&events, |e| matches!(e, Event::Dashed { .. })),
+                count(&events, |e| matches!(e, Event::Tumbled { .. })),
+            );
+            if !brave {
+                assert!(world.quiet(), "{start}: careful, and still beaten");
+                assert!(least >= 3, "{start}: {least} hearts");
+                assert!((12 * 60..70 * 60).contains(&n), "{start}: {n} steps");
+                assert_eq!(gone, if start == "cave" { 7 } else { 9 });
+                // breath for the big one, and then he is up
+                let events = hold(&mut world, Input::NONE, 180);
+                assert_eq!(hearts(&world), world.tuning.hearts);
+                assert_eq!(count(&events, |e| matches!(e, Event::Roared { .. })), 1);
             }
         }
     }
@@ -210,7 +260,7 @@ fn a_visit_from_the_farm_and_back() {
 /// Who stands there and does nothing is thrown out, and has lost nothing by it.
 #[test]
 fn thrown_out_the_farmer_loses_nothing() {
-    let mut world = at("cave");
+    let mut world = lair("cave");
     world.farmer.basket = [3, 2];
     let mouth = world.mouth().unwrap();
     // before his feet
@@ -239,7 +289,7 @@ fn thrown_out_the_farmer_loses_nothing() {
 
 #[test]
 fn a_hit_counts_for_two_while_his_claws_stick() {
-    let mut world = at("cave");
+    let mut world = lair("cave");
     let left = |w: &World| w.den.as_ref().unwrap().foe.as_ref().unwrap().left;
     for (act, landed, takes) in [
         (Brutal::Stomp, false, 1),
@@ -334,6 +384,40 @@ fn ore_makes_the_robots_better() {
     assert!(better > plain + plain / 10, "{better} against {plain}");
 }
 
+/// A lot of the small ones that is gone stays gone, thrown out or not. While any are about he
+/// sleeps through whatever is done to him.
+#[test]
+fn small_ones_beaten_stay_beaten() {
+    let mut world = at("cave");
+    let mut bot = Bot::new();
+    let (_, _) = plays(&mut world, &mut bot, 60 * 60, |w| w.mine.pests == 1);
+    assert_eq!(world.mine.pests, 1);
+    // a swing at him, asleep
+    let foe = world.den.as_ref().unwrap().foe.clone().unwrap();
+    let den = world.den.as_mut().unwrap();
+    den.pos = foe.pos + vec2(0.0, 40.0);
+    den.safe = 99.0;
+    world.farmer.busy = 0.0;
+    hold(&mut world, A, 1);
+    hold(&mut world, Input::NONE, 30);
+    let now = world.den.as_ref().unwrap().foe.clone().unwrap();
+    assert!(!now.awake() && now.left == foe.left);
+    // and then who stands there is thrown out by the second lot
+    world.den.as_mut().unwrap().safe = 0.0;
+    let mut events = Vec::new();
+    for _ in 0..90 * 60 {
+        if world.scene == Scene::Farm {
+            break;
+        }
+        step(&mut world, Input::NONE, &mut events);
+    }
+    assert_eq!(count(&events, |e| *e == Event::ThrownOut), 1);
+    assert_eq!(world.mine.pests, 1);
+    let save = world.save().unwrap();
+    let next = World::load(1, Tuning::default(), &save).unwrap();
+    assert_eq!(next.mine.pests, 1);
+}
+
 #[test]
 fn a_save_keeps_the_cave_and_an_old_one_still_loads() {
     // put away in the cave, it is taken up at its mouth
@@ -347,6 +431,13 @@ fn a_save_keeps_the_cave_and_an_old_one_still_loads() {
     // a save from before there was a cave says nothing of it
     let save = at("robots").save().unwrap();
     let mut old: std::collections::BTreeMap<String, Save> = save.read().unwrap();
+    // one from before the small ones were in it
+    let mut mine: std::collections::BTreeMap<String, Save> = old["mine"].read().unwrap();
+    assert!(mine.remove("pests").is_some());
+    let mut before = old.clone();
+    before.insert("mine".into(), Save::of(&mine));
+    let loaded = World::load(1, Tuning::default(), &Save::of(&before)).unwrap();
+    assert_eq!(loaded.mine.pests, 0);
     assert!(old.remove("mine").is_some());
     let loaded = World::load(1, Tuning::default(), &Save::of(&old)).unwrap();
     assert!(!loaded.mine.cleared);
@@ -359,6 +450,8 @@ fn a_save_keeps_the_cave_and_an_old_one_still_loads() {
 fn the_farm_goes_on_above() {
     let mut above = at("robots");
     let mut below = at("robots");
+    // nobody comes for who stands there
+    below.mine.pests = WAVES;
     below.farmer.pos = below.mouth().unwrap();
     above.farmer.pos = below.farmer.pos;
     hold(&mut below, A, 1);

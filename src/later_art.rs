@@ -801,6 +801,8 @@ const MASK_S: Color = Color::hex(0x8d8fa0);
 #[serde(rename_all = "snake_case")]
 pub enum Brutal {
     Idle,
+    /// Asleep, sat against his own arms.
+    Doze,
     Stomp,
     /// A wind-up it can be seen coming by, then the swipe.
     Swipe,
@@ -838,6 +840,18 @@ pub fn walking(p: &mut Pen, act: Brutal, u: f32, stride: Vec2) {
             -26.0 - b,
             66.0 + b * 2.0,
         ],
+        Brutal::Doze => {
+            let breath = trig::sin(t * 1.7);
+            [
+                25.0 - breath * 1.6,
+                0.9 + breath * 0.045,
+                0.07,
+                34.0,
+                40.0,
+                -38.0,
+                40.0,
+            ]
+        }
         Brutal::Stomp => [
             -s.abs() * 7.0,
             1.0 + (s.abs() - 0.5) * 0.1,
@@ -941,7 +955,7 @@ pub fn walking(p: &mut Pen, act: Brutal, u: f32, stride: Vec2) {
                     stride.y * ahead - (f * s).max(0.0) * 15.0,
                 )
             }
-            Brutal::Beaten => (f * 36.0, 0.0),
+            Brutal::Beaten | Brutal::Doze => (f * 36.0, 0.0),
             Brutal::Winded => (f * 29.0, 0.0),
             _ => (f * 23.0, 0.0),
         };
@@ -1127,6 +1141,28 @@ pub fn walking(p: &mut Pen, act: Brutal, u: f32, stride: Vec2) {
             }
         }
     }
+    if act == Brutal::Doze {
+        // a bubble at his nose, and what he says in his sleep
+        let breath = trig::sin(t * 1.7);
+        let r = 5.0 + breath * 3.0;
+        let bubble = p.sh1(GLASS, 1.6, ell(10.0 + r, -51.0 - r * 0.4, r, r));
+        p.shade(
+            GLOVE,
+            &bubble,
+            &ell(8.0 + r, -53.0 - r * 0.6, r * 0.36, r * 0.3),
+        );
+        for i in 0..3 {
+            let q = (t * 0.27 + i as f32 / 3.0).fract();
+            let at = vec2(
+                40.0 + q * 34.0 + trig::sin(q * 9.0) * 5.0,
+                -108.0 - q * 52.0,
+            );
+            let k = (0.35 + q * 0.65) * 11.0 * (1.0 - ease((q - 0.85) / 0.15));
+            let z = [vec2(-k, -k), vec2(k, -k), vec2(-k, k), vec2(k, k)].map(|e| at + e * 0.8);
+            p.path(&z, 7.0, INK);
+            p.path(&z, 3.4, CREAM);
+        }
+    }
     if beaten {
         for i in 0..3 {
             let a = t * 3.4 + i as f32 * TAU / 3.0;
@@ -1218,6 +1254,17 @@ fn face(p: &mut Pen, act: Brutal, u: f32, t: f32, roar: bool, beaten: bool) {
         let mouth = p.sh1(HIDE_S, 2.2, ell(0.0, -35.0, 12.0, 6.6 + puff * 1.4));
         p.shade(RED, &mouth, &ell(0.0, -29.0, 9.0, 6.0));
         p.sh1(TONGUE, 1.8, ell(3.0, -27.0 + puff, 5.0, 6.4));
+    } else if act == Brutal::Doze {
+        let breath = 1.0 + trig::sin(t * 1.7) * 0.4;
+        let mouth = p.sh1(HIDE_S, 2.2, ell(-2.0, -35.0, 8.0, 3.4 + breath * 2.2));
+        p.shade(RED, &mouth, &ell(-2.0, -30.0, 6.0, 4.0));
+        for x in [-6.0, 2.0] {
+            let top = -38.0 - breath * 1.6;
+            p.fill(
+                GLOVE,
+                &poly(&[(x - 2.6, top), (x + 2.6, top), (x, top + 5.4)]),
+            );
+        }
     } else if act == Brutal::Sulk {
         // the corners of it down, and a lip that shakes
         let lip = trig::sin(t * 15.0) * 0.7;
@@ -1277,6 +1324,22 @@ fn face(p: &mut Pen, act: Brutal, u: f32, t: f32, roar: bool, beaten: bool) {
                     INK,
                 );
             }
+            continue;
+        }
+        if act == Brutal::Doze {
+            let lid = p.sh1(MASK_S, 2.0, ell(x, -54.0, 8.4, 6.6));
+            p.shade(MASK, &lid, &ell(x, -58.0, 8.4, 5.0));
+            p.line(&[(x - 8.0, -53.6), (x, -49.6), (x + 8.0, -53.6)], 2.6, INK);
+            p.path(
+                &[vec2(x - f * 9.0, -65.0), vec2(x + f * 10.0, -66.0)],
+                6.4,
+                INK,
+            );
+            p.path(
+                &[vec2(x - f * 8.4, -65.0), vec2(x + f * 9.4, -66.0)],
+                2.6,
+                CORAL,
+            );
             continue;
         }
         let open = if roar {

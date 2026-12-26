@@ -7,6 +7,7 @@ use crate::cave_art::{self as art, Ore};
 use crate::farmer_art::{Farmer, farmer};
 use crate::later_art::{Brutal, Extractor, extractor, walking};
 use crate::pen::{pal::*, *};
+use crate::pest_art::{Antic, Critter, critter};
 use crate::planet::T;
 use crate::view::{VIEW, hash};
 use engine::prelude::*;
@@ -78,6 +79,8 @@ pub struct Scene<'a> {
     /// The extractors, in the order of the ore; none before it is cleared.
     pub works: &'a [Rig],
     pub brute: Option<Beast>,
+    /// The small ones: where each stands, how it looks, and seconds since it was hit.
+    pub pests: &'a [(Vec2, Critter, f32)],
     /// The farmer, where they stand and which way they face.
     pub farmer: Option<(Vec2, Vec2, Farmer)>,
     /// The farmer was hurt a moment ago, and shows pale.
@@ -250,6 +253,23 @@ pub fn spots(plan: &[&str], letters: &str) -> Vec<(char, Vec2)> {
     out
 }
 
+/// The foot of the first wall above a place.
+fn foot_of(plan: &[&str], at: Vec2) -> f32 {
+    let mut j = (at.y / T) as usize;
+    while j > 0 && plan[j].as_bytes()[(at.x / T) as usize] != b'#' {
+        j -= 1;
+    }
+    (j as f32 + 1.0) * T
+}
+
+/// The foot of the wall under every hole that somebody lives in.
+pub fn holes(plan: &[&str]) -> Vec<Vec2> {
+    spots(plan, "e")
+        .into_iter()
+        .map(|(_, at)| vec2(at.x, foot_of(plan, at)))
+        .collect()
+}
+
 /// Whether a tile is floor. Past its edge a plan goes on as it ends.
 fn is_floor(plan: &[&str], i: i32, j: i32) -> bool {
     let row = plan[j.clamp(0, plan.len() as i32 - 1) as usize].as_bytes();
@@ -420,6 +440,7 @@ enum Thing {
     Tooth(u32),
     Lamp(u32, f32),
     Brute(Beast),
+    Pest(usize),
     Farmer,
 }
 
@@ -527,6 +548,9 @@ pub fn draw(d: &mut DrawList, t: f32, s: &Scene) {
         }
         if let Some(beast) = s.brute {
             things.push((beast.at.y, beast.at, Thing::Brute(beast)));
+        }
+        for (i, (at, _, _)) in s.pests.iter().enumerate() {
+            things.push((at.y, *at, Thing::Pest(i)));
         }
         if let Some((at, _, _)) = s.farmer {
             things.push((at.y, at, Thing::Farmer));
@@ -737,12 +761,7 @@ fn rock(
         if !seen(at, 120.0) {
             continue;
         }
-        // the wall is over the first rock above
-        let mut j = (at.y / T) as usize;
-        while j > 0 && s.plan[j].as_bytes()[(at.x / T) as usize] != b'#' {
-            j -= 1;
-        }
-        let foot = (j as f32 + 1.0) * T;
+        let foot = foot_of(s.plan, at);
         let seed = i as u32 + 1;
         p.gloom = (
             stone.mass,
@@ -919,6 +938,37 @@ fn stand(
                 walking(p, b.act, b.u, stride);
             });
         }
+        Thing::Pest(i) => {
+            let (_, o, stung) = &s.pests[i];
+            p.gloom.1 *= 0.2;
+            let hit = *stung < 0.1;
+            let tall = 1.0 - wobble(stung / 0.35, 1.5) * 0.2;
+            // it squeezes out of its hole
+            let k = PEST
+                * if o.act == Antic::Out {
+                    0.55 + 0.45 * ease(o.u * 1.6)
+                } else {
+                    1.0
+                };
+            let o = Critter {
+                high: o.high / k,
+                stride: o.stride / k,
+                ..*o
+            };
+            p.tag("pest", i as u32)
+                .at(at.x, at.y, 0.0, k * (2.0 - tall), k * tall, |p| {
+                    if s.cleared < 0.5 || hit {
+                        p.rim = Some(if hit {
+                            (GLOVE, 3.6)
+                        } else {
+                            (Color::hex(0x9fe3e0), 2.0)
+                        });
+                        critter(p, &o);
+                        p.rim = None;
+                    }
+                    critter(p, &o);
+                });
+        }
         Thing::Farmer => {
             let Some((_, way, f)) = &s.farmer else { return };
             p.gloom.1 = if f.lamp { 0.0 } else { p.gloom.1 };
@@ -932,6 +982,9 @@ fn stand(
     }
     p.gloom.1 = 0.0;
 }
+
+/// They are as big as the farmer's boots and trousers.
+const PEST: f32 = 1.12;
 
 /// He is half as big again as he was drawn.
 pub const BRUTE: f32 = 1.3;

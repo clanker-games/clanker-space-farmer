@@ -91,6 +91,18 @@ bonk_hard = { preset = "bar", energy = -25, vary = 0.8, pitch = 0.55 }
 bellow = { preset = "hull_groan", energy = -16, pitch = 0.9 }
 # his foot comes down
 stomp = { preset = "thud", energy = -28, vary = 1.0, pitch = 0.6 }
+# small feet out of a hole
+skitter = { preset = "knock", energy = -33, vary = 1.0, pitch = 2.2 }
+# a small one snaps its claws, and is about to run
+snap = { preset = "crack", energy = -32, vary = 1.0, pitch = 1.8 }
+# and there it goes
+dart = { preset = "whoosh", energy = -30, vary = 1.0, pitch = 1.9 }
+# it missed, and lands on its shell
+tumble = { preset = "knock", energy = -30, vary = 1.0, pitch = 1.3 }
+# the wrench sends it off
+swat = { preset = "splat", energy = -27, vary = 1.0, pitch = 1.5 }
+# a heart comes back
+mended = { preset = "pluck", energy = -29, vary = 1.0, pitch = 1.5 }
 # he lifts his arm, and it can be heard coming
 growl = { preset = "hull_groan", energy = -21, pitch = 1.7, stretch = 0.5 }
 # four claws through the air and into the ground
