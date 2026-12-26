@@ -329,6 +329,9 @@ pub(crate) const CAVE: &[Lesson<World>] = &[
                 "When one hunches down, step aside. It lands on its back",
                 crate::World::quiet,
             ),
+            Step::new("cave_breath", "All quiet. Catch your breath", |w| {
+                w.mine.cleared || foe(w).is_some_and(crate::Foe::awake)
+            }),
             Step::new(
                 "cave_swing",
                 "That woke him! Step back when he lifts his arm",
