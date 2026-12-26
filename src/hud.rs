@@ -613,7 +613,7 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
             } else if report.ore > 0 {
                 "Your crew is home from the extractors."
             } else if report.vain {
-                "They could do nothing to a shell. Another tool might."
+                "They could get no further. Another tool might."
             } else if report.downs > 0 {
                 "It was too much for them. Some oil, and they can go again."
             } else {

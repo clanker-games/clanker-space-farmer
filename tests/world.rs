@@ -30,7 +30,7 @@ const A: Input = Input {
 };
 
 /// Every start, so a name that is dropped is noticed.
-const STARTS: [&str; 23] = [
+const STARTS: [&str; 36] = [
     "mouth",
     "cave",
     "hall",
