@@ -657,5 +657,12 @@ fn everybody_has_a_birthday() {
     assert!(Who::ALL.into_iter().all(|w| world.wears_a_hat(w)));
     world.farmer.pos = world.kept_seat().unwrap();
     hold(&mut world, A, 1);
-    assert!(world.town.life.memos.iter().any(|m| m.deed == Deed::Party(who)));
+    assert!(
+        world
+            .town
+            .life
+            .memos
+            .iter()
+            .any(|m| m.deed == Deed::Party(who))
+    );
 }

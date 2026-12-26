@@ -686,6 +686,9 @@ pub static VOICE: Voice = Voice {
         "For me? I'll have to sit down. I'm sitting. I'll have to stand up.",
         "I've a drawer for things too good to use. It's been empty. It's not empty now.",
         "Look at that! Look at THAT! I'm going to bake something worthy of it. Give me a day.",
+        "Oh, you've gone and found the very thing. Come here. Mind the flour.",
+        "I had a day, dear. And now I've had a better one.",
+        "That's going on the good shelf. The good shelf has been waiting for years.",
     ],
     likes: &[
         "Well, isn't that lovely! I know just the pie. I mean the place.",
@@ -694,6 +697,9 @@ pub static VOICE: Voice = Voice {
         "You've been thinking of me! While farming! Mind your fingers when you do that.",
         "That goes straight in the window. Let them walk past and wonder.",
         "Now I'll have to feed you. That's how it works. I don't make the rules. I do, actually.",
+        "Isn't that nice! I'll find a jar for it. I find a jar for everything.",
+        "Well, that's cheered the counter up no end.",
+        "You've a kind pair of gloves, dear.",
     ],
     fine: &[
         "Thank you, dear. I'll find out what it's for, and then I'll use it for something else.",
@@ -702,5 +708,8 @@ pub static VOICE: Voice = Voice {
         "Well! I'd never have thought of it. And I think of a great many things, dear.",
         "I'll put it by the till. It'll be a conversation. I like a conversation.",
         "Bless you. If it's food, I'll find out. If it isn't, I'll also find out.",
+        "I'll put it in the drawer with the string. That's a very good drawer.",
+        "How thoughtful! What does it do? No, don't tell me. It can surprise me.",
+        "Another one for the windowsill. They keep each other company.",
     ],
 };

@@ -736,6 +736,9 @@ pub static VOICE: Voice = Voice {
         "I'll wear that. I don't care where it goes. I'll have Burr put in a place for it.",
         "Forty years of service, and they gave me a pencil. You gave me THIS.",
         "Hold on. Let me look at it with the good eye. ... Yes. That's what I thought. Oh, my.",
+        "Now that takes me back. I don't know where to. But I like it there.",
+        "I had one just like it, in the old days. I've missed it for forty years. Hello, you.",
+        "You'll make an old boiler steam up. There. I've steamed up.",
     ],
     likes: &[
         "That's a proper present. It's got weight to it. I judge everything by weight.",
@@ -744,6 +747,9 @@ pub static VOICE: Voice = Voice {
         "You've an eye for a solid object. That's rarer than you'd think.",
         "I'll show it to the kettle. We don't have secrets.",
         "Well, aren't you a good sort. I said so to the chair only yesterday.",
+        "Very decent of you. I'll look at it after my nap. And before it.",
+        "That'll go in my hat, for walks. It ought to see something of the world.",
+        "A thing like that wants a story. Leave it with me.",
     ],
     fine: &[
         "Very kind. I'll hold on to it until I remember what it does.",
@@ -752,5 +758,8 @@ pub static VOICE: Voice = Voice {
         "Is it for eating or for holding? I'll hold it, to be safe.",
         "I'll add it to the inventory. The inventory is me, a chair, and this.",
         "Thank you kindly. It's not heavy at all. I'll try not to hold that against it.",
+        "Well now. I'm sure it's somebody's favorite. It can be mine till they come.",
+        "I'll keep it in the boiler. No, not that part. The other part.",
+        "Nice and light. I approve of light things, at my time of life.",
     ],
 };

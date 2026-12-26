@@ -472,12 +472,20 @@ fn a_good_neighbor_does_every_favor() {
                 done.push((*ask, world.planet, world.steps / 60));
             }
         }
+        if events.contains(&Event::FirstBox) {
+            // the bot has no eye for it: a seat and a lamp are set out for it
+            let wrap = world.tuning.wrap;
+            for (piece, x) in [(Piece::Bench, 17.5), (Piece::Lantern, 19.0)] {
+                let cell = cell_for(wrap, piece, 0, vec2(x * T, 14.5 * T));
+                world.put(piece, 0, 0, cell, &mut Vec::new()).unwrap();
+            }
+        }
         if world.planet != was {
             println!(
                 "home: {done:?} cogs {} owns {:?}",
                 world.town.cogs, world.town.owns
             );
-            assert_eq!(done.len(), 11, "{done:?}");
+            assert_eq!(done.len(), 13, "{done:?}");
             assert_eq!(world.town.owns.len(), 5);
             bot.orders = [
                 order(What::Either, 0, 0, 0, false, false),

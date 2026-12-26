@@ -3,6 +3,7 @@
 //! and none can be missed for good.
 
 use crate::World;
+use crate::decor::Use;
 use crate::folk_art::Who;
 use crate::orders::EVERY;
 use serde::{Deserialize, Serialize};
@@ -24,6 +25,8 @@ pub enum Ask {
     Soup,
     Postcards,
     Bells,
+    Seat,
+    Light,
 }
 
 /// What an ask waits for.
@@ -66,7 +69,7 @@ fn always(_: &World) -> bool {
 }
 
 impl Ask {
-    pub const ALL: [Ask; 14] = [
+    pub const ALL: [Ask; 16] = [
         Ask::MailRound,
         Ask::FirstPie,
         Ask::Jam,
@@ -81,6 +84,8 @@ impl Ask {
         Ask::Soup,
         Ask::Postcards,
         Ask::Bells,
+        Ask::Seat,
+        Ask::Light,
     ];
 
     pub fn card(self) -> &'static Card {
@@ -97,7 +102,7 @@ impl Ask {
 }
 
 /// In the order of `Ask::ALL`.
-static CARDS: [Card; 14] = [
+static CARDS: [Card; 16] = [
     Card {
         who: Who::Dash,
         planet: 0,
@@ -338,7 +343,47 @@ static CARDS: [Card; 14] = [
         remind: "Six bellvines! For the dinging!",
         thanks: &["Ding! Ding ding! Okay, it's mostly me saying ding."],
     },
+    Card {
+        who: Who::Gasket,
+        planet: 0,
+        after: None,
+        opens: |w| w.decor.begun,
+        need: Need::So(|w| has_out(w, Use::Seat)),
+        pay: 12,
+        title: "Somewhere to sit",
+        todo: "Set out something to sit on at your farm.",
+        short: "A seat at the farm",
+        offer: &[
+            "I'd walk out to your farm oftener, if there were something to sit on at the end of it.",
+            "It needn't be much. I've sat on a bucket. I was very happy with that bucket.",
+        ],
+        remind: "Anything with a flat bit. There may be a bench in that box of yours.",
+        thanks: &["A seat! With a view! Don't wait up for me."],
+    },
+    Card {
+        who: Who::Blip,
+        planet: 0,
+        after: None,
+        opens: |w| w.decor.begun,
+        need: Need::So(|w| has_out(w, Use::Light)),
+        pay: 12,
+        title: "A light for Blip",
+        todo: "Set out a lamp at your farm, and leave it lit.",
+        short: "A lamp at the farm",
+        offer: &[
+            "At night I look out of my melon, and I can't see your farm! It goes AWAY!",
+            "Can you put a LIGHT on it? Then I'll know it's still THERE!",
+        ],
+        remind: "Any light! A little one! I've got REALLY good eye!",
+        thanks: &["I SAW it! From my BED! I said good night to it, and it SHONE!"],
+    },
 ];
+
+/// Whether something of the farmer's that does this stands about, lit if it is a lamp.
+fn has_out(w: &World, what: Use) -> bool {
+    w.pieces()
+        .any(|(it, _)| it.piece.card().touch == Some(what) && (it.on || what != Use::Light))
+}
 
 /// What somebody says the first time you meet.
 pub fn hello(who: Who, planet: u32) -> &'static [&'static str] {

@@ -716,6 +716,9 @@ pub static VOICE: Voice = Voice {
         "I've carried ten thousand presents, and I've never once been the address.",
         "I'm going to carry this with BOTH eyes on it! Look! They can both look at once!",
         "It's the best thing that's ever been in the bag! And there was a CAKE in it once!",
+        "I'm going to deliver this to myself TWICE! It's that good!",
+        "Look at it! LOOK at it! I'm going to need a bigger shell!",
+        "I didn't know you could GET these! I've been past everywhere!",
     ],
     likes: &[
         "Ooh! I'll take the long way home, so I can look at it for longer!",
@@ -724,6 +727,9 @@ pub static VOICE: Voice = Voice {
         "You came all this way to give me that! Usually that's MY line!",
         "I'll have it stamped! So everyone knows it arrived!",
         "It's got such a nice corner! I'm a big fan of a good corner!",
+        "I'll put it in the front pocket! The front pocket is for FAVORITES!",
+        "This makes the whole bag lighter! I don't know how! It just does!",
+        "A parcel with no stamp! You just HANDED it to me! So DARING!",
     ],
     fine: &[
         "A present's a present! I'll find out who it's really for. It's me! It's still me!",
@@ -732,5 +738,8 @@ pub static VOICE: Voice = Voice {
         "Is it fragile? I'll treat it as fragile. Everything's fragile if you're excited!",
         "A mystery parcel! With no parcel! Just the mystery!",
         "I'll look it up in the book! We've got a book! It's mostly weights!",
+        "I'll find it a shelf in my shell! There's a spare room! It's all spare room!",
+        "It's the thought that counts, and I counted it! One! One thought!",
+        "Look, it fits right between the letters! It's been filed!",
     ],
 };

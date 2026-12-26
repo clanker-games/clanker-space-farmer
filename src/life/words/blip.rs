@@ -690,6 +690,9 @@ pub static VOICE: Voice = Voice {
         "I love it! I love it so much I'm going to need to run! Hold it! No, I'LL hold it!",
         "I'm going to put it under my pillow, and then I'm going to be AWAKE!",
         "How did you KNOW? Can you see inside my HEAD? What's it like in there?",
+        "I'm going to FALL OVER! I fell over! It's THAT good!",
+        "Is this what I DREAMED about? It IS! How did you get IN there?",
+        "You're the BEST! And this is the BEST! There's TWO bests!",
     ],
     likes: &[
         "WOW! It's a thing! It's a thing AND it's mine!",
@@ -698,6 +701,9 @@ pub static VOICE: Voice = Voice {
         "It's SO shiny! It's shiny even if you close ONE eye!",
         "I'm going to run and tell EVERYBODY! Except Dash! Dash can find out later!",
         "Mine! Mine now! Thank you! I said thank you! I'm very good at it!",
+        "I'm giving it a NAME! Its name is Blip! We've got the SAME NAME!",
+        "Ooh! Does it BOUNCE? ... No! But it tried REALLY HARD!",
+        "I'll put it with my treasures! Now I've got SOME treasures!",
     ],
     fine: &[
         "Thank you! What is it? No, don't tell me! I want it to be a surprise forever!",
@@ -706,5 +712,8 @@ pub static VOICE: Voice = Voice {
         "Does it do anything if you shake it? No? What if I shake it LOTS?",
         "I'm going to trade it for something and then trade it BACK! Because I like it!",
         "It's a treasure! I'm digging a hole for it! I'm digging it RIGHT NOW!",
+        "I don't know what it is! I LOVE not knowing what it is!",
+        "Can I lick it? I licked it! It's GREAT!",
+        "Look, everybody! I've got a WHATEVER THIS IS!",
     ],
 };

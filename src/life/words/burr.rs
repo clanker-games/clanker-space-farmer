@@ -684,6 +684,9 @@ pub static VOICE: Voice = Voice {
         "Hm! ... Hm. ... I had a sentence ready and it's gone.",
         "I'll sleep with this on the bench beside me. Not strange. It's not strange.",
         "You looked at that and thought of me. Hm. ... Hm.",
+        "Where did you find it? No. Don't say. I'd only go and stand there.",
+        "Hm. ... I'm going to be no use for the rest of the day.",
+        "Put it in my hand. Heavier than it looks. Like most good things.",
     ],
     likes: &[
         "Useful. Handsome, too. That's rare in one thing.",
@@ -692,6 +695,9 @@ pub static VOICE: Voice = Voice {
         "That's well made. I can say that about four things. Now five.",
         "Good heft. I'll find a use. If I can't, I'll build one.",
         "Didn't need to. Glad you did. Moving on.",
+        "That's going by the window. For the light on it.",
+        "Good edges. I notice edges.",
+        "I'll oil it. Doesn't need it. It's a courtesy.",
     ],
     fine: &[
         "Right. Thank you. I'll take it apart and see what it thinks.",
@@ -700,5 +706,8 @@ pub static VOICE: Voice = Voice {
         "Hm. What's it do? Nothing? Restful.",
         "Thank you. I'll measure it. Then I'll know something about it.",
         "It's a thing. You brought it to me. That's two good facts.",
+        "I'll hang a label on it. The label will say, from the farmer.",
+        "Not sure what it's for. Same with me, some days. We'll manage.",
+        "There's a hole in the wall that shape. There is now.",
     ],
 };

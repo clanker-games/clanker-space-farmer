@@ -20,7 +20,7 @@ v0.3, dated today, and commits nothing. -->
 - The rocket flies on to a second, mossy planet, laid out its own way. Bellvines there grow back after a picking, pinkroots never need water, and your robots want new orders for both.
 - A big basket is waiting on the second planet.
 - There is a town past the long row: Auntie Crumb bakes, Burr mends and sells, Dash brings the mail, Gasket is retired, and Blip lives in a melon.
-- They ask for favors, fourteen in all on two planets, and pay in cogs. Burr's shelf has springy boots, good grease, strong rods, crate boards and a blue ribbon.
+- They ask for favors, sixteen in all on two planets, and pay in cogs. Burr's shelf has springy boots, good grease, strong rods, crate boards and a blue ribbon.
 - The town has days now, a little over three minutes each, and they stand still while you're away. Everybody has rounds of their own: they open shop, call on each other, sit in the sun, and drop by your farm once they know you.
 - Seven kinds of evening, and a place kept for you at each: a story on Bunday, the band on Tunesday, Burr's secret on Weldsday, a picnic on Thirstday, one long supper on Fryday and falling stars on Starday. Snoozeday is for nothing.
 - It gets dark: windows and lamps light up, and lanterns hang over the square.
