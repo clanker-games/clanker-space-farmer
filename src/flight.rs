@@ -62,8 +62,19 @@ impl World {
         self.store[crop as usize]
     }
 
-    /// What is asked for on a planet that does not grow there, and is not there yet.
+    /// What is asked for on a planet that does not grow there, and is neither there yet nor on
+    /// its way by pup.
     pub fn wanted_on(&self, planet: u32) -> [u32; CROPS] {
+        let mut out = self.asked_on(planet);
+        for crop in Crop::ALL {
+            let there = self.stored_on(planet, crop) + self.coming(planet, crop, None);
+            out[crop as usize] = out[crop as usize].saturating_sub(there);
+        }
+        out
+    }
+
+    /// What is asked for on a planet that does not grow there, whatever is there already.
+    pub(crate) fn asked_on(&self, planet: u32) -> [u32; CROPS] {
         let mut out = [0; CROPS];
         for ask in crate::Ask::ALL {
             let card = ask.card();
@@ -84,14 +95,6 @@ impl World {
             for crop in Crop::PAIRS[nth(card.pair)] {
                 out[crop as usize] += want[crop.index()] - told.given[crop.index()];
             }
-        }
-        for crop in Crop::ALL {
-            let there = if planet == self.planet {
-                self.stored(crop)
-            } else {
-                self.left(planet).map_or(0, |l| l.stored(crop))
-            };
-            out[crop as usize] = out[crop as usize].saturating_sub(there);
         }
         out
     }
@@ -138,6 +141,10 @@ impl World {
         let to = self.first_choice();
         // what is in the hand goes in with the rest
         self.stow();
+        self.open_stars_to(to, up, events);
+    }
+
+    pub(crate) fn open_stars_to(&mut self, to: u32, up: bool, events: &mut Vec<Event>) {
         self.stars = Some(Stars {
             to,
             row: 0,
@@ -180,7 +187,9 @@ impl World {
         }
         let there: Vec<u32> = self.open_planets().collect();
         let crops = self.loadable();
-        let rows = crops.len() as u32 + 1;
+        // the last row leads to the pups' routes
+        let routes = crops.len() as u32 + 1;
+        let rows = routes + u32::from(!self.pups.is_empty() && !s.up);
         let was = (s.to, s.row, s.load);
         if pressed.down {
             s.row = (s.row + 1) % rows;
@@ -197,11 +206,12 @@ impl World {
             let at = there.iter().position(|&p| p == s.to).unwrap_or(0) as i32;
             let n = there.len() as i32;
             choose(&mut s, there[(at + way).rem_euclid(n) as usize]);
-        } else if way != 0 {
+        } else if way != 0 && s.row < routes {
             let crop = crops[s.row as usize - 1];
             s.load[crop as usize] = self.loads(&s.load, crop, way);
         }
-        let mut goes = pressed.a;
+        let mut goes = pressed.a && s.row != routes;
+        let mut turns = pressed.a && s.row == routes;
         let mut leaves = pressed.b || pressed.start;
         if let Some((x, y)) = input.pointer
             && pressed.mouse_left
@@ -218,6 +228,8 @@ impl World {
                 goes = true;
             } else if art::back_button().contains(at) {
                 leaves = true;
+            } else if rows > routes && art::routes_button().contains(at) {
+                turns = true;
             } else {
                 for (i, &crop) in crops.iter().enumerate() {
                     for (k, way) in [(0, -1), (1, 1)] {
@@ -233,7 +245,11 @@ impl World {
             events.push(Event::Chose);
         }
         if self.scene_age < 10 {
-            (goes, leaves) = (false, false);
+            (goes, leaves, turns) = (false, false, false);
+        }
+        if turns {
+            self.open_routes(Some(s.to), events);
+            return;
         }
         if goes {
             if !s.up {
@@ -393,6 +409,8 @@ impl World {
         for (n, more) in self.store.iter_mut().zip(load) {
             *n += more;
         }
+        // the pups go on with their routes, wherever they are
+        self.pups = was.pups;
         // the table comes along, with all that is in its jars
         self.lab = was.lab;
         self.open_lab();

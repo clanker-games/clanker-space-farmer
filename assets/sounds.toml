@@ -38,6 +38,9 @@ plow = { preset = "drag", energy = -31, vary = 1.0 }
 crack = { preset = "crack", energy = -31 }
 # lift off
 launch = { preset = "fireball", energy = -22, pitch = 0.6, stretch = 2.0 }
+# a small rocket lifts off, and sits down
+pup_off = { preset = "fireball", energy = -33, pitch = 1.5 }
+pup_down = { preset = "whoosh", energy = -34, pitch = 0.8 }
 
 # the townsfolk talk: a few letters of a mushroom, a mole, a snail, an old robot and a child
 say_crumb = { preset = "pluck", energy = -40, vary = 1.0, pitch = 1.0 }

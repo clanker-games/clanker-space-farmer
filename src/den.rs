@@ -663,6 +663,7 @@ impl World {
         self.step_town(blocks, &mut told);
         self.extract();
         self.step_crew(&mut told);
+        self.step_pups(&mut told);
         events.extend(told.into_iter().filter(|event| {
             matches!(
                 event,

@@ -104,6 +104,38 @@ pub fn build(world: &mut World, name: &str) {
             world.open_stars(false, &mut Vec::new());
             return;
         }
+        // the rocket's pups on their routes, watched from Cushion or from the main planet, and
+        // the page where they get them
+        "route" | "main_route" | "routes" | "route_first" | "route_stars" => {
+            let here = if name == "main_route" { 2 } else { 1 };
+            pups(world, here);
+            if name == "route_first" {
+                // the first one has only just come
+                world.pups.truncate(1);
+                world.flown = 1;
+                world.pups[0].on = false;
+                world.pups[0].at = crate::At::Down { planet: here };
+                for told in [
+                    "next_crops",
+                    "main_crops",
+                    "tractor",
+                    "quirks",
+                    "build",
+                    "ring",
+                ] {
+                    world.lessons.skip(told);
+                }
+            }
+            if name == "route_stars" {
+                world.open_stars(false, &mut Vec::new());
+                return;
+            }
+            if name == "routes" {
+                world.scene = Scene::Farm;
+                world.open_routes(None, &mut Vec::new());
+                return;
+            }
+        }
         // down on it for the first time, with a load
         "arrive" => {
             robots(world);
@@ -600,6 +632,87 @@ fn settled(world: &mut World, planet: u32) {
     robots(world);
     world.give_big_can();
     world.learn_then();
+}
+
+/// All three planets known, crops in each store, and three pups under way.
+fn pups(world: &mut World, here: u32) {
+    use crate::{At, Freight, Pup, Route};
+    settled(world, here);
+    seen(world);
+    let orders: Vec<_> = world.robots.iter().map(|r| r.order).collect();
+    for planet in (0..PLANETS as u32).filter(|&p| p != here) {
+        world.fly_to(planet, [0; crate::CROPS]);
+    }
+    world.fly_to(here, [0; crate::CROPS]);
+    for (r, order) in world.robots.iter_mut().zip(orders) {
+        r.order = order;
+        r.ordered = true;
+        r.nap = None;
+        r.age = 1000;
+    }
+    world.flown = 0b111;
+    world.news = None;
+    world.farmer.big_basket = true;
+    world.lessons.skip("then");
+    world.farmer.pos = world.map().pad + vec2(-124.0, 30.0);
+    world.farmer.facing = crate::Facing::Right;
+    for planet in 0..PLANETS as u32 {
+        let stock = [[96, 71], [64, 52], [38, 27]][nth(planet)];
+        for (crop, n) in crate::Crop::PAIRS[nth(planet)].into_iter().zip(stock) {
+            if planet == here {
+                world.store[crop as usize] = n;
+            } else if let Some(left) = world.away.iter_mut().find(|l| l.planet == planet) {
+                left.store[crop as usize] = n;
+            }
+        }
+    }
+    let far = 3 - here;
+    let way = world.crossing();
+    let route = |what, from, to, full, until| Route {
+        what,
+        from,
+        to,
+        full,
+        until,
+    };
+    for (route, at, load) in [
+        (
+            route(Freight::First, here, far, true, 1),
+            At::Down { planet: here },
+            0,
+        ),
+        (
+            route(Freight::Both, 0, here, true, 1),
+            At::Up {
+                from: 0,
+                to: here,
+                gone: way.saturating_sub(300),
+            },
+            10,
+        ),
+        (
+            route(Freight::Second, far, here, false, 3),
+            At::Up {
+                from: here,
+                to: far,
+                gone: way / 3,
+            },
+            0,
+        ),
+    ] {
+        let mut pup = Pup {
+            route,
+            on: true,
+            at,
+            load: [0; crate::CROPS],
+            sat: 0,
+            brought: 0,
+        };
+        for crop in crate::Crop::PAIRS[nth(route.from)] {
+            pup.load[crop as usize] = load;
+        }
+        world.pups.push(pup);
+    }
 }
 
 /// Two fields with something at every stage.

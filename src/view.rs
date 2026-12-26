@@ -576,6 +576,8 @@ enum Thing {
     Cave,
     Forge,
     Bell,
+    /// One of the rocket's pups.
+    Pup(usize),
     Farmer,
 }
 
@@ -677,6 +679,11 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
     }
     if let Some(at) = w.map().bell {
         add(at, 90.0, 0.0, &|| Thing::Bell);
+    }
+    for i in 0..w.pups.len() {
+        if let Some(up) = crate::pup_art::height(w, i) {
+            add(w.ring(i), 100.0 + up, 0.0, &|| Thing::Pup(i));
+        }
     }
     add(w.tractor.pos, 170.0, 6.0, &|| Thing::Tractor);
     // they are still aboard while the rocket comes down
@@ -870,6 +877,12 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                         },
                     )
                 });
+        }
+        Thing::Pup(i) => {
+            crate::pup_art::on_farm(w, p, q, i);
+            if w.pup_does(i) == crate::PupDoes::Rests {
+                snores(p, q + vec2(14.0, -70.0));
+            }
         }
         Thing::Bell => {
             let rang = w.crew.out.as_ref().map_or(9.0, |t| t.age as f32 / 60.0);
@@ -1343,7 +1356,7 @@ fn chatters(w: &World, i: usize) -> bool {
 }
 
 /// Three letters on their way up from whoever sleeps.
-fn snores(p: &mut Pen, at: Vec2) {
+pub(crate) fn snores(p: &mut Pen, at: Vec2) {
     for k in 0..3 {
         let u = (p.t * 0.4 + k as f32 / 3.0).fract();
         let a = ((1.0 - u) * 3.0).min(1.0);
@@ -1429,7 +1442,7 @@ fn falling(look: &Look, p: &mut Pen) {
 }
 
 /// The smoke a rocket leaves, from the ground up to its flame.
-fn trail(p: &mut Pen, q: Vec2, age: u32, up: f32) {
+pub(crate) fn trail(p: &mut Pen, q: Vec2, age: u32, up: f32) {
     p.tag("trail", 0);
     for pass in 0..2 {
         for i in 0..14 {
@@ -1719,6 +1732,7 @@ fn motes(look: &Look, p: &mut Pen) {
                 let end = match to {
                     Fly::Farmer => w.farmer.pos + vec2(0.0, -112.0),
                     Fly::Rocket => HOPPER + vec2(0.0, -122.0),
+                    Fly::Pup(i) => w.ring(i as usize) + vec2(0.0, -30.0),
                     Fly::Crate(c) => w.map().crates[c as usize] + vec2(0.0, -26.0),
                     Fly::Folk(who) => {
                         w.town.find(who).map_or(w.farmer.pos, |v| v.pos) + vec2(0.0, -44.0)
@@ -1891,6 +1905,11 @@ fn lit(w: &World, d: &mut DrawList, gloom: f32) {
     ground(&look, &mut p);
     soil(&look, &mut p);
     laid(&look, &mut p);
+    look.each(w.map().pad, 90.0, |q| {
+        p.tag("rings", 0).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
+            crate::pup_art::rings(p, w.pups.len())
+        });
+    });
     if !w.lifting() {
         mark(&look, &mut p);
     }
@@ -1925,6 +1944,15 @@ fn lit(w: &World, d: &mut DrawList, gloom: f32) {
                 p.tag("says", r.id);
                 look.each(r.pos, 60.0, |q| bubble(&mut p, q.x, q.y - up, nap.says()));
             }
+        }
+        // and so does one of the pups
+        let does = (0..w.pups.len())
+            .filter(|&i| w.globe().distance(w.ring(i), w.farmer.pos) < 130.0)
+            .filter(|&i| w.pups[i].down_on() == Some(w.planet))
+            .find_map(|i| Some((i, crate::pup_art::says(w.pup_does(i))?)));
+        if let Some((i, words)) = does {
+            p.tag("pup", 10 + i as u32);
+            look.each(w.ring(i), 60.0, |q| bubble(&mut p, q.x, q.y - 88.0, words));
         }
         pointing(&look, &mut p);
     }

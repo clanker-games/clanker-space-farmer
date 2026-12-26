@@ -157,6 +157,7 @@ impl Bot {
             | Scene::Board
             | Scene::Trunk
             | Scene::Crew
+            | Scene::Routes
             | Scene::Decorate => Input {
                 b: tap,
                 ..Input::NONE

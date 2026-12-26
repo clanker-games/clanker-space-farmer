@@ -395,6 +395,27 @@ const RING: Lesson<World> = Lesson::new(
     .marker(|w| Some(Marker::Over(w.map().bell? + vec2(0.0, -112.0))))],
 );
 
+const PUPS: Lesson<World> = Lesson::new(
+    "pups",
+    |w| !w.pups.is_empty() && w.robots.iter().all(|r| r.ordered),
+    &[Step::new(
+        "pups_route",
+        "A small rocket came along. Press {a} by its ring and give it a route",
+        // who wants none of it is not asked for ever
+        |w| {
+            w.scene == Scene::Routes
+                || w.pups.iter().any(|p| p.on || p.brought > 0)
+                || w.pups.iter().any(|p| p.sat > 60 * 100)
+        },
+    )
+    .marker(|w| {
+        // above what it says to a farmer who is near
+        let near = w.globe().distance(w.ring(0), w.farmer.pos) < 130.0;
+        let up = if near { 156.0 } else { 96.0 };
+        Some(Marker::Over(w.ring(0) + vec2(0.0, -up)))
+    })],
+);
+
 fn has_mixed(w: &World) -> bool {
     w.lab.mix.iter().any(|mix| !mix.is_none())
 }
@@ -544,6 +565,7 @@ pub const LESSONS: &[Lesson<World>] = &[
     QUIRKS,
     BUILD,
     RING,
+    PUPS,
 ];
 
 #[cfg(test)]

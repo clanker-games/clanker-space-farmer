@@ -31,6 +31,9 @@ pub fn draw(w: &World, d: &mut DrawList) {
     }
     warm(w, &mut p);
     crate::crew_page::chip(w, &mut p);
+    if down {
+        crate::pups_page::chip(w, &mut p);
+    }
     if let Some((news, age)) = w.news.filter(|_| w.landing == 0) {
         banner(w, &mut p, news, age);
     } else if w.inside.is_none() && down {
@@ -318,6 +321,7 @@ fn does(w: &World, p: &mut Pen) {
             Ok(Chore::Oil(_)) => "{a} Oil this worn robot".into(),
             Ok(Chore::Launch) => "{a} Climb in and launch".into(),
             Ok(Chore::Fly) => "{a} Fly to another planet".into(),
+            Ok(Chore::Routes) => "{a} Tell your rocket pups where to fly".into(),
             Ok(Chore::Talk(who)) => {
                 let brings = w.letter_for(who)
                     || w.open_ask(who).is_some_and(|ask| {
@@ -474,6 +478,14 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
                 1 => "Soft moss, bells on poles, and nobody in a hurry.",
                 _ => "The big one. Town is down the road, past the windmill.",
             },
+        ),
+        News::Pup(n) => (
+            if n == 1 {
+                "Your rocket has a pup!".into()
+            } else {
+                "Another rocket pup!".into()
+            },
+            "It carries crops from planet to planet by itself.",
         ),
         News::Day(day) => {
             let day = Weekday::of(day);

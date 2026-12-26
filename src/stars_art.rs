@@ -37,12 +37,17 @@ pub fn go_button() -> Rect {
     Rect::new(CARD.right() - 214.0, CARD.bottom() - 62.0, 190.0, 46.0)
 }
 
+/// To the page of the pups' routes.
+pub fn routes_button() -> Rect {
+    Rect::new(CARD.right() - 214.0, CARD.y + 74.0, 190.0, 40.0)
+}
+
 pub fn back_button() -> Rect {
     Rect::new(CARD.right() - 214.0, CARD.bottom() - 112.0, 190.0, 42.0)
 }
 
 /// A planet as it looks from outside: its ground, its water, its fields and its roofs.
-fn planet(p: &mut Pen, planet: u32, c: Vec2, r: f32) {
+pub(crate) fn planet(p: &mut Pen, planet: u32, c: Vec2, r: f32) {
     let (map, land) = (map(planet), crate::view::land_of(planet));
     let globe = map.globe(Wrap::Hexagon);
     let reach = globe.w * 0.5;
@@ -128,6 +133,9 @@ pub fn draw(w: &World, d: &mut DrawList) {
     let Some(s) = &w.stars else { return };
     crate::launch::stars(&mut p, w.clock as f32 * 0.08);
     let flies = s.flies > 0;
+    if !flies {
+        crate::pups_page::lines(w, &mut p, &ball);
+    }
     for planet_ in 0..PLANETS as u32 {
         let (c, r) = ball(planet_);
         let bob = trig::sin(t * 0.7 + planet_ as f32 * 2.0) * 2.5;
@@ -188,12 +196,15 @@ pub fn draw(w: &World, d: &mut DrawList) {
         crosses(w, &mut p, s);
         return;
     }
+    crate::pups_page::fleet(w, &mut p, &ball, 0.6);
     load(w, &mut p, s);
     pill(
         &mut p,
         640.0,
         if s.row == 0 {
             "Arrows choose where to, and the load    {a} Fly    {b} Stay"
+        } else if s.row as usize > w.loadable().len() {
+            "{a} See your rocket pups' routes    {b} Stay"
         } else {
             "Arrows for fewer or more    {a} Fly    {b} Stay"
         },
@@ -271,6 +282,27 @@ fn load(w: &World, p: &mut Pen, s: &crate::Stars) {
             24.0,
             BROWN,
             "There are no crops here to take along.",
+        );
+    }
+    if !w.pups.is_empty() && !s.up {
+        let at = routes_button();
+        if s.row as usize > crops.len() {
+            p.sh1(
+                GOLD,
+                2.6,
+                rr(at.x - 5.0, at.y - 5.0, at.w + 10.0, at.h + 10.0, 18.0),
+            );
+        }
+        p.sh1(TEAL_L, 2.6, rr(at.x, at.y, at.w, at.h, 14.0));
+        let y = at.center().y + 8.0;
+        letters::centered(
+            p.d,
+            Face::Plain,
+            at.center().x,
+            y,
+            22.0,
+            INK,
+            "Pups' routes",
         );
     }
     let wanted = w.wanted_on(s.to);

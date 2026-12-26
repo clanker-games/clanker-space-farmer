@@ -19,6 +19,7 @@ v0.3, dated today, and commits nothing. -->
 - Fill the rocket with both crops and lift off.
 - Three planets, each larger than the last: tiny Pebble, mossy Cushion, and Roundabout, where the town is a real walk down the road. Take the tractor.
 - Once a rocket is full, it flies wherever you like, there and back, as often as you like, with a load of crops. Every farm waits just as you left it.
+- Your rocket has pups! One small rocket comes along for each rocket you fill, and carries crops from planet to planet by itself while you farm. Give it a route by filling in a sentence, at its landing ring or on the star map.
 - Some crops grow on one planet only. Limestalks bear two and drink for two, cloudberries hurry after dark, and neighbors ask for what does not grow at home.
 - A home of your own on each planet, under a big hat. Decorate each its own way, and pick the paper and the floor.
 - Things to find on the way: a windmill, a robot fast asleep, a lake with ducks, a giant kettle, singing stones and more.

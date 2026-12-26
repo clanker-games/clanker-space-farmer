@@ -168,11 +168,17 @@ pub struct Places {
     pub forge: Vec2,
     /// The bell that calls a crew to the cave, where there is one.
     pub bell: Option<Vec2>,
+    /// The middle of the rings the rocket's pups come down on.
+    pub pad: Vec2,
     /// The middle of town, where there is room.
     pub square: Vec2,
     /// Where Burr's goods are sold.
     pub hatch: Option<Vec2>,
 }
+
+/// How far the pups' landing rings reach, all together, and how far apart they lie.
+pub const PAD: Vec2 = vec2(70.0, 21.0);
+pub const RING: f32 = 43.0;
 
 /// How far the bell's posts reach.
 pub const BELL_FOOT: Vec2 = vec2(26.0, 10.0);
@@ -274,6 +280,7 @@ const PEBBLE: Places = Places {
     cave: Some(vec2(28.6 * T, 7.2 * T)),
     forge: FORGE[0],
     bell: Some(vec2(25.6 * T, 8.4 * T)),
+    pad: vec2(HOME.x + 142.0, HOME.y + 118.0),
     roads: &[],
     square: vec2(5.3 * T, 3.6 * T),
     hatch: Some(vec2(9.1 * T, 26.3 * T)),
@@ -406,6 +413,7 @@ const CUSHION: Places = Places {
     cave: Some(vec2(28.4 * T, 8.0 * T)),
     forge: FORGE[1],
     bell: Some(vec2(25.5 * T, 9.4 * T)),
+    pad: vec2(HOME.x + 142.0, HOME.y + 118.0),
     roads: &[],
     square: vec2(14.6 * T, 27.0 * T),
     hatch: Some(vec2(14.0 * T, 25.7 * T)),
@@ -487,6 +495,10 @@ impl Places {
         }) || {
             let e = wrap.delta(self.forge, at);
             let r = FORGE_FOOT + vec2(margin, margin) * 0.6;
+            vec2(e.x / r.x, e.y / r.y).length() < 1.0
+        } || {
+            let e = wrap.delta(self.pad, at);
+            let r = PAD + vec2(margin, margin) * 0.6;
             vec2(e.x / r.x, e.y / r.y).length() < 1.0
         } || self.bell.is_some_and(|bell| {
             let e = wrap.delta(bell, at);

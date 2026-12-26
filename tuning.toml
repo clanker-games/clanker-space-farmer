@@ -8,6 +8,10 @@ goal = 120
 next_goal = 160            # the same on Cushion
 main_goal = 200            # and on the main one
 hold = [40, 20]            # crops a flight takes along, and how many more for each further rocket filled
+# The rocket's pups, small rockets that fly loads by themselves: one for each rocket filled.
+pup_load = 20              # crops one carries at a time
+pup_flight = 15.0          # seconds from one planet to another
+pup_until = [40, 80, 160]  # how many of a crop one can be told to stop at
 # How many crops in the rocket wake the waterer, the picker, the planter and the hauler.
 wakes = [8, 24, 45, 70]
 

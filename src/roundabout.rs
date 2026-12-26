@@ -195,6 +195,7 @@ pub const PLACES: Places = Places {
     props: PROPS[2],
     cave: None,
     forge: FORGE[2],
+    pad: vec2(HOME.x + 337.0, HOME.y + 82.0),
     bell: None,
     square: vec2(46.2 * T, 42.2 * T),
     hatch: None,

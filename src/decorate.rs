@@ -152,6 +152,7 @@ impl World {
         self.step_decor(events);
         self.extract();
         self.step_crew(events);
+        self.step_pups(events);
         self.tick_news();
     }
 

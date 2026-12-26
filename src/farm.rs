@@ -265,6 +265,8 @@ pub enum Chore {
     Forge,
     /// The bell for the crew.
     Ring,
+    /// The pups' landing rings.
+    Routes,
 }
 
 /// What stops the nearest tile's chore, for the line that says so.
@@ -364,6 +366,9 @@ impl World {
         }
         if self.has_flown() && far(DOOR) < 46.0 {
             return Ok(Chore::Fly);
+        }
+        if !self.pups.is_empty() && self.by_the_rings(from) {
+            return Ok(Chore::Routes);
         }
         if self.mouth().is_some_and(|at| far(at) < 58.0) {
             return if self.wrench() {
@@ -699,7 +704,8 @@ impl World {
             | Chore::Enter
             | Chore::Lab
             | Chore::Forge
-            | Chore::Ring => Act::None,
+            | Chore::Ring
+            | Chore::Routes => Act::None,
         });
         self.farmer.tipped = self.farmer.basket;
         let flying = self.fx.len();
@@ -846,6 +852,7 @@ impl World {
             Chore::Lab => self.open_bench(events),
             Chore::Forge => self.open_forge_page(events),
             Chore::Ring => self.open_crew_page(events),
+            Chore::Routes => self.open_routes(None, events),
             // only in a room
             Chore::Use(_) => {}
             Chore::Enter => {

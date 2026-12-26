@@ -65,7 +65,18 @@ The owner asked for larger planets later in the game, so that it takes longer to
 - The home is a house under a hat with a bed and a chest. It is for decorating only: any piece can stand in it, with six papers and five floors to choose from, and each home keeps what is put there.
 - Saves from before open with their farm as it was.
 
-A rocket that flies loads by itself, on a route, is what the owner wants in the long run. A load is only a count of each crop, so nothing here is in its way.
+### Rockets on a route
+
+The owner asked for "a simple automation system for the rocket ship so you can auto transfer between them", and picked it as the next piece. Everything else here is a proposal; the numbers are `pup_load`, `pup_flight` and `pup_until` in `tuning.toml`.
+
+- The rocket has pups: small rockets of their own, so the big one is always there to fly, and nobody is ever stranded because it is out on an errand.
+- One comes for each rocket filled, three in all, for nothing. The first is there after the first flight. They need no oil and no power.
+- Each has one sentence with blanks, as the robots do: "Carry bellvines from Cushion to Roundabout, a full load at a time, until 80 are there." What it carries is either crop of the planet it loads on, both, or whatever the neighbors at the other end ask for.
+- It is told what to do at the landing rings by the rocket, or from the star map, and stopped by one press. A pup that is stopped lands what it carries first.
+- 20 crops a trip, 15 seconds a flight: about 37 crops a minute, a little more than four robots bring in.
+- It loads from the store by the rocket and unloads into the store by the other. Without enough for a load it waits there, and with enough at the other end it stops until there is room.
+- A farm stands still while the farmer is away, as before. So a route from there empties its store and then waits; one from the farm the farmer is on goes on for good. A farm that worked on by itself would be another game: it would need no farmer.
+- Where each load is shows on the farm, in a sign in its corner, on the star map and on the page.
 
 ## The town
 

@@ -51,6 +51,9 @@ mod pest_art;
 mod pests;
 mod place_art;
 mod planet;
+mod pup_art;
+mod pups;
+mod pups_page;
 mod robot_art;
 mod robots;
 mod room_art;
@@ -105,6 +108,7 @@ pub use parts::{Body as RobotBody, COATS, Make, Mover, PARTS, Part as RobotPart}
 pub use pest_art::{Antic, Vermin};
 pub use pests::{Pest, WAVES, lot, waves};
 pub use planet::*;
+pub use pups::{At, Doing as PupDoes, Freight, LOADS, PUPS, Pup, Route, Routes, Waits};
 pub use robot_art::Kind;
 pub use robots::{Nap, Robot};
 pub use rooms::{Inside, MAT, ROOMS, doorstep};
@@ -129,6 +133,9 @@ pub struct Tuning {
     pub next_goal: u32,
     pub main_goal: u32,
     pub hold: [u32; 2],
+    pub pup_load: u32,
+    pub pup_flight: f32,
+    pub pup_until: [u32; 3],
     pub wakes: [u32; 4],
     pub then_at: u32,
     pub walk_speed: f32,
@@ -338,6 +345,19 @@ pub enum Event {
     Ended,
     /// The rocket came down on the next planet.
     Landed,
+    /// The rocket has a pup, the `n`th.
+    PupCame {
+        n: u32,
+    },
+    /// One lifts off, on the planet the farmer is on or elsewhere.
+    PupOff {
+        here: bool,
+    },
+    /// And comes down, with so many crops.
+    PupDown {
+        n: u32,
+        here: bool,
+    },
     /// The first box of decorations has come.
     FirstBox,
     /// Pieces came as a gift or for something done.
@@ -810,6 +830,8 @@ pub enum Scene {
     Crew,
     /// The star map: where to fly, and what with.
     Stars,
+    /// The page where the pups get their routes.
+    Routes,
     /// A model sheet, for whoever draws the game.
     Sheet,
 }
@@ -822,6 +844,8 @@ pub enum Fly {
     Rocket,
     Crate(u32),
     Folk(Who),
+    /// One of the rocket's pups, by its ring.
+    Pup(u32),
 }
 
 /// Something small that shows for a moment.
@@ -969,6 +993,9 @@ pub struct World {
     /// The farms the farmer left, each as it was.
     pub away: Vec<Left>,
     pub stars: Option<Stars>,
+    /// The small rockets that fly by themselves, and the page of their routes.
+    pub pups: Vec<Pup>,
+    pub routes: Routes,
     /// Steps until the rocket is down.
     pub landing: u32,
 }
@@ -1027,6 +1054,8 @@ pub enum News {
     CrewHome(Report),
     /// Down on a planet.
     At(u32),
+    /// The rocket's `n`th pup.
+    Pup(u32),
 }
 
 impl News {
@@ -1110,6 +1139,8 @@ impl World {
             flown: 0,
             away: Vec::new(),
             stars: None,
+            pups: Vec::new(),
+            routes: Routes::default(),
             landing: 0,
             tuning,
         }
@@ -1260,6 +1291,8 @@ impl World {
         self.step_rest();
         self.extract();
         self.step_crew(events);
+        self.meet_pups(events);
+        self.step_pups(events);
         self.follow();
         self.tick_news();
         let pressed = input.newly_pressed(&self.prev);
@@ -1463,6 +1496,7 @@ impl Game for World {
             Scene::Crew => self.step_crew_page(input, events),
             Scene::Sheet => {}
             Scene::Stars => self.step_stars(input, events),
+            Scene::Routes => self.step_routes(input, events),
             Scene::End => {
                 if self.scene_age > 90 && !pressed.b && (pressed.a || pressed.start) {
                     self.open_stars(true, events);
@@ -1511,6 +1545,7 @@ impl Game for World {
                 Event::LentAHand { who } => News::LentAHand(who),
                 Event::Closer { who, .. } => News::Closer(who),
                 Event::Unveiled => News::Unveiled,
+                Event::PupCame { n } => News::Pup(n),
                 Event::LabOpened => News::LabOpened,
                 Event::ForgeOpened => News::ForgeOpened,
                 Event::Built { name } => News::Built(name),
@@ -1587,6 +1622,7 @@ impl Game for World {
             Scene::Sheet => sheet::draw(self, d),
             Scene::Launch | Scene::End => launch::draw(self, d),
             Scene::Stars => stars_art::draw(self, d),
+            Scene::Routes => pups_page::draw(self, d),
         }
     }
 
@@ -1671,6 +1707,7 @@ impl Game for World {
         self.check_lab()?;
         self.check_forge()?;
         self.check_away()?;
+        self.check_pups()?;
         if self.farmer.can > self.can_room() || self.farmer.carries() > self.basket_room() {
             return Err(format!(
                 "the farmer holds {} water and {} crops",
@@ -1700,8 +1737,13 @@ impl Game for World {
             | Event::Learned
             | Event::Round
             | Event::FirstBox
+            | Event::PupCame { .. }
             | Event::GotPiece { .. }
             | Event::Full => "news",
+            // what lands on another planet nobody hears
+            Event::PupOff { here: false } | Event::PupDown { here: false, .. } => return None,
+            Event::PupOff { .. } => "pup_off",
+            Event::PupDown { .. } => "pup_down",
             Event::BoughtPiece { .. } => "paid",
             Event::SetDown { .. } => "set_down",
             Event::TakenUp { .. } => "take_up",

@@ -13,6 +13,7 @@ use crate::life::Life;
 use crate::looks::LONG;
 use crate::orders::{EVERY, Order};
 use crate::parts::{Make, Part};
+use crate::pups::Pup;
 use crate::robot_art::Kind;
 use crate::robots::Robot;
 use crate::town::{Good, Told, Town};
@@ -84,6 +85,10 @@ pub struct Kept {
     away: Vec<Left>,
     #[serde(default)]
     home: KeptHome,
+    /// The pups with all that is aboard them, wherever they are on their way. In a save from
+    /// before there were any, those that are due come at once.
+    #[serde(default)]
+    pups: Vec<Pup>,
 }
 
 /// The farmer's own room on a planet.
@@ -468,6 +473,7 @@ impl World {
             store: Some(self.store.to_vec()),
             flown: Some(self.flown),
             away: self.away.clone(),
+            pups: self.pups.clone(),
             home: self.kept_home(),
         }
     }
@@ -553,6 +559,7 @@ impl World {
             w.take_placed(placed, indoors);
         }
         w.away = kept.away;
+        w.pups = kept.pups;
         w.mine = if kept.mine.works.is_empty() {
             Mine::new(w.planet)
         } else {
@@ -606,6 +613,7 @@ impl World {
         w.check_lab()?;
         w.check_forge()?;
         w.check_away()?;
+        w.check_pups()?;
         Ok(w)
     }
 
