@@ -359,3 +359,66 @@ fn ore(w: &World, p: &mut Pen) {
         letters::text(p.d, Face::Loud, 218.0, y + 34.0, 14.0, INK, &words);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Tuning;
+    use crate::parts::Mover;
+    use crate::robot_art::SCURRY;
+
+    /// Down there as on the farm, a foot that stands stays where it is, and one that is lifted
+    /// goes the way the robot goes.
+    #[test]
+    fn a_lifted_foot_goes_ahead() {
+        let mut w = World::new(
+            1,
+            Tuning {
+                start: "raid".into(),
+                ..Tuning::default()
+            },
+        );
+        for r in &mut w.robots {
+            if let Some(make) = &mut r.made {
+                make.mover = Mover::Legs;
+            }
+        }
+        w.crew.plan.until = crate::Until::Done;
+        let hands = |w: &World| w.den.as_ref().map(|d| d.crew.clone()).unwrap_or_default();
+        let feet = |w: &World, h: &Bot| {
+            let m = mate(w, h, false);
+            [0.0, std::f32::consts::PI].map(|off| {
+                let foot = step(m.pose.phase + off, SCURRY);
+                let e = m.pose.stride * foot.ahead * SMALL;
+                (h.pos + vec2(e.x * h.face, e.y), foot.lift)
+            })
+        };
+        let (mut stood, mut lifted, mut backward) = (0, 0, 0);
+        for _ in 0..3000 {
+            let was = hands(&w);
+            w.step(&Input::NONE, &mut Vec::new());
+            for h in hands(&w) {
+                let Some(old) = was.iter().find(|o| o.robot == h.robot) else {
+                    continue;
+                };
+                let went = h.pos - old.pos;
+                let even = (h.stride - old.stride).length() < 0.2;
+                if h.make.mover != Mover::Legs || h.run < 1.0 || went.length() < 0.8 || !even {
+                    continue;
+                }
+                for (a, b) in feet(&w, old).into_iter().zip(feet(&w, &h)) {
+                    let moved = (b.0 - a.0).dot(went.normalized());
+                    if a.1 <= 0.0 && b.1 <= 0.0 {
+                        stood += 1;
+                        assert!(moved.abs() < went.length() * 0.5, "a foot slid {moved}");
+                    } else if a.1 > 0.15 && b.1 > 0.15 {
+                        lifted += 1;
+                        backward += u32::from(moved < 0.0);
+                    }
+                }
+            }
+        }
+        assert!(stood > 200 && lifted > 200, "{stood} {lifted}");
+        assert_eq!(backward, 0, "of {lifted} lifted ones");
+    }
+}

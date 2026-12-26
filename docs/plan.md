@@ -22,7 +22,7 @@ Each is easy to change.
 | How the planet wraps | as hexagons: over the top you come out half the map to the side | `wrap` in tuning.toml |
 | What you work toward | filling the rocket | `goal` |
 | Whether robots wear out | slowly: they get slower and never stop, and a press of A beside one oils it | `robot_life`, `wear_slows` |
-| Fighting | in the cave only, by hand, with a wrench | `# The cave` in tuning.toml, `src/den.rs` |
+| Fighting | in the cave only, by hand with a wrench, by a crew of robots you built, or both | `# The cave` in tuning.toml, `src/den.rs`, `src/hands.rs` |
 | A town | a street of five houses past the long row, whose people ask for favors | `src/asks.rs`, `src/town.rs` |
 | Crops ripe and left | drop a seed on the empty tile beside them | `reseed` |
 
@@ -116,7 +116,34 @@ The owner's plan for the mines: nothing is mined by hand. You clear out a cave, 
 
 A careful bot is through with the small ones in about twenty seconds, and beats him in twenty more without a scratch. One that stands and swings loses just before he does. A whole visit, fight and extractors, takes about a minute and a half. With all three gifts, four robots alone bring in about 138 crops in five minutes, where they bring in 98 without.
 
-Robots do not come along yet, and the extractors take no orders and no hauler: both are a next step.
+The extractors take no orders.
+
+## Robots in the cave
+
+The owner said caves are to be cleared both ways, by fighting himself and by sending in robots he built, and chose this as the next piece. Everything below is a proposal: the two deeper floors, the bell, what each part does there and every number (`# The floors below the cave` in tuning.toml).
+
+- There is more to clear. Where the brute slept is a hole with a ladder: under each cave lies a cellar, and under that his bedroom. In the cellar live bats and shells, in three lots, each in a corner of its own. In the bedroom two lots of crabs come first, and then the brute, in front of his bed, with more hits in him. A floor stays clear, and so does every lot, whoever cleared it.
+- A shell rolls at you, and no wrench gets through it. Step aside, and hit it while it lies there kicking.
+- A bell by the mouth of the rock opens the crew's page. Up to four built robots go: the four that woke with the rocket stay on the farm. The crew has a sentence ("Clear out the cellar and come home once two of them are down"), and so has each robot: where it stands (goes in front, stays with the others, hangs back) and whom it sees to first, three choices for each tool.
+- They walk there, wait for each other, fight, set up the extractors and walk home. It is all played out whether you go in after them, fight beside them or farm on, and a sign in the corner says how each is doing. Meanwhile their work on the farm waits: that is what a trip costs.
+- What the parts are for down there:
+
+  | Part | In the cave |
+  |---|---|
+  | Thimble, tin, barrel | 3, 4 and 6 hearts; a thimble is quick, and no blow stops a barrel at what it does |
+  | Legs, wheel, spring, balloon | shake off blows; fast; over whatever runs at it and quick with its tool; out of reach of crabs and shells, and bats like it |
+  | Spout | from far off: bats drop, a crab on the run slips, shells don't mind |
+  | Gloves | the quickest, no use on a shell that is shut |
+  | Seed drill | straight through shells, four hits for one while the brute's claws stick, and an extractor is up in no time |
+  | Crate hooks | turn anybody over, hold his claws in the ground a while longer, and carry the most ore |
+  | Oil can | gives hearts back, to you as well, and gets up whoever is down |
+
+- When it goes badly nothing is lost. A robot out of hearts sits there seeing stars, and walks home with the rest when they have had enough. It wants oil. Call them home at any time by the bell. A crew that can do nothing to whoever is left turns round by itself.
+- Once every floor is clear the same crew fetches ore, once or again and again: they farm in between and go when the glasses are worth the walk.
+- Ore goes on being worth something: 40 shards, 40 embers or 30 curls do what the first dozen did, only more, and past that every five make a cog.
+- By yourself you can still do all of it. More of them go for somebody at a time when there are more of you.
+
+Played by the bot: a careful farmer alone clears each floor in under a minute and a half without being thrown out. One that only stands and swings never gets past the cellar alone, and does with a crew along. Out of 180 crews of four dealt at random, nine in ten clear a given floor by themselves; four waterers in balloons never do, and one robot alone seldom gets past him. No part is in all the best crews. A trip takes a minute to a minute and a half.
 
 ## The biology table
 
@@ -167,7 +194,6 @@ The owner chose "robots from parts": pick a body, a way to move and a tool, and 
 - Its order is a sentence like everybody's. The page now shows four robots at a time. The oil can's reads "Oil whoever squeaks, the most worn first".
 - Songs, embers, curls, grease, Gasket's lever and the odd jobs count for built robots as they do for the rest. The bench and all of them come along to the next planet.
 - A farm that never builds one plays exactly as it did, and an older save opens with its robots and their orders as they were. A decoration that stood where the bench now is goes back in its box.
-- Left for later: robots in the cave. A robot knows what it is made of (`Robot::made`), so a body can stand for how much it takes and a tool for what it does there.
 
 ## Decorations
 
@@ -193,7 +219,7 @@ One planet holds 300 pieces, and one screen as many as can be drawn in good time
 
 ## Not in it
 
-An "only when" on an order, robots in the cave, orders for extractors.
+An "only when" on an order, orders for extractors.
 
 ## How long it takes
 
@@ -201,7 +227,7 @@ A bot that never hesitates fills the rocket in about ten minutes, one that rests
 
 ## For later
 
-- More of the mines: the owner wants to clear caves both ways, by hand and by sending in robots you have built.
+- More of the mines: deeper floors, or caves whose rock has a trick of its own.
 - The first prototype's tractor has a long swept hood and handlebars, and its farmer a yellow helmet with a dark visor: a second tractor and a second suit, perhaps.
 - A dry planet and a dark one, which the owner asked to have drawn. They are drawn in `src/lands.rs` and nobody can fly there yet. Everything about them but the dry, the dark and his crops is a proposal:
 

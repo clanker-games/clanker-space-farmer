@@ -628,7 +628,7 @@ pub fn chip(w: &World, p: &mut Pen) {
         return;
     };
     // what is told goes where it is
-    if w.news.is_some_and(|(news, _)| !news.is_small()) {
+    if w.news.is_some_and(|(news, _)| !news.is_small()) && !(w.den.is_some() && w.brawls()) {
         return;
     }
     let out: Vec<&Robot> = w.goers().filter(|r| r.trip.is_some()).collect();

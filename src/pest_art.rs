@@ -275,7 +275,13 @@ const SHELL_L: Color = Color::hex(0xf5b983);
 
 fn roller(p: &mut Pen, o: &Critter) {
     let t = p.t + o.seed as f32 * 0.31;
-    let side = if o.way.x < 0.0 { -1.0 } else { 1.0 };
+    // it looks the way it walks
+    let ahead = if o.act == Antic::Roam && o.stride.x.abs() > 5.0 {
+        o.stride.x
+    } else {
+        o.way.x
+    };
+    let side = if ahead < 0.0 { -1.0 } else { 1.0 };
     // rolled up from 0 to 1
     let ball = match o.act {
         Antic::Crouch => ease(o.u * 2.4),

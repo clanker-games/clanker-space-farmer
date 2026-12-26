@@ -37,6 +37,11 @@ v0.3, dated today, and commits nothing. -->
 - A cave: once the tractor is welded you keep the wrench, and the sleeping rock north of the rocket opens its mouth. Somebody with big claws sleeps in there, and small ones live in the walls: crabs that run at you and bats that swoop.
 - Clear the cave and set up extractors on its ore. What they dig up makes the robots faster and the fields stay wet longer.
 - The second planet has a cave of its own.
+- Send robots into the cave. Ring the bell by the sleeping rock, pick up to four you have built, and tell each where to stand and whom to go for. Go in with them, or farm on while they do it.
+- Every part counts down there: barrels take the most blows, balloons float over crabs, drills go through shells, hooks turn anybody on their back, and an oil can mends the others and you.
+- There is a hole where the brute slept. Two more floors lie under each cave, with new shells that roll at you, ten more extractors to set up, and his bed.
+- Robots that have had enough see stars, walk home and want some oil. Nothing is ever lost, and what they cleared stays clear.
+- A crew fetches the ore, too, again and again if you like. A great deal of it does more for the robots than the first dozen did.
 - A biology table for your crops. Its box opens once 60 crops are in the rocket. Look at a drop under the microscope, catch three of the right germs, and that kind of crop has a new quirk for good.
 - Six quirks, two at a time: big crops count for two, hasty ones shoot up, thrifty ones hardly drink, glowing ones light up the night, singing ones hurry your robots along, and strolling ones walk to the crate by themselves. Four of the six are hidden in the odd things in your pocket.
 - Quirky seed goes in your hand, or in a robot's orders. Pies take after their filling, the market stall pays for the quirk everybody talks about, and a row of singing crops plays whatever tune you plant.
