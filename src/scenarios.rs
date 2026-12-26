@@ -303,8 +303,9 @@ pub fn build(world: &mut World, name: &str) {
         "lab" | "bench" | "lens" => {
             lab(world);
             let table = world.table().expect("a table");
-            world.farmer.pos = table + vec2(20.0, 42.0);
-            world.farmer.facing = crate::Facing::Up;
+            world.farmer.pos = table + vec2(-46.0, 34.0);
+            world.farmer.facing = crate::Facing::Right;
+            seen(world);
             if name != "lab" {
                 world.cam = world.farmer.pos + vec2(0.0, -30.0);
                 world.open_bench(&mut Vec::new());
@@ -324,6 +325,7 @@ pub fn build(world: &mut World, name: &str) {
                 robots(world);
             }
             quirky(world);
+            seen(world);
             if name == "quirks_night" {
                 world.town.life.time = (Part::Night.begins() + 0.08) * world.tuning.day;
                 world.settle_there();
@@ -379,6 +381,16 @@ fn growing(world: &mut World) {
         } else {
             0.0
         };
+    }
+}
+
+/// The first box is open and every piece it has earned so far is in it, so none of them is news.
+fn seen(world: &mut World) {
+    world.decor.begun = true;
+    for piece in crate::Set::Keepsakes.pieces() {
+        if world.earned(piece) && world.decor.got[piece as usize] == 0 {
+            world.decor.add(piece, 1);
+        }
     }
 }
 

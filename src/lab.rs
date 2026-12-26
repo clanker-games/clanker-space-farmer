@@ -536,8 +536,10 @@ impl World {
             } else {
                 walk(wrap, blocks, s.pos, step)
             };
-            s.phase += STEPS * quick * DT;
-            s.stride = step / (STEPS * quick * DT);
+            // up and down the picture its steps are half as long, and twice as many
+            let beat = STEPS * quick * (1.0 + step.normalized().y.abs()) * DT;
+            s.phase += beat;
+            s.stride = step / beat;
             if way.x.abs() > 6.0 {
                 s.face = way.x.signum();
             }

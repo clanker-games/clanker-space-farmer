@@ -296,10 +296,12 @@ pub fn spline(p: &[Vec2]) -> Vec<Vec2> {
 
 /// Drawn larger than this, a figure's curves get twice their points.
 const CLOSE: f32 = 1.9;
+/// And than this, twice as many again, and only a sharp corner stays one.
+const HUGE: f32 = 3.0;
 
 /// The same line with a point more between every two, on the curve through them. A real
-/// corner stays one.
-fn finer(p: &[Vec2], closed: bool) -> Vec<Vec2> {
+/// corner, where it turns by more than the cosine `bend`, stays one.
+fn finer(p: &[Vec2], closed: bool, bend: f32) -> Vec<Vec2> {
     let n = p.len();
     if n < 3 {
         return p.to_vec();
@@ -309,7 +311,7 @@ fn finer(p: &[Vec2], closed: bool) -> Vec<Vec2> {
             return true;
         }
         let (a, b) = (p[i] - p[(i + n - 1) % n], p[(i + 1) % n] - p[i]);
-        a.dot(b) < 0.62 * a.length() * b.length()
+        a.dot(b) < bend * a.length() * b.length()
     };
     let mut out = Vec::with_capacity(n * 2);
     for i in 0..n {
@@ -434,7 +436,10 @@ impl<'a> Pen<'a> {
         }
         let mut points: Vec<Vec2> = out.iter().map(|&p| self.m.at(p)).collect();
         if self.m.grow() > CLOSE {
-            points = finer(&points, true);
+            points = finer(&points, true, 0.62);
+            if self.m.grow() > HUGE {
+                points = finer(&points, true, 0.42);
+            }
         }
         let mut color = self.lit(color);
         if let Some((rim, wide)) = self.rim {
@@ -510,7 +515,10 @@ impl<'a> Pen<'a> {
     pub fn path(&mut self, points: &[Vec2], w: f32, color: Color) {
         let mut placed: Vec<Vec2> = points.iter().map(|&p| self.m.at(p)).collect();
         if self.m.grow() > CLOSE {
-            placed = finer(&placed, false);
+            placed = finer(&placed, false, 0.62);
+            if self.m.grow() > HUGE {
+                placed = finer(&placed, false, 0.42);
+            }
         }
         let mut half = w * self.m.grow() / 2.0;
         let mut color = self.lit(color);

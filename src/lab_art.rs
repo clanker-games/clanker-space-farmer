@@ -238,11 +238,11 @@ fn waiting_legs(p: &mut Pen, f: &Face, hangs: bool, seed: u32) {
     for side in [-1.0, 1.0] {
         let hip = (
             f.x + side * r * 0.36,
-            f.y + r * if hangs { 0.8 } else { 0.72 },
+            f.y + r * if hangs { 1.02 } else { 0.72 },
         );
         let kick = trig::sin(t * 0.5 + side * 1.4);
         let foot = if hangs {
-            (hip.0 + side * 1.5 + kick * 3.4, hip.1 + r * 0.86)
+            (hip.0 + side * 1.5 + kick * 3.4, hip.1 + r * 0.72)
         } else {
             (hip.0 + side * r * 0.42, hip.1 + r * 0.42)
         };
@@ -862,13 +862,7 @@ fn jar(p: &mut Pen, quirk: Option<Quirk>, seed: u32) {
             });
         }
         None => {
-            for out in letters::outlines(
-                Type::Loud,
-                -letters::width(Type::Loud, "?", 40.0) / 2.0,
-                -18.0,
-                40.0,
-                "?",
-            ) {
+            for out in letters::outlines(Type::Loud, 0.0, -18.0, 40.0, "?") {
                 p.fill(BROWN, &out);
             }
         }
@@ -963,14 +957,13 @@ pub fn draw(w: &World, d: &mut DrawList) {
                 1.5,
                 |p| life_art::find(p, find),
             );
-            letters::inked(
+            letters::centered(
                 p.d,
-                Type::Loud,
+                Type::Plain,
                 at.right() - 20.0,
                 at.bottom() - 13.0,
-                19.0,
-                CREAM,
-                2.6,
+                21.0,
+                INK,
                 &n.to_string(),
             );
         } else {
@@ -1517,11 +1510,11 @@ pub fn strolls(d: &mut DrawList) {
             Quirks::of(&[Quirk::Strolling, Quirk::Big]),
             vec2(6.0, 0.0),
         ),
-        (Crop::Melon, Quirks::of(&[Quirk::Strolling]), vec2(0.4, 6.0)),
+        (Crop::Melon, Quirks::of(&[Quirk::Strolling]), vec2(0.2, 3.1)),
         (
             Crop::Berry,
             Quirks::of(&[Quirk::Strolling]),
-            vec2(0.4, -6.0),
+            vec2(0.2, -3.1),
         ),
     ];
     for (r, (crop, quirks, stride)) in rows.into_iter().enumerate() {
