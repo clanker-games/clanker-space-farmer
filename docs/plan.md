@@ -68,7 +68,7 @@ The owner's plan for the mines: nothing is mined by hand. You clear out a cave, 
 - Beaten, he sulks off down the passage, unhurt, and the lamps come on. He does not come back.
 - Each heap of ore takes one extractor, three turns of the wrench to set up, for nothing. It fills a glass of ten and stops: come back and empty it by hand.
 - What is carried out makes the robots better, once each: twelve shards and crops stay wet half as long again, twelve embers and robots walk a quarter faster, eight curls and they do their chores faster. That comes along to the second planet.
-- The second planet has a longer cave of its own, a hall, with a brute who takes a few more hits.
+- The second planet has a smaller cave of its own, with three heaps of ore and a brute who takes a few more hits.
 
 A careful bot beats him in about twenty seconds without a scratch. One that stands and swings loses just before he does. A whole visit, fight and extractors, takes about a minute and a half. With all three gifts, four robots alone bring in about 138 crops in five minutes, where they bring in 98 without.
 

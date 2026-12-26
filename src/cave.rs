@@ -44,7 +44,7 @@ pub const DEN: [&str; 19] = [
     "##########..####################",
 ];
 
-/// A long hall, to show that another plan is another cave.
+/// The smaller cave of the second planet.
 pub const HALL: [&str; 13] = [
     "####################",
     "####################",
