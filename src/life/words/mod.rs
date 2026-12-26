@@ -35,6 +35,8 @@ pub enum On {
     Day(Weekday),
     /// While everybody is together.
     Evening(Weekday),
+    /// It is this one's birthday.
+    Birthday(Who),
     /// The farmer did it, not long ago, and this one has not spoken of it.
     Did(Deed),
     /// They are at your farm.
@@ -278,14 +280,19 @@ impl World {
             On::Day(day) => yes(
                 day == life.weekday()
                     && !evening
+                    && self.birthday().is_none()
                     && part < Part::Evening
                     && !(out && day == Weekday::Weldsday),
                 420,
             ),
             On::Evening(day) => yes(
-                evening && day == life.weekday() && !(out && day == Weekday::Weldsday),
+                evening
+                    && self.birthday().is_none()
+                    && day == life.weekday()
+                    && !(out && day == Weekday::Weldsday),
                 900,
             ),
+            On::Birthday(whose) => yes(self.birthday() == Some(whose), 900),
             On::After => yes(
                 out && life.weekday() == Weekday::Weldsday,
                 900 / quiet.min(2),

@@ -1458,6 +1458,7 @@ fn stand(w: &World, p: &mut Pen, inside: &Inside) {
                 };
                 let e = (inside.pos - v.pos).normalized();
                 let pose = Folk {
+                    party: w.wears_a_hat(v.who),
                     who: v.who,
                     side,
                     phase: v.phase,

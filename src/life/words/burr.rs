@@ -618,6 +618,44 @@ pub static VOICE: Voice = Voice {
             2,
             &["I checked your bolts. All of them. That's how I say thank you for having me."],
         ),
+        Say(
+            On::Birthday(Who::Burr),
+            0,
+            &[
+                "It's my birthday. I didn't tell anyone. They all knew. ... It's a good day, that's all.",
+            ],
+        ),
+        Say(
+            On::Birthday(Who::Burr),
+            0,
+            &["They gave me a hat. Paper. No use in a forge. I'm wearing it in the forge."],
+        ),
+        Say(
+            On::Birthday(Who::Crumb),
+            0,
+            &["Crumb's birthday. I baked. Measured it, cut it, sanded it. It's level."],
+        ),
+        Say(
+            On::Birthday(Who::Dash),
+            0,
+            &[
+                "Dash's day. Made him a little ramp for the step at the post office. He'll still take an hour. Nicer hour.",
+            ],
+        ),
+        Say(
+            On::Birthday(Who::Gasket),
+            0,
+            &[
+                "Gasket's birthday. Gave him a bolt. He knows what it means. You'd have to be a bolt.",
+            ],
+        ),
+        Say(
+            On::Birthday(Who::Blip),
+            0,
+            &[
+                "Blip's birthday. The noise began at dawn. Made earplugs. Then I didn't use them. Hm.",
+            ],
+        ),
     ],
     closer: [
         &[

@@ -631,3 +631,31 @@ fn visitors_look_at_what_you_put_out() {
     assert!(seen.len() >= 4, "only {seen:?} came to look");
     assert!(tried > 3, "{tried}");
 }
+
+/// Each of them has a birthday, with a cake, a hat for everybody and a letter after it.
+#[test]
+fn everybody_has_a_birthday() {
+    let mut world = at("birthday");
+    let mut whose = Vec::new();
+    for week in 0..6 {
+        world.town.life.day = 3 + 7 * week;
+        let Some(who) = world.birthday() else {
+            continue;
+        };
+        whose.push(who);
+        assert!(world.wears_a_hat(who));
+        for day in [2, 4] {
+            world.town.life.day = day + 7 * week;
+            assert_eq!(world.birthday(), None);
+        }
+    }
+    whose.sort();
+    assert_eq!(whose, Who::ALL);
+    let mut world = at("birthday");
+    let who = world.birthday().unwrap();
+    hold(&mut world, Input::NONE, 60);
+    assert!(Who::ALL.into_iter().all(|w| world.wears_a_hat(w)));
+    world.farmer.pos = world.kept_seat().unwrap();
+    hold(&mut world, A, 1);
+    assert!(world.town.life.memos.iter().any(|m| m.deed == Deed::Party(who)));
+}

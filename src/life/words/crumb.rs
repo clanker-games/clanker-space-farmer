@@ -618,6 +618,46 @@ pub static VOICE: Voice = Voice {
                 "Look at them all, sitting on your things. You did that. You put a chair out, and people came.",
             ],
         ),
+        Say(
+            On::Birthday(Who::Crumb),
+            0,
+            &[
+                "My birthday! I'm not to touch an oven all day. It's killing me, dear. Is something burning? Can I help?",
+            ],
+        ),
+        Say(
+            On::Birthday(Who::Crumb),
+            0,
+            &[
+                "Another year, and not a crack in the crust. Come to the pond tonight. Somebody else has baked. Pray for us.",
+            ],
+        ),
+        Say(
+            On::Birthday(Who::Burr),
+            0,
+            &[
+                "It's Burr's birthday. I've made his favorite. It's gravel cake. It's oats, dear, but don't tell him.",
+            ],
+        ),
+        Say(
+            On::Birthday(Who::Dash),
+            0,
+            &[
+                "Dash's birthday! I iced a cake in the shape of a snail. It took so long that it's accurate.",
+            ],
+        ),
+        Say(
+            On::Birthday(Who::Gasket),
+            0,
+            &[
+                "It's Gasket's big day. I asked how many candles. He said, do you have a bigger pond?",
+            ],
+        ),
+        Say(
+            On::Birthday(Who::Blip),
+            0,
+            &["It's Blip's birthday! I've made two cakes. One to eat, and one to land in."],
+        ),
     ],
     closer: [
         &[

@@ -235,6 +235,8 @@ pub enum Deed {
     Gave(Who),
     /// Something set down on the farm to look at.
     Decorated,
+    /// Somebody's birthday, and you were there.
+    Party(Who),
     /// An evening with everybody.
     Joined(super::Weekday),
 }
@@ -393,11 +395,13 @@ impl World {
             }
         }
         let taste = taste(who, thing);
+        // a present on a birthday counts twice
+        let born = self.birthday() == Some(who);
         let today = self.town.life.day + 1;
         let bond = &mut self.town.life.bonds[who as usize];
         bond.gifted = today;
         bond.gifts += 1;
-        bond.points += taste.points();
+        bond.points += taste.points() * if born { 2 } else { 1 };
         bond.last = Some(thing);
         bond.tastes |= thing.bit();
         if taste == Taste::Loves {

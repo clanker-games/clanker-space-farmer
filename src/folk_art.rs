@@ -156,6 +156,8 @@ pub struct Folk {
     /// Seconds into the mood.
     pub spent: f32,
     pub talks: bool,
+    /// A paper hat, on top of whatever is there.
+    pub party: bool,
     pub look: (f32, f32),
 }
 
@@ -172,6 +174,7 @@ impl Folk {
             mood: Mood::Own,
             spent: 9.0,
             talks: false,
+            party: false,
             look: (0.0, 0.0),
         }
     }
@@ -711,6 +714,35 @@ fn at_ease(o: &Folk) -> bool {
     o.mood == Mood::Own && !o.talks && o.moving < 0.3 && (o.side || o.act == Act::Own)
 }
 
+/// A paper hat for a birthday, its brim's middle here.
+fn paper_hat(p: &mut Pen, o: &Folk, x: f32, y: f32, tilt: f32) {
+    if !o.party {
+        return;
+    }
+    let (color, dots) = match o.who {
+        Who::Crumb => (TEAL, GOLD_L),
+        Who::Burr => (GOLD_L, RED),
+        Who::Dash => (RED_L, GLOVE),
+        Who::Gasket => (GOLD, TEAL),
+        Who::Blip => (BLUE, GOLD_L),
+    };
+    p.at(x, y, tilt, 1.0, 1.0, |p| {
+        let cone = p.sh1(
+            color,
+            2.0,
+            poly(&[(-10.0, 1.0), (0.0, -25.0), (10.0, 1.0), (0.0, 3.6)]),
+        );
+        for (x, y, r) in [(-4.0, -3.0, 2.4), (3.6, -7.0, 2.2), (-1.0, -14.0, 1.9)] {
+            p.shade(dots, &cone, &ell(x, y, r, r));
+        }
+        p.sh1(
+            GLOVE,
+            1.5,
+            crate::decor_sets::star(0.0, -26.0, 5.6, 6, p.t * 0.8),
+        );
+    });
+}
+
 /// The baker: a stout mushroom whose cap is a loaf, scored and browned.
 fn crumb(p: &mut Pen, o: &Folk) {
     let t = p.t;
@@ -839,6 +871,7 @@ fn crumb(p: &mut Pen, o: &Folk) {
                     2.6,
                     CRUST_L,
                 );
+                paper_hat(p, o, 10.0, -33.0, 0.22);
             },
         );
     };
@@ -983,6 +1016,7 @@ fn burr(p: &mut Pen, o: &Folk) {
                 for x in [-18.6, 18.6] {
                     p.sh1(GOLD, 1.6, ell(x, 1.0, 3.2, 3.2));
                 }
+                paper_hat(p, o, -8.0, -20.0, -0.24);
             },
         );
     };
@@ -1257,6 +1291,7 @@ fn dash(p: &mut Pen, o: &Folk) {
         p.shade(DENIM_S, &cap, &rr(-14.0, -3.4, 28.0, 6.0, 0.0));
         p.sh1(NIGHT, 1.6, ell_r(4.0, 1.0, 11.0, 2.6, 0.06));
         p.sh1(GOLD, 1.2, ell(1.0, -5.0, 2.6, 2.6));
+        paper_hat(p, o, -2.0, -9.0, -0.16);
     });
     arm(p, 1);
 }
@@ -1465,6 +1500,7 @@ fn gasket(p: &mut Pen, o: &Folk) {
             let peak = if side { 20.0 } else { 7.0 };
             p.sh1(DENIM_S, 1.9, ell_r(peak, 1.6, 13.0, 3.2, 0.08));
             p.fill(DENIM_S, &ell(-2.0, -13.8, 2.6, 1.4));
+            paper_hat(p, o, -7.0, -12.0, -0.2);
         });
     };
     walker(p, o, &build, rests, body, |p, i, x, y, _| {
@@ -1597,6 +1633,7 @@ fn blip(p: &mut Pen, o: &Folk) {
                         ],
                     );
                     p.sh1(GOLD_L, 1.4, ell(0.0, -20.4, 2.2, 2.2));
+                    paper_hat(p, o, 9.0, -9.0, 0.5);
                 },
             );
         });

@@ -75,6 +75,30 @@ impl World {
         (is_on && !self.mail_is_out()).then_some(day)
     }
 
+    /// Whose birthday it is: most Thirstdays are somebody's, once the first has gone by.
+    pub fn birthday(&self) -> Option<Who> {
+        const TURNS: [Option<Who>; 6] = [
+            None,
+            Some(Who::Blip),
+            Some(Who::Gasket),
+            Some(Who::Crumb),
+            Some(Who::Dash),
+            Some(Who::Burr),
+        ];
+        let life = &self.town.life;
+        (life.weekday() == Weekday::Thirstday)
+            .then(|| TURNS[life.day as usize / 7 % TURNS.len()])
+            .flatten()
+    }
+
+    /// Whoever has a birthday wears a paper hat all day, and everybody does at the party.
+    pub fn wears_a_hat(&self, who: Who) -> bool {
+        self.birthday().is_some_and(|whose| {
+            let there = self.town.find(who).is_some_and(|v| v.is_at(Spot::Evening));
+            whose == who || there && self.gathering().is_some()
+        })
+    }
+
     /// The middle of the evening.
     pub fn evening_middle(&self) -> Vec2 {
         match self.weekday() {
@@ -86,6 +110,24 @@ impl World {
             Weekday::Snoozeday => self.town.yard.as_ref().map_or(self.square(), |y| y.at),
             _ => self.square(),
         }
+    }
+
+    /// Round the cake: whose day it is before it, Dash on the outside, as he is a long one.
+    fn birthday_place(&self, who: Who) -> Vec2 {
+        const ROUND: [Vec2; 4] = [
+            vec2(-154.0, -12.0),
+            vec2(-98.0, -24.0),
+            vec2(98.0, -24.0),
+            vec2(164.0, -10.0),
+        ];
+        if self.birthday() == Some(who) {
+            return vec2(-108.0, 30.0);
+        }
+        let before = |other: &Who| {
+            let last = |w: Who| (w == Who::Dash, w);
+            self.birthday() != Some(*other) && last(*other) < last(who)
+        };
+        ROUND[Who::ALL.iter().filter(|w| before(w)).count().min(3)]
     }
 
     /// Where somebody is of an evening, what they do there, and how high they sit.
@@ -139,6 +181,14 @@ impl World {
                     _ => Act::Look,
                 },
             ),
+            Weekday::Thirstday if self.birthday().is_some() => (
+                self.birthday_place(who),
+                match who {
+                    _ if self.birthday() == Some(who) => Act::Dance,
+                    Who::Gasket => Act::Play,
+                    _ => Act::Eat,
+                },
+            ),
             Weekday::Thirstday => (
                 vec2(row * 1.1, 0.0),
                 match who {
@@ -171,6 +221,7 @@ impl World {
             Weekday::Bunday => vec2(-8.0, 46.0),
             Weekday::Tunesday => vec2(2.0, 58.0),
             Weekday::Weldsday => vec2(-26.0, 56.0),
+            Weekday::Thirstday if self.birthday().is_some() => vec2(0.0, 44.0),
             Weekday::Thirstday => vec2(34.0, 34.0),
             Weekday::Fryday => vec2(0.0, 44.0),
             Weekday::Starday | Weekday::Snoozeday => vec2(4.0, 52.0),
@@ -213,7 +264,10 @@ impl World {
             _ => {}
         }
         self.stars(self.farmer.pos + vec2(0.0, -70.0), 7, 0.0);
-        self.remember(Deed::Joined(day));
+        self.remember(match self.birthday() {
+            Some(who) => Deed::Party(who),
+            None => Deed::Joined(day),
+        });
         events.push(Event::Joined { day });
     }
 
@@ -228,7 +282,7 @@ impl World {
                 .map(|v| v.pos)
         };
         match day {
-            Weekday::Tunesday if on_beat => {
+            _ if on_beat && (day == Weekday::Tunesday || self.birthday().is_some()) => {
                 let Some(at) = plays(self, Act::Play) else {
                     return;
                 };
@@ -304,6 +358,17 @@ impl World {
 
     /// What the morning says of a day.
     pub fn plan_of(&self, day: Weekday) -> &'static str {
+        if day == Weekday::Thirstday
+            && let Some(who) = self.birthday()
+        {
+            return match who {
+                Who::Crumb => "It's Auntie Crumb's birthday! Cake at the pond this evening.",
+                Who::Burr => "It's Burr's birthday! Cake at the pond this evening.",
+                Who::Dash => "It's Dash's birthday! Cake at the pond this evening.",
+                Who::Gasket => "It's Gasket's birthday! Cake at the pond this evening.",
+                Who::Blip => "It's Blip's birthday! Cake at the pond this evening.",
+            };
+        }
         if day == Weekday::Snoozeday && self.town.yard.is_some() {
             "No work today. Everybody comes over to yours this evening."
         } else if day == Weekday::Weldsday && self.is_unveiled() {
@@ -454,8 +519,11 @@ impl World {
         match when {
             When::Any => self.gathering().is_none(),
             When::At(_) | When::Beside(_) => true,
+            When::Birthday(who) => self.gathering().is_some() && self.birthday() == Some(who),
             When::Evening(day) => {
-                self.gathering() == Some(day) && !(self.is_unveiled() && day == Weekday::Weldsday)
+                self.birthday().is_none()
+                    && self.gathering() == Some(day)
+                    && !(self.is_unveiled() && day == Weekday::Weldsday)
             }
             When::StoryOfYou => {
                 self.gathering() == Some(Weekday::Bunday) && self.town.life.day >= 7

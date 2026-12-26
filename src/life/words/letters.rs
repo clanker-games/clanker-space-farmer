@@ -90,6 +90,62 @@ pub static LETTERS: &[Note] = &[
             "Enclosed: what a night's sleep is worth. I worked it out.",
         ],
     ),
+    // the day after a birthday
+    note(
+        "party_blip",
+        BLIP,
+        With::A(Find::Button),
+        |w| did(w, Deed::Party(Who::Blip)),
+        &[
+            "THANK YOU FOR COMING TO MY BIRTHDAY!",
+            "I SAVED YOU SOME CAKE, AND THEN I ATE IT, SO YOU DIDN'T HAVE TO WORRY ABOUT IT.",
+            "HERE IS THE BUTTON FROM INSIDE THE CAKE. I DON'T KNOW WHOSE CAKE HAS BUTTONS.",
+        ],
+    ),
+    note(
+        "party_gasket",
+        GASKET,
+        With::Cogs(6),
+        |w| did(w, Deed::Party(Who::Gasket)),
+        &[
+            "Dear friend,",
+            "Thank you for coming to the pond. I've had a good many birthdays, and I don't recall better company at any of them.",
+            "I don't recall most of them. But I'd stand by it.",
+        ],
+    ),
+    note(
+        "party_crumb",
+        CRUMB,
+        With::Pieces(Piece::FlowerBox, 2),
+        |w| did(w, Deed::Party(Who::Crumb)),
+        &[
+            "Dear Farmer,",
+            "Thank you for a lovely party. I had two pieces of Burr's cake, so that he'd see me have two pieces.",
+            "These are from my own window. They're used to being talked to, so do.",
+        ],
+    ),
+    note(
+        "party_dash",
+        DASH,
+        With::A(Find::Ticket),
+        |w| did(w, Deed::Party(Who::Dash)),
+        &[
+            "Dear Friend,",
+            "Thank you for coming to my party! You came all that way, and you were EARLY! I've told everyone! I said, some people just have it.",
+            "This was in my hat. My other hat. The party one.",
+        ],
+    ),
+    note(
+        "party_burr",
+        BURR,
+        With::Pieces(Piece::Brazier, 1),
+        |w| did(w, Deed::Party(Who::Burr)),
+        &[
+            "Farmer.",
+            "You came to the birthday. You didn't make a fuss. That was the best of the lot.",
+            "Made you a fire to sit by. Don't thank me. It's how I say it.",
+        ],
+    ),
     // parcels, and who they are from
     note(
         "parcel_burr",

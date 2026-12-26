@@ -15,6 +15,8 @@ pub enum When {
     On(Weekday),
     /// While everybody is together.
     Evening(Weekday),
+    /// At this one's birthday party.
+    Birthday(Who),
     /// Somebody alone, at one of these.
     At(Spot),
     Beside(Piece),
@@ -1283,6 +1285,121 @@ pub static SCRIPTS: &[Script] = &[
         &[
             (Blip, "Knock knock! Is anybody SPACE?"),
             (Blip, "It says not YET!"),
+        ],
+    ),
+    // birthdays
+    say(
+        Birthday(Blip),
+        &[
+            (Blip, "How OLD am I?"),
+            (Gasket, "How old were you last time?"),
+            (Blip, "LESS!"),
+        ],
+    ),
+    say(
+        Birthday(Blip),
+        &[
+            (Crumb, "Blow, dear!"),
+            (Blip, "I blew ALREADY!"),
+            (Burr, "That was my hat."),
+        ],
+    ),
+    say(
+        Birthday(Blip),
+        &[
+            (Dash, "What did you wish for?"),
+            (Blip, "A PARTY!"),
+            (Dash, "It WORKED!"),
+        ],
+    ),
+    say(
+        Birthday(Gasket),
+        &[
+            (Blip, "Are you a HUNDRED?"),
+            (Gasket, "Parts of me."),
+            (Blip, "Which PARTS?"),
+            (Gasket, "The good ones."),
+        ],
+    ),
+    say(
+        Birthday(Gasket),
+        &[
+            (Crumb, "We couldn't fit all the candles."),
+            (Gasket, "One will do. I'll look at it for longer."),
+        ],
+    ),
+    say(
+        Birthday(Gasket),
+        &[(Burr, "Oiled your chair."), (Gasket, "You old romantic.")],
+    ),
+    say(
+        Birthday(Crumb),
+        &[
+            (Crumb, "Who baked this?"),
+            (Burr, "Me."),
+            (Crumb, "...It's very square."),
+        ],
+    ),
+    say(
+        Birthday(Crumb),
+        &[
+            (Dash, "You didn't have to bake today!"),
+            (Crumb, "I know! I've been shaking since noon!"),
+        ],
+    ),
+    say(
+        Birthday(Crumb),
+        &[
+            (Blip, "Is there a cake for the cake lady?"),
+            (Gasket, "She's a mushroom, son."),
+            (Blip, "Is there a cake for the MUSHROOM?"),
+        ],
+    ),
+    say(
+        Birthday(Dash),
+        &[
+            (Crumb, "Your card's in the post, dear."),
+            (Dash, "I KNOW! I was carrying it! I didn't LOOK!"),
+        ],
+    ),
+    say(
+        Birthday(Dash),
+        &[
+            (Dash, "I got here in time for my OWN PARTY!"),
+            (Gasket, "When did you set off?"),
+            (Dash, "My LAST one!"),
+        ],
+    ),
+    say(
+        Birthday(Dash),
+        &[
+            (Blip, "I drew you FAST!"),
+            (Dash, "Is that ME? In the BLUR?"),
+            (Blip, "YES!"),
+        ],
+    ),
+    say(
+        Birthday(Burr),
+        &[
+            (Crumb, "Happy birthday, Burr!"),
+            (Burr, "Hm."),
+            (Crumb, "He's thrilled."),
+        ],
+    ),
+    say(
+        Birthday(Burr),
+        &[
+            (Blip, "SURPRISE!"),
+            (Burr, "I saw you behind the pump."),
+            (Blip, "I was SURPRISED to be there!"),
+        ],
+    ),
+    say(
+        Birthday(Burr),
+        &[
+            (Dash, "Speech! Speech!"),
+            (Burr, "Thank you."),
+            (Dash, "LONGEST ONE YET!"),
         ],
     ),
 ];

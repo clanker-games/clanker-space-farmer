@@ -648,6 +648,46 @@ pub static VOICE: Voice = Voice {
                 "I brought you a letter! It says \"Thank you for having me!\" I haven't written it yet! It's in progress!",
             ],
         ),
+        Say(
+            On::Birthday(Who::Dash),
+            0,
+            &[
+                "It's MY birthday! And I had to deliver my own CARDS! I kept going, \"Ooh, who's THIS for?\"",
+            ],
+        ),
+        Say(
+            On::Birthday(Who::Dash),
+            0,
+            &[
+                "I've got a HAT ON MY HAT! It's the tallest I've ever been! I can see over the STEP!",
+            ],
+        ),
+        Say(
+            On::Birthday(Who::Crumb),
+            0,
+            &[
+                "It's Auntie Crumb's birthday! I left yesterday, so I could be the first to say it! I was SECOND!",
+            ],
+        ),
+        Say(
+            On::Birthday(Who::Burr),
+            0,
+            &[
+                "It's Burr's birthday! I sang to him through the door! The hammering stopped! It was VERY moving!",
+            ],
+        ),
+        Say(
+            On::Birthday(Who::Gasket),
+            0,
+            &["It's Gasket's birthday! His card needed three stamps! It's got a BOLT in it!"],
+        ),
+        Say(
+            On::Birthday(Who::Blip),
+            0,
+            &[
+                "It's Blip's birthday! I've got nine cards for Blip in my bag! They're all FROM Blip!",
+            ],
+        ),
     ],
     closer: [
         &[

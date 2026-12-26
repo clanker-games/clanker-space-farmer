@@ -306,7 +306,7 @@ fn does(w: &World, p: &mut Pen) {
                 1 => "{a} Open your letter".into(),
                 n => format!("{{a}} Open your {n} letters"),
             },
-            Ok(Chore::Join) => joins(w.weekday()).into(),
+            Ok(Chore::Join) => joins(w).into(),
             Err(Some(Stuck::NoFilling)) => {
                 let [one, two] = w.crops().map(crate::Crop::plural);
                 let n = w.tuning.pie_crops;
@@ -349,14 +349,16 @@ fn does(w: &World, p: &mut Pen) {
 }
 
 /// What the place kept for the farmer is for.
-fn joins(day: Weekday) -> &'static str {
-    match day {
+fn joins(w: &World) -> &'static str {
+    match w.weekday() {
         Weekday::Bunday => "{a} Sit down for the story",
         Weekday::Tunesday => "{a} Join the dance",
         Weekday::Weldsday => "{a} Hold the lamp for a bit",
+        Weekday::Thirstday if w.birthday().is_some() => "{a} Have some cake",
         Weekday::Thirstday => "{a} Dip your feet in",
         Weekday::Fryday => "{a} Sit down to supper",
-        Weekday::Starday | Weekday::Snoozeday => "{a} Look up with everybody",
+        Weekday::Snoozeday => "{a} Sit down with everybody",
+        Weekday::Starday => "{a} Look up with everybody",
     }
 }
 
@@ -416,6 +418,16 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
         }
         News::Evening(day) => {
             let (big, small) = match day.call() {
+                _ if let Some(who) = w.birthday() => (
+                    match who {
+                        Who::Crumb => "Happy birthday, Auntie Crumb!",
+                        Who::Burr => "Happy birthday, Burr!",
+                        Who::Dash => "Happy birthday, Dash!",
+                        Who::Gasket => "Happy birthday, Gasket!",
+                        Who::Blip => "Happy birthday, Blip!",
+                    },
+                    "There is cake by the dark pond, and a plate for you.",
+                ),
                 _ if day == Weekday::Snoozeday => (
                     "Knock, knock!",
                     "Everybody is over at yours, sitting on things.",
@@ -438,6 +450,9 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
                     ("What a shine!", "You can see your face in your face.")
                 }
                 Weekday::Weldsday => ("Steady hands!", "Nobody says what it is. Yet."),
+                Weekday::Thirstday if w.birthday().is_some() => {
+                    ("Hip, hip!", "You got the piece with the star on it.")
+                }
                 Weekday::Thirstday => ("Lovely and cool!", "And your can is full again."),
                 Weekday::Fryday => (
                     "What a supper!",

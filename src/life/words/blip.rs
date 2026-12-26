@@ -622,6 +622,46 @@ pub static VOICE: Voice = Voice {
                 "When it's all quiet, I listen to everybody just SITTING. It's my second best sound!",
             ],
         ),
+        Say(
+            On::Birthday(Who::Blip),
+            0,
+            &["IT'S MY BIRTHDAY! I'm a WHOLE NUMBER! I don't know which! It's a BIG ONE!"],
+        ),
+        Say(
+            On::Birthday(Who::Blip),
+            0,
+            &[
+                "I've got a hat! I've got a CAKE! I've got a YOU! That's all the things! That's ALL of them!",
+            ],
+        ),
+        Say(
+            On::Birthday(Who::Crumb),
+            0,
+            &[
+                "It's Auntie Crumb's birthday! I made her a card! It's a PIE! It's a card of a pie! It's got pie ON it!",
+            ],
+        ),
+        Say(
+            On::Birthday(Who::Burr),
+            0,
+            &[
+                "It's BURR's birthday! I got him a rock! He's got a lot of rocks! This one's got a FACE! I drew the FACE!",
+            ],
+        ),
+        Say(
+            On::Birthday(Who::Dash),
+            0,
+            &[
+                "It's Dash's birthday! I'm going to push him all the way to the party! WHEEE! That's how it'll go!",
+            ],
+        ),
+        Say(
+            On::Birthday(Who::Gasket),
+            0,
+            &[
+                "It's Gasket's birthday! He said he's older than the BENCH! NOTHING is older than the bench!",
+            ],
+        ),
     ],
     closer: [
         &[

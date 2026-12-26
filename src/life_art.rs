@@ -2,6 +2,7 @@
 //! letter.
 
 use crate::crop_art::picked;
+use crate::folk_art::Who;
 use crate::life::{Find, Thing};
 use crate::pen::{pal::*, *};
 use engine::prelude::*;
@@ -153,6 +154,71 @@ pub fn thing(p: &mut Pen, what: Thing) {
     match what {
         Thing::Find(what) => find(p, what),
         Thing::Crop(crop) => p.at(0.0, 0.0, 0.0, 0.8, 0.8, |p| picked(p, crop)),
+    }
+}
+
+/// A birthday cake on its own table, in the color of whoever it is for.
+pub fn cake(p: &mut Pen, who: Who) {
+    p.shadow(4.0, 2.0, 84.0, 11.0);
+    for x in [-56.0, 56.0] {
+        p.path(&[vec2(x, 0.0), vec2(x, -24.0)], 11.0, INK);
+        p.path(&[vec2(x, 0.0), vec2(x, -24.0)], 6.0, WOOD_S);
+    }
+    let cloth = p.sh1(GLOVE, 2.6, rr(-74.0, -36.0, 148.0, 27.0, 11.0));
+    p.shade(GLOVE_S, &cloth, &rr(-80.0, -17.0, 160.0, 12.0, 0.0));
+    for i in 0..5 {
+        p.shade(
+            who.color(),
+            &cloth,
+            &ell(-58.0 + i as f32 * 29.0, -23.0, 5.0, 5.0),
+        );
+    }
+    // two tiers, with icing that has run a little
+    let mut y = -36.0;
+    for (r, high) in [(38.0, 22.0), (25.0, 19.0)] {
+        let tier = p.sh1(CREAM, 2.4, rr(-r, y - high, r * 2.0, high + 3.0, 7.0));
+        p.shade(
+            who.color(),
+            &tier,
+            &rr(-r - 2.0, y - high - 2.0, r * 2.0 + 4.0, 8.0, 0.0),
+        );
+        let drips = (r / 6.5) as i32;
+        for i in -drips..=drips {
+            let long = 5.0 + ((i * 7).rem_euclid(5)) as f32 * 1.7;
+            let x = i as f32 * r / (drips as f32 + 0.4);
+            p.shade(who.color(), &tier, &ell(x, y - high + 5.0, 3.0, long));
+        }
+        y -= high;
+    }
+    for i in 0..3 {
+        let x = -13.0 + i as f32 * 13.0;
+        p.sh1(RED_L, 1.6, rr(x - 2.2, y - 14.0, 4.4, 15.0, 1.6));
+        let f = trig::sin(p.t * 9.0 + i as f32 * 2.0) * 1.2;
+        p.sh1(
+            Color::hex(0xffb03a),
+            1.4,
+            blob(
+                &[
+                    (x + f, y - 26.0),
+                    (x + 3.6, y - 17.0),
+                    (x, y - 13.6),
+                    (x - 3.6, y - 17.0),
+                ],
+                0.16,
+            ),
+        );
+        p.fill(Color::hex(0xfff0b8), &ell(x, y - 17.0, 1.5, 2.2));
+    }
+    // plates, one of them empty
+    for (x, full) in [(-58.0, true), (56.0, false)] {
+        p.sh1(STEEL, 1.8, ell(x, -36.0, 13.0, 4.0));
+        if full {
+            p.sh1(
+                CREAM,
+                1.6,
+                poly(&[(x - 8.0, -37.0), (x + 8.0, -37.0), (x + 6.0, -48.0)]),
+            );
+        }
     }
 }
 

@@ -668,6 +668,46 @@ pub static VOICE: Voice = Voice {
                 "You could've put a wall there, you know. You put a chair. I've been thinking about it all evening.",
             ],
         ),
+        Say(
+            On::Birthday(Who::Gasket),
+            0,
+            &[
+                "It's my birthday. I was built on a Thirstday. They finished me off on the Fryday, but it's the thought.",
+            ],
+        ),
+        Say(
+            On::Birthday(Who::Gasket),
+            0,
+            &[
+                "Somebody asked if I felt older. I said, let me sit down and check. That was this morning.",
+            ],
+        ),
+        Say(
+            On::Birthday(Who::Crumb),
+            0,
+            &[
+                "It's Crumb's birthday. Eat whatever they give you tonight, and smile. Burr did the baking.",
+            ],
+        ),
+        Say(
+            On::Birthday(Who::Burr),
+            0,
+            &["It's Burr's birthday. If he says \"hm\" twice, he's overcome. Give him some room."],
+        ),
+        Say(
+            On::Birthday(Who::Dash),
+            0,
+            &[
+                "It's Dash's birthday. The surprise party's at the pond. We told him last week, so he'd be there.",
+            ],
+        ),
+        Say(
+            On::Birthday(Who::Blip),
+            0,
+            &[
+                "It's Blip's birthday. I gave the little one a whistle. I'd like to say sorry to everybody.",
+            ],
+        ),
     ],
     closer: [
         &[

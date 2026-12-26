@@ -579,7 +579,7 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
         add(at, 40.0, 0.0, &|| Thing::Find(i));
     }
     if let Some(day) = w.gathering() {
-        if day == crate::Weekday::Fryday {
+        if day == crate::Weekday::Fryday || w.birthday().is_some() {
             add(w.evening_middle() + vec2(0.0, 6.0), 200.0, 0.0, &|| {
                 Thing::Table
             });
@@ -1058,6 +1058,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 mood: v.mood,
                 spent: (v.spent * 24.0).floor() / 24.0,
                 talks: speaks,
+                party: w.wears_a_hat(v.who),
                 act,
                 seat: if v.is_still() { v.seat } else { 0.0 },
                 look,
@@ -1132,8 +1133,13 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
             });
         }
         Thing::Table => {
-            p.tag("table", 0)
-                .at(q.x, q.y, 0.0, 1.0, 1.0, life_art::supper);
+            p.tag("table", 0).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
+                if let Some(who) = w.birthday() {
+                    life_art::cake(p, who);
+                } else {
+                    life_art::supper(p);
+                }
+            });
         }
         Thing::Seat => {
             p.tag("seat", 0).at(q.x, q.y, 0.0, 1.0, 1.0, life_art::seat);
