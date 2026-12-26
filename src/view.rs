@@ -461,6 +461,9 @@ fn laid(look: &Look, p: &mut Pen) {
     }
 }
 
+/// The longest string of flags between two poles.
+const STRING: f32 = 330.0;
+
 enum Thing {
     Crop(usize),
     Rock(usize),
@@ -502,7 +505,16 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
         let wet = w.map().ponds.iter().any(|(c, r)| {
             vec2((at.x - c.x) / (r.x + 30.0), (at.y - c.y) / (r.y + 30.0)).length() < 1.0
         });
-        if !in_field(look.w, at, 26.0) && !wet && !w.map().built(w.tuning.wrap, at, 26.0) {
+        // it makes room for a piece that is set on it
+        let under = |(it, middle): (&crate::Placed, Vec2)| {
+            let (e, r) = (w.tuning.wrap.delta(middle, at), it.half());
+            e.x.abs() < r.x + 12.0 && e.y.abs() < r.y + 12.0
+        };
+        if !in_field(look.w, at, 26.0)
+            && !wet
+            && !w.map().built(w.tuning.wrap, at, 26.0)
+            && !w.pieces().any(under)
+        {
             add(at, 30.0, 0.0, &|| Thing::Flower(i));
         }
     }
@@ -1179,6 +1191,38 @@ fn flags(look: &Look, p: &mut Pen) {
     }
 }
 
+/// Strings of flags from pole to pole, wherever two stand near and no third between them.
+fn strings(look: &Look, p: &mut Pen) {
+    let w = look.w;
+    let wrap = w.tuning.wrap;
+    let poles: Vec<Vec2> = w
+        .pieces()
+        .filter(|(it, _)| it.piece == crate::Piece::FlagPole)
+        .map(|(_, at)| at)
+        .collect();
+    for (i, &a) in poles.iter().enumerate() {
+        for &b in &poles[i + 1..] {
+            let far = wrap.distance(a, b);
+            let between = poles
+                .iter()
+                .any(|&c| wrap.distance(a, c).max(wrap.distance(b, c)) < far - 1.0);
+            if !(40.0..STRING).contains(&far) || between {
+                continue;
+            }
+            let e = wrap.delta(a, b);
+            // one that runs away from you would hang down over its own poles
+            if e.x.abs() < 60.0 {
+                continue;
+            }
+            look.each(a, STRING + 60.0, |q| {
+                let top = q - vec2(0.0, 86.0);
+                p.tag("flags", i as u32);
+                town_art::bunting(p, top, top + e, (far / 30.0) as usize);
+            });
+        }
+    }
+}
+
 fn motes(look: &Look, p: &mut Pen) {
     let w = look.w;
     let wrap = w.tuning.wrap;
@@ -1394,6 +1438,7 @@ fn lit(w: &World, d: &mut DrawList, gloom: f32) {
         draw_thing(&look, &mut p, q, &thing);
     }
     flags(&look, &mut p);
+    strings(&look, &mut p);
     motes(&look, &mut p);
     if w.scene == crate::Scene::Farm {
         // a robot that naps says why, when you are near

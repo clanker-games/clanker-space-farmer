@@ -1242,8 +1242,30 @@ impl Game for World {
                         "light_off"
                     }
                 }
-                Some(Use::Seat) => "put_away",
-                _ => "take_up",
+                Some(Use::Seat) => "sit",
+                _ => match piece {
+                    Piece::StrawFriend => "rustle",
+                    Piece::Telescope => "twinkle",
+                    Piece::Fountain => "splash",
+                    Piece::Orrery => "planets",
+                    Piece::Spinner | Piece::Weathervane => "spin",
+                    Piece::Stove => "kettle",
+                    Piece::Gramophone => "tune",
+                    Piece::GardenBot => "hello",
+                    Piece::GlowCaps => "giggle",
+                    Piece::CurlSpring => "boing",
+                    Piece::Gong => "gong",
+                    Piece::Parasol => "pour",
+                    Piece::Balloons => "boop",
+                    Piece::Popcorn => "popcorn",
+                    Piece::Striker => "striker",
+                    Piece::Carousel => "organ",
+                    Piece::PieStand => "yum",
+                    Piece::StoneGrump => "grumble",
+                    Piece::Kite => "tug",
+                    Piece::LittleRocket => "count_down",
+                    _ => "take_up",
+                },
             },
             Event::PanelClosed { ordered } => {
                 if *ordered {
