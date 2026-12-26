@@ -47,8 +47,11 @@ fn cargo(w: &World, p: &mut Pen) {
         let crops = w.crops().into_iter();
         let far = w.loadable().into_iter();
         let all = crops.chain(far.filter(|c| c.planet() != w.planet as usize));
-        for (i, crop) in all.take(6).enumerate() {
-            let (x, y) = (42.0 + (i % 3) as f32 * 84.0, 58.0 + (i / 3) as f32 * 38.0);
+        let all: Vec<_> = all.take(6).collect();
+        // one row stands in the middle of the card, two fill it
+        let top = if all.len() > 3 { 58.0 } else { 76.0 };
+        for (i, crop) in all.into_iter().enumerate() {
+            let (x, y) = (42.0 + (i % 3) as f32 * 84.0, top + (i / 3) as f32 * 38.0);
             p.at(x, y, 0.0, 0.72, 0.72, |p| picked(p, crop));
             let words = w.stored(crop).to_string();
             letters::text(p.d, Face::Loud, x + 16.0, y - 3.0, 18.0, INK, &words);

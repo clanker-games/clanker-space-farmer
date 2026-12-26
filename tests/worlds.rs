@@ -107,7 +107,13 @@ fn every_new_start_of_the_planets_steps_and_draws() {
         "mark:2",
         "mark:3",
         "mark:4",
-        "mark:5",
+        "mark:6",
+        "home:0",
+        "home:1",
+        "home:2",
+        "main_street",
+        "main_stall",
+        "main_stars",
         "arrive",
         "stars",
         "home",
@@ -476,4 +482,138 @@ fn a_hand_that_presses_anything_breaks_nothing() {
         }
         println!("{start}: {flights} flights");
     }
+}
+
+/// Seconds the farmer, or the tractor under them, takes along these places.
+fn along(world: &mut World, way: &[Vec2]) -> f32 {
+    let mut steps = 0;
+    for &to in way {
+        while let Some(input) = Bot::toward(world, to, 24.0) {
+            hold(world, input, 1);
+            steps += 1;
+            assert!(steps < 60 * 60, "never at {to:?}");
+        }
+    }
+    steps as f32 / 60.0
+}
+
+/// How far it is round each planet, and to town: farther each time, and quick by tractor.
+#[test]
+fn each_planet_is_a_longer_way_round() {
+    let mut laps = Vec::new();
+    for planet in 0..PLANETS as u32 {
+        let mut world = at("robots");
+        if planet > 0 {
+            fly(&mut world, planet);
+        }
+        // along a row with nothing in it
+        let blocks = world.map().blocks();
+        let globe = world.globe();
+        let clear = |y: f32| {
+            blocks
+                .iter()
+                .all(|&(at, r)| globe.delta(vec2(at.x, y), at).y.abs() > r.y + 4.0)
+        };
+        let rows = (0..globe.h as u32 / 4).map(|i| i as f32 * 4.0);
+        let y = rows.into_iter().find(|&y| clear(y)).unwrap_or(RING_Y);
+        world.farmer.pos = vec2(10.0, y);
+        let mut far = 0.0;
+        let mut steps = 0;
+        while far < globe.w {
+            let was = world.farmer.pos;
+            hold(&mut world, RIGHT, 1);
+            far += globe.delta(was, world.farmer.pos).x;
+            steps += 1;
+        }
+        laps.push(steps as f32 / 60.0);
+        println!("{}: {} s round", planet_name(planet), laps[planet as usize]);
+    }
+    assert!((8.0..9.0).contains(&laps[0]), "{laps:?}");
+    assert!(
+        laps[1] > laps[0] * 1.4 && laps[2] > laps[0] * 2.4,
+        "{laps:?}"
+    );
+    // from the rocket to town, on foot and on the tractor
+    let mut world = at("main");
+    let road = world.map().roads[0];
+    world.farmer.pos = DOOR + vec2(30.0, 40.0);
+    let walk = along(&mut world, road);
+    let mut world = at("main");
+    world.tractor.pos = road[1];
+    world.farmer.driving = true;
+    let ride = along(&mut world, &road[1..]);
+    println!("to town {walk} s on foot, {ride} s by tractor");
+    assert!(
+        (8.0..14.0).contains(&walk) && ride < walk * 0.75,
+        "{walk} {ride}"
+    );
+}
+
+/// Two hang on a limestalk, which drinks for two, and a cloudberry grows by night.
+#[test]
+fn the_crops_of_the_main_planet_have_ways_of_their_own() {
+    let bare = |crop: Crop, night: bool| {
+        let mut world = at("main");
+        world.robots.clear();
+        world.farmer.pos = world.square();
+        for tile in &mut world.tiles {
+            tile.clear();
+        }
+        world.tiles[0].plant(crop);
+        world.tiles[0].wet = 40.0;
+        world.town.life.time = if night { 0.9 } else { 0.1 } * world.tuning.day;
+        hold(&mut world, Input::NONE, 60 * 4);
+        (
+            40.0 - world.tiles[0].wet,
+            world.tiles[0].stage as f32 * 100.0 + world.tiles[0].grown,
+        )
+    };
+    let (stalk, cloud) = (bare(Crop::Stalk, false), bare(Crop::Cloud, false));
+    assert!(
+        (stalk.0 / cloud.0 - 2.0).abs() < 0.05,
+        "{} and {}",
+        stalk.0,
+        cloud.0
+    );
+    let mut world = at("main");
+    let stage = |w: &World, crop| w.stage_for(crop, Quirks::default());
+    world.town.life.time = 0.1 * world.tuning.day;
+    let day = (stage(&world, Crop::Cloud), stage(&world, Crop::Stalk));
+    world.town.life.time = 0.95 * world.tuning.day;
+    assert_eq!(world.part(), Part::Night);
+    let night = (stage(&world, Crop::Cloud), stage(&world, Crop::Stalk));
+    assert_eq!((day.0 / 2.0, day.1), night);
+    // two of them in the basket for one plant
+    world.robots.clear();
+    for tile in &mut world.tiles {
+        tile.clear();
+    }
+    world.tiles[0].plant(Crop::Stalk);
+    world.tiles[0].stage = RIPE;
+    world.farmer.basket = [0, 0];
+    world.farmer.pos = world.map().tile_at(0) + vec2(0.0, 6.0);
+    world.farmer.busy = 0.0;
+    hold(&mut world, Input::NONE, 1);
+    press(&mut world, A);
+    assert_eq!(world.farmer.basket, [2, 0]);
+}
+
+/// The market pays for what was flown in, out of the store by the rocket.
+#[test]
+fn the_market_longs_for_what_does_not_grow_there() {
+    let mut world = at("main_stall");
+    let crop = world.longed_for();
+    assert!(crop.planet() != 2);
+    world.store = [0; CROPS];
+    let row = world.deals().iter().position(|&d| d == Deal::Far).unwrap();
+    hold(&mut world, Input::NONE, 10);
+    for _ in 0..row {
+        press(&mut world, DOWN);
+    }
+    let cogs = world.town.cogs;
+    assert!(press(&mut world, A).contains(&Event::Refused));
+    world.store[crop as usize] = 6;
+    let deal = Deal::Far;
+    assert!(press(&mut world, A).contains(&Event::Traded { deal }));
+    assert_eq!((world.store[crop as usize], world.town.cogs), (2, cogs + 8));
 }

@@ -42,16 +42,21 @@ impl Grid {
             cost: vec![2; cells],
             near: vec![Vec::new(); cells],
         };
-        for cell in 0..cells {
-            let at = grid.middle(cell);
-            grid.near[cell] = (0..grid.blocks.len() as u16)
-                .filter(|&i| {
-                    let (middle, r) = grid.blocks[i as usize];
-                    let e = wrap.delta(middle, at);
-                    let more = ROOM + CELL;
-                    e.x.abs() < r.x + more && e.y.abs() < r.y + more
-                })
-                .collect();
+        // each block goes to the cells it reaches, or comes near
+        for (i, &(middle, r)) in grid.blocks.iter().enumerate() {
+            let more = ROOM + CELL;
+            let first = grid.middle(grid.cell(middle));
+            let reach = |r: f32| ((r + more) / CELL).ceil() as i32 + 1;
+            for dy in -reach(r.y)..=reach(r.y) {
+                for dx in -reach(r.x)..=reach(r.x) {
+                    let cell = grid.cell(first + vec2(dx as f32, dy as f32) * CELL);
+                    let e = wrap.delta(middle, grid.middle(cell));
+                    let new = grid.near[cell].last() != Some(&(i as u16));
+                    if new && e.x.abs() < r.x + more && e.y.abs() < r.y + more {
+                        grid.near[cell].push(i as u16);
+                    }
+                }
+            }
         }
         for cell in 0..cells {
             let at = grid.middle(cell);

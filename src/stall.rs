@@ -401,7 +401,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
                 );
             }
             let x = at.x + 142.0 + w.tuning.stall_far[0] as f32 * 27.0;
-            letters::text(p.d, Face::Plain, x, y + 7.0, 20.0, BROWN_S, "in store");
+            letters::text(p.d, Face::Plain, x, y + 6.0, 17.0, BROWN_S, "in store");
         }
         pile(&mut p, at.x + 130.0, y, &give, crops, color);
         // an arrow from one to the other

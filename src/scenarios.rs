@@ -47,7 +47,7 @@ pub fn build(world: &mut World, name: &str) {
             world.farmer.driving = true;
             world.farmer.pos = world.tractor.pos;
         }
-        "main_town" | "main_night" => {
+        "main_town" | "main_street" | "main_night" => {
             town(world);
             settled(world, 2);
             friends(world);
@@ -62,15 +62,46 @@ pub fn build(world: &mut World, name: &str) {
             world.settle_there();
             world.farmer.pos = world.square() + vec2(-10.0, 86.0);
             world.farmer.basket = [4, 3];
+            if name == "main_street" {
+                world.town.told[Ask::StreetPie as usize].stage = Stage::Done;
+                world.farmer.pos = world.square() + vec2(40.0, -150.0);
+            }
         }
-        // one of the things to steer by, by its name
+        // a house of the farmer's own, on each of the planets
+        "home:0" | "home:1" | "home:2" => {
+            settled(world, name[5..].parse().unwrap_or(0));
+            seen(world);
+            let houses = world.map().houses.iter();
+            for &(house, at) in houses.filter(|h| h.0 == crate::House::Home) {
+                world.farmer.pos = crate::doorstep(house, at) + vec2(-20.0, 60.0);
+            }
+        }
+        // one of the things to steer by, by its number
         _ if name.starts_with("mark:") => {
-            settled(world, 2);
+            let i: usize = name[5..].parse().unwrap_or(0);
+            // the last of them is on Cushion
+            settled(world, if i < 6 { 2 } else { 1 });
             seen(world);
             let marks = world.map().props.iter().filter(|p| p.0.is_a_mark());
             let all: Vec<Vec2> = marks.map(|p| p.1).collect();
-            let i: usize = name[5..].parse().unwrap_or(0);
             world.farmer.pos = all[i % all.len()] + vec2(-150.0, 60.0);
+        }
+        // the market with all its rows, and the star map with a full load to choose from
+        "main_stall" => {
+            settled(world, 2);
+            world.store = [12, 3, 4, 0, 41, 33];
+            world.farmer.basket = [4, 3];
+            world.town.cogs = 20;
+            world.farmer.pos = world.stall().unwrap_or(HOME);
+            world.open_stall(&mut Vec::new());
+            return;
+        }
+        "main_stars" => {
+            settled(world, 2);
+            world.flown |= 0b100;
+            world.store = [12, 3, 4, 0, 41, 33];
+            world.open_stars(false, &mut Vec::new());
+            return;
         }
         // down on it for the first time, with a load
         "arrive" => {
@@ -99,7 +130,7 @@ pub fn build(world: &mut World, name: &str) {
                 (Checkers, 336.0, 336.0, 0, 2),
                 (Bench, 264.0, 288.0, 0, 1),
                 (Gramophone, 372.0, 288.0, 0, 0),
-                (TinLamp, 432.0, 288.0, 0, 0),
+                (TinLamp, 456.0, 372.0, 0, 0),
                 (FlowerBox, 144.0, 372.0, 0, 1),
                 (GardenBot, 516.0, 372.0, 0, 0),
             ] {

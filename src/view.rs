@@ -1618,7 +1618,11 @@ fn flags(look: &Look, p: &mut Pen) {
     for (i, pair) in look.w.map().houses.windows(2).enumerate() {
         let [(one, a), (two, b)] = pair else { continue };
         let e = *b - *a;
-        look.each(*a, 330.0, |q| {
+        // along the street, and not to a house on its own
+        if e.length() > 11.0 * T || [*one, *two].contains(&House::Home) {
+            continue;
+        }
+        look.each(*a, 540.0, |q| {
             p.tag("flags", i as u32);
             town_art::bunting(
                 p,

@@ -20,12 +20,12 @@ pub fn ball(planet: u32) -> (Vec2, f32) {
     [
         (vec2(236.0, 214.0), 56.0),
         (vec2(1052.0, 196.0), 82.0),
-        (vec2(640.0, 208.0), 136.0),
+        (vec2(640.0, 226.0), 120.0),
     ][nth(planet)]
 }
 
 fn row(i: u32) -> f32 {
-    CARD.y + 58.0 + i as f32 * (ROW - 6.0)
+    CARD.y + 70.0 + i as f32 * (ROW - 7.0)
 }
 
 /// Fewer, and more, of the crop on a row.
@@ -193,9 +193,9 @@ pub fn draw(w: &World, d: &mut DrawList) {
         &mut p,
         640.0,
         if s.row == 0 {
-            "{left}{right} Where to    {down} The load    {a} Fly    {b} Stay"
+            "Arrows choose where to, and the load    {a} Fly    {b} Stay"
         } else {
-            "{left}{right} Fewer or more    {up} Where to    {a} Fly    {b} Stay"
+            "Arrows for fewer or more    {a} Fly    {b} Stay"
         },
     );
 }
