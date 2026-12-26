@@ -8,7 +8,7 @@ use crate::looks::LONG;
 use crate::pen::{pal::*, *};
 use crate::talk::purse;
 use crate::view::VIEW;
-use crate::{Event, Scene, World, planet::T};
+use crate::{Event, Ore, Scene, World, planet::T};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::f32::consts::PI;
@@ -502,6 +502,12 @@ impl World {
                 return String::new();
             };
             let card = piece.card();
+            if let (Cost::Earned(words), 0) = (card.cost, self.decor.got[piece as usize]) {
+                return format!("A keepsake. {words}");
+            }
+            if matches!(card.cost, Cost::Earned(_)) && self.decor.stored(piece) == 0 {
+                return format!("{}, out on the farm", card.name);
+            }
             return if self.decor.stored(piece) > 0 {
                 format!("{}    {{a}} Take one", card.name)
             } else if card.pack > 1 {
@@ -556,14 +562,30 @@ pub fn draw(w: &World, d: &mut DrawList) {
         );
         letters::centered(p.d, Face::Plain, 640.0 + shake, 53.0, 26.0, INK, &words);
     }
+    spend(w, h, &mut p);
+    if let Some((news, age)) = w.news {
+        crate::hud::banner(w, &mut p, news, age);
+    }
+}
+
+/// The cogs there are, or before the cavern's cards the ore.
+fn spend(w: &World, h: &Hands, p: &mut Pen) {
+    if Set::ALL[h.set as usize % Set::ALL.len()] == Set::Cavern {
+        p.tag("purse", 1)
+            .sh1(CREAM, 3.0, rr(18.0, 20.0, 212.0, 48.0, 16.0));
+        for (i, ore) in Ore::ALL.into_iter().enumerate() {
+            let x = 40.0 + i as f32 * 68.0;
+            gem(p, x, 44.0, ore);
+            let words = w.ore_left(ore).to_string();
+            letters::text(p.d, Face::Loud, x + 14.0, 53.0, 22.0, INK, &words);
+        }
+        return;
+    }
     let mine = w.town.cogs.to_string();
     let wide = letters::width(Face::Loud, &mine, 24.0) + 58.0;
     p.tag("purse", 1)
         .sh1(CREAM, 3.0, rr(18.0, 20.0, wide, 48.0, 16.0));
-    purse(&mut p, 42.0, 53.0, 24.0, INK, &mine);
-    if let Some((news, age)) = w.news {
-        crate::hud::banner(w, &mut p, news, age);
-    }
+    purse(p, 42.0, 53.0, 24.0, INK, &mine);
 }
 
 /// The corners of the ground a piece covers.
@@ -766,6 +788,11 @@ fn card(w: &World, h: &Hands, p: &mut Pen, i: u32, piece: Piece, down: f32) {
         since: LONG,
         touched: LONG,
     };
+    // what is still to be earned shows only its shape
+    let was = p.gloom;
+    if matches!(card.cost, Cost::Earned(_)) && w.decor.got[piece as usize] == 0 {
+        p.gloom = (if here { GOLD } else { GLOVE_S }, 0.86);
+    }
     p.at(at.center().x, foot - hop, 0.0, k, k, |p| {
         decor_art::piece(
             p,
@@ -776,6 +803,7 @@ fn card(w: &World, h: &Hands, p: &mut Pen, i: u32, piece: Piece, down: f32) {
             },
         )
     });
+    p.gloom = was;
     let y = at.bottom() - 9.0;
     if n > 0 {
         letters::centered(
@@ -789,19 +817,30 @@ fn card(w: &World, h: &Hands, p: &mut Pen, i: u32, piece: Piece, down: f32) {
         );
     } else {
         let can = w.can_buy(piece);
+        let color = if can { INK } else { RED };
+        let middle = at.center().x;
         match card.cost {
             Cost::Cogs(n) => {
                 let words = n.to_string();
                 let wide = letters::width(Face::Loud, &words, 18.0) + 20.0;
-                purse(
-                    p,
-                    at.center().x - wide / 2.0 + 8.0,
+                purse(p, middle - wide / 2.0 + 8.0, y, 18.0, color, &words);
+            }
+            Cost::Ore(ore, n) => {
+                let words = n.to_string();
+                let wide = letters::width(Face::Loud, &words, 18.0) + 20.0;
+                gem(p, middle - wide / 2.0 + 8.0, y - 6.0, ore);
+                letters::text(
+                    p.d,
+                    Face::Loud,
+                    middle - wide / 2.0 + 20.0,
                     y,
                     18.0,
-                    if can { INK } else { RED },
+                    color,
                     &words,
                 );
             }
+            // not yet
+            Cost::Earned(_) => {}
         }
     }
     if card.pack > 1 && n == 0 {
@@ -815,6 +854,24 @@ fn card(w: &World, h: &Hands, p: &mut Pen, i: u32, piece: Piece, down: f32) {
             &format!("x{}", card.pack),
         );
     }
+}
+
+/// A bit of an ore, to count in.
+fn gem(p: &mut Pen, x: f32, y: f32, ore: Ore) {
+    let [color, dark, shine] = ore.colors();
+    let out = match ore {
+        Ore::Shard => poly(&[
+            (x - 4.0, y + 8.0),
+            (x - 5.6, y - 3.0),
+            (x, y - 10.0),
+            (x + 5.6, y - 2.0),
+            (x + 4.0, y + 8.0),
+        ]),
+        _ => ell(x, y, 7.6, 7.6),
+    };
+    let out = p.sh1(color, 1.7, out);
+    p.shade(dark, &out, &ell(x + 5.0, y + 5.0, 6.0, 6.0));
+    p.fill(shine, &ell(x - 2.4, y - 3.0, 1.9, 1.5));
 }
 
 /// What A would do with a piece on the farm, in words.

@@ -9,6 +9,7 @@ mod cave_art;
 mod crop_art;
 mod decor;
 mod decor_art;
+mod decor_sets;
 mod decorate;
 mod den;
 mod den_view;
@@ -49,7 +50,8 @@ pub use board::{BOARD, Board, OddJob};
 pub use cave_art::Ore;
 pub use crop_art::{Crop, RIPE};
 pub use decor::{
-    Body, CELL, Card, Cost, Decor, MOST, No, PAINTS, Piece, Placed, Set, Use, cell_at, cell_for,
+    Body, CARDS, CELL, Card, Cost, Decor, MOST, No, PAINTS, Piece, Placed, Set, Use, cell_at,
+    cell_for,
 };
 pub use decorate::{Hands, Held};
 pub use den::{BOLTS, Den, Foe, Job, Mine, Way, Work, ores, plan};

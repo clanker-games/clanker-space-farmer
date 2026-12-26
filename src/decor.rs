@@ -9,7 +9,7 @@
 use crate::looks::LONG;
 use crate::planet::*;
 use crate::rooms::doorstep;
-use crate::{Event, World};
+use crate::{Ask, Event, Ore, Stage, World};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -30,6 +30,44 @@ pub enum Piece {
     Lantern,
     Barrow,
     StrawFriend,
+    StarFence,
+    StarPath,
+    MoonLamp,
+    MoonSeat,
+    Telescope,
+    Fountain,
+    Orrery,
+    StarBowl,
+    PipeFence,
+    CogPath,
+    TinLamp,
+    Spinner,
+    Stove,
+    Gramophone,
+    Stool,
+    GardenBot,
+    ToothFence,
+    GlowPath,
+    ShardLamp,
+    Brazier,
+    GlowCaps,
+    CurlSpring,
+    GeodeSeat,
+    Gong,
+    CandyFence,
+    Checkers,
+    FlagPole,
+    Parasol,
+    Balloons,
+    Popcorn,
+    Striker,
+    Carousel,
+    GoldPlow,
+    PieStand,
+    StoneGrump,
+    Weathervane,
+    Kite,
+    LittleRocket,
 }
 
 /// Pieces that look well together.
@@ -37,13 +75,30 @@ pub enum Piece {
 #[serde(rename_all = "snake_case")]
 pub enum Set {
     Farmyard,
+    Stargazer,
+    Tinworks,
+    Cavern,
+    Fairground,
+    Keepsakes,
 }
 
 impl Set {
-    pub const ALL: [Set; 1] = [Set::Farmyard];
+    pub const ALL: [Set; 6] = [
+        Set::Farmyard,
+        Set::Stargazer,
+        Set::Tinworks,
+        Set::Cavern,
+        Set::Fairground,
+        Set::Keepsakes,
+    ];
     pub fn name(self) -> &'static str {
         match self {
             Set::Farmyard => "Farmyard",
+            Set::Stargazer => "Stargazer",
+            Set::Tinworks => "Tinworks",
+            Set::Cavern => "Cavern",
+            Set::Fairground => "Fairground",
+            Set::Keepsakes => "Keepsakes",
         }
     }
     pub fn pieces(self) -> impl Iterator<Item = Piece> {
@@ -55,6 +110,10 @@ impl Set {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cost {
     Cogs(u32),
+    /// So much of what was carried out of the caves. What it does for the robots stays.
+    Ore(Ore, u32),
+    /// Never sold: it comes for something done, in these words.
+    Earned(&'static str),
 }
 
 /// What it does as somebody walks into it.
@@ -79,10 +138,11 @@ pub enum Use {
     Play(&'static str),
 }
 
-/// Everything there is to know of a piece. To add one, add its name to `Piece` and to
-/// `Piece::ALL`, a card here and its drawing in `decor_art.rs`.
+/// Everything there is to know of a piece. To add one, add its name to `Piece`, a card to
+/// `CARDS` and to `Piece::ALL` in the same place, and its drawing in `decor_art.rs`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Card {
+    pub piece: Piece,
     pub set: Set,
     pub name: &'static str,
     /// How many come for the cost.
@@ -105,6 +165,7 @@ pub struct Card {
 }
 
 const PLAIN: Card = Card {
+    piece: Piece::Picket,
     set: Set::Farmyard,
     name: "",
     pack: 1,
@@ -119,8 +180,529 @@ const PLAIN: Card = Card {
     paints: false,
 };
 
+pub static CARDS: [Card; 46] = [
+    // Farmyard
+    Card {
+        piece: Piece::Picket,
+        set: Set::Farmyard,
+        name: "Picket fence",
+        pack: 6,
+        cost: Cost::Cogs(3),
+        foot: (2, 1),
+        tall: 36.0,
+        body: Body::Low(30.0),
+        joins: true,
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::Gate,
+        set: Set::Farmyard,
+        name: "Garden gate",
+        cost: Cost::Cogs(3),
+        foot: (2, 1),
+        tall: 44.0,
+        turns: 2,
+        side: Some((1, 2)),
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::Pavers,
+        set: Set::Farmyard,
+        name: "Paving",
+        pack: 6,
+        cost: Cost::Cogs(2),
+        foot: (2, 2),
+        tall: 8.0,
+        body: Body::Flat,
+        joins: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::FlowerBox,
+        set: Set::Farmyard,
+        name: "Flower box",
+        cost: Cost::Cogs(4),
+        foot: (2, 1),
+        tall: 46.0,
+        body: Body::Low(26.0),
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::Bench,
+        set: Set::Farmyard,
+        name: "Garden bench",
+        cost: Cost::Cogs(6),
+        foot: (3, 1),
+        tall: 42.0,
+        body: Body::Low(20.0),
+        touch: Some(Use::Seat),
+        turns: 4,
+        side: Some((1, 2)),
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::Lantern,
+        set: Set::Farmyard,
+        name: "Lantern post",
+        cost: Cost::Cogs(6),
+        tall: 92.0,
+        touch: Some(Use::Light),
+        turns: 2,
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::Barrow,
+        set: Set::Farmyard,
+        name: "Blossom barrow",
+        cost: Cost::Cogs(7),
+        foot: (3, 1),
+        tall: 52.0,
+        body: Body::Low(24.0),
+        turns: 2,
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::StrawFriend,
+        set: Set::Farmyard,
+        name: "Straw friend",
+        cost: Cost::Cogs(8),
+        tall: 96.0,
+        touch: Some(Use::Play("Shake hands")),
+        paints: true,
+        ..PLAIN
+    },
+    // Stargazer
+    Card {
+        piece: Piece::StarFence,
+        set: Set::Stargazer,
+        name: "Star fence",
+        pack: 6,
+        cost: Cost::Cogs(4),
+        foot: (2, 1),
+        tall: 44.0,
+        body: Body::Low(28.0),
+        joins: true,
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::StarPath,
+        set: Set::Stargazer,
+        name: "Night path",
+        pack: 6,
+        cost: Cost::Cogs(3),
+        foot: (2, 2),
+        tall: 8.0,
+        body: Body::Flat,
+        joins: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::MoonLamp,
+        set: Set::Stargazer,
+        name: "Moon lamp",
+        cost: Cost::Cogs(8),
+        tall: 104.0,
+        touch: Some(Use::Light),
+        turns: 2,
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::MoonSeat,
+        set: Set::Stargazer,
+        name: "Moon seat",
+        cost: Cost::Cogs(12),
+        foot: (3, 1),
+        tall: 72.0,
+        body: Body::Low(16.0),
+        touch: Some(Use::Seat),
+        turns: 2,
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::Telescope,
+        set: Set::Stargazer,
+        name: "Telescope",
+        cost: Cost::Cogs(10),
+        foot: (2, 1),
+        tall: 66.0,
+        touch: Some(Use::Play("Look at the stars")),
+        turns: 2,
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::Fountain,
+        set: Set::Stargazer,
+        name: "Comet fountain",
+        cost: Cost::Cogs(18),
+        foot: (4, 2),
+        tall: 92.0,
+        body: Body::Low(18.0),
+        touch: Some(Use::Play("Splash about")),
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::Orrery,
+        set: Set::Stargazer,
+        name: "Little planets",
+        cost: Cost::Cogs(14),
+        foot: (2, 1),
+        tall: 96.0,
+        touch: Some(Use::Play("Spin the planets")),
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::StarBowl,
+        set: Set::Stargazer,
+        name: "Star bowl",
+        cost: Cost::Cogs(4),
+        tall: 44.0,
+        body: Body::Low(20.0),
+        paints: true,
+        ..PLAIN
+    },
+    // Tinworks
+    Card {
+        piece: Piece::PipeFence,
+        set: Set::Tinworks,
+        name: "Pipe fence",
+        pack: 6,
+        cost: Cost::Cogs(4),
+        foot: (2, 1),
+        tall: 38.0,
+        body: Body::Low(28.0),
+        joins: true,
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::CogPath,
+        set: Set::Tinworks,
+        name: "Cog plates",
+        pack: 6,
+        cost: Cost::Cogs(3),
+        foot: (2, 2),
+        tall: 8.0,
+        body: Body::Flat,
+        joins: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::TinLamp,
+        set: Set::Tinworks,
+        name: "Lamp head",
+        cost: Cost::Cogs(7),
+        tall: 88.0,
+        touch: Some(Use::Light),
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::Spinner,
+        set: Set::Tinworks,
+        name: "Tin flower",
+        cost: Cost::Cogs(4),
+        tall: 78.0,
+        touch: Some(Use::Play("Give it a spin")),
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::Stove,
+        set: Set::Tinworks,
+        name: "Kettle stove",
+        cost: Cost::Cogs(9),
+        foot: (2, 1),
+        tall: 76.0,
+        touch: Some(Use::Play("Put the kettle on")),
+        turns: 2,
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::Gramophone,
+        set: Set::Tinworks,
+        name: "Gramophone",
+        cost: Cost::Cogs(12),
+        foot: (2, 1),
+        tall: 78.0,
+        touch: Some(Use::Play("Play a tune")),
+        turns: 2,
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::Stool,
+        set: Set::Tinworks,
+        name: "Spring stool",
+        cost: Cost::Cogs(5),
+        tall: 30.0,
+        body: Body::Low(24.0),
+        touch: Some(Use::Seat),
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::GardenBot,
+        set: Set::Tinworks,
+        name: "Garden bot",
+        cost: Cost::Cogs(9),
+        tall: 60.0,
+        touch: Some(Use::Play("Say hello")),
+        turns: 2,
+        paints: true,
+        ..PLAIN
+    },
+    // Cavern
+    Card {
+        piece: Piece::ToothFence,
+        set: Set::Cavern,
+        name: "Stone teeth",
+        pack: 6,
+        cost: Cost::Ore(Ore::Shard, 3),
+        foot: (2, 1),
+        tall: 38.0,
+        body: Body::Low(26.0),
+        joins: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::GlowPath,
+        set: Set::Cavern,
+        name: "Glowing path",
+        pack: 6,
+        cost: Cost::Ore(Ore::Shard, 3),
+        foot: (2, 2),
+        tall: 8.0,
+        body: Body::Flat,
+        joins: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::ShardLamp,
+        set: Set::Cavern,
+        name: "Shard lamp",
+        cost: Cost::Ore(Ore::Shard, 5),
+        tall: 66.0,
+        touch: Some(Use::Light),
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::Brazier,
+        set: Set::Cavern,
+        name: "Ember bowl",
+        cost: Cost::Ore(Ore::Ember, 5),
+        tall: 58.0,
+        touch: Some(Use::Light),
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::GlowCaps,
+        set: Set::Cavern,
+        name: "Glow caps",
+        cost: Cost::Ore(Ore::Ember, 3),
+        foot: (2, 1),
+        tall: 62.0,
+        touch: Some(Use::Play("Tickle them")),
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::CurlSpring,
+        set: Set::Cavern,
+        name: "Curly spring",
+        cost: Cost::Ore(Ore::Curl, 3),
+        tall: 72.0,
+        touch: Some(Use::Play("Give it a push")),
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::GeodeSeat,
+        set: Set::Cavern,
+        name: "Geode seat",
+        cost: Cost::Ore(Ore::Curl, 5),
+        foot: (2, 1),
+        tall: 50.0,
+        body: Body::Low(18.0),
+        touch: Some(Use::Seat),
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::Gong,
+        set: Set::Cavern,
+        name: "Crystal gong",
+        cost: Cost::Ore(Ore::Shard, 8),
+        foot: (2, 1),
+        tall: 84.0,
+        touch: Some(Use::Play("Strike the gong")),
+        ..PLAIN
+    },
+    // Fairground
+    Card {
+        piece: Piece::CandyFence,
+        set: Set::Fairground,
+        name: "Ribbon fence",
+        pack: 6,
+        cost: Cost::Cogs(4),
+        foot: (2, 1),
+        tall: 38.0,
+        body: Body::Low(28.0),
+        joins: true,
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::Checkers,
+        set: Set::Fairground,
+        name: "Dance floor",
+        pack: 6,
+        cost: Cost::Cogs(3),
+        foot: (2, 2),
+        tall: 8.0,
+        body: Body::Flat,
+        joins: true,
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::FlagPole,
+        set: Set::Fairground,
+        name: "Flag pole",
+        pack: 2,
+        cost: Cost::Cogs(5),
+        tall: 104.0,
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::Parasol,
+        set: Set::Fairground,
+        name: "Tea table",
+        cost: Cost::Cogs(11),
+        foot: (3, 2),
+        tall: 100.0,
+        body: Body::Low(26.0),
+        touch: Some(Use::Play("Pour some tea")),
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::Balloons,
+        set: Set::Fairground,
+        name: "Balloons",
+        cost: Cost::Cogs(5),
+        tall: 112.0,
+        touch: Some(Use::Play("Boop a balloon")),
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::Popcorn,
+        set: Set::Fairground,
+        name: "Popcorn cart",
+        cost: Cost::Cogs(14),
+        foot: (3, 1),
+        tall: 86.0,
+        touch: Some(Use::Play("Pop some corn")),
+        turns: 2,
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::Striker,
+        set: Set::Fairground,
+        name: "Strong hammer",
+        cost: Cost::Cogs(16),
+        foot: (2, 1),
+        tall: 136.0,
+        touch: Some(Use::Play("Swing the hammer")),
+        paints: true,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::Carousel,
+        set: Set::Fairground,
+        name: "Crop carousel",
+        cost: Cost::Cogs(20),
+        foot: (4, 2),
+        tall: 112.0,
+        body: Body::Low(12.0),
+        touch: Some(Use::Play("Set it turning")),
+        paints: true,
+        ..PLAIN
+    },
+    // Keepsakes
+    Card {
+        piece: Piece::GoldPlow,
+        set: Set::Keepsakes,
+        name: "Golden plow",
+        cost: Cost::Earned("Plow all the way round"),
+        foot: (2, 1),
+        tall: 52.0,
+        turns: 2,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::PieStand,
+        set: Set::Keepsakes,
+        name: "The street's pie",
+        cost: Cost::Earned("Bake pie for the whole street"),
+        tall: 62.0,
+        touch: Some(Use::Play("Smell the pie")),
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::StoneGrump,
+        set: Set::Keepsakes,
+        name: "Old Grump",
+        cost: Cost::Earned("Clear the cave"),
+        foot: (2, 1),
+        tall: 84.0,
+        touch: Some(Use::Play("Poke him")),
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::Weathervane,
+        set: Set::Keepsakes,
+        name: "Robot vane",
+        cost: Cost::Earned("Give all four robots an order"),
+        tall: 118.0,
+        touch: Some(Use::Play("Send it round")),
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::Kite,
+        set: Set::Keepsakes,
+        name: "Blip's kite",
+        cost: Cost::Earned("Be a friend to Blip"),
+        tall: 138.0,
+        touch: Some(Use::Play("Tug the string")),
+        turns: 2,
+        ..PLAIN
+    },
+    Card {
+        piece: Piece::LittleRocket,
+        set: Set::Keepsakes,
+        name: "Little rocket",
+        cost: Cost::Earned("Fly to another planet"),
+        tall: 76.0,
+        touch: Some(Use::Play("Count down")),
+        ..PLAIN
+    },
+];
+
 impl Piece {
-    pub const ALL: [Piece; 8] = [
+    pub const ALL: [Piece; 46] = [
         Piece::Picket,
         Piece::Gate,
         Piece::Pavers,
@@ -129,95 +711,48 @@ impl Piece {
         Piece::Lantern,
         Piece::Barrow,
         Piece::StrawFriend,
+        Piece::StarFence,
+        Piece::StarPath,
+        Piece::MoonLamp,
+        Piece::MoonSeat,
+        Piece::Telescope,
+        Piece::Fountain,
+        Piece::Orrery,
+        Piece::StarBowl,
+        Piece::PipeFence,
+        Piece::CogPath,
+        Piece::TinLamp,
+        Piece::Spinner,
+        Piece::Stove,
+        Piece::Gramophone,
+        Piece::Stool,
+        Piece::GardenBot,
+        Piece::ToothFence,
+        Piece::GlowPath,
+        Piece::ShardLamp,
+        Piece::Brazier,
+        Piece::GlowCaps,
+        Piece::CurlSpring,
+        Piece::GeodeSeat,
+        Piece::Gong,
+        Piece::CandyFence,
+        Piece::Checkers,
+        Piece::FlagPole,
+        Piece::Parasol,
+        Piece::Balloons,
+        Piece::Popcorn,
+        Piece::Striker,
+        Piece::Carousel,
+        Piece::GoldPlow,
+        Piece::PieStand,
+        Piece::StoneGrump,
+        Piece::Weathervane,
+        Piece::Kite,
+        Piece::LittleRocket,
     ];
 
-    pub fn card(self) -> Card {
-        let farm = Card {
-            set: Set::Farmyard,
-            ..PLAIN
-        };
-        match self {
-            Piece::Picket => Card {
-                name: "Picket fence",
-                pack: 6,
-                cost: Cost::Cogs(3),
-                foot: (2, 1),
-                tall: 36.0,
-                body: Body::Low(30.0),
-                joins: true,
-                paints: true,
-                ..farm
-            },
-            Piece::Gate => Card {
-                name: "Garden gate",
-                cost: Cost::Cogs(3),
-                foot: (2, 1),
-                tall: 44.0,
-                body: Body::Tall,
-                turns: 2,
-                side: Some((1, 2)),
-                paints: true,
-                ..farm
-            },
-            Piece::Pavers => Card {
-                name: "Paving",
-                pack: 6,
-                cost: Cost::Cogs(2),
-                foot: (2, 2),
-                tall: 8.0,
-                body: Body::Flat,
-                joins: true,
-                ..farm
-            },
-            Piece::FlowerBox => Card {
-                name: "Flower box",
-                cost: Cost::Cogs(4),
-                foot: (2, 1),
-                tall: 46.0,
-                body: Body::Low(26.0),
-                paints: true,
-                ..farm
-            },
-            Piece::Bench => Card {
-                name: "Garden bench",
-                cost: Cost::Cogs(6),
-                foot: (3, 1),
-                tall: 42.0,
-                body: Body::Low(20.0),
-                touch: Some(Use::Seat),
-                turns: 4,
-                side: Some((1, 2)),
-                paints: true,
-                ..farm
-            },
-            Piece::Lantern => Card {
-                name: "Lantern post",
-                cost: Cost::Cogs(6),
-                tall: 92.0,
-                touch: Some(Use::Light),
-                turns: 2,
-                paints: true,
-                ..farm
-            },
-            Piece::Barrow => Card {
-                name: "Blossom barrow",
-                cost: Cost::Cogs(7),
-                foot: (3, 1),
-                tall: 52.0,
-                body: Body::Low(24.0),
-                turns: 2,
-                paints: true,
-                ..farm
-            },
-            Piece::StrawFriend => Card {
-                name: "Straw friend",
-                cost: Cost::Cogs(8),
-                tall: 96.0,
-                touch: Some(Use::Play("Shake hands")),
-                paints: true,
-                ..farm
-            },
-        }
+    pub fn card(self) -> &'static Card {
+        &CARDS[self as usize]
     }
 
     /// The cells it covers as it stands.
@@ -332,6 +867,8 @@ pub struct Decor {
     pub placed: Vec<Placed>,
     /// The first box has come.
     pub begun: bool,
+    /// Ore given for pieces, of each kind.
+    pub spent: [u32; 3],
 }
 
 impl Default for Decor {
@@ -341,6 +878,7 @@ impl Default for Decor {
             got: vec![0; Piece::ALL.len()],
             placed: Vec::new(),
             begun: false,
+            spent: [0; 3],
         }
     }
 }
@@ -547,10 +1085,18 @@ impl World {
         events.push(Event::GotPiece { piece, n });
     }
 
+    /// How much of an ore is there to spend. What was carried out goes on counting for the
+    /// robots when it is spent.
+    pub fn ore_left(&self, ore: Ore) -> u32 {
+        self.mine.ore[ore as usize].saturating_sub(self.decor.spent[ore as usize])
+    }
+
     /// Whether what a pack costs is there.
     pub fn can_buy(&self, piece: Piece) -> bool {
         match piece.card().cost {
             Cost::Cogs(n) => self.town.cogs >= n,
+            Cost::Ore(ore, n) => self.ore_left(ore) >= n,
+            Cost::Earned(_) => false,
         }
     }
 
@@ -562,6 +1108,8 @@ impl World {
         let card = piece.card();
         match card.cost {
             Cost::Cogs(n) => self.town.cogs -= n,
+            Cost::Ore(ore, n) => self.decor.spent[ore as usize] += n,
+            Cost::Earned(_) => return false,
         }
         self.decor.add(piece, card.pack);
         events.push(Event::BoughtPiece { piece });
@@ -575,8 +1123,7 @@ impl World {
             p.touched = (p.touched + DT).min(LONG);
         }
         if !self.decor.begun
-            && self.planet == 0
-            && self.cargo[0] + self.cargo[1] >= self.tuning.box_at
+            && (self.planet > 0 || self.cargo[0] + self.cargo[1] >= self.tuning.box_at)
             // no other news goes unread for it
             && self.news.is_none()
         {
@@ -585,6 +1132,29 @@ impl World {
                 self.decor.add(piece, n);
             }
             events.push(Event::FirstBox);
+        }
+        // a keepsake for each thing done, one at a time so each has its news
+        if self.decor.begun
+            && self.news.is_none()
+            && let Some(piece) = Set::Keepsakes
+                .pieces()
+                .find(|&p| self.decor.got[p as usize] == 0 && self.earned(p))
+        {
+            self.give_pieces(piece, 1, events);
+        }
+    }
+
+    /// Whether what a keepsake is for is done. A test on how things stand, so none can be
+    /// missed.
+    pub fn earned(&self, piece: Piece) -> bool {
+        match piece {
+            Piece::GoldPlow => self.round > 0,
+            Piece::PieStand => self.street_is_glad(),
+            Piece::StoneGrump => self.mine.cleared,
+            Piece::Weathervane => self.robots.len() == 4 && self.robots.iter().all(|r| r.ordered),
+            Piece::Kite => self.town.told(Ask::Friend).stage == Stage::Done,
+            Piece::LittleRocket => self.planet > 0,
+            _ => false,
         }
     }
 
@@ -708,6 +1278,7 @@ mod tests {
         for (i, piece) in Piece::ALL.into_iter().enumerate() {
             assert_eq!(piece as usize, i);
             let card = piece.card();
+            assert_eq!(card.piece, piece);
             assert!(!card.name.is_empty() && card.pack > 0);
             assert!([1, 2, 4].contains(&card.turns));
             assert!(

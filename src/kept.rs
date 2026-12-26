@@ -54,6 +54,7 @@ struct KeptDecor {
     begun: bool,
     store: Vec<(Piece, u32)>,
     placed: Vec<KeptPlaced>,
+    spent: [u32; 3],
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -185,6 +186,7 @@ impl World {
             },
             decor: KeptDecor {
                 begun: self.decor.begun,
+                spent: self.decor.spent,
                 store: Piece::ALL
                     .into_iter()
                     .map(|piece| (piece, self.decor.stored(piece)))
@@ -273,6 +275,7 @@ impl World {
             w.town.told[ask as usize] = told;
         }
         w.decor.begun = kept.decor.begun;
+        w.decor.spent = kept.decor.spent;
         for (piece, n) in kept.decor.store {
             w.decor.add(piece, n);
         }

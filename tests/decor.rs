@@ -207,6 +207,11 @@ fn no_layout_changes_what_the_farm_does() {
         plain.decor.begun = true;
         full.decor.begun = true;
         scatter(&mut full, seed, 900);
+        // the same keepsakes in both, so neither has news the other lacks
+        for piece in Set::Keepsakes.pieces() {
+            plain.give_pieces(piece, 1, &mut Vec::new());
+        }
+        plain.news = None;
         assert!(full.decor.placed.len() > 60, "{start}");
         let mut rng = Rng::new(seed);
         let mut input = Input::NONE;

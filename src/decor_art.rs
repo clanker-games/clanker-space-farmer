@@ -1,6 +1,7 @@
 //! The pieces that decorate a farm, each drawn about the middle of its foot.
 
 use crate::decor::{Body, Piece, Placed};
+use crate::decor_sets as sets;
 use crate::pen::{pal::*, *};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
@@ -46,14 +47,37 @@ const PAINT: [(Color, Color); 5] = [
 /// A piece's color in a paint, and its shaded side.
 pub fn coat(piece: Piece, paint: u8) -> (Color, Color) {
     if paint > 0 && piece.card().paints {
+        // white between white stripes would show none
+        if paint as usize == PAINT.len() {
+            match piece {
+                Piece::Checkers => return (Color::hex(0x4b4856), INK),
+                Piece::CandyFence
+                | Piece::FlagPole
+                | Piece::Parasol
+                | Piece::Popcorn
+                | Piece::Carousel => return (GLOVE_S, ROCK_S),
+                _ => {}
+            }
+        }
         return PAINT[(paint as usize - 1) % PAINT.len()];
     }
     match piece {
         Piece::Picket | Piece::Gate => (CREAM, GLOVE_S),
-        Piece::FlowerBox => (RED, RED_S),
+        Piece::FlowerBox | Piece::Gramophone => (RED, RED_S),
+        Piece::Popcorn | Piece::Striker | Piece::CandyFence => (RED, RED_S),
         Piece::Bench | Piece::Barrow => (WOOD, WOOD_S),
         Piece::Lantern => (TEAL_S, Color::hex(0x1f5450)),
         Piece::StrawFriend => (DENIM, DENIM_S),
+        Piece::StarFence | Piece::MoonLamp | Piece::StarBowl => (NIGHT_2, NIGHT),
+        Piece::MoonSeat => (GOLD_L, GOLD),
+        Piece::Telescope | Piece::Orrery => (NIGHT_2, NIGHT),
+        Piece::Fountain => (ROCK, ROCK_S),
+        Piece::PipeFence | Piece::TinLamp => (Color::hex(0xc4703f), Color::hex(0x9a5230)),
+        Piece::Spinner | Piece::Stool | Piece::Balloons => (RED_L, RED),
+        Piece::Stove => (TEAL, TEAL_S),
+        Piece::GardenBot => (GOLD, GOLD_S),
+        Piece::Checkers | Piece::FlagPole | Piece::Parasol => (TEAL, TEAL_S),
+        Piece::Carousel => (RED, RED_S),
         _ => (CREAM, GLOVE_S),
     }
 }
@@ -91,7 +115,42 @@ fn stand(p: &mut Pen, it: &Placed, about: &About) {
         Piece::Lantern => lantern(p, c, it, about),
         Piece::Barrow => barrow(p, c, it, about),
         Piece::StrawFriend => straw_friend(p, c, it, about),
-        Piece::Pavers => {}
+        Piece::StarFence => sets::star_fence(p, c, about),
+        Piece::MoonLamp => sets::moon_lamp(p, c, it, about),
+        Piece::MoonSeat => sets::moon_seat(p, c, it, about),
+        Piece::Telescope => sets::telescope(p, c, it, about),
+        Piece::Fountain => sets::fountain(p, c, it, about),
+        Piece::Orrery => sets::orrery(p, c, it, about),
+        Piece::StarBowl => sets::star_bowl(p, c, about),
+        Piece::PipeFence => sets::pipe_fence(p, c, about),
+        Piece::TinLamp => sets::tin_lamp(p, c, it, about),
+        Piece::Spinner => sets::spinner(p, c, it, about),
+        Piece::Stove => sets::stove(p, c, it, about),
+        Piece::Gramophone => sets::gramophone(p, c, it, about),
+        Piece::Stool => sets::stool(p, c, it, about),
+        Piece::GardenBot => sets::garden_bot(p, c, it, about),
+        Piece::ToothFence => sets::tooth_fence(p, about),
+        Piece::ShardLamp => sets::shard_lamp(p, it, about),
+        Piece::Brazier => sets::brazier(p, it, about),
+        Piece::GlowCaps => sets::glow_caps(p, it, about),
+        Piece::CurlSpring => sets::curl_spring(p, it, about),
+        Piece::GeodeSeat => sets::geode_seat(p, it, about),
+        Piece::Gong => sets::gong(p, it, about),
+        Piece::CandyFence => sets::candy_fence(p, c, about),
+        Piece::FlagPole => sets::flag_pole(p, c, about),
+        Piece::Parasol => sets::parasol(p, c, it, about),
+        Piece::Balloons => sets::balloons(p, c, it, about),
+        Piece::Popcorn => sets::popcorn(p, c, it, about),
+        Piece::Striker => sets::striker(p, c, it, about),
+        Piece::Carousel => sets::carousel(p, c, it, about),
+        Piece::GoldPlow => sets::gold_plow(p, it, about),
+        Piece::PieStand => sets::pie_stand(p, it, about),
+        Piece::StoneGrump => sets::stone_grump(p, it, about),
+        Piece::Weathervane => sets::weathervane(p, it, about),
+        Piece::Kite => sets::kite(p, it, about),
+        Piece::LittleRocket => sets::little_rocket(p, it, about),
+        // these lie on the ground
+        Piece::Pavers | Piece::StarPath | Piece::CogPath | Piece::GlowPath | Piece::Checkers => {}
     }
 }
 
@@ -99,7 +158,13 @@ fn stand(p: &mut Pen, it: &Placed, about: &About) {
 
 /// The ground of a path, which runs into the next one's: its edge, and then what is inside it.
 pub fn flat_under(p: &mut Pen, it: &Placed, joins: &Joins, pass: u32) {
-    let (edge, base) = (Color::hex(0xb3925f), Color::hex(0xc7a873));
+    let (edge, base) = match it.piece {
+        Piece::StarPath => (NIGHT, NIGHT_2),
+        Piece::CogPath => (STEEL_S, STEEL),
+        Piece::GlowPath => (sets::STONE_S, sets::STONE),
+        Piece::Checkers => (BROWN_S, CREAM),
+        _ => (Color::hex(0xb3925f), Color::hex(0xc7a873)),
+    };
     let (color, r) = if pass == 0 {
         (edge, 24.5)
     } else {
@@ -112,13 +177,11 @@ pub fn flat_under(p: &mut Pen, it: &Placed, joins: &Joins, pass: u32) {
     if joins.down > 0.0 {
         p.fill(color, &rr(-r, 0.0, r * 2.0, 48.0, 0.0));
     }
-    let _ = it;
 }
 
 pub fn flat_top(p: &mut Pen, it: &Placed, _joins: &Joins) {
     // no two pads side by side look alike, and each always looks the same
     let seed = u32::from(it.cell.0 / 2 + it.cell.1 / 2 * 3);
-    #[allow(clippy::single_match)]
     match it.piece {
         Piece::Pavers => {
             // three stones, turned so that no two pads look alike
@@ -148,6 +211,10 @@ pub fn flat_top(p: &mut Pen, it: &Placed, _joins: &Joins) {
                 p.fill(color, &out);
             }
         }
+        Piece::StarPath => sets::night_pad(p, seed),
+        Piece::CogPath => sets::cog_pad(p, seed),
+        Piece::GlowPath => sets::glow_pad(p, seed),
+        Piece::Checkers => sets::checker_pad(p, coat(it.piece, it.paint).0),
         _ => {}
     }
 }
@@ -155,7 +222,7 @@ pub fn flat_top(p: &mut Pen, it: &Placed, _joins: &Joins) {
 // ---- The farmyard ------------------------------------------------------------------------
 
 /// A slat of a fence with a round head.
-fn slat(p: &mut Pen, x: f32, y: f32, w: f32, h: f32, color: Color) {
+pub fn slat(p: &mut Pen, x: f32, y: f32, w: f32, h: f32, color: Color) {
     let out = blob(
         &[
             (x - w, y),
@@ -170,7 +237,7 @@ fn slat(p: &mut Pen, x: f32, y: f32, w: f32, h: f32, color: Color) {
 }
 
 /// The eyes of a thing that wakes as the farmer comes by.
-fn wakes(p: &mut Pen, x: f32, y: f32, r: f32, about: &About) {
+pub fn wakes(p: &mut Pen, x: f32, y: f32, r: f32, about: &About) {
     if about.near <= 0.05 {
         return;
     }
@@ -282,7 +349,7 @@ fn gate(p: &mut Pen, (color, dim): (Color, Color), it: &Placed, about: &About) {
 }
 
 /// A daisy on its stalk, with a face or without.
-fn daisy(
+pub fn daisy(
     p: &mut Pen,
     (x, y): (f32, f32),
     tall: f32,
@@ -379,23 +446,34 @@ fn bench(p: &mut Pen, (color, dim): (Color, Color), turn: u8) {
         p.shade(dim, &out, &rr(x - 1.0, y + h * 0.62, w + 2.0, h, 0.0));
     };
     if turn % 2 == 1 {
-        // from the side: 1 looks left, 3 right
+        // from its end: 1 looks left, 3 right
         let f = if turn == 1 { 1.0 } else { -1.0 };
-        p.shadow(0.0, 0.0, 17.0, 14.0);
+        p.shadow(0.0, 0.0, 16.0, 26.0);
         p.at(0.0, 0.0, 0.0, f, 1.0, |p| {
-            for y in [-10.0, 11.0] {
-                let leg = [(-9.0, y), (-9.0, y - 17.0)];
-                p.line(&leg, 7.4, INK);
-                p.line(&leg, 3.0, STEEL);
-                let back = [(9.0, y), (9.0, y - 18.0), (13.0, y - 38.0)];
-                p.line(&back, 7.4, INK);
-                p.line(&back, 3.0, STEEL);
-                if y < 0.0 {
-                    slab(p, 6.0, -52.0, 9.0, 52.0);
-                    slab(p, -13.0, -31.0, 22.0, 26.0);
-                }
+            for (x, y) in [(9.0, -20.0), (-9.0, -20.0)] {
+                p.path(&[vec2(x, y), vec2(x, y - 16.0)], 7.0, INK);
+                p.path(&[vec2(x, y), vec2(x, y - 16.0)], 3.0, STEEL);
             }
-            curl(p, -12.0, -8.0, 1.0);
+            // the back goes away from you, tall behind the seat
+            let back = p.sh1(color, 2.1, rr(7.0, -63.0, 7.0, 64.0, 3.0));
+            p.shade(dim, &back, &rr(10.6, -64.0, 5.0, 66.0, 0.0));
+            for x in [-13.0, -3.6] {
+                let slat = p.sh1(color, 2.0, rr(x, -40.0, 8.6, 46.0, 2.6));
+                p.shade(dim, &slat, &rr(x - 1.0, 1.6, 12.0, 5.0, 0.0));
+            }
+            for x in [-9.0, 9.0] {
+                p.path(&[vec2(x, 7.0), vec2(x, 22.0)], 7.0, INK);
+                p.path(&[vec2(x, 7.0), vec2(x, 22.0)], 3.0, STEEL);
+            }
+            let arm = [
+                (10.0, 0.0),
+                (9.0, -13.0),
+                (-8.0, -13.0),
+                (-12.0, -8.0),
+                (-8.0, -5.0),
+            ];
+            p.line(&arm, 5.6, INK);
+            p.line(&arm, 2.2, STEEL);
         });
         return;
     }
