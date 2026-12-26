@@ -597,8 +597,8 @@ pub struct World {
     pub iris: u32,
     pub decor: Decor,
     pub hands: Option<Hands>,
-    /// The farmer sits on something.
-    pub sits: bool,
+    /// The farmer sits on something, or gets up from it.
+    pub rest: Option<decor::Rest>,
     pub mine: Mine,
     /// Whoever is in the cave.
     pub den: Option<Den>,
@@ -684,7 +684,7 @@ impl World {
             iris: 1000,
             decor: Decor::default(),
             hands: None,
-            sits: false,
+            rest: None,
             mine: Mine::new(0),
             den: None,
             lessons: Lessons::default(),
@@ -865,6 +865,7 @@ impl World {
         robots::step(self, &blocks, events);
         self.step_town(&blocks, events);
         self.step_decor(events);
+        self.step_rest();
         self.extract();
         self.follow();
         self.tick_news();

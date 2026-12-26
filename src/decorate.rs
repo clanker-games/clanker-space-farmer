@@ -112,6 +112,9 @@ impl World {
             since: LONG,
         });
         self.farmer.moving = 0.0;
+        if self.rest.take().is_some() {
+            self.farmer.begin(crate::farmer_art::Act::None);
+        }
         self.farmer.facing = crate::Facing::Down;
         self.go(Scene::Decorate);
         events.push(Event::PanelOpened);

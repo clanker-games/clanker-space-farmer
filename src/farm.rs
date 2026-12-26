@@ -492,6 +492,18 @@ impl World {
             });
         }
         let way = vec2(input.axis_x(), input.axis_y());
+        if self.sits() {
+            if way == Vec2::ZERO && !pressed.a {
+                self.farmer.stand();
+                return;
+            }
+            self.get_up();
+            if pressed.a {
+                // the press that got them up does nothing else
+                self.farmer.busy = 0.2;
+                return;
+            }
+        }
         let chore_lasts = self.chore_lasts();
         let held_up = self.farmer.busy > chore_lasts * 0.45;
         // on springs the steps are longer and a little quicker

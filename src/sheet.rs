@@ -17,9 +17,9 @@ use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::TAU;
 
-pub const SHEETS: [&str; 31] = [
+pub const SHEETS: [&str; 32] = [
     "dry", "drylap", "drycrop", "dryfar", "dark", "darklap", "darkcrop", "darkfar", "lands",
-    "decor", "wrench", "stomp", "folk", "folk2", "town", "hall", "cave", "cleared", "caves",
+    "decor", "sit", "wrench", "stomp", "folk", "folk2", "town", "hall", "cave", "cleared", "caves",
     "mine", "walk", "later", "mines", "ahead", "farmer", "farmer2", "robots", "robots2", "crops",
     "machines", "cast",
 ];
@@ -140,6 +140,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
     };
     match SHEETS[world.choice.0 as usize] {
         "decor" => pieces(world, d),
+        "sit" => seats(world, d),
         "wrench" => rows(
             d,
             0.95,
@@ -1284,6 +1285,64 @@ fn pieces(world: &World, d: &mut DrawList) {
             };
             p.tag("decor", u32::from(k))
                 .at(at.x, at.y, 0.0, 1.25, 1.25, |p| piece(p, &it, &about));
+        }
+    }
+}
+
+/// The farmer on every seat, one row for each moment.
+fn seats(world: &World, d: &mut DrawList) {
+    use crate::decor_art::{About, piece};
+    use crate::{Facing, Piece, Placed};
+    let mut p = Pen::new(d, 0.0);
+    let bench = (0..4).map(|turn| (Piece::Bench, turn));
+    let more = [
+        (Piece::MoonSeat, 0),
+        (Piece::Stool, 0),
+        (Piece::GeodeSeat, 0),
+    ];
+    for (i, (kind, turn)) in bench.chain(more).enumerate() {
+        for (k, since) in [0.05, 1.2, 1.9, 6.2].into_iter().enumerate() {
+            p.t = since + (world.clock / 5) as f32 / 12.0;
+            let at = vec2(100.0 + i as f32 * 180.0, 150.0 + k as f32 * 175.0);
+            let it = Placed {
+                piece: kind,
+                cell: (0, 0),
+                turn,
+                paint: 0,
+                on: true,
+                since: 9.0,
+                touched: since,
+            };
+            let wrap = world.tuning.wrap;
+            let Some((_, facing, high)) = it.seat(wrap, it.at(wrap)) else {
+                continue;
+            };
+            let pose = Farmer {
+                view: facing.view(),
+                act: Act::Sit,
+                u: since,
+                ..Farmer::STILL
+            };
+            let flip = if facing == Facing::Left { -1.0 } else { 1.0 };
+            let sitter = |p: &mut Pen| {
+                p.at(
+                    at.x,
+                    at.y - (high - crate::farmer_art::SEAT) * 1.25,
+                    0.0,
+                    1.25 * flip,
+                    1.25,
+                    |p| farmer(p, &pose),
+                );
+            };
+            if facing == Facing::Up {
+                sitter(&mut p);
+            }
+            p.at(at.x, at.y, 0.0, 1.25, 1.25, |p| {
+                piece(p, &it, &About::default())
+            });
+            if facing != Facing::Up {
+                sitter(&mut p);
+            }
         }
     }
 }

@@ -9,7 +9,7 @@
 use crate::looks::LONG;
 use crate::planet::*;
 use crate::rooms::doorstep;
-use crate::{Ask, Event, Ore, Stage, World};
+use crate::{Ask, Event, Facing, Ore, Stage, World};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -785,7 +785,50 @@ pub struct Placed {
     pub touched: f32,
 }
 
+/// The farmer on a seat. For the eye alone: `farmer.pos` stays where they were, so getting up
+/// never leaves them anywhere they could not walk.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Rest {
+    pub at: Vec2,
+    pub facing: Facing,
+    pub high: f32,
+    /// Off as they get up.
+    pub held: bool,
+    /// How far down they are, 0 to 1.
+    pub down: f32,
+}
+
 impl Placed {
+    /// Where whoever comes from `from` sits on it: the ground under the seat, the way they look
+    /// and how high it is. None if it is no seat.
+    pub fn seat(&self, wrap: Wrap, from: Vec2) -> Option<(Vec2, Facing, f32)> {
+        if self.piece.card().touch != Some(Use::Seat) {
+            return None;
+        }
+        let (at, half) = (self.at(wrap), self.half());
+        let e = wrap.delta(at, from);
+        // a bench has room to either side
+        let along = |e: f32, half: f32| {
+            let room = (half - 24.0).max(0.0);
+            e.clamp(-room, room)
+        };
+        let bench = self.piece == Piece::Bench;
+        let facing = match self.turn {
+            1 if bench => Facing::Left,
+            2 if bench => Facing::Up,
+            3 if bench => Facing::Right,
+            _ => Facing::Down,
+        };
+        let (off, high) = match self.piece {
+            Piece::Bench if self.turn % 2 == 1 => (vec2(0.0, along(e.y, half.y)), 20.0),
+            Piece::Bench => (vec2(along(e.x, half.x), 0.0), 20.0),
+            Piece::MoonSeat => (vec2(0.0, 0.0), 17.0),
+            Piece::Stool => (vec2(0.0, 0.0), 24.0),
+            _ => (vec2(0.0, 0.0), 15.0),
+        };
+        Some((wrap.norm(at + off), facing, high))
+    }
+
     /// The middle of its foot.
     pub fn at(&self, wrap: Wrap) -> Vec2 {
         wrap.norm(middle(self.piece, self.turn, self.cell))
@@ -1186,12 +1229,52 @@ impl World {
             p.on = !p.on;
         }
         let (piece, at, on) = (p.piece, p.at(wrap), p.on);
+        self.sit(i);
         events.push(Event::Touched {
             piece,
             on,
             x: at.x,
             y: at.y,
         });
+    }
+
+    /// Down on a seat, or up again.
+    pub(crate) fn sit(&mut self, i: usize) {
+        let wrap = self.tuning.wrap;
+        let Some(it) = self.decor.placed.get(i) else {
+            return;
+        };
+        if let Some((at, facing, high)) = it.seat(wrap, self.farmer.pos) {
+            self.farmer.facing = facing;
+            self.farmer.begin(crate::farmer_art::Act::Sit);
+            self.rest = Some(Rest {
+                at,
+                facing,
+                high,
+                held: true,
+                down: 0.0,
+            });
+        }
+    }
+
+    pub fn sits(&self) -> bool {
+        self.rest.is_some_and(|r| r.held)
+    }
+
+    pub(crate) fn get_up(&mut self) {
+        if let Some(rest) = &mut self.rest {
+            rest.held = false;
+            self.farmer.begin(crate::farmer_art::Act::None);
+        }
+    }
+
+    pub(crate) fn step_rest(&mut self) {
+        if let Some(r) = &mut self.rest {
+            r.down = (r.down + if r.held { DT * 5.0 } else { -DT * 7.0 }).min(1.0);
+            if r.down <= 0.0 {
+                self.rest = None;
+            }
+        }
     }
 
     /// How high whoever walks at a place is over the ground: up and over the low pieces.

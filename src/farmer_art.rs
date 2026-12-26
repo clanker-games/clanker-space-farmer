@@ -36,6 +36,9 @@ pub enum Act {
     Wave,
     /// At the tractor's handlebars.
     Drive,
+    /// On a bench, legs dangling. The figure's place is the ground under the seat, for a seat
+    /// `SEAT` high.
+    Sit,
     /// The wrench, up over the shoulder and down.
     Swing,
     /// A blow lands on the farmer.
@@ -47,6 +50,9 @@ pub enum Act {
 /// The share of the walk a foot stands, seen from the side, and up or down the screen where a
 /// long step looks longer: under half, so for a moment neither does.
 const STANCE: [f32; 2] = [0.42, 0.33];
+
+/// How high over the ground a body sits that is drawn where it would stand.
+pub const SEAT: f32 = 20.0;
 
 pub struct Farmer {
     pub view: View,
@@ -363,7 +369,7 @@ fn hold(act: Act, u: f32, t: f32) -> Option<Hold> {
                 Some(grip(x - 4.0, y + 12.0, -0.2, Hand::Open)),
             )
         }
-        Act::None | Act::Wave | Act::Drive | Act::Down => None,
+        Act::None | Act::Wave | Act::Drive | Act::Sit | Act::Down => None,
     }
 }
 
@@ -452,14 +458,21 @@ fn figure(p: &mut Pen, f: &Farmer) {
     } else {
         0.0
     };
-    if !driving && f.act != Act::Down {
+    let sits = f.act == Act::Sit;
+    if !driving && !sits && f.act != Act::Down {
         // the shadow draws in as both feet leave the ground
         p.shadow(0.0, 0.0, 21.0 - up * 3.0 * a, 6.5 - up * a);
     }
     let (down, tall, tilt) = held.as_ref().map_or((0.0, 1.0, 0.0), |h| {
         (h.down * h.has, 1.0 + (h.tall - 1.0) * h.has, h.lean * h.has)
     });
-    let bob = -(up - 0.25) * 6.5 * a + sg * 1.1 + down - tug * 1.5;
+    // sinks into the seat, and comes up a little again
+    let sunk = if sits {
+        wobble(f.u / 0.7, 1.5) * 5.0 + 1.0
+    } else {
+        0.0
+    };
+    let bob = sunk - (up - 0.25) * 6.5 * a + sg * 1.1 + down - tug * 1.5;
     let sq = (1.0 + (up - 0.5) * 0.12 * a - sg * 0.022 + rock * 0.05) * tall;
     let stance = STANCE[usize::from(!side)];
     let steps = [0.0, PI].map(|late| step(ph + late, stance));
@@ -486,6 +499,51 @@ fn figure(p: &mut Pen, f: &Farmer) {
     let leg = |p: &mut Pen, i: usize| {
         let (fx, fy) = feet[i];
         let sign = if i == 1 { 1.0 } else { -1.0 };
+        if sits {
+            // from the knee down they swing, one and then the other
+            let swing = trig::sin(t * 2.6 + if i == 1 { 0.0 } else { PI * 0.8 }) * 0.5;
+            if side {
+                let knee = vec2(14.0 + sign * 1.5, hip + 3.0);
+                let foot = knee + vec2(2.0 + swing * 10.0, 18.0 - swing.abs() * 2.0);
+                p.line(
+                    &[
+                        (-1.0, hip + 1.0),
+                        (knee.x - 2.0, knee.y - 1.0),
+                        (knee.x + 1.4, knee.y + 4.0),
+                        (foot.x, foot.y - 4.0),
+                    ],
+                    11.4,
+                    INK,
+                );
+                p.line(
+                    &[
+                        (-1.0, hip + 1.0),
+                        (knee.x - 2.0, knee.y - 1.0),
+                        (knee.x + 1.4, knee.y + 4.0),
+                        (foot.x, foot.y - 4.0),
+                    ],
+                    7.4,
+                    SUIT,
+                );
+                shoe(p, foot.x, foot.y + 3.0, true, true, -0.1 - swing * 0.5);
+            } else {
+                // the thighs come toward you, so all there is of them is the knees
+                let foot = vec2(sign * 9.5, hip + 26.0 + swing * 4.0);
+                p.path(
+                    &[vec2(sign * 8.0, hip + 4.0), vec2(foot.x, foot.y - 6.0)],
+                    11.8,
+                    INK,
+                );
+                p.path(
+                    &[vec2(sign * 8.0, hip + 4.0), vec2(foot.x, foot.y - 6.0)],
+                    7.4,
+                    SUIT,
+                );
+                p.sh1(SUIT, 2.1, ell(sign * 8.0, hip + 5.0, 7.0, 5.8));
+                shoe(p, foot.x, foot.y, false, true, sign * swing * 0.1);
+            }
+            return;
+        }
         let hx = if side { 1.5 * sign } else { 6.0 * sign };
         p.hose(
             (hx, hip),
@@ -568,6 +626,16 @@ fn figure(p: &mut Pen, f: &Farmer) {
                 );
                 length = 31.0;
             }
+            // the hands are on the seat beside them
+            Act::Sit if !overhead => {
+                (hx, hy, an) = if side {
+                    (3.0 + out * 4.0, hip - 1.0, 1.3)
+                } else if back {
+                    (out * 16.0, hip - 9.0, PI / 2.0)
+                } else {
+                    (out * 21.0, hip - 1.0, PI / 2.0 - out * 0.25)
+                };
+            }
             Act::Drive => {
                 let jolt = trig::sin(t * 21.0 + out) * 0.9;
                 (hx, hy, an, hand) = (
@@ -635,7 +703,9 @@ fn figure(p: &mut Pen, f: &Farmer) {
     } else if let Some(i) = hidden {
         arm(p, i);
     }
-    if !driving {
+    if sits && back {
+        // the seat's back hides them
+    } else if !driving {
         // seen from the front or the back, the foot farther off goes behind
         let first = usize::from(!side && feet[0].1 > feet[1].1);
         leg(p, first);
@@ -758,7 +828,14 @@ fn figure(p: &mut Pen, f: &Farmer) {
                     )
                 };
                 p.fill(SKIN, &face);
-                let open = blink(t, 1);
+                // a sit in the sun, and the eyes fall shut for a while
+                let doze = if sits {
+                    (f.u - 4.0).max(0.0) % 9.0
+                } else {
+                    0.0
+                };
+                let doze = ease(doze * 1.4) * ease((4.6 - doze) * 1.4);
+                let open = blink(t, 1) * (1.0 - doze);
                 let busy = has > 0.4;
                 // the eyes stay on the work, up as it comes up
                 let ly = match f.act {
