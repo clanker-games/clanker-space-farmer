@@ -337,7 +337,8 @@ fn find(
 }
 
 fn far(world: &World, robot: usize, tile: usize) -> f32 {
-    world.globe()
+    world
+        .globe()
         .distance(world.robots[robot].pos, world.map().tile_at(tile))
 }
 
@@ -639,9 +640,10 @@ const WAITS: f32 = 84.0;
 /// Whether somebody with an oil can has all but reached it.
 fn is_waited_on(world: &World, i: usize) -> bool {
     let r = &world.robots[i];
-    world.robots.iter().any(|o| {
-        o.mate == Some(r.id) && o.can > 0 && world.globe().distance(o.pos, r.pos) < WAITS
-    })
+    world
+        .robots
+        .iter()
+        .any(|o| o.mate == Some(r.id) && o.can > 0 && world.globe().distance(o.pos, r.pos) < WAITS)
 }
 
 /// How fast a built one's phase runs, in radians a second, or hops for a spring.

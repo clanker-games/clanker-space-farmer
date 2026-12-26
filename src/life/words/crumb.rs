@@ -455,7 +455,9 @@ pub static VOICE: Voice = Voice {
         Say(
             On::Main,
             1,
-            &["So much room here! I walked a whole minute without asking a soul to mind their elbows."],
+            &[
+                "So much room here! I walked a whole minute without asking a soul to mind their elbows.",
+            ],
         ),
         Say(
             On::Moss,

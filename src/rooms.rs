@@ -452,7 +452,12 @@ impl World {
         if way != Vec2::ZERO && self.farmer.busy <= 0.0 {
             let speed = self.tuning.walk_speed * SLOWER;
             self.farmer.stride_out(way, speed, SLOWER, events);
-            inside.pos = pace(room, &self.home.placed, inside.pos, way.normalized() * (speed * DT));
+            inside.pos = pace(
+                room,
+                &self.home.placed,
+                inside.pos,
+                way.normalized() * (speed * DT),
+            );
         } else {
             self.farmer.stand();
         }

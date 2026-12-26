@@ -659,8 +659,8 @@ impl World {
         let mut told = Vec::new();
         self.grow(&mut told);
         self.park();
-        crate::robots::step(self, &blocks, &mut told);
-        self.step_town(&blocks, &mut told);
+        crate::robots::step(self, blocks, &mut told);
+        self.step_town(blocks, &mut told);
         self.extract();
         self.step_crew(&mut told);
         events.extend(told.into_iter().filter(|event| {

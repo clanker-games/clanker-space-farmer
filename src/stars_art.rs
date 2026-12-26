@@ -30,12 +30,7 @@ fn row(i: u32) -> f32 {
 
 /// Fewer, and more, of the crop on a row.
 pub fn knob(i: u32, k: u32) -> Rect {
-    Rect::new(
-        CARD.x + 412.0 + k as f32 * 116.0,
-        row(i) - 13.0,
-        34.0,
-        27.0,
-    )
+    Rect::new(CARD.x + 412.0 + k as f32 * 116.0, row(i) - 13.0, 34.0, 27.0)
 }
 
 pub fn go_button() -> Rect {
@@ -227,7 +222,7 @@ fn crosses(w: &World, p: &mut Pen, s: &crate::Stars) {
         p.fill_a(CREAM, 0.5 - i as f32 * 0.026, &ell(q.x, q.y, size, size));
     }
     let way = on((u + 0.01).min(1.0)) - on((u - 0.01).max(0.0));
-    let turn = way.x.atan2(-way.y);
+    let turn = vec2(-way.y, way.x).angle();
     let k = 0.24 + trig::sin(u * PI) * 0.2;
     little_rocket(w, p, on(u), turn, k);
     letters::inked(
@@ -246,7 +241,15 @@ fn load(w: &World, p: &mut Pen, s: &crate::Stars) {
     p.tag("load", 0)
         .sh1(CREAM, 4.0, rr(CARD.x, CARD.y, CARD.w, CARD.h, 24.0));
     let words = format!("To {}", planet_name(s.to));
-    letters::text(p.d, Face::Loud, CARD.x + 28.0, CARD.y + 40.0, 27.0, INK, &words);
+    letters::text(
+        p.d,
+        Face::Loud,
+        CARD.x + 28.0,
+        CARD.y + 40.0,
+        27.0,
+        INK,
+        &words,
+    );
     let all: u32 = s.load.iter().sum();
     let hold = w.hold();
     // how full it is
@@ -289,18 +292,31 @@ fn line(w: &World, p: &mut Pen, s: &crate::Stars, i: u32, crop: Crop, wanted: u3
     let here = s.row == i + 1;
     p.tag("line", i);
     if here {
-        p.fill(
-            GOLD_L,
-            &rr(CARD.x + 16.0, y - 15.0, 612.0, ROW - 5.0, 12.0),
-        );
+        p.fill(GOLD_L, &rr(CARD.x + 16.0, y - 15.0, 612.0, ROW - 5.0, 12.0));
     }
     p.at(CARD.x + 42.0, y + 11.0, 0.0, 0.82, 0.82, |p| {
         crate::crop_art::picked(p, crop)
     });
     let size = 21.0;
-    letters::text(p.d, Face::Plain, CARD.x + 66.0, y + 7.0, size, INK, crop.plural());
+    letters::text(
+        p.d,
+        Face::Plain,
+        CARD.x + 66.0,
+        y + 7.0,
+        size,
+        INK,
+        crop.plural(),
+    );
     let there = format!("{} here", w.stored(crop));
-    letters::text(p.d, Face::Plain, CARD.x + 214.0, y + 7.0, size, BROWN, &there);
+    letters::text(
+        p.d,
+        Face::Plain,
+        CARD.x + 214.0,
+        y + 7.0,
+        size,
+        BROWN,
+        &there,
+    );
     if wanted > 0 {
         // somebody there asks for these
         let words = format!("{wanted} wanted");
@@ -309,7 +325,15 @@ fn line(w: &World, p: &mut Pen, s: &crate::Stars, i: u32, crop: Crop, wanted: u3
     for (k, words) in [(0, "-"), (1, "+")] {
         let at = knob(i, k);
         p.sh1(GLOVE, 2.2, rr(at.x, at.y, at.w, at.h, 9.0));
-        letters::centered(p.d, Face::Loud, at.center().x, at.y + 21.0, 22.0, INK, words);
+        letters::centered(
+            p.d,
+            Face::Loud,
+            at.center().x,
+            at.y + 21.0,
+            22.0,
+            INK,
+            words,
+        );
     }
     letters::centered(
         p.d,

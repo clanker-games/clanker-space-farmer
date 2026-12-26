@@ -64,12 +64,7 @@ impl World {
     }
 
     /// Whether a piece may stand in the room here with its first cell at a place.
-    pub(crate) fn has_room_inside(
-        &self,
-        piece: Piece,
-        turn: u8,
-        cell: (u8, u8),
-    ) -> Result<(), No> {
+    pub(crate) fn has_room_inside(&self, piece: Piece, turn: u8, cell: (u8, u8)) -> Result<(), No> {
         let r = foot_of(piece, turn);
         let at = vec2(cell.0 as f32, cell.1 as f32) * CELL + r;
         if self.home.placed.len() >= FULL {

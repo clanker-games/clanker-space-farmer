@@ -1115,10 +1115,7 @@ impl World {
             (DOOR + vec2(0.0, 22.0), vec2(40.0, 30.0)),
             (HOPPER + vec2(6.0, 18.0), vec2(34.0, 24.0)),
         ];
-        out.extend(
-            map.hatch
-                .map(|at| (at + vec2(0.0, 10.0), vec2(40.0, 20.0))),
-        );
+        out.extend(map.hatch.map(|at| (at + vec2(0.0, 10.0), vec2(40.0, 20.0))));
         out.extend(
             map.crates
                 .iter()

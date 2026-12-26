@@ -429,10 +429,7 @@ impl Bot {
             };
         }
         // who still has favors to do waits with the launch
-        if w.full()
-            && !(self.friendly && w.planet > 0)
-            && !(self.neighbor && busy_here(w))
-        {
+        if w.full() && !(self.friendly && w.planet > 0) && !(self.neighbor && busy_here(w)) {
             return Bot::toward(w, DOOR + vec2(0.0, 20.0), 14.0).unwrap_or(press);
         }
         if self.rests && w.robots.len() >= 4 && w.round > 0 && w.farmer.carries() == 0 {
@@ -677,7 +674,9 @@ fn favors_on(w: &World) -> Option<u32> {
 fn packed(w: &World, to: u32) -> bool {
     let load = w.usual_load(to);
     let want = w.wanted_on(to);
-    w.crops().iter().all(|&c| load[c as usize] >= want[c as usize].min(w.hold() / 2))
+    w.crops()
+        .iter()
+        .all(|&c| load[c as usize] >= want[c as usize].min(w.hold() / 2))
 }
 
 /// Talks on, and hands over what is liked best of what there is.

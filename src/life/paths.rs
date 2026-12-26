@@ -211,7 +211,12 @@ mod tests {
             let wrap = map.globe(Wrap::Hexagon);
             let grid = Grid::of(map, Wrap::Hexagon);
             let places: Vec<Vec2> = (0..12)
-                .map(|i| vec2((i * 5 % 32) as f32 / 32.0 * wrap.w, (i * 11 % 28) as f32 / 28.0 * wrap.h))
+                .map(|i| {
+                    vec2(
+                        (i * 5 % 32) as f32 / 32.0 * wrap.w,
+                        (i * 11 % 28) as f32 / 28.0 * wrap.h,
+                    )
+                })
                 .map(|at| grid.middle(grid.near(at)))
                 .collect();
             for &a in &places {

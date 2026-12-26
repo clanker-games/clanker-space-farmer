@@ -494,9 +494,9 @@ fn a_good_neighbor_does_every_favor() {
             if new && world.decor.stored(piece) > 0 {
                 let wrap = world.globe();
                 let spots = (0..40).map(|i| vec2(22.0 + (i % 8) as f32, 15.25 + (i / 8) as f32));
-                let put = spots.map(|at| cell_for(wrap, piece, 0, at * T)).any(|cell| {
-                    world.put(piece, 0, 0, cell, &mut Vec::new()).is_ok()
-                });
+                let put = spots
+                    .map(|at| cell_for(wrap, piece, 0, at * T))
+                    .any(|cell| world.put(piece, 0, 0, cell, &mut Vec::new()).is_ok());
                 assert!(put, "{piece:?} stands nowhere");
             }
         }

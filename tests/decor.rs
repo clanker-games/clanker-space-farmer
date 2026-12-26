@@ -70,11 +70,7 @@ fn scatter(world: &mut World, seed: u64, tries: u32) {
     for _ in 0..tries {
         let piece = Piece::ALL[rng.index(Piece::ALL.len())];
         let turn = rng.range_i32(0, i32::from(piece.card().turns)) as u8;
-        let cell = cell_at(
-            world.globe(),
-            rng.range_i32(0, 64),
-            rng.range_i32(0, 56),
-        );
+        let cell = cell_at(world.globe(), rng.range_i32(0, 64), rng.range_i32(0, 56));
         if world.fits(piece, turn, cell).is_ok() {
             world.give_pieces(piece, 1, &mut none);
             world.put(piece, turn, 0, cell, &mut none).unwrap();
@@ -321,7 +317,9 @@ fn what_stands_on_a_farm_stays_and_the_box_comes_along() {
     assert_eq!(w.decor.got, got);
     fly(&mut w, 0);
     let look = |all: &[Placed]| -> Vec<_> {
-        all.iter().map(|p| (p.piece, p.cell, p.turn, p.paint, p.on)).collect()
+        all.iter()
+            .map(|p| (p.piece, p.cell, p.turn, p.paint, p.on))
+            .collect()
     };
     assert_eq!(look(&w.decor.placed), look(&stood));
     assert_eq!(w.decor.store, there);

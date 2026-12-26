@@ -897,12 +897,7 @@ impl World {
         }
         if k.moving {
             let was = k.pos;
-            k.pos = walk(
-                wrap,
-                blocks,
-                k.pos,
-                way.normalized() * (speed * DT),
-            );
+            k.pos = walk(wrap, blocks, k.pos, way.normalized() * (speed * DT));
             k.roll += wrap.distance(was, k.pos) / 30.0;
         }
         k.down = on_row && input.axis_x() != 0.0;
@@ -933,18 +928,19 @@ impl World {
         self.farmer.busy = 0.25;
         self.tractor.moving = false;
         self.tractor.down = false;
-        self.farmer.pos = self.globe()
+        self.farmer.pos = self
+            .globe()
             .norm(self.tractor.pos + vec2(-8.0 * self.tractor.face, 26.0));
         self.farmer.facing = Facing::Down;
     }
 
     /// Left on the long row, the tractor rolls off it, so it stands on no tile.
     pub fn park(&mut self) {
-        let e = self.globe()
+        let e = self
+            .globe()
             .delta(self.tractor.pos, vec2(self.tractor.pos.x, RING_Y));
         if !self.farmer.driving && e.y.abs() < 45.0 {
-            self.tractor.pos = self.globe()
-                .norm(self.tractor.pos - vec2(0.0, 70.0 * DT));
+            self.tractor.pos = self.globe().norm(self.tractor.pos - vec2(0.0, 70.0 * DT));
             self.tractor.roll += 1.4 * DT;
         }
     }

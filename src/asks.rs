@@ -686,7 +686,9 @@ pub fn hello(who: Who, planet: u32) -> &'static [&'static str] {
             &["They let me ride up for the day. I sat by the window. There's one window."]
         }
         (Who::Burr, 2) => &["Hm. Big place. Somebody has to look at how it's screwed together."],
-        (Who::Dash, 2) => &["Welcome to Roundabout! My post office has a DOOR. And a clock across the way!"],
+        (Who::Dash, 2) => {
+            &["Welcome to Roundabout! My post office has a DOOR. And a clock across the way!"]
+        }
         (Who::Gasket, 2) => &["I came for the day. I like the bench here. I like all the benches."],
         (Who::Blip, 2) => &["You CAME! We live HERE now! There's a kettle as big as a HOUSE!"],
         (Who::Crumb, 2) => {

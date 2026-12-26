@@ -391,7 +391,10 @@ impl World {
     pub fn corner(&self, from: Vec2, to: Vec2) -> Vec2 {
         let way = super::paths::Grid::of(self.map(), self.globe().wrap).way(from, to);
         let wrap = self.globe();
-        let ahead = way.into_iter().rev().find(|&at| wrap.distance(from, at) > 18.0);
+        let ahead = way
+            .into_iter()
+            .rev()
+            .find(|&at| wrap.distance(from, at) > 18.0);
         ahead.unwrap_or(to)
     }
 

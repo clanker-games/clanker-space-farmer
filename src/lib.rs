@@ -20,8 +20,8 @@ mod den_view;
 mod farm;
 mod farmer_art;
 mod fight_art;
-mod folk_art;
 mod flight;
+mod folk_art;
 mod forge;
 mod forge_art;
 mod glyphs;
@@ -86,9 +86,9 @@ pub use flight::{CROSSING, LANDING, Stars};
 pub use folk_art::Who;
 pub use forge::{CREW, Draft, Forge, MILL, MOST as MOST_BUILT, Told as BenchSays, WELD as WELD_IT};
 pub use forge_art::place as forge_place;
-pub use kept::Left;
-pub use home::{Home, INDOORS};
 pub use hands::{Doing, Hand, Pick, Stand, Ways};
+pub use home::{Home, INDOORS};
+pub use kept::Left;
 pub use lab::{
     Bench, EARSHOT, FINDS, JARS, Lab, Odd, Odds, PLACES, Quirk, Quirks, Said, Stroller, germ_in,
 };
@@ -980,7 +980,10 @@ pub(crate) const NEWS: u32 = 210;
 #[serde(rename_all = "snake_case")]
 pub enum News {
     FirstBox,
-    GotPiece { piece: Piece, n: u32 },
+    GotPiece {
+        piece: Piece,
+        n: u32,
+    },
     Woke(Kind),
     BigCan,
     BigBasket,
@@ -989,11 +992,16 @@ pub enum News {
     Cracked,
     Full,
     MailOut,
-    Found { n: u32, of: u32 },
+    Found {
+        n: u32,
+        of: u32,
+    },
     AskTaken(Ask),
     AskDone(Ask),
     Baked,
-    Sent { n: u32 },
+    Sent {
+        n: u32,
+    },
     OiledAll,
     JobTaken(OddJob),
     JobDone(OddJob),
@@ -1012,7 +1020,10 @@ pub enum News {
     LabOpened,
     ForgeOpened,
     Built(u8),
-    FloorCleared { floor: u32, cogs: u32 },
+    FloorCleared {
+        floor: u32,
+        cogs: u32,
+    },
     CrewHome(Report),
     /// Down on a planet.
     At(u32),
@@ -1239,12 +1250,12 @@ impl World {
         if self.inside.is_some() {
             self.step_inside(input, events);
         } else {
-            self.step_farmer(input, &blocks, events);
+            self.step_farmer(input, blocks, events);
         }
         self.park();
-        robots::step(self, &blocks, events);
-        self.step_quirks(&blocks, events);
-        self.step_town(&blocks, events);
+        robots::step(self, blocks, events);
+        self.step_quirks(blocks, events);
+        self.step_town(blocks, events);
         self.step_decor(events);
         self.step_rest();
         self.extract();
@@ -1281,7 +1292,8 @@ impl World {
 
     /// The camera goes after the farmer.
     pub(crate) fn follow(&mut self) {
-        let e = self.globe()
+        let e = self
+            .globe()
             .delta(self.cam, self.farmer.pos + vec2(0.0, -30.0));
         self.cam = self.globe().norm(self.cam + e * 0.11);
     }

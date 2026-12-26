@@ -392,8 +392,7 @@ fn a_strolling_one_faces_the_way_it_goes() {
         for s in &world.strollers {
             // the ones that were there a step ago are known by their age
             let Some(before) = was.iter().find(|w| {
-                (w.2 + 1.0 / 60.0 - s.age).abs() < 1e-3
-                    && world.globe().distance(w.0, s.pos) < 3.0
+                (w.2 + 1.0 / 60.0 - s.age).abs() < 1e-3 && world.globe().distance(w.0, s.pos) < 3.0
             }) else {
                 continue;
             };

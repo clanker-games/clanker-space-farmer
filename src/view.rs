@@ -7,12 +7,12 @@ use crate::decor_art::{self, About, Joins};
 use crate::farm::{Chore, Facing};
 use crate::farmer_art::{Act, Farmer, View, farmer};
 use crate::folk_art::{Act as Doing, Folk, Who, folk};
+use crate::ground::{Grounds, PAVED, ROAD, grounds, in_field, runs};
 use crate::letters::{self, Face};
 use crate::life::{Spot, Where, daylight};
 use crate::looks::width;
 use crate::pen::{pal::*, *};
 use crate::place_art::{self as place, Rocket};
-use crate::ground::{Grounds, PAVED, ROAD, grounds, in_field, runs};
 use crate::planet::*;
 use crate::robot_art::{self, Kind, Pose, crate_of};
 use crate::robots::Nap;
@@ -681,7 +681,13 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
     add(w.tractor.pos, 170.0, 6.0, &|| Thing::Tractor);
     // they are still aboard while the rocket comes down
     let aboard = if w.landing > 0 { 0 } else { usize::MAX };
-    for (i, r) in w.robots.iter().take(aboard).enumerate().filter(|(_, r)| r.here()) {
+    for (i, r) in w
+        .robots
+        .iter()
+        .take(aboard)
+        .enumerate()
+        .filter(|(_, r)| r.here())
+    {
         add(
             r.pos,
             130.0,

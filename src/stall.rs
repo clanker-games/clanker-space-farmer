@@ -391,9 +391,14 @@ pub fn draw(w: &World, d: &mut DrawList) {
         if deal == Deal::Far {
             let crop = w.longed_for();
             for k in 0..w.tuning.stall_far[0] {
-                p.at(at.x + 148.0 + k as f32 * 27.0, y + 18.0, 0.0, 1.0, 1.0, |p| {
-                    picked(p, crop)
-                });
+                p.at(
+                    at.x + 148.0 + k as f32 * 27.0,
+                    y + 18.0,
+                    0.0,
+                    1.0,
+                    1.0,
+                    |p| picked(p, crop),
+                );
             }
             let x = at.x + 142.0 + w.tuning.stall_far[0] as f32 * 27.0;
             letters::text(p.d, Face::Plain, x, y + 7.0, 20.0, BROWN_S, "in store");
@@ -514,7 +519,10 @@ mod tests {
                 l.crops[0] as f32 * worth[0] + l.crops[1] as f32 * worth[1] + l.cogs as f32
             };
             // a quirky crop is grown, and no deal gives one, so what it pays leads nowhere
-            for deal in Deal::ALL.into_iter().filter(|&d| d != Deal::Quirky && d != Deal::Far) {
+            for deal in Deal::ALL
+                .into_iter()
+                .filter(|&d| d != Deal::Quirky && d != Deal::Far)
+            {
                 let (give, get) = w.terms(deal);
                 assert!(value(&get) <= value(&give) + 0.01, "{deal:?}");
             }

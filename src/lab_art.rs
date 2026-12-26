@@ -1040,7 +1040,11 @@ fn stage(w: &World, p: &mut Pen, crop: Crop, quirks: Quirks) {
         ..Plant::ripe(crop, 4)
     };
     let s = if quirks.has(Quirk::Big) { 3.1 } else { 3.7 };
-    let s = if matches!(crop, Crop::Vine | Crop::Stalk) { s * 0.82 } else { s };
+    let s = if matches!(crop, Crop::Vine | Crop::Stalk) {
+        s * 0.82
+    } else {
+        s
+    };
     p.at(c, y + 8.0, 0.0, s, s, |p| crop_art::crop(p, &plant));
     // how it is called
     let names: Vec<&str> = quirks.iter().map(Quirk::name).collect();
@@ -1355,7 +1359,11 @@ fn sprouting(p: &mut Pen, lens: &Lens) {
         ..Plant::ripe(lens.crop, 4)
     };
     let s = if lens.quirk == Quirk::Big { 3.6 } else { 4.4 };
-    let s = if matches!(lens.crop, Crop::Vine | Crop::Stalk) { s * 0.8 } else { s };
+    let s = if matches!(lens.crop, Crop::Vine | Crop::Stalk) {
+        s * 0.8
+    } else {
+        s
+    };
     p.at(at.x, at.y + 8.0, 0.0, s, s, |p| crop_art::crop(p, &plant));
 }
 

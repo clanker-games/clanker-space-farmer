@@ -84,53 +84,80 @@ pub fn sleeper(p: &mut Pen) {
     let t = p.t;
     let breath = trig::sin(t * 0.9);
     p.shadow(4.0, 2.0, 108.0, 17.0);
-    p.at(0.0, 0.0, -0.09, 1.0 - breath * 0.006, 1.0 + breath * 0.012, |p| {
-        // an ear like a bolt on either side
-        for x in [-1.0, 1.0] {
-            p.sh1(STEEL_S, 2.8, rr(x * 92.0 - 12.0, -66.0, 24.0, 40.0, 9.0));
-            p.sh1(STEEL, 2.4, rr(x * 104.0 - 7.0, -58.0, 14.0, 24.0, 6.0));
-        }
-        let head = p.sh1(
-            COPPER,
-            3.4,
-            blob(
-                &[
-                    (-92.0, 6.0),
-                    (-94.0, -60.0),
-                    (-72.0, -112.0),
-                    (0.0, -130.0),
-                    (72.0, -112.0),
-                    (94.0, -60.0),
-                    (92.0, 6.0),
-                    (0.0, 12.0),
-                ],
-                0.13,
-            ),
-        );
-        p.shade(COPPER_S, &head, &ell_r(82.0, -40.0, 34.0, 96.0, -0.1));
-        // moss has got as far as its brow
-        for (x, y, r) in [(-70.0, -8.0, 30.0), (62.0, -2.0, 26.0), (-30.0, -126.0, 22.0)] {
-            p.shade(LEAF, &head, &ell(x, y, r, r * 0.6));
-        }
-        p.line(&[(-70.0, -78.0), (-58.0, -100.0), (-34.0, -114.0)], 5.0, COPPER_L);
-        for x in [-52.0, -18.0, 18.0, 52.0] {
-            p.sh1(COPPER_L, 1.6, ell(x, -104.0 + x.abs() * 0.18, 3.4, 3.4));
-        }
-        // shut eyes under heavy lids, and a mouth that comes open with each breath
-        for x in [-36.0, 34.0] {
-            let lid = p.sh1(COPPER_L, 2.6, ell(x, -58.0, 21.0, 17.0));
-            p.shade(COPPER, &lid, &ell(x, -48.0, 21.0, 8.0));
-            p.line(&[(x - 20.0, -55.0), (x, -46.0), (x + 20.0, -55.0)], 4.0, INK);
-        }
-        p.oh(-2.0, -18.0, 12.0 + breath * 3.0, 7.0 + breath * 3.4);
-        // the nest, and who lives in it
-        p.sh1(STRAW_S, 2.2, ell(34.0, -122.0, 22.0, 9.0));
-        let up = bounce(t * 0.7) * 3.0;
-        let bird = p.sh1(BLUE, 2.0, ell(34.0, -133.0 - up, 11.0, 9.6));
-        p.shade(GLOVE, &bird, &ell(31.0, -127.0 - up, 7.0, 5.0));
-        p.sh1(GOLD, 1.4, poly(&[(43.0, -136.0 - up), (52.0, -133.0 - up), (43.0, -130.0 - up)]));
-        p.eye_ink(37.0, -135.0 - up, 2.4, 3.2, (0.6, 0.0), blink(t, 3), 1.0);
-    });
+    p.at(
+        0.0,
+        0.0,
+        -0.09,
+        1.0 - breath * 0.006,
+        1.0 + breath * 0.012,
+        |p| {
+            // an ear like a bolt on either side
+            for x in [-1.0, 1.0] {
+                p.sh1(STEEL_S, 2.8, rr(x * 92.0 - 12.0, -66.0, 24.0, 40.0, 9.0));
+                p.sh1(STEEL, 2.4, rr(x * 104.0 - 7.0, -58.0, 14.0, 24.0, 6.0));
+            }
+            let head = p.sh1(
+                COPPER,
+                3.4,
+                blob(
+                    &[
+                        (-92.0, 6.0),
+                        (-94.0, -60.0),
+                        (-72.0, -112.0),
+                        (0.0, -130.0),
+                        (72.0, -112.0),
+                        (94.0, -60.0),
+                        (92.0, 6.0),
+                        (0.0, 12.0),
+                    ],
+                    0.13,
+                ),
+            );
+            p.shade(COPPER_S, &head, &ell_r(82.0, -40.0, 34.0, 96.0, -0.1));
+            // moss has got as far as its brow
+            for (x, y, r) in [
+                (-70.0, -8.0, 30.0),
+                (62.0, -2.0, 26.0),
+                (-30.0, -126.0, 22.0),
+            ] {
+                p.shade(LEAF, &head, &ell(x, y, r, r * 0.6));
+            }
+            p.line(
+                &[(-70.0, -78.0), (-58.0, -100.0), (-34.0, -114.0)],
+                5.0,
+                COPPER_L,
+            );
+            for x in [-52.0, -18.0, 18.0, 52.0] {
+                p.sh1(COPPER_L, 1.6, ell(x, -104.0 + x.abs() * 0.18, 3.4, 3.4));
+            }
+            // shut eyes under heavy lids, and a mouth that comes open with each breath
+            for x in [-36.0, 34.0] {
+                let lid = p.sh1(COPPER_L, 2.6, ell(x, -58.0, 21.0, 17.0));
+                p.shade(COPPER, &lid, &ell(x, -48.0, 21.0, 8.0));
+                p.line(
+                    &[(x - 20.0, -55.0), (x, -46.0), (x + 20.0, -55.0)],
+                    4.0,
+                    INK,
+                );
+            }
+            p.oh(-2.0, -18.0, 12.0 + breath * 3.0, 7.0 + breath * 3.4);
+            // the nest, and who lives in it
+            p.sh1(STRAW_S, 2.2, ell(34.0, -122.0, 22.0, 9.0));
+            let up = bounce(t * 0.7) * 3.0;
+            let bird = p.sh1(BLUE, 2.0, ell(34.0, -133.0 - up, 11.0, 9.6));
+            p.shade(GLOVE, &bird, &ell(31.0, -127.0 - up, 7.0, 5.0));
+            p.sh1(
+                GOLD,
+                1.4,
+                poly(&[
+                    (43.0, -136.0 - up),
+                    (52.0, -133.0 - up),
+                    (43.0, -130.0 - up),
+                ]),
+            );
+            p.eye_ink(37.0, -135.0 - up, 2.4, 3.2, (0.6, 0.0), blink(t, 3), 1.0);
+        },
+    );
     for i in 0..3 {
         let u = (t * 0.22 + i as f32 / 3.0).fract();
         let a = ease(u * 5.0) * (1.0 - ease((u - 0.7) * 3.4));
@@ -161,7 +188,12 @@ pub fn kettle(p: &mut Pen) {
     let turn = (t * 0.09).fract();
     let boils = ease((turn - 0.58) * 9.0) * (1.0 - ease((turn - 0.93) * 14.0));
     p.shadow(6.0, 2.0, 96.0, 17.0);
-    for (x, y, r) in [(-78.0, 2.0, 15.0), (82.0, 0.0, 17.0), (-54.0, 9.0, 12.0), (56.0, 9.0, 13.0)] {
+    for (x, y, r) in [
+        (-78.0, 2.0, 15.0),
+        (82.0, 0.0, 17.0),
+        (-54.0, 9.0, 12.0),
+        (56.0, 9.0, 13.0),
+    ] {
         let stone = p.sh1(ROCK, 2.4, ell(x, y - r * 0.5, r * 1.25, r));
         p.shade(ROCK_S, &stone, &ell(x + r * 0.5, y, r, r * 0.8));
     }
@@ -180,7 +212,12 @@ pub fn kettle(p: &mut Pen) {
         ];
         p.line(&grip, 18.0, INK);
         p.line(&grip, 11.0, TEAL_S);
-        let spout = [(60.0, -48.0), (92.0, -62.0), (98.0, -102.0), (116.0, -122.0)];
+        let spout = [
+            (60.0, -48.0),
+            (92.0, -62.0),
+            (98.0, -102.0),
+            (116.0, -122.0),
+        ];
         p.line(&spout, 32.0, INK);
         p.line(&spout, 24.0, TEAL);
         p.sh1(TEAL_S, 2.4, ell_r(118.0, -124.0, 9.0, 14.0, 0.7));
@@ -204,13 +241,24 @@ pub fn kettle(p: &mut Pen) {
             ),
         );
         p.shade(TEAL_S, &pot, &ell_r(62.0, -34.0, 44.0, 74.0, 0.1));
-        p.line(&[(-66.0, -58.0), (-54.0, -86.0), (-32.0, -102.0)], 6.0, TEAL_L);
+        p.line(
+            &[(-66.0, -58.0), (-54.0, -86.0), (-32.0, -102.0)],
+            6.0,
+            TEAL_L,
+        );
         let hop = trig::sin(t * 17.0).abs() * 9.0 * boils;
-        p.at(0.0, -118.0 - hop, trig::sin(t * 19.0) * 0.05 * boils, 1.0, 1.0, |p| {
-            let lid = p.sh1(TEAL, 2.8, ell(0.0, 0.0, 46.0, 13.0));
-            p.shade(TEAL_S, &lid, &ell(16.0, 8.0, 40.0, 8.0));
-            p.sh1(GOLD, 2.4, ell(0.0, -17.0, 9.0, 8.0));
-        });
+        p.at(
+            0.0,
+            -118.0 - hop,
+            trig::sin(t * 19.0) * 0.05 * boils,
+            1.0,
+            1.0,
+            |p| {
+                let lid = p.sh1(TEAL, 2.8, ell(0.0, 0.0, 46.0, 13.0));
+                p.shade(TEAL_S, &lid, &ell(16.0, 8.0, 40.0, 8.0));
+                p.sh1(GOLD, 2.4, ell(0.0, -17.0, 9.0, 8.0));
+            },
+        );
         // it looks pleased with itself, and more so when it sings
         for x in [-24.0, 24.0] {
             p.eye_ink(x, -66.0, 10.0, 14.0, (0.2, 0.1), blink(t, 11), 2.4);
@@ -295,7 +343,12 @@ pub fn wreck(p: &mut Pen, seed: u32) {
         p.fill(GOLD_S, &ell(top.x, top.y, 3.4, 3.4));
     }
     // the ground it threw up
-    for (x, y, r) in [(-44.0, 4.0, 17.0), (0.0, 9.0, 20.0), (46.0, 3.0, 17.0), (72.0, 0.0, 10.0)] {
+    for (x, y, r) in [
+        (-44.0, 4.0, 17.0),
+        (0.0, 9.0, 20.0),
+        (46.0, 3.0, 17.0),
+        (72.0, 0.0, 10.0),
+    ] {
         let clod = p.sh1(SOIL, 2.4, ell(x, y - r * 0.3, r * 1.3, r * 0.75));
         p.shade(SOIL_EDGE, &clod, &ell(x + r * 0.4, y + r * 0.2, r, r * 0.5));
     }
@@ -318,36 +371,54 @@ pub fn chimes(p: &mut Pen) {
         p.shadow(x + 5.0, y + 1.0, w + 9.0, 7.0);
         // they sway to one slow beat, and each sings in its turn
         let sings = ease(trig::sin(t * 1.1 - f * TAU / 5.0) * 2.0);
-        p.at(x, y, trig::sin(t * 1.1 + f) * 0.03, 1.0, 1.0 + sings * 0.03, |p| {
-            let stone = p.sh1(
-                [ROCK, PLUM, ROCK, PLUM, ROCK][i],
-                2.8,
-                blob(
-                    &[
-                        (-w, 0.0),
-                        (-w * 0.95, -h * 0.6),
-                        (-w * 0.5, -h),
-                        (w * 0.55, -h * 0.96),
-                        (w, -h * 0.5),
-                        (w, 0.0),
-                        (0.0, 4.0),
-                    ],
-                    0.15,
-                ),
-            );
-            let dark = [ROCK_S, Color::hex(0x6d4f85)][i % 2];
-            p.shade(dark, &stone, &ell_r(w * 0.8, -h * 0.35, w * 0.55, h * 0.6, 0.08));
-            let y = -h * 0.66;
-            for x in [-w * 0.36, w * 0.36] {
-                let shut = [(x - 4.0, y), (x, y + 2.8), (x + 4.0, y)];
-                p.line(&shut, 2.4, INK);
-            }
-            p.oh(0.0, y + 13.0, 3.0 + sings * 3.4, 1.8 + sings * 4.6);
-        });
+        p.at(
+            x,
+            y,
+            trig::sin(t * 1.1 + f) * 0.03,
+            1.0,
+            1.0 + sings * 0.03,
+            |p| {
+                let stone = p.sh1(
+                    [ROCK, PLUM, ROCK, PLUM, ROCK][i],
+                    2.8,
+                    blob(
+                        &[
+                            (-w, 0.0),
+                            (-w * 0.95, -h * 0.6),
+                            (-w * 0.5, -h),
+                            (w * 0.55, -h * 0.96),
+                            (w, -h * 0.5),
+                            (w, 0.0),
+                            (0.0, 4.0),
+                        ],
+                        0.15,
+                    ),
+                );
+                let dark = [ROCK_S, Color::hex(0x6d4f85)][i % 2];
+                p.shade(
+                    dark,
+                    &stone,
+                    &ell_r(w * 0.8, -h * 0.35, w * 0.55, h * 0.6, 0.08),
+                );
+                let y = -h * 0.66;
+                for x in [-w * 0.36, w * 0.36] {
+                    let shut = [(x - 4.0, y), (x, y + 2.8), (x + 4.0, y)];
+                    p.line(&shut, 2.4, INK);
+                }
+                p.oh(0.0, y + 13.0, 3.0 + sings * 3.4, 1.8 + sings * 4.6);
+            },
+        );
         if sings > 0.5 {
             let up = (t * 0.6 + f * 0.31).fract();
-            let at = vec2(x + trig::sin(up * 6.0) * 6.0 + 12.0, y - h - 12.0 - up * 34.0);
-            p.path(&[at, at + vec2(0.0, -16.0), at + vec2(8.0, -12.0)], 2.6, INK);
+            let at = vec2(
+                x + trig::sin(up * 6.0) * 6.0 + 12.0,
+                y - h - 12.0 - up * 34.0,
+            );
+            p.path(
+                &[at, at + vec2(0.0, -16.0), at + vec2(8.0, -12.0)],
+                2.6,
+                INK,
+            );
             p.fill(INK, &ell_r(at.x - 3.4, at.y, 5.0, 3.8, -0.3));
         }
     }
@@ -362,9 +433,18 @@ pub fn clock(p: &mut Pen, day: u32) {
     let tower = p.sh1(
         CREAM,
         3.0,
-        poly(&[(-28.0, -20.0), (-23.0, -188.0), (23.0, -188.0), (28.0, -20.0)]),
+        poly(&[
+            (-28.0, -20.0),
+            (-23.0, -188.0),
+            (23.0, -188.0),
+            (28.0, -20.0),
+        ]),
     );
-    p.shade(GLOVE_S, &tower, &poly(&[(8.0, -20.0), (7.0, -190.0), (40.0, -190.0), (40.0, -20.0)]));
+    p.shade(
+        GLOVE_S,
+        &tower,
+        &poly(&[(8.0, -20.0), (7.0, -190.0), (40.0, -190.0), (40.0, -20.0)]),
+    );
     for y in [-52.0, -92.0] {
         let slit = p.sh1(ROOM, 2.0, arch(0.0, y, 12.0, 24.0));
         p.shade(GLOW, &slit, &ell(0.0, y, 7.0, 8.0));
@@ -377,7 +457,11 @@ pub fn clock(p: &mut Pen, day: u32) {
         for i in 0..12 {
             let way = Vec2::from_angle(i as f32 * TAU / 12.0);
             let long = if i % 3 == 0 { 21.0 } else { 25.0 };
-            p.path(&[way * long, way * 28.0], if i % 3 == 0 { 3.4 } else { 2.0 }, INK);
+            p.path(
+                &[way * long, way * 28.0],
+                if i % 3 == 0 { 3.4 } else { 2.0 },
+                INK,
+            );
         }
         // once round for the day, and the long hand many times
         let u = day as f32 / 1000.0;
@@ -393,7 +477,14 @@ pub fn clock(p: &mut Pen, day: u32) {
         RED,
         3.0,
         blob(
-            &[(-40.0, -196.0), (-16.0, -226.0), (0.0, -262.0), (16.0, -226.0), (40.0, -196.0), (0.0, -190.0)],
+            &[
+                (-40.0, -196.0),
+                (-16.0, -226.0),
+                (0.0, -262.0),
+                (16.0, -226.0),
+                (40.0, -196.0),
+                (0.0, -190.0),
+            ],
             0.1,
         ),
     );
@@ -409,7 +500,16 @@ pub fn fountain(p: &mut Pen) {
     let basin = p.sh1(
         ROCK,
         3.0,
-        blob(&[(-66.0, -20.0), (66.0, -20.0), (56.0, 6.0), (0.0, 14.0), (-56.0, 6.0)], 0.1),
+        blob(
+            &[
+                (-66.0, -20.0),
+                (66.0, -20.0),
+                (56.0, 6.0),
+                (0.0, 14.0),
+                (-56.0, 6.0),
+            ],
+            0.1,
+        ),
     );
     p.shade(ROCK_S, &basin, &ell(26.0, 8.0, 60.0, 11.0));
     p.sh1(ROCK, 2.8, ell(0.0, -20.0, 67.0, 17.0));
@@ -426,14 +526,30 @@ pub fn fountain(p: &mut Pen) {
         let tail = p.sh1(
             GOLD,
             2.4,
-            blob(&[(-6.0, -4.0), (-26.0, 6.0), (0.0, -8.0), (26.0, 6.0), (6.0, -4.0)], 0.12),
+            blob(
+                &[
+                    (-6.0, -4.0),
+                    (-26.0, 6.0),
+                    (0.0, -8.0),
+                    (26.0, 6.0),
+                    (6.0, -4.0),
+                ],
+                0.12,
+            ),
         );
         p.shade(GOLD_S, &tail, &ell(12.0, 4.0, 16.0, 6.0));
         let fish = p.sh1(
             GOLD,
             2.8,
             blob(
-                &[(-13.0, -8.0), (-19.0, -34.0), (-8.0, -56.0), (8.0, -56.0), (19.0, -34.0), (13.0, -8.0)],
+                &[
+                    (-13.0, -8.0),
+                    (-19.0, -34.0),
+                    (-8.0, -56.0),
+                    (8.0, -56.0),
+                    (19.0, -34.0),
+                    (13.0, -8.0),
+                ],
                 0.16,
             ),
         );
@@ -468,7 +584,11 @@ pub fn lot(p: &mut Pen) {
         let up = bounce(p.t) * 2.0;
         p.path(&[vec2(33.0, 9.0 - up), vec2(33.0, -8.0 - up)], 3.4, RED);
         p.path(
-            &[vec2(28.0, -3.0 - up), vec2(33.0, -9.0 - up), vec2(38.0, -3.0 - up)],
+            &[
+                vec2(28.0, -3.0 - up),
+                vec2(33.0, -9.0 - up),
+                vec2(38.0, -3.0 - up),
+            ],
             3.4,
             RED,
         );
@@ -533,13 +653,27 @@ pub fn home(p: &mut Pen) {
         p.path(&[vec2(0.0, -16.0), vec2(2.0, -32.0)], 2.2, LEAF);
         for k in 0..5 {
             let way = Vec2::from_angle(k as f32 * TAU / 5.0 + trig::sin(p.t) * 0.1);
-            p.sh1(RED_L, 1.4, ell(2.0 + way.x * 6.0, -36.0 + way.y * 6.0, 4.6, 4.6));
+            p.sh1(
+                RED_L,
+                1.4,
+                ell(2.0 + way.x * 6.0, -36.0 + way.y * 6.0, 4.6, 4.6),
+            );
         }
         p.fill(GOLD, &ell(2.0, -36.0, 3.6, 3.6));
         let boot = p.sh1(
             BROWN,
             2.2,
-            blob(&[(-8.0, -18.0), (7.0, -18.0), (7.0, -7.0), (17.0, -5.0), (17.0, 2.0), (-8.0, 2.0)], 0.1),
+            blob(
+                &[
+                    (-8.0, -18.0),
+                    (7.0, -18.0),
+                    (7.0, -7.0),
+                    (17.0, -5.0),
+                    (17.0, 2.0),
+                    (-8.0, 2.0),
+                ],
+                0.1,
+            ),
         );
         p.shade(BROWN_S, &boot, &rr(-12.0, -3.0, 40.0, 8.0, 0.0));
     });
@@ -567,7 +701,16 @@ pub fn caps(p: &mut Pen) {
             let stalk = p.sh1(
                 CREAM,
                 2.6,
-                blob(&[(-10.0, 0.0), (-7.0, -34.0), (7.0, -34.0), (10.0, 0.0), (0.0, 4.0)], 0.12),
+                blob(
+                    &[
+                        (-10.0, 0.0),
+                        (-7.0, -34.0),
+                        (7.0, -34.0),
+                        (10.0, 0.0),
+                        (0.0, 4.0),
+                    ],
+                    0.12,
+                ),
             );
             p.shade(GLOVE_S, &stalk, &ell_r(8.0, -14.0, 5.0, 24.0, 0.0));
             let (cap, dark) = [(RED, RED_S), (PLUM, Color::hex(0x6d4f85))][i % 2];
@@ -575,7 +718,14 @@ pub fn caps(p: &mut Pen) {
                 cap,
                 2.8,
                 blob(
-                    &[(-38.0, -32.0), (-30.0, -58.0), (0.0, -72.0), (30.0, -58.0), (38.0, -32.0), (0.0, -24.0)],
+                    &[
+                        (-38.0, -32.0),
+                        (-30.0, -58.0),
+                        (0.0, -72.0),
+                        (30.0, -58.0),
+                        (38.0, -32.0),
+                        (0.0, -24.0),
+                    ],
                     0.16,
                 ),
             );

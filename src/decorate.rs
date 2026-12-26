@@ -147,8 +147,8 @@ impl World {
         self.tick_looks();
         self.grow(events);
         self.park();
-        crate::robots::step(self, &blocks, events);
-        self.step_town(&blocks, events);
+        crate::robots::step(self, blocks, events);
+        self.step_town(blocks, events);
         self.step_decor(events);
         self.extract();
         self.step_crew(events);

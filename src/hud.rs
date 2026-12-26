@@ -53,7 +53,15 @@ fn cargo(w: &World, p: &mut Pen) {
             let words = w.stored(crop).to_string();
             letters::text(p.d, Face::Loud, x + 16.0, y - 3.0, 18.0, INK, &words);
         }
-        letters::text(p.d, Face::Plain, 34.0, 130.0, 19.0, BROWN_S, "In store by the rocket");
+        letters::text(
+            p.d,
+            Face::Plain,
+            34.0,
+            130.0,
+            19.0,
+            BROWN_S,
+            "In store by the rocket",
+        );
         return;
     }
     for crop in w.crops() {
@@ -360,6 +368,7 @@ fn does(w: &World, p: &mut Pen) {
                 if n == 1 { "cog" } else { "cogs" },
                 w.town.cogs
             ),
+            Err(None) if w.at_home() => "{b} Go out    {decorate} Decorate".into(),
             Err(None) if w.inside.is_some() => "{b} Go out".into(),
             Ok(Chore::Enter) => {
                 if w.mine.cleared {

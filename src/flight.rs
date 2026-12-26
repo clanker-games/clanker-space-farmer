@@ -318,11 +318,7 @@ impl World {
         self.round = if left.round { 1000 } else { 0 };
         self.told_full = left.told_full;
         self.filled = left.filled;
-        (
-            self.tractor.pos,
-            self.tractor.strength,
-            self.tractor.welds,
-        ) = left.tractor;
+        (self.tractor.pos, self.tractor.strength, self.tractor.welds) = left.tractor;
         self.take_strollers(left.strollers);
         // they never left the count of what there is, only the box
         for p in left.placed.iter().chain(&left.home.placed) {

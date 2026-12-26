@@ -6,11 +6,11 @@
 //! Nothing here draws from `World::rng`, and a farm that never uses the table grows as it did.
 //! `lab_art.rs` draws it all.
 
+use crate::CROPS;
 use crate::crop_art::{Crop, RIPE};
 use crate::farm::Tile;
 use crate::lens::Lens;
 use crate::life::{Find, Part};
-use crate::CROPS;
 use crate::looks::LONG;
 use crate::planet::*;
 use crate::{Event, Fly, Mote, Scene, World};
@@ -435,9 +435,10 @@ impl World {
 
     /// Whether a place is within earshot of a crop that sings.
     pub fn is_sung_to(&self, at: Vec2) -> bool {
-        self.tiles.iter().enumerate().any(|(i, t)| {
-            sings(t) && self.globe().distance(at, self.map().tile_at(i)) < EARSHOT
-        })
+        self.tiles
+            .iter()
+            .enumerate()
+            .any(|(i, t)| sings(t) && self.globe().distance(at, self.map().tile_at(i)) < EARSHOT)
     }
 
     /// How many times as fast the robot at a place goes for the music, crops' or pie's.

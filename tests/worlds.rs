@@ -124,42 +124,49 @@ fn every_new_start_of_the_planets_steps_and_draws() {
 /// Away for a good while, on both of the other planets: the farm is as it was left.
 #[test]
 fn a_farm_that_is_left_stands_still() {
-    let all: Vec<_> = ["garden", "crew", "fetch", "quirks", "bell_deep", "moss_deep"]
-        .map(|start| {
-            std::thread::spawn(move || {
-                let mut world = at(start);
-                let home = world.planet;
-                let [near, far] = [1, 2].map(|k| (home + k) % PLANETS as u32);
-                hold(&mut world, Input::NONE, 60 * 5);
-                fly(&mut world, near);
-                fly(&mut world, home);
-                hold(&mut world, Input::NONE, 60 * 20);
-                // nothing on its way: what a robot carries goes into a crate for the flight
-                for r in &mut world.robots {
-                    (r.load, r.odds) = ([0, 0], Odds::default());
-                }
-                map_open(&mut world);
-                for r in &mut world.robots {
-                    (r.load, r.odds) = ([0, 0], Odds::default());
-                }
-                let was = farm(&world);
-                let wet: Vec<f32> = world.tiles.iter().map(|t| t.wet).collect();
-                fly(&mut world, far);
-                hold(&mut world, Input::NONE, 60 * 60);
-                fly(&mut world, near);
-                hold(&mut world, Input::NONE, 60 * 60);
-                fly(&mut world, home);
-                let is = farm(&world);
-                for (a, b) in was.lines().zip(is.lines()) {
-                    assert_eq!(a, b, "{start}");
-                }
-                for (a, b) in wet.iter().zip(&world.tiles) {
-                    assert!((a - b.wet).abs() < 0.3, "{start}: {a} s and {} s", b.wet);
-                }
-            })
+    let all: Vec<_> = [
+        "garden",
+        "crew",
+        "fetch",
+        "quirks",
+        "bell_deep",
+        "moss_deep",
+    ]
+    .map(|start| {
+        std::thread::spawn(move || {
+            let mut world = at(start);
+            let home = world.planet;
+            let [near, far] = [1, 2].map(|k| (home + k) % PLANETS as u32);
+            hold(&mut world, Input::NONE, 60 * 5);
+            fly(&mut world, near);
+            fly(&mut world, home);
+            hold(&mut world, Input::NONE, 60 * 20);
+            // nothing on its way: what a robot carries goes into a crate for the flight
+            for r in &mut world.robots {
+                (r.load, r.odds) = ([0, 0], Odds::default());
+            }
+            map_open(&mut world);
+            for r in &mut world.robots {
+                (r.load, r.odds) = ([0, 0], Odds::default());
+            }
+            let was = farm(&world);
+            let wet: Vec<f32> = world.tiles.iter().map(|t| t.wet).collect();
+            fly(&mut world, far);
+            hold(&mut world, Input::NONE, 60 * 60);
+            fly(&mut world, near);
+            hold(&mut world, Input::NONE, 60 * 60);
+            fly(&mut world, home);
+            let is = farm(&world);
+            for (a, b) in was.lines().zip(is.lines()) {
+                assert_eq!(a, b, "{start}");
+            }
+            for (a, b) in wet.iter().zip(&world.tiles) {
+                assert!((a - b.wet).abs() < 0.3, "{start}: {a} s and {} s", b.wet);
+            }
         })
-        .into_iter()
-        .collect();
+    })
+    .into_iter()
+    .collect();
     all.into_iter().for_each(|t| t.join().unwrap());
 }
 
@@ -239,7 +246,11 @@ fn robots_know_what_they_were_told_where() {
     // what they do when there is nothing to do they learn by the way
     let told = |w: &World| -> Vec<Order> {
         let all = w.robots.iter();
-        all.map(|r| Order { then: None, ..r.order }).collect()
+        all.map(|r| Order {
+            then: None,
+            ..r.order
+        })
+        .collect()
     };
     let before = told(&world);
     fly(&mut world, 1);
@@ -326,7 +337,14 @@ fn every_home_keeps_what_was_put_there() {
         for v in &mut world.town.folk {
             v.place = Where::Home;
         }
-        hold(&mut world, Input { up: true, ..Input::NONE }, 20);
+        hold(
+            &mut world,
+            Input {
+                up: true,
+                ..Input::NONE
+            },
+            20,
+        );
         assert_eq!(world.chore(), Ok(Chore::GoIn(House::Home)));
         press(&mut world, A);
         hold(&mut world, Input::NONE, 30);
@@ -343,7 +361,10 @@ fn every_home_keeps_what_was_put_there() {
     world = World::load(1, Tuning::default(), &world.save().unwrap()).unwrap();
     for planet in [1, 0, 2] {
         fly(&mut world, planet);
-        assert_eq!((world.home.paper, world.home.boards), (planet as u8 + 1, 3 - planet as u8));
+        assert_eq!(
+            (world.home.paper, world.home.boards),
+            (planet as u8 + 1, 3 - planet as u8)
+        );
         let at = |piece: Piece| {
             let p = world.home.placed.iter().find(|p| p.piece == piece);
             p.map(|p| p.cell)
@@ -410,9 +431,16 @@ const OLD: &[(&str, &str)] = &[
 /// Any buttons at all, on the star map, at home and everywhere the rocket goes.
 #[test]
 fn a_hand_that_presses_anything_breaks_nothing() {
-    for (seed, start) in ["stars", "home", "home_decorate", "main", "main_town", "arrive"]
-        .into_iter()
-        .enumerate()
+    for (seed, start) in [
+        "stars",
+        "home",
+        "home_decorate",
+        "main",
+        "main_town",
+        "arrive",
+    ]
+    .into_iter()
+    .enumerate()
     {
         let mut world = at(start);
         let mut rng = Rng::new(seed as u64 + 11);

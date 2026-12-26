@@ -1205,7 +1205,9 @@ fn neighbors(w: &World, p: &mut Pen) {
         let known = |find: &Find| bond.knows(v.who, Thing::Find(*find)) == Some(Taste::Loves);
         let loves = Find::ALL.into_iter().filter(known).count() as f32;
         let done = w.asks().filter(|&a| a.card().who == v.who);
-        let done: Vec<Ask> = done.filter(|&a| w.town.told(a).stage == Stage::Done).collect();
+        let done: Vec<Ask> = done
+            .filter(|&a| w.town.told(a).stage == Stage::Done)
+            .collect();
         let size = title_size(done.iter().copied(), right - left - loves * 34.0);
         let mut x = left;
         for ask in done {

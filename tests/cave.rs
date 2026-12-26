@@ -126,7 +126,8 @@ fn the_way_in_is_the_way_out() {
     }
     assert_eq!(world.scene, Scene::Farm);
     assert!(world.den.is_none());
-    let far = world.globe()
+    let far = world
+        .globe()
         .distance(world.farmer.pos, world.mouth().unwrap());
     assert!(far < 160.0, "{far} from the mouth");
     // the brute never woke, and he is still there

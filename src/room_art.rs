@@ -2,12 +2,12 @@
 //! shape, and what stands on the floor is drawn back to front with whoever is in.
 
 use crate::asks::Ask;
-use crate::decor_art::{self, About, Joins};
-use crate::home::INDOORS;
 use crate::crop_art::{self, BERRY, Crop, Plant, RUST, picked};
+use crate::decor_art::{self, About, Joins};
 use crate::farm::Facing;
 use crate::farmer_art::farmer;
 use crate::folk_art::{Act, Folk, Who, folk, letter};
+use crate::home::INDOORS;
 use crate::letters::{self, Face};
 use crate::life::{Find, Thing};
 use crate::looks::width;
@@ -73,15 +73,22 @@ fn papered(p: &mut Pen, wall: &[Vec2], k: u8) {
                 p.shade(GOLD_L, &ell(x, y, 3.4, 3.4), wall);
             }
             3 => {
-                let leaf = blob(&[(x, y - 12.0), (x + 7.0, y), (x, y + 12.0), (x - 7.0, y)], 0.2);
+                let leaf = blob(
+                    &[(x, y - 12.0), (x + 7.0, y), (x, y + 12.0), (x - 7.0, y)],
+                    0.2,
+                );
                 p.shade(Color::hex(0xbda9d2), &leaf, wall);
             }
             4 => {
                 let r = if i % 3 == 0 { 4.4 } else { 2.2 };
-                p.shade(if i % 4 == 0 { GOLD_L } else { CREAM }, &ell(x, y, r, r), wall);
+                p.shade(
+                    if i % 4 == 0 { GOLD_L } else { CREAM },
+                    &ell(x, y, r, r),
+                    wall,
+                );
             }
             _ => {
-                if down == 0.0 && across as u32 % 2 == 0 {
+                if down == 0.0 && (across as u32).is_multiple_of(2) {
                     p.shade(Color::hex(0xc0d088), &rr(x, 0.0, 44.0, 250.0, 0.0), wall);
                 }
             }
@@ -1435,7 +1442,10 @@ fn cot(p: &mut Pen) {
     p.sh1(CREAM, 2.4, ell(-46.0, -40.0, 21.0, 10.0));
     // a quilt of old overalls
     let quilt = p.sh1(DENIM, 2.8, rr(-24.0, -44.0, 91.0, 38.0, 11.0));
-    for (i, color) in [RED_L, GOLD_L, TEAL_L, DENIM_S, GOLD_L, RED_L].into_iter().enumerate() {
+    for (i, color) in [RED_L, GOLD_L, TEAL_L, DENIM_S, GOLD_L, RED_L]
+        .into_iter()
+        .enumerate()
+    {
         let (x, y) = (-16.0 + (i % 3) as f32 * 29.0, -42.0 + (i / 3) as f32 * 18.0);
         p.shade(color, &quilt, &rr(x, y, 17.0, 13.0, 2.0));
     }
@@ -1452,7 +1462,11 @@ fn chest(p: &mut Pen) {
     });
     // a lantern and a flag look out
     p.path(&[vec2(-14.0, -40.0), vec2(-18.0, -70.0)], 5.0, INK);
-    p.sh1(RED_L, 2.0, poly(&[(-18.0, -70.0), (2.0, -63.0), (-17.0, -56.0)]));
+    p.sh1(
+        RED_L,
+        2.0,
+        poly(&[(-18.0, -70.0), (2.0, -63.0), (-17.0, -56.0)]),
+    );
     p.sh1(FLAME_L, 2.0, ell(16.0, -52.0, 9.0, 10.0));
     let tub = p.sh1(TEAL, 2.8, rr(-43.0, -44.0, 86.0, 44.0, 6.0));
     p.shade(TEAL_S, &tub, &rr(-50.0, -10.0, 100.0, 14.0, 0.0));
@@ -1577,7 +1591,11 @@ fn joins(w: &World, i: usize) -> Joins {
             }) = far;
         }
         if e.x.abs() < 1.0 && (e.y.abs() - far).abs() < 1.0 {
-            *(if e.y > 0.0 { &mut out.down } else { &mut out.up }) = far;
+            *(if e.y > 0.0 {
+                &mut out.down
+            } else {
+                &mut out.up
+            }) = far;
         }
     }
     out

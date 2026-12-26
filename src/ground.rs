@@ -61,13 +61,23 @@ fn lay(map: &'static Places) -> Grounds {
     // the first ones are numbered as they always were, and the rest go on far from them
     let some = |from: u32, n: u32| {
         let all = (n as f32 * map.times()) as u32;
-        (0..all).map(move |k| if k < n { from + k } else { from * 10 + 5000 + k })
+        (0..all).map(move |k| {
+            if k < n {
+                from + k
+            } else {
+                from * 10 + 5000 + k
+            }
+        })
     };
     let paved = |at: Vec2, margin: f32| {
         let e = wrap.delta(map.square, at);
         let r = PAVED + vec2(margin, margin);
         let square = !map.roads.is_empty() && vec2(e.x / r.x, e.y / r.y).length() < 1.0;
-        square || map.roads.iter().any(|r| near_way(wrap, r, at) < ROAD / 2.0 + margin)
+        square
+            || map
+                .roads
+                .iter()
+                .any(|r| near_way(wrap, r, at) < ROAD / 2.0 + margin)
     };
     let patches = some(0, 30).map(|i| Speck {
         i,
