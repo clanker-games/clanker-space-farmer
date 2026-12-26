@@ -13,6 +13,8 @@ pub struct Joins {
     pub right: f32,
     pub up: f32,
     pub down: f32,
+    /// A pad's: there is one to the right and down as well, so no edge shows where four meet.
+    pub corner: bool,
 }
 
 impl Joins {
@@ -21,6 +23,7 @@ impl Joins {
         right: 0.0,
         up: 0.0,
         down: 0.0,
+        corner: false,
     };
 }
 
@@ -178,6 +181,9 @@ pub fn flat_under(p: &mut Pen, it: &Placed, joins: &Joins, pass: u32) {
     }
     if joins.down > 0.0 {
         p.fill(color, &rr(-r, 0.0, r * 2.0, 48.0, 0.0));
+    }
+    if joins.corner && pass == 1 {
+        p.fill(color, &rr(20.0, 20.0, 8.0, 8.0, 0.0));
     }
 }
 

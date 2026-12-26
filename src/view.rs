@@ -355,12 +355,14 @@ fn joins(w: &World, i: usize) -> Joins {
     }
     let at = it.at(wrap);
     let mut out = Joins::NONE;
+    let mut diagonal = false;
     for other in &w.decor.placed {
         let gate = other.piece == crate::Piece::Gate && !it.piece.flat();
         if other.piece != it.piece && !gate {
             continue;
         }
         let e = wrap.delta(at, other.at(wrap));
+        diagonal |= (e.x - T).abs() < 1.0 && (e.y - T).abs() < 1.0;
         // to a gate it goes only as far as its post
         let far = if gate { 20.0 } else { T };
         if e.y.abs() < 1.0 && (e.x.abs() - T).abs() < 1.0 && !(gate && other.turn == 1) {
@@ -378,6 +380,7 @@ fn joins(w: &World, i: usize) -> Joins {
             }
         }
     }
+    out.corner = diagonal && out.right > 0.0 && out.down > 0.0;
     out
 }
 
