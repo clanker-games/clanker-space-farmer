@@ -88,6 +88,12 @@ impl World {
             && !soil(map, wrap.norm(at))
             && !map.built(wrap, at, 24.0)
             && wrap.distance(HOME, at) > 90.0
+            && {
+                // nor by the tractor, long as it is, nor at a crate
+                let e = wrap.delta(self.tractor.pos, at);
+                vec2((e.x.abs() - 60.0).max(0.0), e.y).length() > 44.0
+            }
+            && map.crates.iter().all(|&c| wrap.distance(c, at) > 56.0)
             && taken.iter().all(|p| {
                 let e = wrap.delta(p.at, at);
                 vec2(e.x, e.y * 1.6).length() > 54.0

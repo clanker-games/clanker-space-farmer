@@ -652,6 +652,8 @@ pub(crate) fn farmer_pose(w: &World) -> Farmer {
         Act::Sit
     } else if f.act != Act::None && u < 1.3 {
         f.act
+    } else if w.dances() && f.moving < 0.1 && w.scene == crate::Scene::Farm {
+        Act::Dance
     } else if f.wave > 0.0 || w.round > 0 && w.round < 100 {
         Act::Wave
     } else {
@@ -1150,6 +1152,13 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
             p.tag("seat", 0).at(q.x, q.y, 0.0, 1.0, 1.0, life_art::seat);
         }
         Thing::Farmer => {
+            // what they sit on among everybody else is brought along
+            if let Some(r) = w.rest.filter(|r| r.high == crate::CUSHION) {
+                let e = w.tuning.wrap.delta(w.farmer.pos, r.at);
+                let at = if r.down > SEATED { q } else { q + e };
+                p.tag("cushion", 0)
+                    .at(at.x, at.y, 0.0, 1.0, 1.0, life_art::cushion);
+            }
             let pose = farmer_pose(w);
             let flip = if w.farmer.facing == Facing::Left {
                 -1.0

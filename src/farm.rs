@@ -301,6 +301,11 @@ impl World {
             Facing::Down => vec2(0.0, 1.0),
         };
         let from = f.pos + lean * 14.0;
+        // the place kept for you of an evening goes before all else
+        let far = |at: Vec2| self.tuning.wrap.distance(f.pos, at);
+        if !self.has_joined() && self.kept_seat().is_some_and(|at| far(at) < 34.0) {
+            return Ok(Chore::Join);
+        }
         match self.at_hand(from) {
             // whoever has nothing new to say is in nobody's way
             Some((_, who)) if !self.has_news(who) => {
@@ -371,9 +376,6 @@ impl World {
         // a door, the stall and the board, all in town
         if let Some(house) = self.door_at_hand() {
             return Ok(Chore::GoIn(house));
-        }
-        if !self.has_joined() && self.kept_seat().is_some_and(|at| far(at) < 34.0) {
-            return Ok(Chore::Join);
         }
         // somebody right before you goes before what they stand by
         let first = |at: f32, reach: f32| at < reach && folk.is_none_or(|(near, _)| at < near);

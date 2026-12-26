@@ -6,11 +6,12 @@ use super::clock::{Part, Weekday};
 use super::rounds::{SECRET, Spot, Where};
 use super::words::{SCRIPTS, Script, When};
 use super::{Life, mark};
+use crate::decor::Rest;
 use crate::folk_art::{Act, Mood, Who};
 use crate::planet::*;
 use crate::town::Villager;
 use crate::view::hash;
-use crate::{Event, World};
+use crate::{Event, Facing, World};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -53,6 +54,9 @@ const TUNE: [u8; 64] = [
 ];
 /// Steps of the farm for half a beat.
 const HALF_BEAT: u32 = 13;
+
+/// How high a cushion on the ground is.
+pub const CUSHION: f32 = 8.0;
 
 /// The most that is built of Burr's secret: then it is no secret.
 pub const UNVEILED: u32 = 6;
@@ -236,12 +240,36 @@ impl World {
         self.town.life.joined == self.town.life.day + 1
     }
 
+    /// Whether the farmer has joined a dance and is still at it.
+    pub fn dances(&self) -> bool {
+        let day = self.gathering();
+        (day == Some(Weekday::Tunesday) || day.is_some() && self.birthday().is_some())
+            && self.has_joined()
+            && self
+                .kept_seat()
+                .is_some_and(|at| self.tuning.wrap.distance(at, self.farmer.pos) < 46.0)
+    }
+
     /// The farmer joins in, once an evening.
     pub(crate) fn join_in(&mut self, events: &mut Vec<Event>) {
         let day = self.weekday();
         self.town.life.joined = self.town.life.day + 1;
         self.town.life.evenings += 1;
-        self.farmer.wave = 1.5;
+        self.farmer.facing = Facing::Down;
+        let stands = day == Weekday::Weldsday || self.dances();
+        if let (false, Some(at)) = (stands, self.kept_seat()) {
+            // a cushion among everybody
+            self.farmer.begin(crate::farmer_art::Act::Sit);
+            self.rest = Some(Rest {
+                at,
+                facing: Facing::Down,
+                high: CUSHION,
+                held: true,
+                down: 0.0,
+            });
+        } else {
+            self.farmer.wave = 1.5;
+        }
         let there: Vec<Who> = self
             .about()
             .filter(|v| v.is_at(Spot::Evening))

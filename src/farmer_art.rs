@@ -45,6 +45,8 @@ pub enum Act {
     Hurt,
     /// Flat on their back, seeing stars, and up again at the end of it.
     Down,
+    /// On the spot, to the band's beat.
+    Dance,
 }
 
 /// The share of the walk a foot stands, seen from the side, and up or down the screen where a
@@ -369,7 +371,7 @@ fn hold(act: Act, u: f32, t: f32) -> Option<Hold> {
                 Some(grip(x - 4.0, y + 12.0, -0.2, Hand::Open)),
             )
         }
-        Act::None | Act::Wave | Act::Drive | Act::Sit | Act::Down => None,
+        Act::None | Act::Wave | Act::Drive | Act::Sit | Act::Down | Act::Dance => None,
     }
 }
 
@@ -472,7 +474,13 @@ fn figure(p: &mut Pen, f: &Farmer) {
     } else {
         0.0
     };
-    let bob = sunk - (up - 0.25) * 6.5 * a + sg * 1.1 + down - tug * 1.5;
+    // one hand up as the other goes down, and the foot under it
+    let sway = if f.act == Act::Dance {
+        trig::sin(t * PI * crate::folk_art::BEAT)
+    } else {
+        0.0
+    };
+    let bob = sunk - sway.abs() * 4.5 - (up - 0.25) * 6.5 * a + sg * 1.1 + down - tug * 1.5;
     let sq = (1.0 + (up - 0.5) * 0.12 * a - sg * 0.022 + rock * 0.05) * tall;
     let stance = STANCE[usize::from(!side)];
     let steps = [0.0, PI].map(|late| step(ph + late, stance));
@@ -491,7 +499,8 @@ fn figure(p: &mut Pen, f: &Farmer) {
         };
         (
             rest + o.ahead * f.stride.x * a,
-            (o.ahead * f.stride.y - o.lift * 11.0 - tip - if side { 0.0 } else { 3.0 }) * a,
+            (o.ahead * f.stride.y - o.lift * 11.0 - tip - if side { 0.0 } else { 3.0 }) * a
+                - (sway * k).max(0.0) * 7.0,
         )
     });
     let hip = -25.0 + bob * 0.8;
@@ -625,6 +634,16 @@ fn figure(p: &mut Pen, f: &Farmer) {
                     -PI / 2.0 + trig::sin(t * 11.0 - 0.9) * 0.6,
                 );
                 length = 31.0;
+            }
+            Act::Dance if !overhead => {
+                let k = sway * out;
+                (hx, hy, an) = (
+                    out * (24.0 + k.abs() * 2.0),
+                    sho + 4.0 - k * 25.0,
+                    if k > 0.0 { -PI / 2.0 } else { PI / 2.0 } + out * k * 0.4,
+                );
+                length = 31.0;
+                bend = out;
             }
             // the hands are on the seat beside them
             Act::Sit if !overhead => {

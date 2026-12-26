@@ -303,7 +303,7 @@ fn busy_hands(o: &Folk, b: &Build, sho: f32, t: f32) -> [Option<Rest>; 2] {
 }
 
 /// Beats of the band in a second.
-const BEAT: f32 = 2.3;
+pub const BEAT: f32 = 2.3;
 
 fn squeeze(t: f32) -> f32 {
     trig::sin(t * TAU * BEAT * 0.25) * 0.5 + 0.5

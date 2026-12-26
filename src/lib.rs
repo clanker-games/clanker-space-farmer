@@ -66,7 +66,7 @@ pub use lessons::LESSONS;
 pub use life::words::{Quiz, voice};
 pub use life::{
     Bond, Deed, Find, Hearing, LEVELS, Letter, Life, Memo, Part, Spot, Taste, Thing, Weekday,
-    Where, evenings::UNVEILED, rounds::MAILBOX, rounds::SECRET,
+    Where, evenings::CUSHION, evenings::UNVEILED, rounds::MAILBOX, rounds::SECRET,
 };
 pub use orders::{Blank, Order, Then, What};
 pub use planet::*;

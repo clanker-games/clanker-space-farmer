@@ -160,7 +160,7 @@ pub fn build(world: &mut World, name: &str) {
                 .iter()
                 .position(|d| d.name().to_lowercase() == name)
                 .unwrap_or(0);
-            world.town.life.day = 7 + day as u32;
+            world.town.life.day = 42 + day as u32;
             let part = if name == "starday" {
                 Part::Night
             } else {
@@ -438,6 +438,15 @@ fn friends(world: &mut World) {
     life.pocket = [3, 1, 2, 0, 1, 4, 0, 1];
     life.known = 0b1011_1111;
     life.secret = 3;
+    // the cave and the first box are no news by now, nor is what they have earned
+    world.mine.visits = world.mine.visits.max(1);
+    world.decor.begun = true;
+    world.farmer.basket = [0, 0];
+    for piece in crate::Set::Keepsakes.pieces() {
+        if world.earned(piece) && world.decor.got[piece as usize] == 0 {
+            world.decor.add(piece, 1);
+        }
+    }
 }
 
 /// The farmer beside somebody, who begins to speak.

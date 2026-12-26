@@ -312,6 +312,30 @@ pub fn seat(p: &mut Pen) {
     }
 }
 
+/// A cushion on the ground, dented by whoever is on it.
+pub fn cushion(p: &mut Pen) {
+    p.shadow(2.0, 2.0, 33.0, 8.0);
+    let out = p.sh1(
+        TEAL,
+        2.4,
+        blob(
+            &[
+                (-30.0, -5.0),
+                (0.0, -13.0),
+                (30.0, -5.0),
+                (28.0, 4.0),
+                (0.0, 7.0),
+                (-28.0, 4.0),
+            ],
+            0.16,
+        ),
+    );
+    p.shade(GOLD_L, &out, &ell(0.0, -12.0, 17.0, 6.0));
+    for x in [-29.0, 29.0] {
+        p.sh1(GOLD, 1.5, ell(x, 0.0, 4.0, 4.6));
+    }
+}
+
 /// Five hearts in a row from `x`: how many are full.
 pub fn hearts(p: &mut Pen, x: f32, y: f32, size: f32, full: u32, of: u32) {
     for i in 0..of {

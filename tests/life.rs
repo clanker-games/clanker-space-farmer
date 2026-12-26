@@ -666,3 +666,16 @@ fn everybody_has_a_birthday() {
             .any(|m| m.deed == Deed::Party(who))
     );
 }
+
+/// Nothing by the farmer's own things keeps them from the place kept for them.
+#[test]
+fn a_friendly_player_joins_in_at_home() {
+    let mut world = at("yours");
+    let mut bot = Bot::new();
+    (bot.neighbor, bot.friendly) = (true, true);
+    for _ in 0..60 * 12 {
+        let input = bot.input(&world);
+        world.step(&input, &mut Vec::new());
+    }
+    assert!(world.has_joined());
+}
