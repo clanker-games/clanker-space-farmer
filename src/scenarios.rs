@@ -532,8 +532,8 @@ fn garden(world: &mut World) {
         (GardenBot, 12.75, 14.25, 0, 0),
         (Spinner, 12.25, 13.75, 0, 1),
         (TinLamp, 13.75, 14.75, 0, 0),
-        (LittleRocket, 18.0, 13.25, 0, 0),
-        (Lantern, 19.25, 14.25, 0, 0),
+        (LittleRocket, 29.25, 18.75, 0, 0),
+        (Lantern, 17.0, 19.0, 0, 0),
         (MoonLamp, 24.25, 13.75, 0, 0),
     ];
     for x in 0..6 {

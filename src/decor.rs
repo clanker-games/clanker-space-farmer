@@ -203,7 +203,8 @@ pub static CARDS: [Card; 46] = [
         foot: (2, 1),
         tall: 44.0,
         turns: 2,
-        side: Some((1, 2)),
+        // as deep as leaves it in line with the fence before it and behind it
+        side: Some((2, 3)),
         paints: true,
         ..PLAIN
     },
@@ -827,6 +828,21 @@ impl Placed {
             _ => (vec2(0.0, 0.0), 15.0),
         };
         Some((wrap.norm(at + off), facing, high))
+    }
+
+    /// Where on the ground the light of a lit lamp falls, and how far. None from anything dark.
+    pub fn light(&self, wrap: Wrap) -> Option<(Vec2, f32)> {
+        if !self.on {
+            return None;
+        }
+        // what hangs from an arm lights the ground under it
+        let arm = match self.piece {
+            Piece::Lantern => 17.0,
+            Piece::MoonLamp => 8.0,
+            _ => 0.0,
+        };
+        let x = if self.turn == 1 { -arm } else { arm };
+        Some((wrap.norm(self.at(wrap) + vec2(x, 2.0)), 92.0))
     }
 
     /// The middle of its foot.
