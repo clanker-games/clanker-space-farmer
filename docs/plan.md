@@ -69,4 +69,14 @@ A bot that never hesitates fills the rocket in about ten minutes, one that rests
 
 - The mines, the owner's plan: not mined by hand. You clear out a cave, fighting yourself and with robots you have built, then set up extractors. The big clawed creature of the first prototype is an enemy there.
 - The first prototype's tractor has a long swept hood and handlebars, and its farmer a yellow helmet with a dark visor: a second tractor and a second suit, perhaps.
-- Crops for other planets, the owner's other old ones, two of which now grow on the second planet: a purple berry cluster, blue-tipped grass in green and in rust, a red stalk with lime fruit, a teal bulb with yellow shoots, and a pale leek with dark leaves.
+- A dry planet and a dark one, which the owner asked to have drawn. They are drawn in `src/lands.rs` and nobody can fly there yet. Everything about them but the dry, the dark and his crops is a proposal:
+
+  | | Dry | Dark |
+  |---|---|---|
+  | Crops, three to a planet | tealbulb, rusttip, limestalk | cloudberry, bluetip, moonleek |
+  | The rule it changes | no pond: a pump over one well, pipes to the head of each row, and a tower that stores | bluetips and moonleeks grow only by lamplight; cloudberries light themselves |
+  | Its landmarks | a boat aground on a dried lake, a stone arch to walk under | a lighthouse whose light goes round, a pond with the moon in it |
+  | What grows wild | cactuses, tumbleweeds | mushrooms as tall as trees, crystals |
+
+  Before they are played on they want a pair of crops or room for three in the cargo (`Crop::PAIRS`), and a cheaper frame: at 1920x1080 the dry one draws in about 32 ms and the dark one in 37 on a machine where the farm takes 22.
+- Crops for other planets, the owner's other old ones, two of which now grow on the second planet, and the other six drawn on the two above: a purple berry cluster, blue-tipped grass in green and in rust, a red stalk with lime fruit, a teal bulb with yellow shoots, and a pale leek with dark leaves.

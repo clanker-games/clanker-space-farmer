@@ -12,6 +12,8 @@ mod folk_art;
 mod glyphs;
 mod hud;
 mod kept;
+mod lands;
+mod lands_art;
 mod later_art;
 mod launch;
 mod lessons;

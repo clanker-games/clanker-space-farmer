@@ -1,5 +1,5 @@
 //! Eight crops for later planets, and what waits in the caves of the mines. The bellvine and the
-//! pinkroot grow on the second planet; the rest is drawn ahead, and not in the game yet. `sheet:later` and `sheet:mines` show them. The names are only
+//! pinkroot grow on the second planet; the rest is drawn ahead, on the planets of `lands.rs`, and not in the game yet. `sheet:later` and `sheet:mines` show them. The names are only
 //! names to work with.
 
 use crate::crop_art::{Plant, growing, leaf};
@@ -260,6 +260,113 @@ pub fn picked_root(p: &mut Pen) {
     );
     p.shade(PINK_S, &root, &ell_r(10.0, -9.0, 5.0, 14.0, 0.3));
     p.line(&[(-7.0, -12.0), (-2.0, -10.8)], 1.3, INK);
+}
+
+/// A picked crop of a later planet, standing at the origin as `crop_art::picked` has it.
+pub fn picked(p: &mut Pen, kind: Later) {
+    match kind {
+        Later::Bellvine => picked_bell(p),
+        Later::Pinkroot => picked_root(p),
+        Later::Cloudberry => {
+            // a cluster on a leaf
+            for side in [-1.0, 1.0] {
+                p.at(0.0, -2.0, 0.0, 1.0, 1.0, |p| {
+                    leaf(p, side * 3.0, side * 1.25, 17.0, 5.4, DUSK, false)
+                });
+            }
+            for (x, y, r) in [(-7.6, -8.0, 7.4), (7.6, -8.0, 7.4), (0.0, -19.0, 7.6)] {
+                p.sh1(PINK, 2.0, ell(x, y, r, r));
+                p.fill(
+                    PINK_L,
+                    &ell_r(x - r * 0.36, y - r * 0.42, r * 0.34, r * 0.22, -0.6),
+                );
+            }
+        }
+        Later::Bluetip => picked_tip(p, [PINE, SKY_S, SKY]),
+        Later::Rusttip => picked_tip(p, [FLAX, GOLD, SKY]),
+        Later::Limestalk => {
+            for side in [-1.0, 1.0] {
+                p.at(0.0, -23.0, 0.0, 1.0, 1.0, |p| {
+                    leaf(p, side, side * 1.0, 14.0, 4.6, WINE, false)
+                });
+            }
+            let fruit = p.sh1(LIME, 2.1, ell(0.0, -11.0, 13.0, 12.4));
+            p.shade(LIME_S, &fruit, &ell(5.0, -3.0, 13.0, 7.0));
+            p.fill(Color::hex(0xe4f29a), &ell_r(-5.0, -17.0, 3.8, 2.4, -0.6));
+        }
+        Later::Tealbulb => {
+            for (lean, h) in [(-0.6, 15.0), (0.6, 15.0), (0.0, 19.0)] {
+                p.at(0.0, -20.0, 0.0, 1.0, 1.0, |p| {
+                    leaf(p, lean * 5.0, lean, h, 3.8, SHOOT, false)
+                });
+            }
+            let bulb = p.sh1(
+                TEAL,
+                2.1,
+                blob(
+                    &[
+                        (-14.0, -9.0),
+                        (-9.0, -20.0),
+                        (0.0, -24.0),
+                        (9.0, -20.0),
+                        (14.0, -9.0),
+                        (8.0, 0.0),
+                        (0.0, 1.6),
+                        (-8.0, 0.0),
+                    ],
+                    0.17,
+                ),
+            );
+            p.shade(TEAL_S, &bulb, &ell(4.0, -1.0, 14.0, 6.0));
+            for x in [-1.0, 1.0] {
+                p.line(
+                    &[(x * 3.0, -22.0), (x * 7.6, -12.0), (x * 5.0, -2.0)],
+                    1.4,
+                    TEAL_S,
+                );
+            }
+        }
+        Later::Moonleek => {
+            // one leek, leaning
+            p.at(-3.0, 0.0, 0.2, 1.0, 1.0, |p| {
+                for (lean, h, color) in [(-0.4, 17.0, DEEP), (0.42, 17.0, DEEP), (0.0, 20.0, TEAL)]
+                {
+                    p.at(0.0, -18.0, 0.0, 1.0, 1.0, |p| {
+                        leaf(p, lean * 5.0, lean, h, 4.4, color, false)
+                    });
+                }
+                let stalk = p.sh1(PALE, 2.1, rr(-6.4, -21.0, 12.8, 22.0, 5.0));
+                p.shade(PALE_S, &stalk, &rr(2.0, -30.0, 10.0, 40.0, 0.0));
+                for x in [-3.0, 0.0, 3.0] {
+                    p.line(&[(x, 1.0), (x * 1.4, 4.6)], 1.8, INK);
+                }
+            });
+        }
+    }
+}
+
+/// One head off the grass, on a bit of its stalk.
+fn picked_tip(p: &mut Pen, [stalk, bead, eye]: [Color; 3]) {
+    p.at(2.0, -7.0, 0.3, 1.0, 1.0, |p| {
+        p.path(&[vec2(0.0, 7.0), vec2(0.0, -2.0)], 5.6, INK);
+        p.path(&[vec2(0.0, 7.0), vec2(0.0, -2.0)], 2.4, stalk);
+        for (j, r) in [(3, 3.2), (2, 4.2), (1, 5.0)] {
+            for x in [-1.0, 1.0] {
+                p.sh1(
+                    bead,
+                    1.6,
+                    ell_r(
+                        x * r * 0.75,
+                        -(j as f32) * 7.0 - 3.0,
+                        r * 0.8,
+                        r * 1.2,
+                        x * 0.5,
+                    ),
+                );
+            }
+        }
+        p.sh1(eye, 1.8, ell(0.0, -3.0, 7.6, 7.6));
+    });
 }
 
 /// A bush of dark leaves with a pink root under it, which rises out of the ground.

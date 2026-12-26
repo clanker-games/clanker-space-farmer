@@ -42,7 +42,8 @@ impl Look<'_> {
     }
 }
 
-fn lump(i: u32, size: f32) -> Out {
+/// A patch of ground, no two alike.
+pub fn lump(i: u32, size: f32) -> Out {
     let points: Vec<(f32, f32)> = (0..8)
         .map(|k| {
             let (s, c) = trig::sin_cos(k as f32 * TAU / 8.0);
@@ -505,7 +506,7 @@ fn near_crate(w: &World, r: &crate::Robot) -> bool {
 }
 
 /// The wind at a place, 0 to 1: gusts that roll round the planet from west to east.
-fn gust(t: f32, x: f32) -> f32 {
+pub fn gust(t: f32, x: f32) -> f32 {
     // two gusts to half the way round, so they meet over every edge
     let g = trig::sin(t * 1.1 - x / W * TAU * 4.0).max(0.0);
     g * g * g
