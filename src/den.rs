@@ -494,11 +494,11 @@ impl World {
         }
     }
 
-    /// The brute is up: whatever is new on the farm waits until he is done with.
+    /// The brute is there: whatever is new on the farm waits until he is done with.
     pub(crate) fn brawls(&self) -> bool {
-        self.den.as_ref().is_some_and(|den| {
-            den.way == Way::Here && den.foe.as_ref().is_some_and(|b| b.awake() && b.fights())
-        })
+        self.den
+            .as_ref()
+            .is_some_and(|den| den.foe.as_ref().is_some_and(crate::den::Foe::fights))
     }
 
     pub(crate) fn step_cave(&mut self, input: &Input, events: &mut Vec<Event>) {
