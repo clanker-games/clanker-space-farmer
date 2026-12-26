@@ -77,6 +77,9 @@ pub enum On {
     Moss,
     /// On the main planet, where the town is.
     Main,
+    /// On the dry planet, and at the picnic there.
+    Dry,
+    DryPicnic,
     /// At the farmer's place, by a piece of this set, or this very one.
     Sees(Set),
     By(Piece),
@@ -359,6 +362,8 @@ impl World {
             On::Letters => yes(!life.post.waiting.is_empty(), 600),
             On::Moss => yes(self.planet == 1, 330),
             On::Main => yes(self.planet == 2, 330),
+            On::Dry => yes(self.planet == crate::DRY && !evening, 330),
+            On::DryPicnic => yes(evening && self.is_dry_picnic(), 700),
             On::Sees(set) => yes(self.piece_by(who).is_some_and(|p| p.card().set == set), 720),
             On::By(piece) => yes(self.piece_by(who) == Some(piece), 860),
             On::Yard(n) => {

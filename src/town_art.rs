@@ -895,13 +895,17 @@ pub enum Prop {
     Chimes,
     /// Toadstools as high as a farmer, in a ring.
     Caps,
+    /// A rowing boat, aground since the lake dried.
+    Boat,
+    /// Rock that the wind has worn through, wide enough to walk under.
+    Arch,
 }
 
 /// How high a pole's string hangs.
 pub const POLE: f32 = 168.0;
 
 impl Prop {
-    pub const ALL: [Prop; 20] = [
+    pub const ALL: [Prop; 22] = [
         Prop::Signpost,
         Prop::Lamp,
         Prop::Board,
@@ -922,6 +926,8 @@ impl Prop {
         Prop::Wreck,
         Prop::Chimes,
         Prop::Caps,
+        Prop::Boat,
+        Prop::Arch,
     ];
     pub fn foot(self) -> Vec2 {
         match self {
@@ -943,6 +949,8 @@ impl Prop {
             Prop::Wreck => vec2(86.0, 18.0),
             Prop::Chimes => vec2(100.0, 24.0),
             Prop::Caps => vec2(104.0, 30.0),
+            Prop::Boat => vec2(70.0, 16.0),
+            Prop::Arch => vec2(130.0, 16.0),
         }
     }
     /// How far it reaches from its foot, whichever way.
@@ -952,7 +960,7 @@ impl Prop {
             Prop::Kettle => crate::mark_art::STEAM,
             Prop::Clock => 300.0,
             Prop::Wreck | Prop::Sleeper => 240.0,
-            Prop::Chimes | Prop::Caps | Prop::Pole => 190.0,
+            Prop::Chimes | Prop::Caps | Prop::Pole | Prop::Arch | Prop::Boat => 190.0,
             _ => 130.0,
         }
     }
@@ -990,7 +998,11 @@ pub fn prop(p: &mut Pen, what: Prop, seed: u32, planet: u32, state: u32) {
                     5.2,
                     14.0,
                     INK,
-                    if planet == 1 { "MAIL" } else { "TOWN" },
+                    if matches!(planet, 1 | crate::DRY) {
+                        "MAIL"
+                    } else {
+                        "TOWN"
+                    },
                 );
             });
             p.at(0.0, -36.0, -nod, 1.0, 1.0, |p| {
@@ -1183,6 +1195,8 @@ pub fn prop(p: &mut Pen, what: Prop, seed: u32, planet: u32, state: u32) {
         Prop::Wreck => mark_art::wreck(p, seed),
         Prop::Chimes => mark_art::chimes(p),
         Prop::Caps => mark_art::caps(p),
+        Prop::Boat => crate::lands_art::boat(p, state > 0),
+        Prop::Arch => crate::lands_art::arch(p),
     }
 }
 

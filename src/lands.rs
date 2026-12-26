@@ -1,8 +1,7 @@
-//! Two planets drawn ahead, and not in the game yet: a dry one, whose water is pumped and
-//! piped, and a dark one, whose crops grow by lamplight. Each is a whole planet that wraps
-//! as the others do, with its rocket, tractor and long row where they always are.
-//! `sheet:dry` and `sheet:dark` show them at play size, `sheet:drylap` and `sheet:darklap`
-//! on a walk right round, `sheet:drycrop` and `sheet:darkcrop` their crops up close.
+//! A planet drawn ahead, and not in the game yet: a dark one, whose crops grow by lamplight.
+//! It is a whole planet that wraps as the others do, with its rocket, tractor and long row
+//! where they always are. `sheet:dark` shows it at play size, `sheet:darklap` on a walk right
+//! round, `sheet:darkcrop` its crops up close.
 
 use crate::cave_art;
 use crate::farmer_art::{Act, Farmer, View, farmer};
@@ -13,7 +12,7 @@ use crate::pen::{pal::*, *};
 use crate::place_art::{self, Rocket};
 use crate::planet::*;
 use crate::robot_art::{Kind, Pose, crate_of, robot};
-use crate::view::{SMALL, VIEW, gust, hash, lump};
+use crate::view::{SMALL, VIEW, hash, lump};
 use crate::{RIPE, tractor_art};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
@@ -21,25 +20,12 @@ use std::f32::consts::{PI, TAU};
 const WRAP: Globe = Globe::new(Wrap::Hexagon, SIZE);
 /// As large as the first planet, for now.
 const SIZE: (usize, usize) = (32, 28);
-/// The farmer's way round, clear of everything on both planets.
+/// The farmer's way round, clear of everything.
 const LANE: f32 = 14.95 * T;
 
-#[derive(Clone, Copy, PartialEq)]
-pub enum Which {
-    Dry,
-    Dark,
-}
-
-/// What stands on them. The number is its seed, which tells two of a kind apart.
+/// What stands on it. The number is its seed, which tells two of a kind apart.
 #[derive(Clone, Copy)]
 enum Prop {
-    Cactus(u32),
-    Barrel(u32),
-    Mesa(u32, f32),
-    Arch,
-    Pump,
-    Tower,
-    Boat,
     Shroom(u32, f32),
     Crystal(u32, f32),
     Lamp(u32),
@@ -50,13 +36,6 @@ impl Prop {
     /// How far it reaches to either side, and up.
     fn reach(self) -> (f32, f32) {
         match self {
-            Cactus(_) => (46.0, 122.0),
-            Barrel(_) => (28.0, 52.0),
-            Mesa(_, s) => (54.0 * s, 72.0 * s),
-            Arch => (132.0, 164.0),
-            Pump => (140.0, 152.0),
-            Tower => (62.0, 180.0),
-            Boat => (80.0, 70.0),
             Shroom(_, s) => (56.0 * s, 190.0 * s),
             Crystal(_, s) => (50.0 * s, 96.0 * s),
             Lamp(_) => (52.0, 112.0),
@@ -74,63 +53,11 @@ struct Plan {
     crates: [(f32, f32); 2],
     props: &'static [(Prop, f32, f32)],
     ways: &'static [&'static [(f32, f32)]],
-    /// The dried lake, or the pond the moon lies in: its middle and how far it reaches.
+    /// The pond the moon lies in: its middle and how far it reaches.
     lake: [f32; 4],
 }
 
 use Prop::*;
-
-static DRY: Plan = Plan {
-    crops: [Later::Tealbulb, Later::Rusttip, Later::Limestalk],
-    fields: [(4.0, 8.3), (19.7, 7.6)],
-    crates: [(10.5, 12.7), (25.6, 12.7)],
-    lake: [7.4, 17.7, 4.1, 1.75],
-    props: &[
-        (Pump, 11.9, 8.6),
-        (Tower, 27.6, 10.0),
-        (Boat, 6.9, 18.0),
-        (Arch, 25.4, 18.9),
-        (Cactus(3), 17.7, 17.6),
-        (Cactus(4), 13.0, 18.9),
-        (Cactus(5), 1.6, 14.0),
-        (Cactus(6), 29.9, 14.2),
-        (Cactus(8), 30.4, 18.7),
-        (Cactus(10), 17.0, 4.4),
-        (Cactus(11), 2.0, 8.6),
-        (Cactus(12), 20.4, 18.8),
-        (Cactus(15), 30.6, 7.4),
-        (Barrel(1), 15.0, 17.7),
-        (Barrel(2), 19.2, 16.4),
-        (Barrel(3), 28.9, 16.7),
-        (Barrel(5), 3.0, 13.2),
-        (Mesa(1, 1.3), 0.2, 11.6),
-        (Mesa(2, 1.0), 31.4, 12.6),
-        (Mesa(3, 0.8), 1.5, 12.4),
-        (Mesa(4, 1.0), 0.9, 18.4),
-        // the far side, past the long row
-        (Mesa(5, 1.5), 14.2, 25.2),
-        (Mesa(6, 1.2), 16.6, 25.7),
-        (Mesa(7, 0.8), 12.4, 26.0),
-        (Mesa(8, 1.1), 27.8, 2.4),
-        (Cactus(16), 4.6, 24.0),
-        (Cactus(18), 8.6, 26.6),
-        (Cactus(19), 20.8, 23.6),
-        (Cactus(21), 24.6, 26.2),
-        (Cactus(22), 29.8, 24.2),
-        (Cactus(24), 6.2, 2.4),
-        (Cactus(27), 13.4, 1.8),
-        (Cactus(28), 20.4, 2.8),
-        (Barrel(7), 10.4, 23.7),
-        (Barrel(8), 26.6, 24.0),
-        (Barrel(9), 9.8, 3.6),
-        (Barrel(11), 23.6, 1.4),
-    ],
-    ways: &[
-        &[(15.6, 13.7), (13.4, 14.4), (11.2, 13.5), (10.4, 12.2)],
-        &[(15.6, 13.7), (18.0, 14.7), (20.4, 14.6), (21.6, 13.7)],
-        &[(20.4, 14.6), (23.8, 15.4), (25.4, 17.6), (25.4, 19.6)],
-    ],
-};
 
 static DARK: Plan = Plan {
     crops: [Later::Cloudberry, Later::Bluetip, Later::Moonleek],
@@ -181,7 +108,7 @@ static DARK: Plan = Plan {
     ],
 };
 
-/// The colors of the ground, in the dark or by day.
+/// The colors of the ground in the dark.
 struct Ground {
     ground: Color,
     patches: [Color; 3],
@@ -195,24 +122,6 @@ struct Ground {
     hi: Color,
     wet: Color,
 }
-
-static DRY_GROUND: Ground = Ground {
-    ground: Color::hex(0xeeb288),
-    patches: [
-        Color::hex(0xe6a478),
-        Color::hex(0xf6c59f),
-        Color::hex(0xe89a7a),
-    ],
-    path: Color::hex(0xdd9a6e),
-    rim: Color::hex(0xcf8660),
-    lip: Color::hex(0xfbd9b8),
-    tuft: Color::hex(0xc27b52),
-    pebble: Color::hex(0xc9805c),
-    soil: Color::hex(0x6f3b3c),
-    edge: Color::hex(0x5b2e32),
-    hi: Color::hex(0x8b4f4a),
-    wet: Color::hex(0x4f272d),
-};
 
 static DARK_GROUND: Ground = Ground {
     ground: Color::hex(0x323a68),
@@ -272,7 +181,6 @@ const GLOW: [Glow; 3] = [
 
 /// How a planet is seen this moment.
 struct Sight {
-    which: Which,
     farmer: (Vec2, bool, Farmer),
     cam: Vec2,
     /// Seconds, by the frame: for what travels.
@@ -281,18 +189,10 @@ struct Sight {
 
 impl Sight {
     fn plan(&self) -> &'static Plan {
-        if self.which == Which::Dry {
-            &DRY
-        } else {
-            &DARK
-        }
+        &DARK
     }
     fn ground(&self) -> &'static Ground {
-        if self.which == Which::Dry {
-            &DRY_GROUND
-        } else {
-            &DARK_GROUND
-        }
+        &DARK_GROUND
     }
     fn each(&self, at: Vec2, margin: f32, mut f: impl FnMut(Vec2)) {
         for q in WRAP.copies(WRAP.norm(at), self.cam, VIEW, margin) {
@@ -364,9 +264,6 @@ fn beam(now: f32) -> (f32, Vec2) {
 }
 
 fn lights(s: &Sight, t: f32) -> Vec<Light> {
-    if s.which == Which::Dry {
-        return Vec::new();
-    }
     let mut out = Vec::new();
     for &(prop, x, y) in s.plan().props {
         let at = vec2(x * T, y * T);
@@ -396,7 +293,6 @@ fn lights(s: &Sight, t: f32) -> Vec<Light> {
                 color: WARM,
                 strong: 0.7,
             }),
-            _ => {}
         }
     }
     out.push(Light {
@@ -421,11 +317,8 @@ fn lights(s: &Sight, t: f32) -> Vec<Light> {
     out
 }
 
-/// How light it is somewhere, 0 to 1. By day it is 1 all over.
-fn level(s: &Sight, lights: &[Light], at: Vec2) -> f32 {
-    if s.which == Which::Dry {
-        return 1.0;
-    }
+/// How light it is somewhere, 0 to 1.
+fn level(lights: &[Light], at: Vec2) -> f32 {
     lights.iter().fold(0.0, |most: f32, l| {
         let e = WRAP.delta(l.at, at);
         let d = vec2(e.x / l.reach.x, e.y / l.reach.y).length();
@@ -446,14 +339,7 @@ fn pool(q: Vec2, reach: Vec2, size: f32) -> Out {
 
 fn ground(s: &Sight, p: &mut Pen, lights: &[Light]) {
     let (g, plan) = (s.ground(), s.plan());
-    let dry = s.which == Which::Dry;
-    let lit = |color: Color, at: Vec2| {
-        if dry {
-            color
-        } else {
-            mix(color, Color::hex(0xc9b48e), level(s, lights, at) * 0.5)
-        }
-    };
+    let lit = |color: Color, at: Vec2| mix(color, Color::hex(0xc9b48e), level(lights, at) * 0.5);
     p.d.clear(g.ground);
     p.tag("ground", 0);
     for i in 0..28 {
@@ -496,40 +382,6 @@ fn ground(s: &Sight, p: &mut Pen, lights: &[Light]) {
             });
         });
     }
-    if dry {
-        // ripples the wind left, and mud that cracked as it dried
-        for i in 500..524 {
-            let at = vec2(hash(i, 1) * W, hash(i, 2) * H);
-            if !bare(plan, at, 34.0) {
-                continue;
-            }
-            s.each(at, 70.0, |q| {
-                for k in 0..3 {
-                    let (y, w) = (k as f32 * 11.0, 44.0 - k as f32 * 9.0);
-                    p.path(
-                        &spline(&[
-                            q + vec2(-w, y + 4.0),
-                            q + vec2(-w * 0.4, y - 3.0),
-                            q + vec2(w * 0.35, y + 2.0),
-                            q + vec2(w, y - 3.0),
-                        ]),
-                        2.4,
-                        g.tuft.with_alpha(150),
-                    );
-                }
-            });
-        }
-        for i in 540..549 {
-            let at = vec2(hash(i, 1) * W, hash(i, 2) * H);
-            if bare(plan, at, 60.0) {
-                s.each(at, 90.0, |q| {
-                    p.at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
-                        mud(p, i, vec2(62.0, 36.0), g.rim, g.lip)
-                    })
-                });
-            }
-        }
-    }
     for i in 200..330 {
         let at = vec2(hash(i, 1) * W, hash(i, 2) * H);
         if !bare(plan, at, 4.0) {
@@ -537,7 +389,7 @@ fn ground(s: &Sight, p: &mut Pen, lights: &[Light]) {
         }
         let k = hash(i, 3);
         s.each(at, 12.0, |q| {
-            if !dry && k < 0.6 {
+            if k < 0.6 {
                 for x in [-4.0f32, 0.0, 4.0] {
                     p.path(
                         &[q + vec2(x * 0.5, 0.0), q + vec2(x, -7.0 + x.abs() * 0.4)],
@@ -545,17 +397,6 @@ fn ground(s: &Sight, p: &mut Pen, lights: &[Light]) {
                         lit(g.tuft, at),
                     );
                 }
-            } else if k < 0.3 {
-                p.path(
-                    &[
-                        q,
-                        q + vec2(8.0, 3.0),
-                        q + vec2(13.0, -1.0),
-                        q + vec2(20.0, 2.0),
-                    ],
-                    2.0,
-                    g.tuft,
-                );
             } else {
                 p.fill(
                     lit(g.pebble, at),
@@ -569,21 +410,17 @@ fn ground(s: &Sight, p: &mut Pen, lights: &[Light]) {
         let way = spline(&way);
         s.each(way[0], W * 0.5, |q| {
             let points: Vec<Vec2> = way.iter().map(|&w| w - way[0] + q).collect();
-            if dry {
-                p.path(&points, 28.0, g.path);
-            } else {
-                // stepping stones, each as light as its place
-                for (i, pair) in points.windows(2).enumerate() {
-                    let (a, b) = (pair[0], pair[1]);
-                    let at = way[i];
-                    let n = ((b - a).length() / 26.0).ceil().max(1.0);
-                    for j in 0..n as u32 {
-                        let q = a + (b - a) * (j as f32 / n);
-                        p.fill(
-                            lit(g.path, at),
-                            &ell(q.x, q.y + (j % 2) as f32 * 4.0 - 2.0, 10.0, 6.4),
-                        );
-                    }
+            // stepping stones, each as light as its place
+            for (i, pair) in points.windows(2).enumerate() {
+                let (a, b) = (pair[0], pair[1]);
+                let at = way[i];
+                let n = ((b - a).length() / 26.0).ceil().max(1.0);
+                for j in 0..n as u32 {
+                    let q = a + (b - a) * (j as f32 / n);
+                    p.fill(
+                        lit(g.path, at),
+                        &ell(q.x, q.y + (j % 2) as f32 * 4.0 - 2.0, 10.0, 6.4),
+                    );
                 }
             }
         });
@@ -592,57 +429,9 @@ fn ground(s: &Sight, p: &mut Pen, lights: &[Light]) {
     s.each(vec2(x * T, y * T), rx * T + 40.0, |q| {
         p.at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
             let r = vec2(rx * T, ry * T);
-            if dry {
-                p.tag("lake", 0);
-                p.fill(g.lip, &ell(0.0, 5.0, r.x + 17.0, r.y + 15.0));
-                p.fill(g.rim, &ell(0.0, 0.0, r.x + 8.0, r.y + 7.0));
-                mud(p, 7, r, Color::hex(0xb5694f), Color::hex(0xdfa07a));
-            } else {
-                moon_pond(p, r, lit(g.path, vec2(x * T, y * T)))
-            }
+            moon_pond(p, r, lit(g.path, vec2(x * T, y * T)))
         });
     });
-}
-
-/// Plates of dry mud with cracks between them, in an oval that reaches `r`.
-fn mud(p: &mut Pen, seed: u32, r: Vec2, crack: Color, plate: Color) {
-    const SIDE: f32 = 21.0;
-    p.fill(crack, &ell(0.0, 0.0, r.x, r.y));
-    let oval = ell(0.0, 0.0, r.x - 3.0, r.y - 3.0);
-    // six-sided plates in a comb, whose corners are shared and each a little off its place
-    let (dx, dy) = (SIDE * 1.732, SIDE * 1.5);
-    let corner = |x: f32, y: f32| {
-        let k = ((x + 900.0) * 0.21).round() as u32 * 977 + ((y + 900.0) * 0.21).round() as u32;
-        vec2(
-            x + (hash(k, seed + 5) - 0.5) * 13.0,
-            (y + (hash(k, seed + 6) - 0.5) * 13.0) * 0.62,
-        )
-    };
-    let (nx, ny) = ((r.x / dx) as i32 + 1, (r.y / dy / 0.62) as i32 + 1);
-    for j in -ny..=ny {
-        for i in -nx..=nx {
-            let c = vec2(
-                (i as f32 + if j.rem_euclid(2) == 1 { 0.5 } else { 0.0 }) * dx,
-                j as f32 * dy,
-            );
-            if vec2(c.x / (r.x + 6.0), c.y * 0.62 / (r.y + 6.0)).length() > 1.0 {
-                continue;
-            }
-            let points: Vec<Vec2> = (0..6)
-                .map(|k| {
-                    let (s, co) = trig::sin_cos((k as f32 + 0.5) * PI / 3.0);
-                    corner(c.x + co * SIDE, c.y + s * SIDE)
-                })
-                .collect();
-            let mid = points.iter().fold(Vec2::ZERO, |a, &q| a + q) / 6.0;
-            let points: Vec<Vec2> = points
-                .iter()
-                .map(|&q| q - (q - mid).normalized() * 1.9)
-                .collect();
-            let k = hash((i + 50) as u32 * 61 + (j + 50) as u32, seed);
-            p.shade(mix(plate, crack, k * 0.34), &points, &oval);
-        }
-    }
 }
 
 /// Still water with a moon in it.
@@ -708,7 +497,6 @@ fn moon_pond(p: &mut Pen, r: Vec2, bank: Color) {
 
 fn beds(s: &Sight, p: &mut Pen, lights: &[Light]) {
     let (g, plan) = (s.ground(), s.plan());
-    let dry = s.which == Which::Dry;
     let warm = |color: Color, k: f32| mix(color, Color::hex(0xb98a6a), k);
     // a bed, and the light that falls on it
     let bed = |p: &mut Pen, q: Vec2, at: Vec2, half: f32, round: f32| {
@@ -723,14 +511,7 @@ fn beds(s: &Sight, p: &mut Pen, lights: &[Light]) {
             (round - 3.0).max(0.0),
         );
         p.fill(
-            warm(
-                g.edge,
-                if dry || long {
-                    0.0
-                } else {
-                    level(s, lights, at) * 0.4
-                },
-            ),
+            warm(g.edge, if long { 0.0 } else { level(lights, at) * 0.4 }),
             &rr(q.x - half, q.y - 23.0, half * 2.0, 51.0, round),
         );
         p.fill(g.soil, &body);
@@ -764,8 +545,8 @@ fn beds(s: &Sight, p: &mut Pen, lights: &[Light]) {
         s.each(at, half + 10.0, |q| bed(p, q, at, half + 0.5, 0.0));
     }
     for (at, kind, stage, n) in planted(plan) {
-        let lit = level(s, lights, at);
-        let k = if dry { 0.0 } else { lit * 0.45 };
+        let lit = level(lights, at);
+        let k = lit * 0.45;
         s.each(at, 40.0, |q| {
             p.tag("tile", n);
             if hash(n, 72) < 0.7 || stage < 3 {
@@ -782,7 +563,7 @@ fn beds(s: &Sight, p: &mut Pen, lights: &[Light]) {
                     warm(g.hi, k),
                 );
             }
-            if !dry && kind == Later::Cloudberry && stage >= 3 {
+            if kind == Later::Cloudberry && stage >= 3 {
                 // it needs no lamp: its berries light the soil
                 let r = if stage == RIPE { 1.0 } else { 0.7 };
                 p.fill(
@@ -798,80 +579,6 @@ fn beds(s: &Sight, p: &mut Pen, lights: &[Light]) {
     }
 }
 
-// ---- the water of the dry planet ----
-
-/// The pipes from the well to the head of each field and to the tower, in tiles.
-const MAINS: [&[(f32, f32)]; 4] = [
-    &[(11.9, 8.7), (11.6, 9.5), (10.9, 9.8), (10.35, 9.9)],
-    &[(10.35, 8.0), (10.35, 9.6), (10.35, 11.35)],
-    &[
-        (12.0, 8.7),
-        (12.5, 9.6),
-        (13.6, 10.1),
-        (15.6, 10.2),
-        (17.4, 10.0),
-        (18.45, 9.6),
-    ],
-    &[
-        (18.45, 10.65),
-        (18.45, 9.0),
-        (18.45, 7.4),
-        (18.9, 6.6),
-        (20.4, 6.45),
-        (24.0, 6.4),
-        (26.4, 6.6),
-        (27.4, 7.6),
-        (27.6, 9.6),
-    ],
-];
-
-fn water(s: &Sight, p: &mut Pen) {
-    // the thin hoses first: one along the head of each row, which drips on every plant
-    s.each(vec2(16.0 * T, 9.0 * T), W * 0.5 + 100.0, |q| {
-        let from = q - vec2(16.0 * T, 9.0 * T);
-        let near =
-            |at: Vec2| at.x > -20.0 && at.y > -20.0 && at.x < VIEW.x + 20.0 && at.y < VIEW.y + 20.0;
-        let mut thin = Vec::new();
-        for (f, &first) in DRY.fields.iter().enumerate() {
-            for row in 0..ROWS {
-                let y = first.1 * T + row as f32 * ROW_PITCH - 21.0;
-                let (a, b) = (first.0 * T - 20.0, first.0 * T + 5.0 * T + 18.0);
-                let head = if f == 0 { 10.35 * T } else { 18.45 * T };
-                let (a, b) = if f == 0 { (head, a) } else { (head, b) };
-                thin.push(vec![
-                    from + vec2(a, y),
-                    from + vec2((a + b) * 0.5, y),
-                    from + vec2(b, y),
-                ]);
-            }
-        }
-        p.tag("pipes", 0);
-        art::pipes(p, &thin, 5.4, s.now, near);
-        let mains: Vec<Vec<Vec2>> = MAINS
-            .iter()
-            .map(|line| {
-                let line: Vec<Vec2> = line.iter().map(|&q| from + tiles(q)).collect();
-                spline(&line)
-            })
-            .collect();
-        p.tag("pipes", 1);
-        art::pipes(p, &mains, 12.0, s.now, near);
-        for (x, y, upright) in [
-            (10.35, 8.05, true),
-            (10.35, 11.3, true),
-            (18.45, 10.6, true),
-            (18.45, 8.5, true),
-            (22.0, 6.42, false),
-            (25.2, 6.45, false),
-            (27.55, 8.5, true),
-            (12.5, 9.62, true),
-        ] {
-            let q = from + tiles((x, y));
-            p.at(q.x, q.y, 0.0, 1.0, 1.0, |p| art::joint(p, 12.0, upright));
-        }
-    });
-}
-
 // ---- what stands on it ----
 
 enum Thing {
@@ -882,23 +589,12 @@ enum Thing {
     Tractor,
     Crate(usize),
     Robot(Kind, Pose, f32),
-    Tap(u32, f32),
-    Weed(f32, f32),
     Moth(f32, f32, f32),
     Farmer,
 }
 
-/// Tumbleweeds: which way across the planet, how fast, and from where.
-const WEEDS: [(f32, f32, f32); 4] = [
-    (13.7, 118.0, 420.0),
-    (19.55, 92.0, 1000.0),
-    (4.8, 104.0, 200.0),
-    (24.8, 126.0, 700.0),
-];
-
 fn things(s: &Sight, t: f32) -> Vec<(f32, Vec2, Vec2, Thing)> {
     let plan = s.plan();
-    let dry = s.which == Which::Dry;
     let mut out = Vec::new();
     // each reaches `wide` to either side and `tall` up: what lies past the view is left out
     let mut add = |at: Vec2, (wide, tall): (f32, f32), lift: f32, make: &dyn Fn() -> Thing| {
@@ -928,37 +624,21 @@ fn things(s: &Sight, t: f32) -> Vec<(f32, Vec2, Vec2, Thing)> {
     let (at, _, _) = s.farmer;
     add(at, (50.0, 140.0), 0.0, &|| Thing::Farmer);
 
-    // the robots: one at a crop, one that flies to and fro, one that hops, and the waterer,
-    // who has the day off where there are pipes
+    // the robots: one at a crop, one that flies to and fro, one that hops, and the waterer
     let slow = Pose::STILL;
     let row = |f: usize, row: f32, col: f32| tiles(plan.fields[f]) + vec2(col * T, row * ROW_PITCH);
     let u = (t % 1.6) / 0.55;
     let work = if u < 1.0 { u.max(0.001) } else { 0.0 };
-    let waterer = if dry {
-        (
-            vec2(29.3 * T, 11.0 * T),
-            Pose {
-                asleep: true,
-                ..slow
-            },
-            -1.0,
-        )
-    } else {
-        (
-            row(0, 2.0, 2.0) + vec2(-30.0, 22.0),
-            Pose { work, ..slow },
-            1.0,
-        )
-    };
-    add(waterer.0, (60.0, 90.0), 0.0, &|| {
-        Thing::Robot(Kind::Waterer, waterer.1, waterer.2)
+    let at = row(0, 2.0, 2.0) + vec2(-30.0, 22.0);
+    add(at, (60.0, 90.0), 0.0, &|| {
+        Thing::Robot(Kind::Waterer, Pose { work, ..slow }, 1.0)
     });
     let at = row(1, 1.0, 3.0) + vec2(30.0, 24.0);
     add(at, (60.0, 90.0), 0.0, &|| {
         Thing::Robot(
             Kind::Picker,
             Pose {
-                work: if work > 0.0 { work } else { 0.0 },
+                work,
                 seed: 2,
                 ..slow
             },
@@ -1003,47 +683,27 @@ fn things(s: &Sight, t: f32) -> Vec<(f32, Vec2, Vec2, Thing)> {
         )
     });
 
-    if dry {
-        for (f, &first) in plan.fields.iter().enumerate() {
-            for r in 0..ROWS {
-                let (x, face) = if f == 0 { (10.0, -1.0) } else { (18.8, 1.0) };
-                let at = vec2(x * T, first.1 * T + r as f32 * ROW_PITCH + 2.0);
-                add(at, (24.0, 44.0), 0.0, &|| {
-                    Thing::Tap((f * 3 + r) as u32, face)
-                });
-            }
-        }
-        for (y, speed, from) in WEEDS {
-            // it bounds: each bound a little higher where the wind gusts
-            let gone = s.now * speed;
-            let hop = trig::sin((gone / 74.0).fract() * PI) * 20.0;
-            add(vec2(from + gone, y * T), (26.0, 64.0), 0.0, &|| {
-                Thing::Weed(gone / 16.0, hop)
-            });
-        }
-    } else {
-        for &(prop, x, y) in plan.props {
-            let Lamp(seed) = prop else { continue };
-            let a = s.now * 1.7 + seed as f32 * 2.1;
-            let (sin, cos) = trig::sin_cos(a);
-            let high = 78.0 + trig::sin(s.now * 2.9 + seed as f32) * 14.0;
-            let at = vec2(x * T + 17.0 + cos * 36.0, y * T + sin * 13.0);
-            add(at, (24.0, 120.0), 0.0, &|| {
-                Thing::Moth(
-                    high,
-                    s.now * 24.0 + seed as f32,
-                    if sin > 0.0 { -1.0 } else { 1.0 },
-                )
-            });
-        }
+    for &(prop, x, y) in plan.props {
+        let Lamp(seed) = prop else { continue };
+        let a = s.now * 1.7 + seed as f32 * 2.1;
+        let (sin, cos) = trig::sin_cos(a);
+        let high = 78.0 + trig::sin(s.now * 2.9 + seed as f32) * 14.0;
+        let at = vec2(x * T + 17.0 + cos * 36.0, y * T + sin * 13.0);
+        add(at, (24.0, 120.0), 0.0, &|| {
+            Thing::Moth(
+                high,
+                s.now * 24.0 + seed as f32,
+                if sin > 0.0 { -1.0 } else { 1.0 },
+            )
+        });
     }
     out.sort_by(|a, b| a.0.total_cmp(&b.0));
     out
 }
 
 /// Draws it with a rim of cold light round it, so that it shows against the dark.
-fn rimmed<'a>(p: &mut Pen<'a>, dark: bool, light: f32, f: impl Fn(&mut Pen<'a>)) {
-    if dark && light < 0.6 {
+fn rimmed<'a>(p: &mut Pen<'a>, rim: bool, light: f32, f: impl Fn(&mut Pen<'a>)) {
+    if rim && light < 0.6 {
         p.rim = Some((mix(Color::hex(0x8fa4ea), NIGHTFALL, light * 0.7), 2.0));
         f(p);
         p.rim = None;
@@ -1052,10 +712,8 @@ fn rimmed<'a>(p: &mut Pen<'a>, dark: bool, light: f32, f: impl Fn(&mut Pen<'a>))
 }
 
 fn stand(s: &Sight, p: &mut Pen, lights: &[Light], q: Vec2, at: Vec2, thing: &Thing) {
-    let dark = s.which == Which::Dark;
-    let light = level(s, lights, at);
+    let light = level(lights, at);
     p.gloom = (NIGHTFALL, 0.5 * (1.0 - light));
-    let wind = if dark { 0.0 } else { gust(p.t, at.x) };
     match *thing {
         Thing::Crop(kind, stage, n) => {
             if kind == Later::Cloudberry {
@@ -1078,8 +736,7 @@ fn stand(s: &Sight, p: &mut Pen, lights: &[Light], q: Vec2, at: Vec2, thing: &Th
                 look,
                 ..later_art::ripe(n * 7 % 45)
             };
-            let lean = if stage == 0 { 0.0 } else { wind * 0.16 };
-            p.tag("crop", n).at(q.x, q.y + 3.0, lean, 1.0, 1.0, |p| {
+            p.tag("crop", n).at(q.x, q.y + 3.0, 0.0, 1.0, 1.0, |p| {
                 // what stands in the dark keeps a rim, so that no crop is lost in it
                 let rim = p.gloom.1 > 0.32 && stage > 0;
                 rimmed(p, rim, light, |p| later_art::crop(p, kind, &plant))
@@ -1092,13 +749,6 @@ fn stand(s: &Sight, p: &mut Pen, lights: &[Light], q: Vec2, at: Vec2, thing: &Th
             }
             p.tag("prop", at.x as u32)
                 .at(q.x, q.y, 0.0, 1.0, 1.0, |p| match prop {
-                    Cactus(seed) => art::cactus(p, seed, wind),
-                    Barrel(seed) => art::barrel(p, seed),
-                    Mesa(seed, size) => art::mesa(p, seed, size),
-                    Arch => art::arch(p),
-                    Pump => art::pump(p),
-                    Tower => art::tower(p, 0.62 + trig::sin(p.t * 0.4) * 0.12),
-                    Boat => art::boat(p),
                     Shroom(seed, size) => art::shroom(p, seed, size),
                     Crystal(seed, size) => art::crystal(p, seed, size),
                     Lamp(seed) => p.at(0.0, 0.0, 0.0, 1.15, 1.15, |p| cave_art::lamp(p, 1.0, seed)),
@@ -1111,18 +761,13 @@ fn stand(s: &Sight, p: &mut Pen, lights: &[Light], q: Vec2, at: Vec2, thing: &Th
         }
         Thing::Wild(i) => {
             p.gloom.1 = 0.0;
-            p.tag("wild", i).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
-                if dark {
-                    art::bellcup(p, i)
-                } else {
-                    art::twig(p, i, wind)
-                }
-            });
+            p.tag("wild", i)
+                .at(q.x, q.y, 0.0, 1.0, 1.0, |p| art::bellcup(p, i));
         }
         Thing::Rocket => {
             p.gloom.1 *= 0.7;
             p.tag("rocket", 0).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
-                rimmed(p, dark, light, |p| place_art::rocket(p, &Rocket::STILL))
+                rimmed(p, true, light, |p| place_art::rocket(p, &Rocket::STILL))
             });
         }
         Thing::Tractor => {
@@ -1139,7 +784,7 @@ fn stand(s: &Sight, p: &mut Pen, lights: &[Light], q: Vec2, at: Vec2, thing: &Th
                 p.at(-92.0, 0.0, 0.0, 1.0, 1.0, |p| {
                     tractor_art::plow(p, false, 0.0, 0.0)
                 });
-                rimmed(p, dark, light, |p| tractor_art::tractor(p, &pose, |_| {}));
+                rimmed(p, true, light, |p| tractor_art::tractor(p, &pose, |_| {}));
             });
         }
         Thing::Crate(i) => {
@@ -1163,14 +808,6 @@ fn stand(s: &Sight, p: &mut Pen, lights: &[Light], q: Vec2, at: Vec2, thing: &Th
                     robot(p, kind, &pose)
                 });
         }
-        Thing::Tap(seed, face) => {
-            p.tag("tap", seed)
-                .at(q.x, q.y, 0.0, 1.0, 1.0, |p| art::tap(p, seed, face));
-        }
-        Thing::Weed(roll, up) => {
-            p.tag("weed", 0)
-                .at(q.x, q.y, 0.0, 1.0, 1.0, |p| art::weed(p, roll, up));
-        }
         Thing::Moth(high, flap, face) => {
             p.gloom.1 = 0.0;
             p.tag("moth", 0)
@@ -1181,7 +818,7 @@ fn stand(s: &Sight, p: &mut Pen, lights: &[Light], q: Vec2, at: Vec2, thing: &Th
             let (_, left, f) = &s.farmer;
             p.tag("farmer", 0)
                 .at(q.x, q.y, 0.0, if *left { -1.0 } else { 1.0 }, 1.0, |p| {
-                    rimmed(p, dark, 0.4, |p| farmer(p, f))
+                    rimmed(p, true, 0.4, |p| farmer(p, f))
                 });
         }
     }
@@ -1239,22 +876,17 @@ fn planet(d: &mut DrawList, s: &Sight) {
     let lights = lights(s, t);
     ground(s, p, &lights);
     beds(s, p, &lights);
-    if s.which == Which::Dry {
-        water(s, p);
-    }
     let behind = trig::sin(beam(s.now).0) < 0.0;
-    if s.which == Which::Dark && behind {
+    if behind {
         shaft(s, p);
     }
     for (_, q, at, thing) in things(s, t) {
         stand(s, p, &lights, q, at, &thing);
     }
-    if s.which == Which::Dark {
-        if !behind {
-            shaft(s, p);
-        }
-        fireflies(s, p);
+    if !behind {
+        shaft(s, p);
     }
+    fireflies(s, p);
 }
 
 /// How long a walk right round takes, with a wave before it and one after.
@@ -1262,20 +894,15 @@ pub const LAP: f32 = 11.0;
 
 pub fn sheet(name: &str, clock: u32, d: &mut DrawList) {
     let now = clock as f32 / 60.0;
-    let which = if name.starts_with("dry") {
-        Which::Dry
-    } else {
-        Which::Dark
-    };
     let still = Farmer {
-        lamp: which == Which::Dark,
+        lamp: true,
         ..Farmer::STILL
     };
     match name {
         "lands" => pieces(d, now),
-        "drycrop" | "darkcrop" => close(d, which, now),
+        "darkcrop" => close(d, now),
         // the side the rocket is on, or the other one
-        "dry" | "dark" | "dryfar" | "darkfar" => {
+        "dark" | "darkfar" => {
             let far = name.ends_with("far");
             let (at, cam) = if far {
                 ((18.4, 23.4), (16.4, 26.6))
@@ -1285,7 +912,6 @@ pub fn sheet(name: &str, clock: u32, d: &mut DrawList) {
             planet(
                 d,
                 &Sight {
-                    which,
                     farmer: (tiles(at), false, still),
                     cam: tiles(cam).rounded(),
                     now,
@@ -1320,7 +946,6 @@ pub fn sheet(name: &str, clock: u32, d: &mut DrawList) {
             planet(
                 d,
                 &Sight {
-                    which,
                     farmer: (at, false, farmer),
                     cam: vec2(at.x, 13.05 * T).rounded(),
                     now: u,
@@ -1341,17 +966,12 @@ impl Rounded for Vec2 {
     }
 }
 
-/// A planet's three crops up close on its own soil, from seed to ripe, then picked; on the
-/// dark one, a last one ripe with no lamp near.
-fn close(d: &mut DrawList, which: Which, now: f32) {
+/// The planet's three crops up close on its own soil, from seed to ripe, then picked, and a
+/// last one ripe with no lamp near.
+fn close(d: &mut DrawList, now: f32) {
     const BIG: f32 = 2.25;
     let t = (now * 12.0 + 0.01).floor() / 12.0;
-    let dry = which == Which::Dry;
-    let (g, plan) = if dry {
-        (&DRY_GROUND, &DRY)
-    } else {
-        (&DARK_GROUND, &DARK)
-    };
+    let (g, plan) = (&DARK_GROUND, &DARK);
     let mut pen = Pen::new(d, t);
     let p = &mut pen;
     p.d.clear(g.ground);
@@ -1369,28 +989,24 @@ fn close(d: &mut DrawList, which: Which, now: f32) {
         (vec2(330.0, 396.0), 560.0, 400.0),
         (vec2(760.0, 396.0), 420.0, 400.0),
     ];
-    if !dry {
-        for (k, size) in RINGS.into_iter().enumerate() {
-            for (at, rx, ry) in pools {
-                p.fill(WARM[k], &pool(at, vec2(rx, ry), size));
-            }
+    for (k, size) in RINGS.into_iter().enumerate() {
+        for (at, rx, ry) in pools {
+            p.fill(WARM[k], &pool(at, vec2(rx, ry), size));
         }
     }
     let column = |c: usize| 230.0 + c as f32 * 152.0;
     for (r, &kind) in plan.crops.iter().enumerate() {
         let y = 206.0 + r as f32 * 226.0;
         let bed = |p: &mut Pen, a: f32, b: f32, lit: f32| {
-            let m = |c: Color| mix(c, Color::hex(0xb98a6a), if dry { 0.0 } else { lit });
+            let m = |c: Color| mix(c, Color::hex(0xb98a6a), lit);
             p.fill(m(g.edge), &rr(a, y - 40.0, b - a, 88.0, 34.0));
             p.fill(m(g.soil), &rr(a + 6.0, y - 34.0, b - a - 12.0, 74.0, 28.0));
         };
         bed(p, column(0) - 74.0, column(4) + 80.0, 0.42);
-        if !dry {
-            bed(p, column(6) - 74.0, column(6) + 74.0, 0.0);
-        }
+        bed(p, column(6) - 74.0, column(6) + 74.0, 0.0);
         for c in 0..7 {
             let x = column(c);
-            let unlit = !dry && c == 6;
+            let unlit = c == 6;
             let stage = if c > 4 { RIPE } else { c as u8 };
             if c == 5 {
                 p.at(x, y + 12.0, 0.0, BIG, BIG, |p| {
@@ -1399,19 +1015,12 @@ fn close(d: &mut DrawList, which: Which, now: f32) {
                 });
                 continue;
             }
-            if c == 6 && dry {
-                // on the dry planet, how it hangs when no water comes
-                bed(p, x - 74.0, x + 74.0, 0.0);
-            }
-            if !(c == 6 && dry) {
-                let wet = mix(
-                    g.wet,
-                    Color::hex(0xb98a6a),
-                    if dry || unlit { 0.0 } else { 0.3 },
-                );
-                p.fill(wet, &ell(x, y + 4.0, 54.0, 30.0));
-            }
-            let glows = !dry && kind == Later::Cloudberry && stage >= 3;
+            let k = if unlit { 0.0 } else { 0.3 };
+            p.fill(
+                mix(g.wet, Color::hex(0xb98a6a), k),
+                &ell(x, y + 4.0, 54.0, 30.0),
+            );
+            let glows = kind == Later::Cloudberry && stage >= 3;
             if glows {
                 for (r, k) in [(68.0, 0.34), (52.0, 0.62)] {
                     p.fill(
@@ -1424,7 +1033,6 @@ fn close(d: &mut DrawList, which: Which, now: f32) {
             let plant = crate::crop_art::Plant {
                 stage,
                 into: if stage == RIPE { 0.0 } else { 0.4 },
-                dry: dry && c == 6,
                 ..later_art::ripe(c as u32 * 5 + r as u32)
             };
             p.at(x, y + 8.0, 0.0, BIG, BIG, |p| {
@@ -1443,19 +1051,19 @@ fn close(d: &mut DrawList, which: Which, now: f32) {
     }
     for (c, words) in ["Seeds", "Sprout", "Leaves", "Fruits", "Ripe", "Picked"]
         .into_iter()
-        .chain([if dry { "Thirsty" } else { "No lamp" }])
+        .chain(["No lamp"])
         .enumerate()
     {
         ink(d, column(c), 40.0, 22.0, words);
     }
 }
 
-/// What stands on the two planets, alone.
+/// What stands on the dry planet and on the dark one, alone.
 fn pieces(d: &mut DrawList, now: f32) {
     let t = (now * 12.0 + 0.01).floor() / 12.0;
     let mut pen = Pen::new(d, t);
     let p = &mut pen;
-    p.d.clear(DRY_GROUND.ground);
+    p.d.clear(crate::view::land_of(DRY).ground);
     p.fill(DARK_GROUND.ground, &rr(0.0, 372.0, 1280.0, 348.0, 0.0));
     let mut on = |x: f32, y: f32, f: &dyn Fn(&mut Pen)| {
         p.at(x, y, 0.0, 1.2, 1.2, |p| f(p));
@@ -1463,12 +1071,13 @@ fn pieces(d: &mut DrawList, now: f32) {
     on(120.0, 222.0, &|p| art::pump(p));
     on(390.0, 222.0, &|p| art::tower(p, 0.6));
     on(620.0, 236.0, &|p| art::arch(p));
-    on(860.0, 222.0, &|p| art::boat(p));
+    on(860.0, 222.0, &|p| art::boat(p, false));
     on(1010.0, 222.0, &|p| art::mesa(p, 2, 1.0));
     on(1110.0, 222.0, &|p| art::cactus(p, 3, 0.0));
     on(1210.0, 222.0, &|p| art::cactus(p, 4, 0.0));
     on(80.0, 340.0, &|p| art::barrel(p, 1));
-    on(170.0, 340.0, &|p| art::tap(p, 1, 1.0));
+    on(170.0, 340.0, &|p| art::tap(p, 1, 1.0, art::Tapped::Drips));
+    on(490.0, 340.0, &|p| art::reel(p, false));
     on(250.0, 340.0, &|p| art::weed(p, now * 7.0, 0.0));
     on(330.0, 340.0, &|p| art::twig(p, 3, 0.0));
     on(400.0, 340.0, &|p| art::twig(p, 4, 0.0));
@@ -1493,36 +1102,35 @@ mod tests {
     /// The way round is clear, and nothing stands on a crop.
     #[test]
     fn the_lane_and_the_beds_are_clear() {
-        for plan in [&DRY, &DARK] {
-            let mut feet: Vec<(Vec2, f32)> = plan
-                .props
-                .iter()
-                .map(|&(prop, x, y)| {
-                    let r = match prop {
-                        Mesa(_, s) | Crystal(_, s) => 44.0 * s,
-                        Lighthouse => 62.0,
-                        Shroom(_, s) => 24.0 * s,
-                        _ => 18.0,
-                    };
-                    (vec2(x * T, y * T), r)
-                })
-                .collect();
-            feet.extend(plan.crates.iter().map(|&c| (tiles(c), 24.0)));
-            for &(at, r) in &feet {
-                let e = (at.y - LANE).abs();
+        let plan = &DARK;
+        let mut feet: Vec<(Vec2, f32)> = plan
+            .props
+            .iter()
+            .map(|&(prop, x, y)| {
+                let r = match prop {
+                    Crystal(_, s) => 44.0 * s,
+                    Lighthouse => 62.0,
+                    Shroom(_, s) => 24.0 * s,
+                    _ => 18.0,
+                };
+                (vec2(x * T, y * T), r)
+            })
+            .collect();
+        feet.extend(plan.crates.iter().map(|&c| (tiles(c), 24.0)));
+        for &(at, r) in &feet {
+            let e = (at.y - LANE).abs();
+            assert!(
+                e > 10.0 + r * 0.25,
+                "something stands in the lane at {at:?}"
+            );
+            for (tile, ..) in planted(plan) {
+                let e = WRAP.delta(at, tile);
                 assert!(
-                    e > 10.0 + r * 0.25,
-                    "something stands in the lane at {at:?}"
+                    vec2(e.x / (r + 20.0), e.y / (r * 0.35 + 20.0)).length() > 1.0,
+                    "something at {:?} stands on the crop at {:?}",
+                    at / T,
+                    tile / T
                 );
-                for (tile, ..) in planted(plan) {
-                    let e = WRAP.delta(at, tile);
-                    assert!(
-                        vec2(e.x / (r + 20.0), e.y / (r * 0.35 + 20.0)).length() > 1.0,
-                        "something at {:?} stands on the crop at {:?}",
-                        at / T,
-                        tile / T
-                    );
-                }
             }
         }
     }

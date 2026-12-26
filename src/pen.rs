@@ -2,6 +2,7 @@
 //! Every figure is worked out from a pose as it is drawn, with no frames kept. A figure is
 //! drawn about its own ground point in its own pixels, and the pen places, turns and scales it.
 
+use crate::view::VIEW;
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
 
@@ -449,7 +450,21 @@ impl<'a> Pen<'a> {
             points = grown(&points, wide);
             color = rim;
         }
-        self.d.polygon(&points, color).tag(self.tag.0, self.tag.1);
+        self.put(&points, color);
+    }
+
+    /// Hands an outline on, unless all of it lies past an edge of the view: the engine works
+    /// through every row of a shape, also of one off to the side.
+    fn put(&mut self, out: &[Vec2], color: Color) {
+        let past = |far: &dyn Fn(&Vec2) -> bool| out.iter().all(far);
+        if past(&|q| q.x < 0.0)
+            || past(&|q| q.x > VIEW.x)
+            || past(&|q| q.y < 0.0)
+            || past(&|q| q.y > VIEW.y)
+        {
+            return;
+        }
+        self.d.polygon(out, color).tag(self.tag.0, self.tag.1);
     }
 
     pub(crate) fn lit(&self, color: Color) -> Color {
@@ -527,7 +542,7 @@ impl<'a> Pen<'a> {
             color = rim;
         }
         let out = ribbon(&placed, half);
-        self.d.polygon(&out, color).tag(self.tag.0, self.tag.1);
+        self.put(&out, color);
     }
 
     pub fn shadow(&mut self, x: f32, y: f32, rx: f32, ry: f32) {

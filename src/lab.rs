@@ -418,17 +418,7 @@ impl World {
     /// How much a tile dries in this step, in steps, and whether it has light of its own to
     /// grow by with no water.
     pub(crate) fn pace_of(&self, tile: &Tile) -> (f32, bool) {
-        let dries = if tile.quirks.has(Quirk::Thrifty) && tile.crop.is_some() {
-            1.0 / self.tuning.thrifty
-        } else {
-            1.0
-        };
-        // a limestalk drinks for two
-        let dries = if tile.crop == Some(Crop::Stalk) {
-            dries * 2.0
-        } else {
-            dries
-        };
+        let dries = 1.0 / self.holds_water(tile);
         let lit = tile.quirks.has(Quirk::Glowing) && self.part() == Part::Night;
         (dries, lit)
     }

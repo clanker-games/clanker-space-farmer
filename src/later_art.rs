@@ -1,6 +1,7 @@
-//! Eight crops for later planets, and what waits in the caves of the mines. The bellvine and the
-//! pinkroot grow on the second planet; the rest is drawn ahead, on the planets of `lands.rs`, and not in the game yet. `sheet:later` and `sheet:mines` show them. The names are only
-//! names to work with.
+//! Eight crops for the later planets, and what waits in the caves of the mines. Six of them grow
+//! on Cushion, Roundabout and Biscuit; the bluetip and the moonleek are drawn ahead, on the dark
+//! planet of `lands.rs`, and not in the game yet. `sheet:later` and `sheet:mines` show them. The
+//! names are only names to work with.
 
 use crate::crop_art::{Plant, growing, leaf};
 use crate::pen::{pal::*, *};
@@ -65,6 +66,8 @@ const PINK_S: Color = Color::hex(0xbb5a9c);
 const DUSK: Color = Color::hex(0x7d6796);
 const DUSK_S: Color = Color::hex(0x5d4b75);
 const FLAX: Color = Color::hex(0xcd8a4a);
+/// A rusttip's own color, where it is only a dot or a bar.
+pub const RUSTY: Color = FLAX;
 const FLAX_S: Color = Color::hex(0x95572d);
 pub const LIME: Color = Color::hex(0xb7d93c);
 const LIME_S: Color = Color::hex(0x7fa522);
@@ -76,21 +79,27 @@ const DEEP: Color = Color::hex(0x2f6d5c);
 
 /// A long leaf out of the ground at `x` that leans, and curls over at its end by `curl`.
 fn blade(p: &mut Pen, x: f32, lean: f32, h: f32, w: f32, curl: f32, color: Color) {
-    p.at(x, 1.0, lean, 1.0, 1.0, |p| {
-        let out = blob(
-            &[
-                (-w * 0.7, 0.0),
-                (-w + curl * h * 0.1, -h * 0.45),
-                (curl * h * 0.42 - w * 0.4, -h * 0.86),
-                (curl * h * 0.7, -h),
-                (curl * h * 0.42 + w * 0.6, -h * 0.74),
-                (w + curl * h * 0.1, -h * 0.4),
-                (w * 0.7, 0.0),
-            ],
-            0.17,
-        );
-        p.sh1(color, 1.7, out);
-    });
+    p.sh1(color, 1.7, bladed(x, lean, h, w, curl));
+}
+
+/// Its outline.
+fn bladed(x: f32, lean: f32, h: f32, w: f32, curl: f32) -> Out {
+    let (s, c) = trig::sin_cos(lean);
+    let out = blob(
+        &[
+            (-w * 0.7, 0.0),
+            (-w + curl * h * 0.1, -h * 0.45),
+            (curl * h * 0.42 - w * 0.4, -h * 0.86),
+            (curl * h * 0.7, -h),
+            (curl * h * 0.42 + w * 0.6, -h * 0.74),
+            (w + curl * h * 0.1, -h * 0.4),
+            (w * 0.7, 0.0),
+        ],
+        0.17,
+    );
+    out.into_iter()
+        .map(|q| vec2(x + q.x * c - q.y * s, 1.0 + q.x * s + q.y * c))
+        .collect()
 }
 
 /// A pair of eyes, open once it is ripe.
@@ -500,19 +509,19 @@ fn cloudberry(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
     });
 }
 
-/// Grass in a fan, with two heads of blue beads that nod over it.
+/// Grass in a fan, with two heads of beads that nod over it. A field of it is a lot of
+/// beads, so those of a head are one shape, with ink between them.
 fn tipgrass(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32, colors: [Color; 3]) {
     let [color, dark, bead] = colors;
     let nod = trig::sin(p.t * TAU * 1.6 - 0.8) * if stage == 4 { 1.0 } else { 0.3 };
     let blades = [
-        (-1.05, 26.0),
-        (1.05, 26.0),
-        (-0.62, 34.0),
-        (0.62, 34.0),
-        (-0.22, 38.0),
-        (0.26, 37.0),
+        (-1.0, 28.0),
+        (1.0, 28.0),
+        (-0.48, 35.0),
+        (0.44, 36.0),
+        (0.0, 38.0),
     ];
-    let n = [0, 3, 4, 6, 6][stage];
+    let n = [0, 3, 5, 5, 5][stage];
     for (i, (lean, h)) in blades.into_iter().rev().take(n).enumerate() {
         let c = if i % 2 == 0 { dark } else { color };
         blade(
@@ -520,7 +529,7 @@ fn tipgrass(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32, colors: [Color
             lean * 5.0,
             lean + b * 0.03 * lean,
             h * (0.25 + k * 0.72),
-            4.0,
+            4.6,
             lean * 0.3,
             c,
         );
@@ -531,10 +540,10 @@ fn tipgrass(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32, colors: [Color
     for (side, h) in [(-1.0, 41.0), (1.0, 47.0)] {
         let h = h * k;
         let tip = vec2(side * 12.0 + nod * 1.6, -h);
+        // the blades hide the lower half of it
         let stalk = [
-            (0.0, 0.0),
-            (side * 3.0, -h * 0.55),
-            (side * 8.0 + nod, -h * 0.92),
+            (side * 3.0, -h * 0.5),
+            (side * 8.0 + nod, -h * 0.9),
             (tip.x, tip.y),
         ];
         p.line(&stalk, 5.0, INK);
@@ -542,20 +551,15 @@ fn tipgrass(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32, colors: [Color
         p.at(tip.x, tip.y, side * 0.62 + nod * 0.09, 1.0, 1.0, |p| {
             // the head: beads in pairs up to a point
             let s = if stage == 3 { 0.55 } else { 1.0 };
-            for (j, r) in [(3, 2.8), (2, 3.6), (1, 4.2)] {
-                for x in [-1.0, 1.0] {
-                    p.sh1(
-                        if stage == 3 { TEAL_L } else { bead },
-                        1.4,
-                        ell_r(
-                            x * r * 0.75 * s,
-                            -(j as f32) * 6.4 * s - 3.0,
-                            r * 0.78 * s,
-                            r * 1.2 * s,
-                            x * 0.5,
-                        ),
-                    );
-                }
+            p.sh1(if stage == 3 { TEAL_L } else { bead }, 1.4, ear(s));
+            p.line(&[(0.0, -20.0 * s), (0.0, -6.0)], 1.3, INK);
+            for y in [-11.6, -17.6] {
+                let (w, y) = (if y < -12.0 { 4.6 } else { 6.0 }, y * s - 0.6);
+                p.path(
+                    &[vec2(-w * s, y), vec2(0.0, y + 2.2 * s), vec2(w * s, y)],
+                    1.3,
+                    INK,
+                );
             }
             p.sh1(
                 if stage == 3 { TEAL_L } else { SKY },
@@ -564,11 +568,36 @@ fn tipgrass(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32, colors: [Color
             );
             if stage == 4 {
                 p.at(0.0, -2.0, -side * 0.62, 1.0, 1.0, |p| {
-                    eyes(p, o, 0.0, 0.0, 2.6, 2.4)
+                    eyes(p, o, 0.0, 0.0, 2.6, 2.4);
+                    // one of the two does all that quirks do
+                    if side > 0.0 {
+                        crate::lab_art::face(p, o, &crate::lab_art::Face::at(0.0, 0.0, 8.0));
+                    }
                 });
             }
         });
     }
+}
+
+/// The outline of one head of such grass: three pairs of beads up to a point.
+fn ear(s: f32) -> Out {
+    // out and in along the right side, from the foot up
+    let side = [
+        (5.4, -4.0),
+        (7.6, -8.6),
+        (7.0, -12.4),
+        (4.9, -13.6),
+        (6.4, -16.6),
+        (5.5, -20.0),
+        (3.6, -20.8),
+        (4.6, -23.6),
+        (2.6, -26.4),
+    ];
+    let left = side.iter().rev().map(|&(x, y)| (-x, y));
+    let mut out: Vec<(f32, f32)> = side.to_vec();
+    out.push((0.0, -24.6));
+    out.extend(left);
+    out.iter().map(|&(x, y)| vec2(x * s, y * s)).collect()
 }
 
 /// A tall pale stalk with wine red leaves, and limes that hang off it.
@@ -714,6 +743,7 @@ fn tealbulb(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
             );
         }
         eyes(p, o, 0.0, -r * 0.62, 4.6, 3.8);
+        crate::lab_art::face(p, o, &crate::lab_art::Face::at(0.0, -r * 0.62, r));
     });
     // its own small roots grip the soil
     for x in [-0.55, 0.0, 0.55] {

@@ -281,7 +281,7 @@ fn a_load_goes_from_store_to_store() {
     let mut world = at("robots");
     fly(&mut world, 2);
     fly(&mut world, 0);
-    world.store = [90, 33, 0, 0, 0, 0];
+    world.store = [90, 33, 0, 0, 0, 0, 0, 0];
     map_open(&mut world);
     let load = world.stars.as_ref().unwrap().load;
     let had = [Crop::Melon, Crop::Berry].map(|c| world.left(2).unwrap().stored(c));
@@ -324,11 +324,11 @@ fn a_look_at_the_map_changes_nothing() {
     assert_eq!((farm(&world), world.store), (was, store));
 }
 
-/// Three homes, each with its own paper and its own things in it, and a save knows them all.
+/// Four homes, each with its own paper and its own things in it, and a save knows them all.
 #[test]
 fn every_home_keeps_what_was_put_there() {
     let mut world = at("robots");
-    for planet in [0, 1, 2] {
+    for planet in [0, 1, 2, 3] {
         if world.planet != planet {
             fly(&mut world, planet);
         }
@@ -365,7 +365,7 @@ fn every_home_keeps_what_was_put_there() {
         assert_eq!(world.scene, Scene::Farm);
     }
     world = World::load(1, Tuning::default(), &world.save().unwrap()).unwrap();
-    for planet in [1, 0, 2] {
+    for planet in [1, 0, 3, 2] {
         fly(&mut world, planet);
         assert_eq!(
             (world.home.paper, world.home.boards),
@@ -384,11 +384,11 @@ fn every_home_keeps_what_was_put_there() {
     }
 }
 
-/// Saves as the game wrote them when there were two planets of one size, and only one way to
-/// fly: the farm, the town, the friends, the robots and what stands about are all still there,
-/// and the way is open to wherever it was not.
+/// Saves as the game wrote them when there were two planets of one size and only one way to
+/// fly, or three planets: the farm, the town, the friends, the robots and what stands about
+/// are all still there, and the way is open to wherever it was not.
 #[test]
-fn a_save_from_two_small_planets_loads() {
+fn a_save_from_fewer_planets_loads() {
     for (name, text) in OLD {
         let mut world = World::load(1, Tuning::default(), &saved(text)).unwrap();
         world.check_invariants().unwrap();
@@ -396,8 +396,13 @@ fn a_save_from_two_small_planets_loads() {
         let cargo: [u32; 2] = old["cargo"].read().unwrap();
         assert_eq!(world.cargo, cargo, "{name}");
         // what lies in the rocket can be sent on
-        for crop in world.crops() {
-            assert!(world.stored(crop) <= cargo[crop.index()], "{name}");
+        if let Some(store) = old.get("store") {
+            let store: Vec<u32> = store.read().unwrap();
+            assert_eq!(world.store[..store.len()], store, "{name}");
+        } else {
+            for crop in world.crops() {
+                assert!(world.stored(crop) <= cargo[crop.index()], "{name}");
+            }
         }
         let robots: Vec<Save> = old["robots"].read().unwrap();
         assert_eq!(world.robots.len(), robots.len(), "{name}");
@@ -432,6 +437,10 @@ const OLD: &[(&str, &str)] = &[
     ("fetch", include_str!("saves/fetch.json")),
     ("moss_deep", include_str!("saves/moss_deep.json")),
     ("moss_quirks", include_str!("saves/moss_quirks.json")),
+    // when there were three planets and six crops, with pups on their routes
+    ("three_pups", include_str!("saves/three_pups.json")),
+    ("three_main", include_str!("saves/three_main.json")),
+    ("three_farm", include_str!("saves/three_farm.json")),
 ];
 
 /// Any buttons at all, on the star map, at home and everywhere the rocket goes.
@@ -529,6 +538,8 @@ fn each_planet_is_a_longer_way_round() {
         println!("{}: {} s round", planet_name(planet), laps[planet as usize]);
     }
     assert!((8.0..9.0).contains(&laps[0]), "{laps:?}");
+    // the dry one is larger than the mossy one, and no main planet
+    assert!(laps[1] < laps[3] && laps[3] < laps[2], "{laps:?}");
     assert!(
         laps[1] > laps[0] * 1.4 && laps[2] > laps[0] * 2.4,
         "{laps:?}"

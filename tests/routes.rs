@@ -437,7 +437,7 @@ fn a_save_with_an_impossible_route_is_refused() {
     for change in [
         |p: &mut Pup| p.route.to = p.route.from,
         |p: &mut Pup| p.route.from = 7,
-        |p: &mut Pup| p.at = At::Down { planet: 3 },
+        |p: &mut Pup| p.at = At::Down { planet: 7 },
     ] {
         let mut world = good.clone();
         change(&mut world.pups[0]);

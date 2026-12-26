@@ -577,7 +577,7 @@ fn quirky_crops_are_another_way_through() {
         let ready = |n: u32| {
             let mut world = at(["town", "moss_quirks", "main_town"][card.planet as usize]);
             world.robots.clear();
-            world.town.met = [0b11111; 3];
+            world.town.met = [0b11111; space_farmer::PLANETS];
             for a in Ask::ALL {
                 world.town.told[a as usize].stage = Stage::Done;
             }

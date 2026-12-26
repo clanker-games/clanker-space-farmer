@@ -101,12 +101,14 @@ pub const SECRET: [Vec2; PLANETS] = [
     vec2(30.7 * T, 1.35 * T),
     vec2(21.6 * T, 26.3 * T),
     vec2(56.4 * T, 42.0 * T),
+    vec2(10.8 * T, 27.6 * T),
 ];
 /// Where the bench is on each planet.
 const BENCH: [Vec2; PLANETS] = [
     vec2(1.2 * T, 1.0 * T),
     vec2(9.4 * T, 25.6 * T),
     vec2(46.2 * T, 45.8 * T),
+    vec2(25.9 * T, 26.2 * T),
 ];
 
 /// Seconds between leaving, so that nobody sets off all at once.
@@ -126,6 +128,11 @@ pub(crate) fn home(who: Who, planet: u32) -> Vec2 {
         (Who::Dash, 2) => vec2(50.4 * T, 38.6 * T),
         (Who::Gasket, 2) => vec2(36.6 * T, 39.8 * T),
         (Who::Blip, 2) => vec2(57.2 * T, 39.2 * T),
+        (Who::Crumb, 3) => vec2(12.9 * T, 28.6 * T),
+        (Who::Burr, 3) => vec2(21.4 * T, 28.0 * T),
+        (Who::Dash, 3) => vec2(17.3 * T, 26.8 * T),
+        (Who::Gasket, 3) => vec2(20.4 * T, 26.9 * T),
+        (Who::Blip, 3) => vec2(15.0 * T, 27.6 * T),
         (Who::Dash, _) => vec2(16.6 * T, STREET - 24.0),
         (Who::Blip, _) => vec2(11.6 * T, STREET - 16.0),
         (Who::Crumb, _) => vec2(13.2 * T, STREET + 10.0),
@@ -136,10 +143,12 @@ pub(crate) fn home(who: Who, planet: u32) -> Vec2 {
 
 /// Whether somebody is on a planet every day, and not only for a visit. Burr and Gasket stay
 /// where they are old, Crumb and Blip moved up with the town, and Dash is wherever the mail is.
+/// On the dry planet Gasket keeps a second boiler, for the good of his joints.
 pub fn lives(who: Who, planet: u32) -> bool {
-    match nth(planet) {
+    match planet {
         0 => matches!(who, Who::Burr | Who::Gasket | Who::Dash),
         1 => matches!(who, Who::Dash | Who::Blip),
+        DRY => matches!(who, Who::Dash | Who::Gasket),
         _ => matches!(who, Who::Crumb | Who::Blip | Who::Dash),
     }
 }
@@ -191,6 +200,43 @@ fn habits(who: Who, planet: u32) -> &'static [(Spot, Act)] {
                 (Robots, Look),
                 (By(Who::Dash), Own),
                 (Door, Own),
+            ],
+        };
+    }
+    if planet == DRY {
+        return match who {
+            Who::Dash => &[
+                (Door, Own),
+                (By(Who::Gasket), Own),
+                (Pond(1), Look),
+                (Bench, Own),
+            ],
+            Who::Gasket => &[
+                (Door, Own),
+                (Bench, Nap),
+                (By(Who::Dash), Own),
+                (Pond(0), Look),
+                (Bench, Sit),
+                (Door, Nap),
+            ],
+            Who::Crumb => &[
+                (Door, Own),
+                (By(Who::Gasket), Eat),
+                (Field(1), Look),
+                (Bench, Sit),
+            ],
+            Who::Burr => &[
+                (Door, Own),
+                (Pond(0), Look),
+                (By(Who::Gasket), Own),
+                (Tractor, Look),
+            ],
+            Who::Blip => &[
+                (Pond(0), Dance),
+                (By(Who::Gasket), Own),
+                (Pond(1), Splash),
+                (Bench, Sit),
+                (Rocket, Look),
             ],
         };
     }
@@ -355,7 +401,8 @@ impl World {
                 map.fields[0] + vec2(COLS as f32 * T + 8.0, ROW_PITCH * 1.5 + own * 8.0)
             }
             Spot::Pond(i) => {
-                let (at, r) = map.ponds[i as usize % 2];
+                // or by the pump, or under the tower
+                let (at, r) = map.water(i as usize);
                 at + vec2(own * 30.0, r.y + 30.0)
             }
             Spot::Cave => map.cave.unwrap_or(HOME) + vec2(own * 12.0 - 70.0, 52.0),

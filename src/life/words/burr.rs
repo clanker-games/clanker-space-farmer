@@ -450,6 +450,21 @@ pub static VOICE: Voice = Voice {
             &["Got the elbows right in the end. Elbows are hard. You swing yours."],
         ),
         Say(
+            On::Dry,
+            0,
+            &["Ground's cracked clean across. Can't weld it. I tried."],
+        ),
+        Say(
+            On::Dry,
+            1,
+            &["Met a cactus. Says nothing, stands up straight. We got on."],
+        ),
+        Say(
+            On::DryPicnic,
+            0,
+            &["Sat in the boat. Doesn't leak. Nothing to leak."],
+        ),
+        Say(
             On::Main,
             0,
             &["Long road. Good surface. I'd have used more stones."],

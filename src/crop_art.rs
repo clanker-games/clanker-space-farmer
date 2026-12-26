@@ -14,7 +14,7 @@ use std::f32::consts::{PI, TAU};
 pub const RIPE: u8 = 4;
 
 /// How many crops there are, all planets together.
-pub const CROPS: usize = 6;
+pub const CROPS: usize = 8;
 
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
@@ -31,6 +31,10 @@ pub enum Crop {
     Stalk,
     /// It glows, and grows by its own light after dark.
     Cloud,
+    /// It keeps water in itself: a watering lasts it more than twice as long.
+    Bulb,
+    /// It dries fast, and creeps fast too: a ripe one soon seeds the tile beside it.
+    Tip,
 }
 
 impl Crop {
@@ -39,6 +43,7 @@ impl Crop {
         [Crop::Melon, Crop::Berry],
         [Crop::Vine, Crop::Root],
         [Crop::Stalk, Crop::Cloud],
+        [Crop::Bulb, Crop::Tip],
     ];
     pub const ALL: [Crop; CROPS] = [
         Crop::Melon,
@@ -47,6 +52,8 @@ impl Crop {
         Crop::Root,
         Crop::Stalk,
         Crop::Cloud,
+        Crop::Bulb,
+        Crop::Tip,
     ];
     /// Its place in its planet's pair, and so in the cargo, a basket and a crate.
     pub fn index(self) -> usize {
@@ -69,6 +76,8 @@ impl Crop {
             Crop::Root => "pinkroots",
             Crop::Stalk => "limestalks",
             Crop::Cloud => "cloudberries",
+            Crop::Bulb => "tealbulbs",
+            Crop::Tip => "rusttips",
         }
     }
     /// Grown from seed off the biology table.
@@ -80,6 +89,8 @@ impl Crop {
             Crop::Root => "quirky pinkroots",
             Crop::Stalk => "quirky limestalks",
             Crop::Cloud => "quirky cloudberries",
+            Crop::Bulb => "quirky tealbulbs",
+            Crop::Tip => "quirky rusttips",
         }
     }
     /// A single one.
@@ -91,6 +102,8 @@ impl Crop {
             Crop::Root => "pinkroot",
             Crop::Stalk => "limestalk",
             Crop::Cloud => "cloudberry",
+            Crop::Bulb => "tealbulb",
+            Crop::Tip => "rusttip",
         }
     }
     pub fn other(self) -> Crop {
@@ -105,6 +118,8 @@ impl Crop {
             Crop::Root => PINK,
             Crop::Stalk => later_art::LIME,
             Crop::Cloud => PINK,
+            Crop::Bulb => TEAL,
+            Crop::Tip => later_art::RUSTY,
         }
     }
 }
@@ -255,6 +270,8 @@ fn any(p: &mut Pen, o: &Plant) {
         Crop::Vine => later_art::crop(p, Later::Bellvine, o),
         Crop::Root => later_art::crop(p, Later::Pinkroot, o),
         Crop::Stalk => later_art::crop(p, Later::Limestalk, o),
+        Crop::Bulb => later_art::crop(p, Later::Tealbulb, o),
+        Crop::Tip => later_art::crop(p, Later::Rusttip, o),
         Crop::Cloud => {
             if o.stage >= 3 {
                 let r = if o.stage >= RIPE { 30.0 } else { 20.0 };
@@ -497,5 +514,7 @@ pub fn picked(p: &mut Pen, kind: Crop) {
         Crop::Root => later_art::picked_root(p),
         Crop::Stalk => later_art::picked(p, Later::Limestalk),
         Crop::Cloud => later_art::picked(p, Later::Cloudberry),
+        Crop::Bulb => later_art::picked(p, Later::Tealbulb),
+        Crop::Tip => later_art::picked(p, Later::Rusttip),
     }
 }

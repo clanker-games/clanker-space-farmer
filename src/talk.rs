@@ -1127,6 +1127,7 @@ fn whereabouts(w: &World, who: Who) -> &'static str {
         Spot::Crates => "By your crates",
         Spot::Tractor => "At your tractor",
         Spot::Robots => "With your robots",
+        Spot::Pond(_) if w.planet == crate::DRY => "By the water tower",
         Spot::Pond(_) => "By the pond",
         Spot::Cave => "By the cave",
         Spot::Evening if w.comes_over() => "Over at your place",
@@ -1400,7 +1401,7 @@ mod tests {
             assert!(letters::width(Face::Plain, &ready, 26.0) < NOTEBOOK.w - 210.0);
         }
         for who in Who::ALL {
-            for planet in [0, 1] {
+            for planet in 0..crate::PLANETS as u32 {
                 asks::hello(who, planet).iter().for_each(|w| fits(w));
             }
             let voice = voice(who);

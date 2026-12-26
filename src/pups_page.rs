@@ -454,7 +454,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
             let crops = Crop::PAIRS[nth(planet)];
             for (k, crop) in crops.into_iter().enumerate() {
                 // on the side where fewer pups go by
-                let x = if planet == 1 {
+                let x = if planet > 0 {
                     c.x + r + 28.0
                 } else {
                     c.x - r - 74.0
@@ -646,7 +646,7 @@ pub fn chip(w: &World, p: &mut Pen) {
             p.fill(COATS[i], &ell(q, y, 2.0, 2.0));
         }
         for (at, planet) in [(a, pup_.route.from), (b, pup_.route.to)] {
-            let r = [8.0, 9.5, 12.0][nth(planet)];
+            let r = [8.0, 9.5, 12.0, 10.5][nth(planet)];
             p.sh1(crate::view::land_of(planet).ground, 2.0, ell(at, y, r, r));
         }
         let (lo, hi) = (a + 13.0, b - 13.0);

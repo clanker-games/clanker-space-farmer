@@ -7,6 +7,7 @@ wrap = "hexagon"           # how the planet's edges meet: "hexagon" or "square"
 goal = 120
 next_goal = 160            # the same on Cushion
 main_goal = 200            # and on the main one
+dry_goal = 180             # and on Biscuit, the dry one
 hold = [40, 20]            # crops a flight takes along, and how many more for each further rocket filled
 # The rocket's pups, small rockets that fly loads by themselves: one for each rocket filled.
 pup_load = 20              # crops one carries at a time
@@ -36,6 +37,14 @@ reseed = 14.0              # seconds until a ripe crop drops a seed on an empty 
 # The second planet's crops.
 vine_picks = 3             # times a bellvine is picked before it is spent
 root_stage = 15.0          # seconds a pinkroot needs for each stage; it never needs water
+
+# The dry planet: its crops, and its water. One watering is one tile's worth.
+bulb_keeps = 2.5           # how many times as long a watering lasts a tealbulb; a rusttip dries twice as fast
+tip_reseed = 5.0           # seconds until a ripe rusttip seeds an empty tile beside it
+hose = 15.0                # tiles a hose reaches, from the tower or from a tap that has water
+tower_holds = 80.0         # waterings the tower holds
+pump = [1.6, 3.0, 5.0, 8.0]# waterings the pump lifts in a second, with each of its wheels
+wheels = [12, 24, 40]      # cogs for each larger wheel
 
 # Robots, in the order waterer, picker, planter, hauler.
 robot_speed = [130.0, 120.0, 104.0, 150.0]

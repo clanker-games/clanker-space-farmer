@@ -18,7 +18,7 @@ use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
 
-pub const SHEETS: [&str; 50] = [
+pub const SHEETS: [&str; 46] = [
     "bouts",
     "bouts2",
     "rollers",
@@ -30,10 +30,6 @@ pub const SHEETS: [&str; 50] = [
     "quirks",
     "pests",
     "strolls",
-    "dry",
-    "drylap",
-    "drycrop",
-    "dryfar",
     "dark",
     "darklap",
     "darkcrop",
@@ -690,7 +686,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
         "mine" => mine(world, d),
         "hall" => hall(world, d),
         "walk" => stroll(world, d),
-        name if name.starts_with("dry") || name.starts_with("dark") || name == "lands" => {
+        name if name.starts_with("dark") || name == "lands" => {
             crate::lands::sheet(name, world.clock, d)
         }
         _ => cast(world, d),
@@ -1490,6 +1486,7 @@ fn frames(d: &mut DrawList) {
 }
 
 /// What there is to steer by on the larger planets, the farmer's house, and the middle of town.
+/// What stands on the dry planet is on a sheet of its own.
 fn marks(world: &World, d: &mut DrawList) {
     let mut p = Pen::new(d, (world.clock / 5) as f32 / 12.0);
     let up = Stand {
@@ -1500,7 +1497,7 @@ fn marks(world: &World, d: &mut DrawList) {
     p.at(150.0, 330.0, 0.0, 1.0, 1.0, |p| {
         town_art::house(p, House::Home, &up)
     });
-    for (i, what) in Prop::ALL.into_iter().skip(11).enumerate() {
+    for (i, what) in Prop::ALL.into_iter().skip(11).take(9).enumerate() {
         let (x, y) = [
             (330.0, 330.0),
             (510.0, 330.0),

@@ -122,7 +122,7 @@ impl World {
 
     /// Where one would most likely want to go next: to town, or home from there.
     fn first_choice(&self) -> u32 {
-        let main = PLANETS as u32 - 1;
+        let main = MAIN;
         let mut open = self.open_planets();
         if self.planet != main {
             return main;
@@ -315,6 +315,7 @@ impl World {
             },
             plan: self.crew.plan,
             fetching: self.crew.goes_on,
+            water: self.water.works.clone(),
         }
     }
 
@@ -352,6 +353,7 @@ impl World {
         };
         self.crew.plan = left.plan;
         self.crew.goes_on = left.fetching;
+        self.take_works(left.water);
     }
 
     /// Down on another planet with a load for its store. The farm that was left stands still,

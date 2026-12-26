@@ -11,7 +11,7 @@ One tiny planet, about fifteen minutes, one question: is it fun to watch the rob
 - The word "then", once 150 crops are in the rocket: one more blank in each order, for where a robot goes on when its first place wants nothing.
 - A big can, once a hundred crops are in the rocket: it waters twelve tiles, not six. The owner, playing, wanted one by the end.
 - The weld: a clean one plows more tiles before the tractor cracks again.
-- The rocket takes 120 of each crop. Launching it opens the way to the other planets (see "Three planets").
+- The rocket takes 120 of each crop. Launching it opens the way to the other planets (see "Four planets").
 
 ## Choices that were left open, and what was taken
 
@@ -43,16 +43,16 @@ The end card never begins a new game, since that would save over the farm: it fl
 
 It takes 160 of each, and a big basket comes at 80 crops.
 
-## Three planets
+## Four planets
 
 The owner asked for larger planets later in the game, so that it takes longer to go round and the town is farther away, with a couple of neighbors on each planet and a main one that has more of the town, and for a home on each planet to decorate. He said that certain plants should grow only on certain planets, and that he wants to go back and forth. The names, sizes, crops of the large one, who lives where and every number are proposals.
 
-| | Pebble | Cushion | Roundabout, the main one |
-|---|---|---|---|
-| Size in tiles | 32 by 28, as before | 48 by 42 | 80 by 70 |
-| Once round sideways, on foot | 8.3 s | 12.6 s | 20.9 s |
-| Crops that grow only there | gold melons, droopberries | bellvines, pinkroots | limestalks, cloudberries |
-| Who lives there | Burr with his shop, Gasket | Dash's mail stop | Crumb, Blip, Dash and the post, the market, the notice board |
+| | Pebble | Cushion | Roundabout, the main one | Biscuit, the dry one |
+|---|---|---|---|---|
+| Size in tiles | 32 by 28, as before | 48 by 42 | 80 by 70 | 64 by 56 |
+| Once round sideways, on foot | 8.3 s | 12.6 s | 20.9 s | 16.8 s |
+| Crops that grow only there | gold melons, droopberries | bellvines, pinkroots | limestalks, cloudberries | tealbulbs, rusttips |
+| Who lives there | Burr with his shop, Gasket | Dash's mail stop | Crumb, Blip, Dash and the post, the market, the notice board | Gasket's second boiler, Dash's mail stop |
 
 - From the rocket on Roundabout to the town is 11 seconds on foot along a road, and 5.4 on the tractor, which is quick on it.
 - Filling a rocket the first time opens the star map, where the planets are seen from space and turn slowly, each farm a green patch that grows with what is planted. From then on the rocket flies wherever you like, back too, as often as you like, and nothing has to be full.
@@ -60,10 +60,23 @@ The owner asked for larger planets later in the game, so that it takes longer to
 - A farm stands still while you are away. Nothing wilts, no robot wears out and nobody waits crossly.
 - Robots, tools, cogs, the biology table, the bench and the box of decorations fly along. Fields, stores, what stands on the farm and the home stay. Robots remember the orders they had on each planet.
 - Limestalks bear two at a time and drink for two. Cloudberries grow twice as fast after dark.
-- Several favors want a crop from elsewhere, and the market buys four of one for 8 cogs. A bot does all 23 favors in about 40 minutes with five flights.
+- Several favors want a crop from elsewhere, and the market buys four of one for 8 cogs. A bot does all 28 favors in just under an hour with thirteen flights.
 - On the way there is something to find: a windmill, a sleeping robot, a lake with ducks, a kettle as large as a house, a wrecked rocket, stones that sing, and a ring of toadstools on Cushion.
 - The home is a house under a hat with a bed and a chest. It is for decorating only: any piece can stand in it, with six papers and five floors to choose from, and each home keeps what is put there.
 - Saves from before open with their farm as it was.
+
+### Water by pipe
+
+The owner asked for lots of automation and picked the dry planet as the next piece. It has no pond, so the thing to build there is the water. Everything else here is a proposal; the numbers are `hose`, `tower_holds`, `pump`, `wheels`, `bulb_keeps`, `tip_reseed` and `dry_goal` in `tuning.toml`.
+
+- A pump over the one well fills a tower by itself. At the head of every row stands a tap, and one for each eight tiles of the long row.
+- Take a hose off the reel by the tower, walk it to a tap and press the button: the hose snaps into a tidy pipe, and that row waters itself from then on. A pipe costs nothing but the walk.
+- A hose is 15 tiles long. The far rows are reached from any tap that has water already, so the pipes grow row by row across the farm.
+- The tower holds 80 waterings, and a full farm drinks more than the first pump lifts. Three larger wheels for 12, 24 and 40 cogs make it quicker, and the last keeps up with everything.
+- Robots leave a piped row alone, so a waterer has the rest to see to, or can be given another job. Until there are pipes it fetches water at the well or the tower.
+- Tealbulbs keep one watering two and a half times as long. Rusttips dry twice as fast, but creep along their row by themselves, which is what pipes are for.
+- To see there: a stone arch, a dry lake with a boat that hopes, cactuses with faces, tumbleweeds. The Thirstday picnic is by the lake all the same.
+- Five favors: a first row on the pipes, letters washed up round the lake, a mast of limestalks for the boat (it gets its sail), rusttips for Crumb's biscuits and tealbulbs for Burr's street pump.
 
 ### Rockets on a route
 
@@ -80,7 +93,7 @@ The owner asked for "a simple automation system for the rocket ship so you can a
 
 ## The town
 
-This is how the street began, on the first planet. Since there are three planets, Crumb, Blip and Dash live on Roundabout.
+This is how the street began, on the first planet. Since there are more planets, Crumb, Blip and Dash live on Roundabout.
 
 The owner asked for people to meet, quests, and houses and shops for them. He has not said who they are: the people, their names, their words, the favors, the pay and the prices are all proposals, and each is one line to change in `src/asks.rs`, `src/town.rs` or `tuning.toml`.
 
@@ -266,14 +279,14 @@ A bot that never hesitates fills the rocket in about ten minutes, one that rests
 
 - More of the mines: deeper floors, or caves whose rock has a trick of its own.
 - The first prototype's tractor has a long swept hood and handlebars, and its farmer a yellow helmet with a dark visor: a second tractor and a second suit, perhaps.
-- A dry planet and a dark one, which the owner asked to have drawn. They are drawn in `src/lands.rs` and nobody can fly there yet. Everything about them but the dry, the dark and his crops is a proposal:
+- A dark planet, which the owner asked to have drawn along with the dry one. It is drawn in `src/lands.rs` and nobody can fly there yet. Everything about it but the dark and his crops is a proposal:
 
-  | | Dry | Dark |
-  |---|---|---|
-  | Crops as drawn, three to a planet; limestalk and cloudberry now grow on Roundabout | tealbulb, rusttip, limestalk | cloudberry, bluetip, moonleek |
-  | The rule it changes | no pond: a pump over one well, pipes to the head of each row, and a tower that stores | bluetips and moonleeks grow only by lamplight; cloudberries light themselves |
-  | Its landmarks | a boat aground on a dried lake, a stone arch to walk under | a lighthouse whose light goes round, a pond with the moon in it |
-  | What grows wild | cactuses, tumbleweeds | mushrooms as tall as trees, crystals |
+  | | Dark |
+  |---|---|
+  | Crops as drawn, three to a planet; cloudberry now grows on Roundabout | cloudberry, bluetip, moonleek |
+  | The rule it changes | bluetips and moonleeks grow only by lamplight; cloudberries light themselves |
+  | Its landmarks | a lighthouse whose light goes round, a pond with the moon in it |
+  | What grows wild | mushrooms as tall as trees, crystals |
 
-  Before they are played on they want a pair of crops or room for three in the cargo (`Crop::PAIRS`), and a cheaper frame: at 1920x1080 the dry one draws in about 32 ms and the dark one in 37 on a machine where the farm takes 22.
-- Crops for other planets, the owner's other old ones, two of which now grow on the second planet, and the other six drawn on the two above: a purple berry cluster, blue-tipped grass in green and in rust, a red stalk with lime fruit, a teal bulb with yellow shoots, and a pale leek with dark leaves.
+  Before it is played on it wants a cheaper frame: at 1920x1080 it draws in about 34 ms on a machine where the farm takes 22. The dry one took 30 without anything over it and now takes 27 with everything: its rusttips, rocks and pipes are drawn with fewer and slimmer shapes. What costs is the height of each shape, and more than two edges in a row of pixels.
+- Crops for other planets, the owner's other old ones, six of which now grow on Cushion, Roundabout and Biscuit, and two drawn on the dark planet: a purple berry cluster, blue-tipped grass in green and in rust, a red stalk with lime fruit, a teal bulb with yellow shoots, and a pale leek with dark leaves.

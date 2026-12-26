@@ -434,4 +434,5 @@ pub const FORGE: [Vec2; PLANETS] = [
     vec2(25.6 * T, 14.0 * T),
     vec2(25.6 * T, 14.1 * T),
     vec2(9.4 * T, 13.6 * T),
+    vec2(26.4 * T, 14.6 * T),
 ];

@@ -470,6 +470,28 @@ pub static VOICE: Voice = Voice {
             &["There's a you on the square! Now you can be in two places! That's my DREAM!"],
         ),
         Say(
+            On::Dry,
+            0,
+            &["The lake dried up, so I can go straight across! It saves me a week!"],
+        ),
+        Say(
+            On::Dry,
+            0,
+            &[
+                "Snails like it damp, so I carry my own puddle. It's in the bag. It's under your mail.",
+            ],
+        ),
+        Say(
+            On::Dry,
+            1,
+            &["A pipe could take water all the way to a row! Could it take a letter? A thin one?"],
+        ),
+        Say(
+            On::DryPicnic,
+            0,
+            &["I can swim here! I've been to the middle and back! On foot!"],
+        ),
+        Say(
             On::Main,
             0,
             &["There's a ROAD here! For my mail! I've very nearly been to the end of it!"],

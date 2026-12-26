@@ -272,6 +272,13 @@ pub fn lost(planet: u32) -> &'static [Vec2] {
             vec2(66.6 * T, 14.4 * T),
             vec2(12.0 * T, 49.4 * T),
         ],
+        // washed up when there was something to wash them
+        &[
+            vec2(35.6 * T, 32.4 * T),
+            vec2(41.8 * T, 29.6 * T),
+            vec2(48.0 * T, 29.6 * T),
+            vec2(8.6 * T, 22.6 * T),
+        ],
     ];
     LOST[nth(planet)]
 }
@@ -717,6 +724,11 @@ pub static HOUSES: [&[(House, Vec2)]; PLANETS] = [
         (House::Melon, vec2(54.5 * T, 37.6 * T)),
         (House::Home, vec2(8.6 * T, 17.6 * T)),
     ],
+    &[
+        (House::Stop, vec2(14.6 * T, 25.6 * T)),
+        (House::Boiler, vec2(22.4 * T, 25.8 * T)),
+        (House::Home, vec2(38.0 * T, 12.8 * T)),
+    ],
 ];
 
 pub static PROPS: [&[(Prop, Vec2)]; PLANETS] = [
@@ -778,6 +790,21 @@ pub static PROPS: [&[(Prop, Vec2)]; PLANETS] = [
         (Prop::Kettle, vec2(63.0 * T, 56.8 * T)),
         (Prop::Wreck, vec2(69.0 * T, 13.8 * T)),
         (Prop::Chimes, vec2(12.0 * T, 47.4 * T)),
+    ],
+    &[
+        (Prop::Signpost, vec2(20.9 * T, 18.2 * T)),
+        (Prop::Mailbox, MAILBOX),
+        (Prop::Lab, vec2(8.2 * T, 15.6 * T)),
+        (Prop::Lamp, vec2(18.4 * T, 25.6 * T)),
+        (Prop::Bench, vec2(25.9 * T, 26.2 * T)),
+        // he brought this one along too
+        (Prop::Secret, SECRET[3]),
+        (Prop::Pole, vec2(15.05 * T, 29.1 * T)),
+        (Prop::Pole, vec2(21.75 * T, 29.1 * T)),
+        (Prop::Lamp, vec2(35.0 * T, 14.2 * T)),
+        // where the lake was, and what the wind made
+        (Prop::Boat, vec2(38.4 * T, 31.2 * T)),
+        (Prop::Arch, vec2(47.6 * T, 27.6 * T)),
     ],
 ];
 

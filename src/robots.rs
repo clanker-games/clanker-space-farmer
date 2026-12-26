@@ -344,7 +344,7 @@ fn far(world: &World, robot: usize, tile: usize) -> f32 {
 
 /// The bank of a pond nearest to a place.
 pub fn bank(world: &World, pond: usize, from: Vec2) -> Vec2 {
-    let (at, r) = world.map().ponds[pond];
+    let (at, r) = world.map().water(pond);
     let e = world.globe().delta(at, from);
     let q = vec2(e.x / r.x, e.y / r.y);
     let q = if q.length() < 0.01 {
@@ -371,10 +371,13 @@ fn plan(world: &mut World, i: usize) -> Do {
         Kind::Waterer => {
             if r.can == 0 {
                 world.robots[i].job = None;
-                return Do::Go(bank(world, order.pond as usize, pos));
+                return Do::Go(bank(world, world.fills_at(order.pond), pos));
             }
             let low = world.tuning.wet * 0.45;
-            let thirsty = |t: usize| world.tiles[t].thirsty() && world.tiles[t].wet < low;
+            // a row on the pipes sees to itself
+            let thirsty = |t: usize| {
+                world.tiles[t].thirsty() && world.tiles[t].wet < low && !world.is_piped(t)
+            };
             let job = find(world, i, thirsty, |t| {
                 if order.own {
                     t as f32 * 1000.0 + far(world, i, t)
@@ -886,7 +889,9 @@ fn finish(world: &mut World, i: usize, events: &mut Vec<Event>) {
                     y: at.y,
                 });
             } else {
-                world.robots[i].can = world.room_of(&world.robots[i]);
+                let room = world.room_of(&world.robots[i]);
+                let spot = world.fills_at(order.pond);
+                world.robots[i].can = world.draw_from(spot, room);
                 events.push(Event::Filled {
                     by_hand: false,
                     x: pos.x,

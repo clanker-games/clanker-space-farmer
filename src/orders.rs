@@ -224,6 +224,9 @@ impl Order {
                 }
             },
             Blank::Field => FIELDS[self.field as usize % 4],
+            Blank::Pond if crops[0].planet() == crate::planet::DRY as usize => {
+                ["the well", "the tower"][self.pond as usize % 2]
+            }
             Blank::Pond => ["the star pond", "the little pond"][self.pond as usize % 2],
             Blank::Crate => CRATES[self.crate_ as usize % 2],
             Blank::Then => match self.then {

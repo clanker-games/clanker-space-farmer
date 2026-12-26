@@ -18,6 +18,7 @@ use crate::robot_art::Kind;
 use crate::robots::Robot;
 use crate::town::{Good, Told, Town};
 use crate::trunk::Overalls;
+use crate::water::Works;
 use crate::{Scene, Tuning, World};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -89,6 +90,8 @@ pub struct Kept {
     /// before there were any, those that are due come at once.
     #[serde(default)]
     pups: Vec<Pup>,
+    #[serde(default)]
+    water: Works,
 }
 
 /// The farmer's own room on a planet.
@@ -127,6 +130,8 @@ pub struct Left {
     /// What its crew was told, and whether they go back for ore again and again.
     pub(crate) plan: crate::crew::CrewPlan,
     pub(crate) fetching: bool,
+    /// Its pump, tower and pipes.
+    pub water: Works,
 }
 
 impl Left {
@@ -480,6 +485,7 @@ impl World {
             flown: Some(self.flown),
             away: self.away.clone(),
             pups: self.pups.clone(),
+            water: self.water.works.clone(),
             home: self.kept_home(),
         }
     }
@@ -566,6 +572,7 @@ impl World {
         }
         w.away = kept.away;
         w.pups = kept.pups;
+        w.take_works(kept.water);
         w.mine = if kept.mine.works.is_empty() {
             Mine::new(w.planet)
         } else {
@@ -619,6 +626,7 @@ impl World {
         w.check_lab()?;
         w.check_forge()?;
         w.check_away()?;
+        w.check_water()?;
         w.check_pups()?;
         Ok(w)
     }

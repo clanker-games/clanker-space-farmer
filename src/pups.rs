@@ -12,7 +12,7 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 /// As many as there are rockets to fill.
-pub const PUPS: usize = PLANETS;
+pub const PUPS: usize = 3;
 
 /// Steps from the first crop aboard until it lifts off.
 pub const LOADS: u32 = 54;
@@ -75,6 +75,7 @@ pub struct Pup {
     /// It flies its route. Off, it finishes its flight and rests where it comes down.
     pub on: bool,
     pub at: At,
+    #[serde(deserialize_with = "crate::kept::padded")]
     pub load: [u32; CROPS],
     /// Steps since it came down, or since its load came aboard.
     pub sat: u32,

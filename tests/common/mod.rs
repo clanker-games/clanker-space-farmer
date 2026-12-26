@@ -94,7 +94,7 @@ impl Bot {
             return None;
         }
         // round a house in the way, where there is room to come at it from any side
-        if w.planet == 2 {
+        if w.planet >= 2 {
             for &(middle, r) in w.map().blocks() {
                 let c = w.globe().delta(from, middle);
                 let r = r + vec2(16.0, 14.0);
@@ -309,6 +309,10 @@ impl Bot {
         };
         let far = |at: Vec2| wrap.distance(w.farmer.pos, at);
         let to = |at: Vec2, near: f32| Some(Bot::toward(w, at, near).unwrap_or(press));
+        // a hose in hand goes where it was going
+        if w.water.hose.is_some() {
+            return to(w.next_tap()? + vec2(0.0, 10.0), 20.0);
+        }
         // whoever has something new, is owed news, or gets what is in the basket
         let calls = w.town.folk.iter().filter(|v| v.place == Where::Out);
         let calls = calls.filter(|v| {
@@ -347,6 +351,12 @@ impl Bot {
         for ask in w.open_asks() {
             if ask == Ask::Weird && w.quirky_seeds() == [false; 2] {
                 return to(w.table()? + vec2(0.0, 30.0), 14.0);
+            }
+            if ask == Ask::Hose
+                && w.water.works.laid.is_empty()
+                && let Some(well) = w.map().well
+            {
+                return to(well.tower + REEL + vec2(0.0, 14.0), 14.0);
             }
             if ask == Ask::EveryField {
                 return Some(Input {
@@ -480,6 +490,17 @@ impl Bot {
         let lacks = |crop: Crop| w.cargo[crop.index()] < w.goal();
         let [one, two] = w.crops();
         let dry = w.tuning.wet * 0.3;
+        // what a favor waits for is planted by hand, whatever the robots plant
+        let asked = (0..2).find(|&k| {
+            self.neighbor
+                && w.farmer.basket[k] < 2
+                && w.open_asks().any(|ask| {
+                    let given = w.town.told(ask).given[k];
+                    let quirky = ask == Ask::Weird && w.quirky_seeds()[k];
+                    quirky
+                        || ask.card().pair == w.planet && ask.wants().is_some_and(|n| n[k] > given)
+                })
+        });
         let mut best: Option<(f32, usize)> = None;
         for (i, tile) in w.tiles.iter().enumerate() {
             if !tile.tilled {
@@ -495,7 +516,11 @@ impl Bot {
             let cost = if tile.ripe().is_some() {
                 if cared(Kind::Picker) { 400.0 } else { 0.0 }
             } else if tile.crop.is_none() {
-                if cared(Kind::Planter) { 400.0 } else { 30.0 }
+                if asked.is_none() && cared(Kind::Planter) {
+                    400.0
+                } else {
+                    30.0
+                }
             } else if tile.thirsty() && tile.wet < dry && w.farmer.can > 0 {
                 if cared(Kind::Waterer) { 300.0 } else { 20.0 }
             } else {
@@ -529,7 +554,9 @@ impl Bot {
             return Input::NONE;
         };
         // the seed the rocket lacks most
-        let want = if field_of(i) == 1 && lacks(two) || !lacks(one) {
+        let want = if let Some(k) = asked {
+            w.crops()[k]
+        } else if field_of(i) == 1 && lacks(two) || !lacks(one) {
             two
         } else {
             one
@@ -546,7 +573,7 @@ impl Bot {
 }
 
 fn bank_of(w: &World, i: usize) -> Vec2 {
-    let (at, r) = w.map().ponds[i];
+    let (at, r) = w.map().water(i);
     let e = w.globe().delta(at, w.farmer.pos);
     let q = vec2(e.x / r.x, e.y / r.y).normalized();
     at + vec2(q.x * (r.x + 24.0), q.y * (r.y + 24.0))
@@ -654,7 +681,9 @@ fn busy_here(w: &World) -> bool {
         card.planet == w.planet
             && match w.town.told(ask).stage {
                 Stage::Taken => card.pair == w.planet || ask.wants().is_none(),
-                Stage::Waiting => w.next_ask(card.who) == Some(ask),
+                Stage::Waiting => {
+                    w.open_ask(card.who).is_none() && w.next_ask(card.who) == Some(ask)
+                }
                 Stage::Done => false,
             }
     })
@@ -667,8 +696,23 @@ fn favors_on(w: &World) -> Option<u32> {
         asks.any(|a| w.town.told(a).stage != Stage::Done)
     };
     let n = PLANETS as u32;
-    // to the main planet first
-    (1..n).map(|i| (w.planet + n - i) % n).find(|&p| left(p))
+    // the main planet comes before the mossy one
+    let round = || (1..n).map(|i| (w.planet + n - i) % n);
+    // but first to whoever wants what there is here
+    let brings = |p: u32| {
+        let want = w.wanted_on(p);
+        let open = |a: &Ask| a.card().planet == p && w.town.told(*a).stage == Stage::Taken;
+        Ask::ALL.iter().any(open)
+            && (Crop::ALL.into_iter()).any(|c| want[c as usize] > 0 && w.stored(c) > 0)
+    };
+    let to = round().find(|&p| left(p) && brings(p));
+    // and last of all to fetch what is still wanted here
+    let fetch = || {
+        let asked = |a: &Ask| w.town.told(*a).stage == Stage::Taken && a.wants().is_some();
+        let mut pairs = Ask::ALL.into_iter().filter(asked).map(|a| a.card().pair);
+        pairs.find(|&p| p != w.planet)
+    };
+    to.or_else(|| round().find(|&p| left(p))).or_else(fetch)
 }
 
 /// Whether the store here holds what is asked for there, as much of it as grows here.

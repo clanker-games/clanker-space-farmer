@@ -31,9 +31,9 @@ fn got(w: &World, any: impl Fn(&Farmer) -> bool) -> bool {
 }
 
 fn pond(w: &World) -> Option<Marker> {
-    let far = |i: &usize| w.globe().distance(w.farmer.pos, w.map().ponds[*i].0);
+    let far = |i: &usize| w.globe().distance(w.farmer.pos, w.map().water(*i).0);
     let i = (0..2).min_by(|a, b| far(a).total_cmp(&far(b)))?;
-    Some(Marker::Over(w.map().ponds[i].0 + vec2(0.0, -10.0)))
+    Some(Marker::Over(w.map().water(i).0 + vec2(0.0, -10.0)))
 }
 
 const FIRST: Lesson<World> = Lesson::new(
@@ -248,6 +248,91 @@ const MAIN_CROPS: Lesson<World> = Lesson::new(
             |w| of(w, crate::Crop::Cloud) >= 6 || settled(w) || planted_full(w),
         )
         .marker(|w| nearest(w, |i| w.tiles[i].tilled && w.tiles[i].crop.is_none())),
+    ],
+);
+
+/// Whether the farmer has seen to the pipes already.
+fn piped(w: &World) -> bool {
+    !w.water.works.laid.is_empty()
+}
+
+const DRY_WATER: Lesson<World> = Lesson::new(
+    "dry_water",
+    |w| w.planet == DRY,
+    &[
+        Step::new(
+            "dry_hose",
+            "No pond, but a pump! Take the hose off the reel by the tower",
+            |w| w.water.hose.is_some() || piped(w),
+        )
+        .marker(|w| {
+            let well = w.map().well?;
+            Some(Marker::Over(
+                well.tower + crate::water::REEL + vec2(0.0, -46.0),
+            ))
+        }),
+        Step::new(
+            "dry_tap",
+            "Walk it to the tap at the head of a row, and press {a}",
+            piped,
+        )
+        .marker(|w| Some(Marker::Over(w.next_tap()? + vec2(0.0, -40.0)))),
+        Step::new(
+            "dry_plant",
+            "That row waters itself now. Plant it, and see",
+            |w| {
+                let laid = |i: usize| w.is_laid(i);
+                let on = |tap: &crate::water::Tap| {
+                    tap.tiles
+                        .clone()
+                        .filter(|&t| w.tiles[t].crop.is_some())
+                        .count()
+                        >= 4
+                };
+                (w.taps().iter().enumerate()).any(|(i, tap)| laid(i) && on(tap)) || planted_full(w)
+            },
+        )
+        .marker(|w| {
+            nearest(w, |i| {
+                w.tiles[i].tilled && w.tiles[i].crop.is_none() && w.is_piped(i)
+            })
+        }),
+        Step::new(
+            "dry_on",
+            "A hose goes on from any tap that has water. Hook up two rows more",
+            |w| w.water.works.laid.len() >= 3,
+        )
+        .marker(|w| Some(Marker::Over(w.next_tap()? + vec2(0.0, -40.0)))),
+    ],
+);
+
+const DRY_CROPS: Lesson<World> = Lesson::new(
+    "dry_crops",
+    |w| w.planet == DRY && w.water.works.laid.len() >= 3,
+    &[
+        Step::new(
+            "dry_bulb",
+            "Tealbulbs keep water: one drink lasts them ages. Plant a row",
+            |w| of(w, crate::Crop::Bulb) >= 6 || settled(w) || planted_full(w),
+        )
+        .marker(|w| nearest(w, |i| w.tiles[i].tilled && w.tiles[i].crop.is_none())),
+        Step::new(
+            "dry_tip",
+            "Rusttips dry fast, but creep along a row by themselves. {b}, then plant two",
+            |w| of(w, crate::Crop::Tip) >= 2 || settled(w) || planted_full(w),
+        )
+        .marker(|w| nearest(w, |i| w.tiles[i].tilled && w.tiles[i].crop.is_none())),
+        Step::new(
+            "dry_wheel",
+            "More rows drink more. For cogs, the pump gets a larger wheel",
+            |w| w.water.works.wheel > 0 || w.cargo[0] + w.cargo[1] >= 60,
+        )
+        .marker(|w| {
+            let well = w.map().well?;
+            Some(Marker::Over(
+                well.pump + crate::water::WHEEL + vec2(0.0, -60.0),
+            ))
+        }),
     ],
 );
 
@@ -557,6 +642,8 @@ pub const LESSONS: &[Lesson<World>] = &[
     NEXT_CROPS,
     MAIN_CROPS,
     MAIN_TOWN,
+    DRY_WATER,
+    DRY_CROPS,
     NEXT_SHORT,
     THEN,
     TRACTOR_DAY,

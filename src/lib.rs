@@ -3,6 +3,7 @@
 //! `tuning.toml` holds the numbers. `docs/plan.md` says what this first playable is for.
 
 mod asks;
+mod biscuit;
 mod board;
 mod build_art;
 mod cave;
@@ -70,6 +71,8 @@ mod town_art;
 mod tractor_art;
 mod trunk;
 mod view;
+mod water;
+mod water_art;
 mod weld;
 mod weld_art;
 
@@ -119,6 +122,7 @@ pub use talk::{Beat, Talk};
 pub use town::*;
 pub use town_art::House;
 pub use trunk::Overalls;
+pub use water::{Hose, Pipe, REEL, TOWER, Tap, WHEEL, Water, Works};
 pub use weld::{JOINT, SEAM, Weld};
 
 use engine::prelude::*;
@@ -133,6 +137,7 @@ pub struct Tuning {
     pub goal: u32,
     pub next_goal: u32,
     pub main_goal: u32,
+    pub dry_goal: u32,
     pub hold: [u32; 2],
     pub pup_load: u32,
     pub pup_flight: f32,
@@ -152,6 +157,12 @@ pub struct Tuning {
     pub reseed: f32,
     pub vine_picks: u32,
     pub root_stage: f32,
+    pub bulb_keeps: f32,
+    pub tip_reseed: f32,
+    pub hose: f32,
+    pub tower_holds: f32,
+    pub pump: [f32; water::WHEELS],
+    pub wheels: [u32; water::WHEELS - 1],
     pub robot_speed: [f32; 4],
     pub robot_chore: f32,
     pub robot_can: u32,
@@ -706,6 +717,27 @@ pub enum Event {
         x: f32,
         y: f32,
     },
+    /// A hose in hand, and let go of.
+    HoseTaken {
+        x: f32,
+        y: f32,
+    },
+    HoseDropped {
+        x: f32,
+        y: f32,
+    },
+    /// A row is on the pipes.
+    PipeLaid {
+        tap: u32,
+        x: f32,
+        y: f32,
+    },
+    /// The last of them.
+    AllPiped,
+    /// The pump's `n`th larger wheel.
+    Wheeled {
+        n: u32,
+    },
     /// A crop sings its note.
     Sang {
         note: u8,
@@ -782,6 +814,9 @@ impl Event {
             | Event::SetOff { x, y, .. }
             | Event::Strolled { x, y, .. }
             | Event::Sang { x, y, .. }
+            | Event::HoseTaken { x, y }
+            | Event::HoseDropped { x, y }
+            | Event::PipeLaid { x, y, .. }
             | Event::Plowed { x, y }
             | Event::SetDown { x, y, .. }
             | Event::TakenUp { x, y, .. }
@@ -1002,6 +1037,9 @@ pub struct World {
     pub routes: Routes,
     /// Steps until the rocket is down.
     pub landing: u32,
+    /// The pump, the tower, the pipes and the hose, where there is no pond.
+    #[serde(default)]
+    pub water: Water,
 }
 
 /// Steps the news stays on the screen.
@@ -1018,6 +1056,10 @@ pub enum News {
     Woke(Kind),
     BigCan,
     BigBasket,
+    /// Every row waters itself.
+    AllPiped,
+    /// The pump's `n`th larger wheel.
+    Wheeled(u32),
     Learned,
     Round,
     Cracked,
@@ -1147,6 +1189,7 @@ impl World {
             pups: Vec::new(),
             routes: Routes::default(),
             landing: 0,
+            water: Water::default(),
             tuning,
         }
     }
@@ -1161,6 +1204,7 @@ impl World {
         match self.planet {
             0 => self.tuning.goal,
             1 => self.tuning.next_goal,
+            DRY => self.tuning.dry_goal,
             _ => self.tuning.main_goal,
         }
     }
@@ -1295,6 +1339,7 @@ impl World {
         }
         self.park();
         robots::step(self, blocks, events);
+        self.step_water();
         self.step_quirks(blocks, events);
         self.step_town(blocks, events);
         self.step_decor(events);
@@ -1530,6 +1575,8 @@ impl Game for World {
                 Event::FirstBox => News::FirstBox,
                 Event::GotPiece { piece, n } => News::GotPiece { piece, n },
                 Event::BigCan => News::BigCan,
+                Event::AllPiped => News::AllPiped,
+                Event::Wheeled { n } => News::Wheeled(n),
                 Event::BigBasket => News::BigBasket,
                 Event::Learned => News::Learned,
                 Event::Round => News::Round,
@@ -1695,6 +1742,8 @@ impl Game for World {
                 | Event::FoundOut { .. }
                 | Event::Spliced { .. }
                 | Event::Mixed { .. }
+                | Event::PipeLaid { .. }
+                | Event::Wheeled { .. }
         )
     }
 
@@ -1718,6 +1767,7 @@ impl Game for World {
         self.check_lab()?;
         self.check_forge()?;
         self.check_away()?;
+        self.check_water()?;
         self.check_pups()?;
         if self.farmer.can > self.can_room() || self.farmer.carries() > self.basket_room() {
             return Err(format!(
@@ -1750,6 +1800,7 @@ impl Game for World {
             | Event::FirstBox
             | Event::PupCame { .. }
             | Event::GotPiece { .. }
+            | Event::AllPiped
             | Event::Full => "news",
             // what lands on another planet nobody hears
             Event::PupOff { here: false } | Event::PupDown { here: false, .. } => return None,
@@ -1882,7 +1933,10 @@ impl Game for World {
             Event::StarFell { .. } => "star",
             Event::Hammer { .. } => "clank",
             Event::LabOpened | Event::ForgeOpened | Event::Built { .. } => "news",
-            Event::MillUp => "spin",
+            Event::MillUp | Event::Wheeled { .. } => "spin",
+            Event::HoseTaken { .. } => "take_up",
+            Event::HoseDropped { .. } => "put_away",
+            Event::PipeLaid { .. } => "squirt",
             Event::TookApart => "clank",
             Event::Greased { .. } => "oil",
             Event::FoundOut { .. } | Event::Spliced { .. } => "closer",

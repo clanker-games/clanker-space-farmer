@@ -567,7 +567,7 @@ fn they_come_over_to_a_place_of_your_own() {
     for bond in &mut world.town.life.bonds {
         (bond.points, bond.level) = (12, 2);
     }
-    world.town.met = [31, 31, 0];
+    world.town.met = [31, 31, 0, 0];
     world.town.life.day = 6;
     world.town.life.time = 0.49 * world.tuning.day;
     assert_eq!(world.weekday(), Weekday::Snoozeday);
@@ -761,7 +761,7 @@ fn nobody_claims_to_have_helped_before() {
     }
     // nothing in the crates, no robots, a tractor that was never welded
     let mut world = alone("farm");
-    world.town.met = [31; 3];
+    world.town.met = [31; PLANETS];
     for bond in &mut world.town.life.bonds {
         bond.level = 3;
     }

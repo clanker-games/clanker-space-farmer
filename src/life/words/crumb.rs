@@ -448,6 +448,21 @@ pub static VOICE: Voice = Voice {
         ),
         // on the second planet
         Say(
+            On::Dry,
+            0,
+            &["Baked right through, this planet. A touch long in the oven, if you ask me."],
+        ),
+        Say(
+            On::Dry,
+            1,
+            &["They named it Biscuit and never asked me. I've said nothing about it. Twice."],
+        ),
+        Say(
+            On::DryPicnic,
+            0,
+            &["A picnic by the lake, and not one wet sandwich. I could get used to this."],
+        ),
+        Say(
             On::Main,
             0,
             &["New shop, same oven. We rolled it up the road. It only got away twice."],

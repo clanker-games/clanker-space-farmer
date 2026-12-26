@@ -267,6 +267,14 @@ pub enum Chore {
     Ring,
     /// The pups' landing rings.
     Routes,
+    /// Take the end of a hose, at the tower or at a tap that has water.
+    Hose(u8),
+    /// The hose in hand goes on a tap.
+    Lay(u8),
+    /// The hose goes back where it came from.
+    Coil,
+    /// A larger wheel for the pump, for so many cogs.
+    Wheel(u32),
 }
 
 /// What stops the nearest tile's chore, for the line that says so.
@@ -295,6 +303,12 @@ pub enum Stuck {
     NoCrew,
     /// There is nothing yet to put about the room.
     NoBox,
+    /// A hose in hand, and no tap near.
+    Hosing,
+    /// The tower has run dry.
+    TowerDry,
+    /// The pump has the largest wheel there is.
+    BestWheel,
 }
 
 impl World {
@@ -338,6 +352,14 @@ impl World {
             Facing::Down => vec2(0.0, 1.0),
         };
         let from = f.pos + lean * 14.0;
+        // with a hose in hand there is one thing to do
+        if self.water.hose.is_some() {
+            return match self.tap_at_hand(from).or(self.tap_at_hand(f.pos)) {
+                Some(tap) => Ok(Chore::Lay(tap)),
+                None if self.by_its_start(f.pos) => Ok(Chore::Coil),
+                None => Err(Some(Stuck::Hosing)),
+            };
+        }
         // the place kept for you of an evening goes before all else
         let far = |at: Vec2| self.globe().distance(f.pos, at);
         if !self.has_joined() && self.kept_seat().is_some_and(|at| far(at) < 34.0) {
@@ -413,6 +435,14 @@ impl World {
                 Chore::Drive
             });
         }
+        // a tap is right beside a row: whichever is nearer
+        if let Some(hose) = self.hose_at_hand(f.pos)
+            && best
+                .as_ref()
+                .is_none_or(|b| wrap.distance(f.pos, self.source(hose)) < b.0)
+        {
+            return Ok(Chore::Hose(hose));
+        }
         if let Some((_, Ok(chore))) = best {
             return Ok(chore);
         }
@@ -478,11 +508,38 @@ impl World {
                 return Ok(Chore::Oil(r.id));
             }
         }
+        if let Some(from) = self.hose_at_hand(f.pos) {
+            return Ok(Chore::Hose(from));
+        }
+        if let Some(well) = self.map().well
+            && far(well.pump + crate::water::WHEEL + vec2(0.0, 22.0)) < 44.0
+        {
+            return match self.next_wheel() {
+                Some(n) if n <= self.town.cogs => Ok(Chore::Wheel(n)),
+                Some(n) => Err(Some(Stuck::Cogs(n))),
+                None => Err(Some(Stuck::BestWheel)),
+            };
+        }
         if f.can < self.can_room() {
-            for (p, (at, r)) in self.map().ponds.iter().enumerate() {
-                let e = wrap.delta(*at, f.pos);
-                if vec2(e.x / (r.x + 44.0), e.y / (r.y + 44.0)).length() < 1.0 {
+            let beside = |(at, r): (Vec2, Vec2)| {
+                let e = wrap.delta(at, f.pos);
+                vec2(e.x / (r.x + 44.0), e.y / (r.y + 44.0)).length() < 1.0
+            };
+            for (p, &pond) in self.map().ponds.iter().enumerate() {
+                if beside(pond) {
                     return Ok(Chore::Fill(p as u32));
+                }
+            }
+            if self.map().well.is_some() {
+                if beside(self.map().water(0)) {
+                    return Ok(Chore::Fill(0));
+                }
+                if beside(self.map().water(1)) {
+                    return if self.water.works.level >= 1.0 {
+                        Ok(Chore::Fill(1))
+                    } else {
+                        Err(Some(Stuck::TowerDry))
+                    };
                 }
             }
             if self.pump().is_some_and(|at| far(at) < 44.0) {
@@ -608,7 +665,9 @@ impl World {
             self.drive(input, blocks, events);
             return;
         }
-        if pressed.b {
+        if pressed.b && self.water.hose.is_some() {
+            self.drop_hose(events);
+        } else if pressed.b {
             self.next_seed();
             events.push(Event::Swapped {
                 crop: self.farmer.seed,
@@ -705,7 +764,11 @@ impl World {
             | Chore::Lab
             | Chore::Forge
             | Chore::Ring
-            | Chore::Routes => Act::None,
+            | Chore::Routes
+            | Chore::Coil => Act::None,
+            Chore::Hose(_) => Act::Load,
+            Chore::Lay(_) => Act::Oil,
+            Chore::Wheel(_) => Act::Oil,
         });
         self.farmer.tipped = self.farmer.basket;
         let flying = self.fx.len();
@@ -754,7 +817,9 @@ impl World {
                 });
             }
             Chore::Fill(p) => {
-                self.farmer.can = self.can_room();
+                let room = self.can_room();
+                let n = self.draw_from(p as usize, room - self.farmer.can);
+                self.farmer.can += n;
                 self.fills += 1;
                 self.farmer.busy = 0.45;
                 let at = match self.pump() {
@@ -853,6 +918,10 @@ impl World {
             Chore::Forge => self.open_forge_page(events),
             Chore::Ring => self.open_crew_page(events),
             Chore::Routes => self.open_routes(None, events),
+            Chore::Hose(from) => self.take_hose(from, events),
+            Chore::Lay(tap) => self.lay_pipe(tap, events),
+            Chore::Coil => self.drop_hose(events),
+            Chore::Wheel(_) => self.buy_wheel(events),
             // only in a room
             Chore::Use(_) => {}
             Chore::Enter => {
@@ -987,7 +1056,12 @@ impl World {
                 continue;
             }
             tile.grown += DT;
-            if tile.grown < self.tuning.reseed {
+            let reseed = if crop == Crop::Tip {
+                self.tuning.tip_reseed
+            } else {
+                self.tuning.reseed
+            };
+            if tile.grown < reseed {
                 continue;
             }
             tile.grown = 0.0;

@@ -36,10 +36,16 @@ pub enum Ask {
     Glue,
     LimePie,
     Chimes,
+    // the dry planet, and what others want of it
+    Hose,
+    Bottles,
+    Mast,
+    Biscuits,
+    Washers,
 }
 
 /// How many asks there are.
-pub const ASKS: usize = 23;
+pub const ASKS: usize = 28;
 
 /// What an ask waits for.
 pub enum Need {
@@ -127,6 +133,11 @@ impl Ask {
         Ask::Glue,
         Ask::LimePie,
         Ask::Chimes,
+        Ask::Hose,
+        Ask::Bottles,
+        Ask::Mast,
+        Ask::Biscuits,
+        Ask::Washers,
     ];
 
     pub fn card(self) -> &'static Card {
@@ -569,6 +580,96 @@ static CARDS: [Card; ASKS] = [
         remind: "Five bellvines from Cushion. Then I'll be the LOUDEST snail on the route.",
         thanks: &["Ding ding! Mail! Oh, that's GRAND. I've startled myself twice."],
     },
+    Card {
+        who: Who::Gasket,
+        planet: 3,
+        pair: 3,
+        after: None,
+        opens: always,
+        need: Need::So(|w| !w.water.works.laid.is_empty()),
+        pay: 12,
+        title: "A row that drinks",
+        todo: "Walk the hose from the tower to a row's tap.",
+        short: "Hose to a row",
+        offer: &[
+            "I carried water for sixty years. Look at these knees. Don't, actually.",
+            "There's a hose on the reel by the tower. Walk it to a row, and that row drinks by itself.",
+        ],
+        remind: "Hose off the reel, end on the tap by the row. Then never again.",
+        thanks: &["Hear it gurgle? Best sound there is. After quiet."],
+    },
+    Card {
+        who: Who::Dash,
+        planet: 3,
+        pair: 3,
+        after: None,
+        opens: always,
+        need: Need::Finds(4),
+        pay: 14,
+        title: "Letters by lake",
+        todo: "Find four letters that washed up round the dry lake.",
+        short: "Washed up letters",
+        offer: &[
+            "Four letters came in by lake, once! Then the lake went, and they didn't.",
+            "They're sixty years late. That's not me! That's before me! Could you look for them?",
+        ],
+        remind: "Four letters, round the dry lake. One of them got as far as the street!",
+        thanks: &["This one says \"send water\". I'll put it right at the top of the bag!"],
+    },
+    Card {
+        who: Who::Gasket,
+        planet: 3,
+        pair: 2,
+        after: Some(Ask::Hose),
+        opens: |w| w.flown != 0,
+        need: Need::Crops([4, 0]),
+        pay: 16,
+        title: "A mast for the boat",
+        todo: "Fly four limestalks over from Roundabout.",
+        short: "Limestalks for Gasket",
+        offer: &[
+            "That boat in the lake lost its mast. A boat likes to have something to look up at.",
+            "Limestalks grow tall and straight, over on Roundabout. Four tied together would do it.",
+        ],
+        remind: "Four limestalks off Roundabout. The boat's in no hurry. Nor am I.",
+        thanks: &["There. Ready to sail. It isn't going anywhere. But look at its face."],
+    },
+    Card {
+        who: Who::Crumb,
+        planet: 2,
+        pair: 3,
+        after: Some(Ask::FirstPie),
+        opens: |w| w.flown != 0,
+        need: Need::Crops([0, 6]),
+        pay: 18,
+        title: "A proper biscuit",
+        todo: "Fly six rusttips over from Biscuit.",
+        short: "Rusttips for Crumb",
+        offer: &[
+            "There's a planet called Biscuit, and not one biscuit on it. I can't sleep, dear.",
+            "Rusttips grind into lovely flour. Fly me six, and I'll put it right.",
+        ],
+        remind: "Six rusttips off Biscuit. They creep, so mind your ankles.",
+        thanks: &["There. Biscuits. The first one goes to the planet. It's only fair."],
+    },
+    Card {
+        who: Who::Burr,
+        planet: 0,
+        pair: 3,
+        after: Some(Ask::Doorbell),
+        opens: |w| w.flown != 0,
+        need: Need::Crops([4, 0]),
+        pay: 16,
+        title: "The street pump",
+        todo: "Fly four tealbulbs over from Biscuit.",
+        short: "Tealbulbs for Burr",
+        offer: &[
+            "Street pump squeaks. Oil's no good in it. Folk drink from that.",
+            "Tealbulbs stay wet for weeks. Four off Biscuit, cut thin, would keep it quiet.",
+        ],
+        remind: "Four tealbulbs, off Biscuit. For the pump.",
+        thanks: &["Quiet. Hm. Drips teal. I'll allow it."],
+    },
 ];
 
 /// Asks that quirky crops are another way through. None needs them.
@@ -694,6 +795,17 @@ pub fn hello(who: Who, planet: u32) -> &'static [&'static str] {
         (Who::Crumb, 2) => {
             &["There you are, dear! We moved up, oven and all. The town wanted room, and so did I."]
         }
+        (Who::Crumb, 3) => {
+            &["I came over with the mail, dear. My mouth's dry as flour already. How are you?"]
+        }
+        (Who::Burr, 3) => &["Hm. Hard ground. At last."],
+        (Who::Dash, 3) => {
+            &["Welcome to Biscuit! I came right across the lake! It's empty, but I CROSSED it!"]
+        }
+        (Who::Gasket, 3) => {
+            &["I keep a boiler here, for the dry air. It's good for the joints. Mind the cactus."]
+        }
+        (Who::Blip, 3) => &["It's a BISCUIT! A whole one! And NOBODY'S bitten it!"],
         (Who::Crumb, _) => &["You must be the farmer from the rocket! I'm Auntie Crumb. I bake."],
         (Who::Burr, _) => &["Name's Burr. I mend what's cracked, and I sell what isn't."],
         (Who::Dash, 0) => {

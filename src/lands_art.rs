@@ -1,8 +1,9 @@
-//! What stands on the two planets drawn ahead, and is not in the game yet. On the dry one: the
-//! pump, its pipes and the water tower, cactuses, striped rocks, and a boat with nowhere to go.
-//! On the dark one: mushrooms as tall as trees, crystals, moths, and a lighthouse that looks
-//! about. `lands.rs` puts them on their planets, `sheet:lands` shows them alone.
+//! What stands on the dry planet and on the dark one. On the dry one: the pump, its pipes and the
+//! water tower, cactuses, striped rocks, and a boat with nowhere to go. On the dark one, which is
+//! drawn ahead and not in the game yet: mushrooms as tall as trees, crystals, moths, and a
+//! lighthouse that looks about. `sheet:lands` shows them alone.
 
+use crate::later_art::LIME;
 use crate::pen::{pal::*, *};
 use crate::view::VIEW;
 use engine::prelude::*;
@@ -17,7 +18,7 @@ const CLAY: Color = Color::hex(0xc9573d);
 const CLAY_S: Color = Color::hex(0x9d3f31);
 const CLAY_L: Color = Color::hex(0xe98a5c);
 const CLAY_P: Color = Color::hex(0xf6bd84);
-const HOSE: Color = Color::hex(0x4b9bd1);
+pub const HOSE: Color = Color::hex(0x4b9bd1);
 const HOSE_S: Color = Color::hex(0x2f77ab);
 const HOSE_H: Color = Color::hex(0xa9d8f0);
 
@@ -68,7 +69,7 @@ pub fn cactus(p: &mut Pen, seed: u32, wind: f32) {
         ];
         p.line(&arm, 18.0, INK);
         p.line(&arm, 13.6, CACTUS);
-        let lit: Vec<(f32, f32)> = arm[1..].iter().map(|&(x, y)| (x - 2.6, y + 1.0)).collect();
+        let lit: Vec<(f32, f32)> = arm[2..].iter().map(|&(x, y)| (x - 2.6, y + 1.0)).collect();
         p.line(&lit, 2.2, CACTUS_L);
     }
     let body = [(0.0, -2.0), (w * 0.2, -h * 0.5), (w, -h)];
@@ -82,16 +83,16 @@ pub fn cactus(p: &mut Pen, seed: u32, wind: f32) {
     );
     p.line(
         &[
-            (-6.6, -5.0),
             (-6.6 + w * 0.2, -h * 0.5),
+            (-6.4 + w * 0.6, -h * 0.76),
             (-6.0 + w, -h - 4.0),
         ],
         2.4,
         CACTUS_L,
     );
-    for i in 0..5 {
-        let y = -12.0 - i as f32 * h * 0.2;
-        let x = [-1.0, 4.0, 1.0, 5.0, 0.0][i] + w * (y / -h) * 0.6;
+    for i in 0..4 {
+        let y = -14.0 - i as f32 * h * 0.24;
+        let x = [-1.0, 4.0, 0.0, 5.0][i] + w * (y / -h) * 0.6;
         p.path(
             &[vec2(x - 2.0, y - 3.0), vec2(x, y), vec2(x + 2.0, y - 3.0)],
             1.6,
@@ -161,24 +162,23 @@ pub fn barrel(p: &mut Pen, seed: u32) {
 }
 
 /// A band round something tall, from `low` up to `high`, that bows down in the middle as a
-/// line round a barrel does. In upright pieces, since only a convex patch can be cut out.
+/// line round a barrel does.
 fn band(p: &mut Pen, color: Color, on: &[Vec2], half: f32, low: f32, high: f32, bow: f32) {
-    const PIECES: i32 = 8;
-    let at = |i: i32, y: f32| {
-        let u = i as f32 / PIECES as f32 * 2.0 - 1.0;
-        vec2(u * half, y + bow * (1.0 - u * u))
-    };
-    for i in 0..PIECES {
-        // each a hair over the next, so no seam shows
-        let over = vec2(0.3, 0.0);
-        let piece = [
-            at(i, high) - over,
-            at(i + 1, high) + over,
-            at(i + 1, low) + over,
-            at(i, low) - over,
-        ];
-        p.shade(color, on, &piece);
+    // with the bow taken out of the whole thing the band has straight edges, so it is cut out
+    // there in one piece, and then bent back
+    let sag = |x: f32| bow * (1.0 - (x / half) * (x / half));
+    let flat: Vec<Vec2> = on.iter().map(|q| vec2(q.x, q.y - sag(q.x))).collect();
+    let cut = clipped(&flat, &rr(-half, high, half * 2.0, low - high, 0.0));
+    let mut out = Vec::with_capacity(cut.len() + 24);
+    for (i, &a) in cut.iter().enumerate() {
+        let b = cut[(i + 1) % cut.len()];
+        let steps = ((b.x - a.x).abs() / 14.0) as i32 + 1;
+        out.extend((0..steps).map(|k| {
+            let q = a + (b - a) * (k as f32 / steps as f32);
+            q + vec2(0.0, sag(q.x))
+        }));
     }
+    p.fill(color, &out);
 }
 
 /// Bands of clay across a rock, from the ground up.
@@ -446,12 +446,8 @@ pub fn tower(p: &mut Pen, full: f32) {
             ),
         );
         p.shade(WOOD_S, &tub, &ell_r(44.0, -32.0, 16.0, 52.0, 0.0));
-        for x in [-26.0, -9.0, 9.0, 26.0] {
-            p.line(
-                &[(x, -72.0), (x * 1.1, -36.0), (x * 0.96, 0.0)],
-                1.6,
-                WOOD_S,
-            );
+        for x in [-29.0, 0.0, 29.0] {
+            p.path(&[vec2(x, -72.0), vec2(x, 0.0)], 1.6, WOOD_S);
         }
         for (y, bow) in [(-62.0, 5.0), (-12.0, 6.0)] {
             p.line(&[(-44.0, y), (0.0, y + bow), (44.0, y)], 6.4, INK);
@@ -495,31 +491,21 @@ pub fn tower(p: &mut Pen, full: f32) {
 const SWALLOW: f32 = 170.0;
 const FLOW: f32 = 95.0;
 
-/// Pipes over the ground: rubber hose, down which the water goes in swallows. `lines` are
-/// smooth already, and `t` is the clock of the flow, which goes by the frame.
-pub fn pipes(p: &mut Pen, lines: &[Vec<Vec2>], wide: f32, t: f32, margin: impl Fn(Vec2) -> bool) {
-    let mut lumps = Vec::new();
-    // a line that lies past the view whole is not drawn
-    let shown = |line: &&Vec<Vec2>| {
-        let (low, high) = line.iter().fold(
-            (vec2(f32::MAX, f32::MAX), vec2(f32::MIN, f32::MIN)),
-            |(a, b), q| {
-                (
-                    vec2(a.x.min(q.x), a.y.min(q.y)),
-                    vec2(b.x.max(q.x), b.y.max(q.y)),
-                )
-            },
-        );
-        high.x > -wide && high.y > -wide && low.x < VIEW.x + wide && low.y < VIEW.y + wide
-    };
-    let lines: Vec<&Vec<Vec2>> = lines.iter().filter(shown).collect();
-    for &line in &lines {
+/// Pipes over the ground: rubber hose, down which the water goes in swallows. `lines` are what
+/// lies there, `flows` the ways the water goes along them, and `t` is the clock of the flow,
+/// which goes by the frame. A line that goes straight up and down costs next to nothing.
+pub fn pipes(p: &mut Pen, lines: &[Vec<Vec2>], flows: &[Vec<Vec2>], wide: f32, t: f32) {
+    let mut lumps: Vec<(Vec2, f32)> = Vec::new();
+    let near =
+        |at: Vec2| (-20.0..VIEW.x + 20.0).contains(&at.x) && (-20.0..VIEW.y + 20.0).contains(&at.y);
+    for line in flows {
         let mut left = SWALLOW - (t * FLOW).rem_euclid(SWALLOW);
         for pair in line.windows(2) {
             let long = pair[0].distance(pair[1]);
             while left < long {
                 let at = pair[0] + (pair[1] - pair[0]) * (left / long);
-                if margin(at) {
+                // where two go the same way there is one swallow
+                if near(at) && lumps.iter().all(|l| l.0.distance(at) > wide) {
                     lumps.push((at, (pair[1] - pair[0]).angle()));
                 }
                 left += SWALLOW;
@@ -530,29 +516,24 @@ pub fn pipes(p: &mut Pen, lines: &[Vec<Vec2>], wide: f32, t: f32, margin: impl F
     let lump = |(at, angle): (Vec2, f32), more: f32| {
         ell_r(at.x, at.y, wide * 1.15 + more, wide * 0.82 + more, angle)
     };
+    let along = |p: &mut Pen, off: Vec2, wide: f32, color: Color| {
+        for line in lines {
+            let line: Vec<Vec2> = line.iter().map(|&q| q + off).collect();
+            p.path(&line, wide, color);
+        }
+    };
     // a shadow, the ink of all of them, then the color, so where they meet they run together
-    for line in &lines {
-        let low: Vec<Vec2> = line.iter().map(|&q| q + vec2(1.0, wide * 0.42)).collect();
-        p.path(&low, wide + 3.0, INK.with_alpha(51));
-    }
-    for line in &lines {
-        p.path(line, wide + 4.6, INK);
-    }
+    along(p, vec2(1.0, wide * 0.42), wide + 3.0, INK.with_alpha(51));
+    along(p, Vec2::ZERO, wide + 4.6, INK);
     for &at in &lumps {
         p.fill(INK, &lump(at, 2.3));
     }
-    for line in &lines {
-        p.path(line, wide, HOSE);
-    }
+    along(p, Vec2::ZERO, wide, HOSE);
     for &at in &lumps {
         p.fill(HOSE, &lump(at, 0.0));
     }
-    for line in &lines {
-        let shade: Vec<Vec2> = line.iter().map(|&q| q + vec2(0.0, wide * 0.3)).collect();
-        p.path(&shade, wide * 0.24, HOSE_S);
-        let lit: Vec<Vec2> = line.iter().map(|&q| q - vec2(0.0, wide * 0.22)).collect();
-        p.path(&lit, wide * 0.18, HOSE_H);
-    }
+    along(p, vec2(wide * 0.2, wide * 0.3), wide * 0.24, HOSE_S);
+    along(p, vec2(-wide * 0.16, -wide * 0.22), wide * 0.18, HOSE_H);
     for &(at, _) in &lumps {
         p.fill(
             HOSE_H,
@@ -566,29 +547,74 @@ pub fn pipes(p: &mut Pen, lines: &[Vec<Vec2>], wide: f32, t: f32, margin: impl F
     }
 }
 
-/// A joint of brass round a pipe.
-pub fn joint(p: &mut Pen, wide: f32, upright: bool) {
-    let (w, h) = if upright {
-        (wide + 5.0, 9.0)
-    } else {
-        (9.0, wide + 5.0)
-    };
-    p.sh1(GOLD, 2.0, rr(-w / 2.0, -h / 2.0, w, h, 3.0));
+/// The reel the hose hangs on, by the tower: wood, with the hose wound round it.
+pub fn reel(p: &mut Pen, bare: bool) {
+    p.shadow(2.0, 1.0, 22.0, 6.0);
+    for x in [-13.0, 13.0] {
+        p.line(&[(x, 1.0), (x * 0.4, -20.0)], 7.4, INK);
+        p.line(&[(x, 1.0), (x * 0.4, -20.0)], 3.4, WOOD_S);
+    }
+    p.sh1(WOOD, 2.2, ell(0.0, -23.0, 21.0, 21.0));
+    if !bare {
+        p.sh1(HOSE, 1.6, ell(0.0, -23.0, 15.4, 15.4));
+        p.fill(HOSE_S, &ell(0.0, -23.0, 11.4, 11.4));
+        p.fill(HOSE, &ell(0.0, -23.0, 9.2, 9.2));
+        // its end hangs down, and swings
+        let sway = trig::sin(p.t * 1.8) * 2.0;
+        let end = [(14.0, -26.0), (21.0, -14.0), (19.0 + sway, -5.0)];
+        p.line(&end, 8.6, INK);
+        p.line(&end, 4.6, HOSE);
+        p.sh1(GOLD, 1.5, ell(19.0 + sway, -3.4, 4.2, 3.2));
+    }
+    p.sh1(GOLD, 1.7, ell(0.0, -23.0, 5.0, 5.0));
 }
 
-/// A tap at the head of a row, with a red wheel for a hat, that drips into the channel.
-pub fn tap(p: &mut Pen, seed: u32, face: f32) {
+/// What a tap has to do.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Tapped {
+    /// Nothing: no pipe comes to it.
+    Dry,
+    /// Nothing, but it would take the hose that is held out to it.
+    Wants,
+    Drips,
+}
+
+/// A tap at the head of a row, with a wheel for a hat, that drips into the channel.
+pub fn tap(p: &mut Pen, seed: u32, face: f32, tapped: Tapped) {
     let t = p.t + seed as f32 * 0.37;
     let u = (t * 1.3).fract();
-    let q = 1.0 + trig::sin(u * TAU) * 0.05;
+    let q = match tapped {
+        Tapped::Dry => 1.0,
+        Tapped::Wants => 1.0 + bounce(t) * 0.12,
+        Tapped::Drips => 1.0 + trig::sin(u * TAU) * 0.05,
+    };
     p.shadow(0.0, 1.0, 9.0, 3.0);
+    if tapped == Tapped::Wants {
+        // two strokes either side of it, that come and go
+        let r = 17.0 + bounce(t) * 3.0;
+        for s in [-1.0, 1.0] {
+            for y in [-32.0, -12.0] {
+                let line = [(s * r, y), (s * (r + 7.0), y + (y + 22.0) * 0.4)];
+                p.line(&line, 5.6, INK);
+                p.line(&line, 2.6, GOLD_L);
+            }
+        }
+    }
+    let (brass, hat) = if tapped == Tapped::Dry {
+        (GOLD_S, STEEL)
+    } else {
+        (GOLD, RED)
+    };
     p.at(0.0, 0.0, 0.0, face * (2.0 - q), q, |p| {
-        p.line(&[(0.0, 0.0), (0.0, -20.0)], 10.6, INK);
+        p.path(&[vec2(0.0, 0.0), vec2(0.0, -20.0)], 10.6, INK);
         p.line(&[(0.0, -20.0), (9.0, -22.0), (14.0, -15.0)], 10.0, INK);
-        p.line(&[(0.0, 0.0), (0.0, -20.0)], 6.4, GOLD);
-        p.line(&[(0.0, -20.0), (9.0, -22.0), (14.0, -15.0)], 5.8, GOLD);
-        p.line(&[(0.0, -24.0), (0.0, -30.0)], 4.6, INK);
-        p.sh1(RED, 1.8, ell(0.0, -31.0, 8.0, 3.6));
+        p.path(&[vec2(0.0, 0.0), vec2(0.0, -20.0)], 6.4, brass);
+        p.line(&[(0.0, -20.0), (9.0, -22.0), (14.0, -15.0)], 5.8, brass);
+        p.path(&[vec2(0.0, -24.0), vec2(0.0, -30.0)], 4.6, INK);
+        p.sh1(hat, 1.8, ell(0.0, -31.0, 8.0, 3.6));
+        if tapped != Tapped::Drips {
+            return;
+        }
         // the drop swells, then falls
         if u < 0.5 {
             let r = 3.0 * ease(u * 2.0);
@@ -600,8 +626,9 @@ pub fn tap(p: &mut Pen, seed: u32, face: f32) {
     });
 }
 
-/// A rowing boat, aground since the lake dried. It still hopes.
-pub fn boat(p: &mut Pen) {
+/// A boat, aground since the lake dried. It still hopes, and more so with a mast of
+/// limestalks and a sail.
+pub fn boat(p: &mut Pen, mast: bool) {
     let t = p.t;
     p.shadow(4.0, 4.0, 74.0, 13.0);
     p.at(
@@ -615,6 +642,30 @@ pub fn boat(p: &mut Pen) {
             p.sh1(WOOD_S, 2.8, ell(0.0, -32.0, 66.0, 13.0));
             for x in [-26.0, 20.0] {
                 p.sh1(WOOD, 2.0, rr(x - 8.0, -44.0, 16.0, 22.0, 3.0));
+            }
+            if mast {
+                let puff = trig::sin(t * 1.3) * 2.5;
+                p.line(&[(-3.0, -30.0), (-3.0, -128.0)], 9.0, INK);
+                p.line(&[(-3.0, -30.0), (-3.0, -128.0)], 5.0, LIME);
+                for y in [-52.0, -92.0] {
+                    p.line(&[(-5.6, y), (-0.4, y - 2.0)], 2.4, INK);
+                }
+                let sail = p.sh1(
+                    CREAM,
+                    2.6,
+                    blob(
+                        &[
+                            (3.0, -122.0),
+                            (34.0 + puff, -92.0),
+                            (52.0 + puff, -58.0),
+                            (3.0, -54.0),
+                        ],
+                        0.12,
+                    ),
+                );
+                p.shade(RED, &sail, &rr(-10.0, -92.0, 80.0, 13.0, 0.0));
+                p.sh1(LIME, 2.4, ell(-3.0, -132.0, 8.0, 8.0));
+                p.fill(GOLD_L, &ell(-5.4, -134.6, 2.4, 2.0));
             }
             // an oar over the side
             p.line(&[(-6.0, -60.0), (36.0, -18.0), (60.0, 5.0)], 7.4, INK);
@@ -646,7 +697,7 @@ pub fn boat(p: &mut Pen) {
             let open = blink(t, 11) * 0.86;
             p.eye(-26.0, -9.0, 6.4, 8.4, look, open);
             p.eye(-8.0, -8.0, 6.4, 8.4, look, open);
-            p.smile(-17.0, 4.4, 6.0, -3.0);
+            p.smile(-17.0, 4.4, 6.0, if mast { 3.0 } else { -3.0 });
             // a patch
             p.at(26.0, -4.0, 0.2, 1.0, 1.0, |p| {
                 p.sh1(WOOD, 1.7, rr(-7.0, -6.0, 14.0, 11.0, 2.0));

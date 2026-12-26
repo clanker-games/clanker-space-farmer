@@ -199,4 +199,5 @@ pub const PLACES: Places = Places {
     bell: None,
     square: vec2(46.2 * T, 42.2 * T),
     hatch: None,
+    well: None,
 };

@@ -496,6 +496,26 @@ pub static VOICE: Voice = Voice {
             ],
         ),
         Say(
+            On::Dry,
+            0,
+            &["Dry air. Best thing for the joints. Listen. Nothing. Not a squeak."],
+        ),
+        Say(
+            On::Dry,
+            0,
+            &["I asked that boat what it's waiting for. We're waiting together now."],
+        ),
+        Say(
+            On::Dry,
+            1,
+            &["That pump has nodded at me for years. I nod back. It'd be rude not to."],
+        ),
+        Say(
+            On::DryPicnic,
+            0,
+            &["No water at all. Finest picnic by the water I've ever been to."],
+        ),
+        Say(
             On::Main,
             0,
             &["There's a robot asleep by the lake. I sat with him a while. He's a good listener."],

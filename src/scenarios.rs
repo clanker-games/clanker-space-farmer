@@ -68,8 +68,35 @@ pub fn build(world: &mut World, name: &str) {
                 world.farmer.pos = world.square() + vec2(40.0, -150.0);
             }
         }
+        // the dry planet: its farm at work with most rows on the pipes, the first look at it
+        // with none, a hose in hand, and the lake that was
+        "dry" | "dry_hose" | "dry_lake" | "dry_ring" | "dry_street" => {
+            settled(world, DRY);
+            seen(world);
+            world.town.cogs = 30;
+            world.town.met[DRY as usize] = 1 << Who::Gasket as u32;
+            world.water.works.level = 62.0;
+            world.water.works.wheel = 2;
+            world.lessons.skip("then");
+            pipes(world, if name == "dry_hose" { 3 } else { 12 });
+            match name {
+                "dry_hose" => {
+                    world.farmer.pos = world.source(crate::TOWER) + vec2(80.0, 40.0);
+                    world.take_hose(crate::TOWER, &mut Vec::new());
+                }
+                "dry_lake" => {
+                    if let Some(well) = world.map().well {
+                        world.farmer.pos = well.lake.0 + vec2(-120.0, 110.0);
+                        world.town.told[Ask::Mast as usize].stage = Stage::Done;
+                    }
+                }
+                "dry_street" => world.farmer.pos = world.square() + vec2(10.0, 30.0),
+                "dry_ring" => world.farmer.pos = vec2(24.0 * T, RING_Y + 50.0),
+                _ => {}
+            }
+        }
         // a house of the farmer's own, on each of the planets
-        "home:0" | "home:1" | "home:2" => {
+        "home:0" | "home:1" | "home:2" | "home:3" => {
             settled(world, name[5..].parse().unwrap_or(0));
             seen(world);
             let houses = world.map().houses.iter();
@@ -81,7 +108,10 @@ pub fn build(world: &mut World, name: &str) {
         _ if name.starts_with("mark:") => {
             let i: usize = name[5..].parse().unwrap_or(0);
             // the last of them is on Cushion
-            settled(world, if i < 6 { 2 } else { 1 });
+            settled(
+                world,
+                [2, 1, DRY][usize::from(i >= 6) + usize::from(i >= 7)],
+            );
             seen(world);
             let marks = world.map().props.iter().filter(|p| p.0.is_a_mark());
             let all: Vec<Vec2> = marks.map(|p| p.1).collect();
@@ -90,17 +120,20 @@ pub fn build(world: &mut World, name: &str) {
         // the market with all its rows, and the star map with a full load to choose from
         "main_stall" => {
             settled(world, 2);
-            world.store = [12, 3, 4, 0, 41, 33];
+            world.store = [12, 3, 4, 0, 41, 33, 0, 0];
             world.farmer.basket = [4, 3];
             world.town.cogs = 20;
             world.farmer.pos = world.stall().unwrap_or(HOME);
             world.open_stall(&mut Vec::new());
             return;
         }
-        "main_stars" => {
-            settled(world, 2);
-            world.flown |= 0b100;
-            world.store = [12, 3, 4, 0, 41, 33];
+        "main_stars" | "dry_stars" => {
+            settled(world, if name == "main_stars" { 2 } else { DRY });
+            world.flown |= 1 << world.planet;
+            world.store = [12, 3, 4, 0, 41, 33, 0, 0];
+            if name == "dry_stars" {
+                world.store = [12, 3, 4, 8, 41, 33, 64, 27];
+            }
             world.open_stars(false, &mut Vec::new());
             return;
         }
@@ -145,6 +178,16 @@ pub fn build(world: &mut World, name: &str) {
             let load = world.usual_load(2);
             world.fly_to(2, load);
             world.landing = crate::LANDING;
+        }
+        "dry_land" | "dry_first" => {
+            robots(world);
+            world.farmer.big_can = true;
+            world.learn_then();
+            world.flown |= 1;
+            world.fly_to(DRY, [0; crate::CROPS]);
+            if name == "dry_land" {
+                world.landing = crate::LANDING;
+            }
         }
         "stars" => {
             robots(world);
@@ -227,7 +270,7 @@ pub fn build(world: &mut World, name: &str) {
             robots(world);
             world.robots.truncate(1);
             world.cargo = [6, 4];
-            world.store = [6, 4, 0, 0, 0, 0];
+            world.store = [6, 4, 0, 0, 0, 0, 0, 0];
             (world.by_hand, world.by_robots) = (10, 0);
             world.town.find_mut(Who::Dash).expect("Dash").pos = DOORSTEP + vec2(60.0, 120.0);
             world.farmer.pos = DOORSTEP + vec2(-110.0, 10.0);
@@ -236,7 +279,7 @@ pub fn build(world: &mut World, name: &str) {
             build(world, "meadow");
             world.town.told[Ask::Postcards as usize].stage = Stage::Taken;
             world.town.told[Ask::Soup as usize].stage = Stage::Done;
-            world.town.met = [0b11111, 0b100, 0];
+            world.town.met = [0b11111, 0b100, 0, 0];
             world.town.cogs = 41;
             world.farmer.pos = vec2(14.2 * T, 27.2 * T);
         }
@@ -301,9 +344,9 @@ pub fn build(world: &mut World, name: &str) {
         }
         // an evening of each day of the week, with everybody there
         "bunday" | "tunesday" | "weldsday" | "thirstday" | "fryday" | "starday" | "snoozeday"
-        | "moss_tunesday" | "moss_fryday" => {
-            let (on, name) = match name.strip_prefix("moss_") {
-                Some(name) => ("moss", name),
+        | "moss_tunesday" | "moss_fryday" | "dry_tunesday" | "dry_thirstday" => {
+            let (on, name) = match name.split_once('_') {
+                Some((on, name)) => (on, name),
                 None => ("town", name),
             };
             build(world, on);
@@ -312,7 +355,8 @@ pub fn build(world: &mut World, name: &str) {
                 .iter()
                 .position(|d| d.name().to_lowercase() == name)
                 .unwrap_or(0);
-            world.town.life.day = 42 + day as u32;
+            // the week that nobody has a birthday
+            world.town.life.day = if on == "dry" { 0 } else { 42 } + day as u32;
             let part = if name == "starday" {
                 Part::Night
             } else {
@@ -657,7 +701,7 @@ fn pups(world: &mut World, here: u32) {
     world.farmer.pos = world.map().pad + vec2(-124.0, 30.0);
     world.farmer.facing = crate::Facing::Right;
     for planet in 0..PLANETS as u32 {
-        let stock = [[96, 71], [64, 52], [38, 27]][nth(planet)];
+        let stock = [[96, 71], [64, 52], [38, 27], [22, 31]][nth(planet)];
         for (crop, n) in crate::Crop::PAIRS[nth(planet)].into_iter().zip(stock) {
             if planet == here {
                 world.store[crop as usize] = n;
@@ -666,7 +710,7 @@ fn pups(world: &mut World, here: u32) {
             }
         }
     }
-    let far = 3 - here;
+    let far = if here == MAIN { 1 } else { MAIN };
     let way = world.crossing();
     let route = |what, from, to, full, until| Route {
         what,
@@ -713,6 +757,37 @@ fn pups(world: &mut World, here: u32) {
         }
         world.pups.push(pup);
     }
+}
+
+/// So many rows on the pipes, the nearest to the tower first, each from the nearest that has
+/// water.
+fn pipes(world: &mut World, n: usize) {
+    for _ in 0..n {
+        let wrap = world.globe();
+        let reach = world.hose_reach() - 24.0;
+        let from = |w: &World| {
+            let laid = w.water.works.laid.iter().map(|p| p.tap);
+            std::iter::once(crate::TOWER)
+                .chain(laid)
+                .collect::<Vec<u8>>()
+        };
+        let mut best: Option<(f32, u8, u8)> = None;
+        for start in from(world) {
+            for tap in 0..world.taps().len() as u8 {
+                let far = wrap.distance(world.source(start), world.source(tap));
+                if !world.is_laid(tap as usize) && far < reach && best.is_none_or(|b| far < b.0) {
+                    best = Some((far, start, tap));
+                }
+            }
+        }
+        let Some((_, start, tap)) = best else { return };
+        world.take_hose(start, &mut Vec::new());
+        world.lay_pipe(tap, &mut Vec::new());
+        if let Some(run) = world.water.runs.last_mut() {
+            run.age = LONG;
+        }
+    }
+    world.fx.clear();
 }
 
 /// Two fields with something at every stage.
@@ -936,7 +1011,7 @@ fn town(world: &mut World) {
         got: 0b10110,
         ..told(Stage::Taken)
     };
-    world.town.met = [0b11111, 0, 0];
+    world.town.met = [0b11111, 0, 0, 0];
     world.town.cogs = 57;
     world.farmer.basket = [3, 5];
     world.farmer.pos = vec2(15.0 * T, 27.2 * T);

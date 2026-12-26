@@ -174,6 +174,34 @@ pub struct Places {
     pub square: Vec2,
     /// Where Burr's goods are sold.
     pub hatch: Option<Vec2>,
+    /// Where there are no ponds: the one well, and what stands about it.
+    pub well: Option<Well>,
+}
+
+/// The water of the dry planet.
+#[derive(Clone, Copy)]
+pub struct Well {
+    /// The well itself, with the pump beside it to the right.
+    pub pump: Vec2,
+    pub tower: Vec2,
+    /// The bed of the lake there once was: its middle and how far it reaches.
+    pub lake: (Vec2, Vec2),
+}
+
+/// How far the rim of the well reaches, the pump's legs and wheel, and the tower's.
+pub const WELL_FOOT: Vec2 = vec2(34.0, 13.0);
+pub const PUMP_FOOT: Vec2 = vec2(54.0, 13.0);
+pub const TOWER_FOOT: Vec2 = vec2(48.0, 15.0);
+
+impl Well {
+    /// What nobody walks through.
+    pub fn blocks(&self) -> [(Vec2, Vec2); 3] {
+        [
+            (self.pump + vec2(0.0, -2.0), WELL_FOOT),
+            (self.pump + vec2(90.0, -6.0), PUMP_FOOT),
+            (self.tower + vec2(0.0, -6.0), TOWER_FOOT),
+        ]
+    }
 }
 
 /// How far the pups' landing rings reach, all together, and how far apart they lie.
@@ -197,9 +225,18 @@ const CAVE: &[Vec2] = &[
 ];
 
 /// How many planets there are to land on.
-pub const PLANETS: usize = 3;
+pub const PLANETS: usize = 4;
+/// The main one, where the town moved to.
+pub const MAIN: u32 = 2;
+/// The dry one, with its pump and pipes.
+pub const DRY: u32 = 3;
 
-pub static MAPS: [Places; PLANETS] = [PEBBLE, CUSHION, crate::roundabout::PLACES];
+pub static MAPS: [Places; PLANETS] = [
+    PEBBLE,
+    CUSHION,
+    crate::roundabout::PLACES,
+    crate::biscuit::PLACES,
+];
 
 /// The first planet, so small that a lap of it is a stroll.
 const PEBBLE: Places = Places {
@@ -284,6 +321,7 @@ const PEBBLE: Places = Places {
     roads: &[],
     square: vec2(5.3 * T, 3.6 * T),
     hatch: Some(vec2(9.1 * T, 26.3 * T)),
+    well: None,
 };
 
 /// The mossy one, half as large again. The fields lie apart, one each side of the rocket, and
@@ -417,6 +455,7 @@ const CUSHION: Places = Places {
     roads: &[],
     square: vec2(14.6 * T, 27.0 * T),
     hatch: Some(vec2(14.0 * T, 25.7 * T)),
+    well: None,
 };
 
 /// A planet's place in what is written down for each of them.
@@ -430,7 +469,7 @@ pub fn map(planet: u32) -> &'static Places {
 
 /// What a planet is called.
 pub fn planet_name(planet: u32) -> &'static str {
-    ["Pebble", "Cushion", "Roundabout"][nth(planet)]
+    ["Pebble", "Cushion", "Roundabout", "Biscuit"][nth(planet)]
 }
 
 impl Places {
@@ -466,6 +505,21 @@ impl Places {
         } else {
             vec2(((tile - PLOT * 2) as f32 + 0.5) * T, RING_Y)
         }
+    }
+
+    /// The two places robots know to fill up at, and how far each reaches: the ponds, or the
+    /// well and the tower.
+    pub fn water(&self, i: usize) -> (Vec2, Vec2) {
+        match self.well {
+            Some(well) if i.is_multiple_of(2) => (well.pump, WELL_FOOT),
+            Some(well) => (well.tower, TOWER_FOOT),
+            None => self.ponds[i % 2],
+        }
+    }
+
+    /// Where the picnic is: by the pond, or by the lake that was.
+    pub fn picnic(&self) -> (Vec2, Vec2) {
+        self.well.map_or_else(|| self.ponds[0], |well| well.lake)
     }
 
     /// Where a thing of the street's stands, if there is one here.
@@ -504,6 +558,14 @@ impl Places {
             let e = wrap.delta(bell, at);
             let r = BELL_FOOT + vec2(margin, margin) * 0.6;
             vec2(e.x / r.x, e.y / r.y).length() < 1.0
+        }) || self.well.is_some_and(|well| {
+            let mut all = well.blocks().to_vec();
+            all.push(well.lake);
+            all.into_iter().any(|(middle, r)| {
+                let e = wrap.delta(middle, at);
+                let r = r + vec2(margin, margin) * 0.6;
+                vec2(e.x / r.x, e.y / r.y).length() < 1.0
+            })
         }) || self.cave.is_some_and(|foot| {
             let e = wrap.delta(foot, at);
             e.x.abs() < 176.0 + margin && (-150.0..50.0 + margin).contains(&e.y)
@@ -554,11 +616,16 @@ impl Places {
                 .iter()
                 .map(|&(house, at)| (at + vec2(0.0, -12.0), house.foot() * HOUSE)),
         );
-        out.extend(
-            self.props
-                .iter()
-                .map(|&(prop, at)| (at + vec2(0.0, -3.0), prop.foot())),
-        );
+        for &(prop, at) in self.props {
+            let foot = (at + vec2(0.0, -3.0), prop.foot());
+            // one walks under the arch, between its legs
+            if prop == Prop::Arch {
+                out.extend([-90.0, 92.0].map(|x| (foot.0 + vec2(x, 0.0), vec2(40.0, 13.0))));
+            } else {
+                out.push(foot);
+            }
+        }
+        out.extend(self.well.iter().flat_map(|well| well.blocks()));
         out.push((self.forge + vec2(0.0, -4.0), FORGE_FOOT));
         out.extend(self.bell.map(|at| (at + vec2(0.0, -3.0), BELL_FOOT)));
         out.extend(

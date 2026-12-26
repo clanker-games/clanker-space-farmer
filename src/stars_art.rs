@@ -11,20 +11,21 @@ use crate::{Crop, World};
 use engine::prelude::*;
 use std::f32::consts::PI;
 
-const CARD: Rect = Rect::new(206.0, 398.0, 868.0, 238.0);
-const ROW: f32 = 36.0;
+const CARD: Rect = Rect::new(206.0, 350.0, 868.0, 288.0);
+const ROW: f32 = 34.0;
 
 /// Where a planet hangs on the map, and how large it is.
 pub fn ball(planet: u32) -> (Vec2, f32) {
     [
-        (vec2(236.0, 214.0), 56.0),
-        (vec2(1052.0, 196.0), 82.0),
-        (vec2(640.0, 226.0), 120.0),
+        (vec2(186.0, 206.0), 47.0),
+        (vec2(410.0, 190.0), 69.0),
+        (vec2(700.0, 184.0), 101.0),
+        (vec2(1046.0, 192.0), 86.0),
     ][nth(planet)]
 }
 
 fn row(i: u32) -> f32 {
-    CARD.y + 70.0 + i as f32 * (ROW - 7.0)
+    CARD.y + 69.0 + i as f32 * (ROW - 7.0)
 }
 
 /// Fewer, and more, of the crop on a row.
@@ -260,7 +261,7 @@ fn line(w: &World, p: &mut Pen, s: &crate::Stars, i: u32, crop: Crop, wanted: u3
     if here {
         p.fill(GOLD_L, &rr(CARD.x + 16.0, y - 15.0, 612.0, ROW - 5.0, 12.0));
     }
-    p.at(CARD.x + 42.0, y + 11.0, 0.0, 0.82, 0.82, |p| {
+    p.at(CARD.x + 42.0, y + 9.0, 0.0, 0.64, 0.64, |p| {
         crate::crop_art::picked(p, crop)
     });
     let size = 21.0;

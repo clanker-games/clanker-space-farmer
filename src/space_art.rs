@@ -1,7 +1,7 @@
 //! The planets as they look from space, for the star map and the page of the pups' routes: balls
 //! that turn, with a day side and a night side. Pebble is sand with craters, Cushion is moss
-//! under clouds, and Roundabout has hills, the ring road and a town whose lamps are lit at
-//! night. They are pictures and no maps: where things lie on them is chosen for how it looks.
+//! under clouds, Roundabout has hills, the ring road and a town whose lamps are lit at night,
+//! and Biscuit is baked clay, cracked right across, with table rocks and an empty lake. They are pictures and no maps: where things lie on them is chosen for how it looks.
 //! Only the farm is told by the state, as a green patch that grows with what is planted.
 
 use crate::World;
@@ -11,9 +11,9 @@ use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
 
 /// Seconds a planet takes to turn once.
-pub(crate) const DAY: [f32; PLANETS] = [60.0, 78.0, 110.0];
+pub(crate) const DAY: [f32; PLANETS] = [60.0, 78.0, 110.0, 94.0];
 /// How far the axis leans over, and how far its top leans toward whoever looks.
-const LEAN: [(f32, f32); PLANETS] = [(-0.3, 0.22), (0.2, 0.3), (-0.2, 0.26)];
+const LEAN: [(f32, f32); PLANETS] = [(-0.3, 0.22), (0.2, 0.3), (-0.2, 0.26), (0.26, 0.24)];
 /// The way to the sun: up on the left, and this side of the planets.
 const SUN: Vec3 = Vec3::new(-0.66, -0.56, 0.5);
 /// How much of the ball is dusk, and how much is night: the smaller, the more.
@@ -24,7 +24,7 @@ const NIGHT_IN: f32 = 0.62;
 type Spot = (f32, f32);
 
 /// The farm, which faces whoever opens the map.
-const FARM: [Spot; PLANETS] = [(0.12, -0.22), (0.1, -0.3), (0.24, -0.5)];
+const FARM: [Spot; PLANETS] = [(0.12, -0.22), (0.1, -0.3), (0.24, -0.5), (0.2, -0.34)];
 
 /// What stands out from the ball, and shows on its edge: where, how wide and how high.
 const KNOLLS: &[(Spot, f32, f32)] = &[
@@ -112,6 +112,70 @@ const HILLS: &[(Spot, f32, f32)] = &[
     ((-1.02, 2.6), 0.28, 0.046),
     ((-0.98, -2.2), 0.27, 0.05),
 ];
+/// Biscuit's table rocks, which stand in rows as the wind left them.
+const TABLES: &[(Spot, f32, f32)] = &[
+    ((0.86, 0.3), 0.2, 0.06),
+    ((0.74, 0.74), 0.16, 0.05),
+    ((0.98, -0.6), 0.2, 0.06),
+    ((-0.52, -0.52), 0.18, 0.06),
+    ((-0.7, -0.1), 0.15, 0.05),
+    ((-0.42, 1.55), 0.2, 0.065),
+    ((-0.2, 1.95), 0.15, 0.05),
+    ((0.5, 1.8), 0.19, 0.06),
+    ((0.72, 2.5), 0.2, 0.065),
+    ((-0.6, 2.8), 0.2, 0.06),
+    ((0.1, 2.9), 0.17, 0.05),
+    ((-0.36, -2.6), 0.2, 0.065),
+    ((0.5, -2.4), 0.19, 0.055),
+    ((0.62, -1.6), 0.18, 0.06),
+    ((-0.24, -1.5), 0.17, 0.05),
+    ((-0.9, -1.4), 0.2, 0.06),
+    ((-0.95, 0.9), 0.2, 0.06),
+];
+/// The cracks in it, each a line along the ground.
+const CRACKS: &[&[Spot]] = &[
+    &[
+        (0.62, -0.3),
+        (0.5, 0.1),
+        (0.52, 0.42),
+        (0.3, 0.7),
+        (0.36, 1.1),
+        (0.16, 1.5),
+    ],
+    &[(0.52, 0.42), (0.72, 0.56), (0.9, 1.0)],
+    &[(0.3, 0.7), (0.06, 0.62), (-0.1, 0.86)],
+    &[
+        (-0.3, -1.1),
+        (-0.12, -0.84),
+        (-0.2, -0.5),
+        (-0.4, -0.24),
+        (-0.36, 0.12),
+    ],
+    &[(-0.2, -0.5), (0.0, -0.3), (-0.02, 0.0)],
+    &[(-0.75, 0.3), (-0.62, 0.8), (-0.74, 1.3), (-0.6, 1.8)],
+    &[
+        (0.36, 2.0),
+        (0.2, 2.4),
+        (0.4, 2.8),
+        (0.28, 3.3),
+        (0.42, 3.7),
+    ],
+    &[(0.2, 2.4), (-0.1, 2.5), (-0.3, 2.3)],
+    &[
+        (0.0, -2.9),
+        (-0.1, -2.4),
+        (0.14, -2.0),
+        (0.06, -1.6),
+        (0.26, -1.2),
+    ],
+    &[(0.14, -2.0), (0.36, -1.9), (0.7, -2.1)],
+];
+/// Where its lake was.
+const LAKEBED: Spot = (-0.12, 0.42);
+
+/// What stands out from each planet.
+const LUMPS: [&[(Spot, f32, f32)]; PLANETS] = [KNOLLS, PUFFS, HILLS, TABLES];
+
 /// The town, and the lamps by the ring road and on the farms along it.
 const TOWN: Spot = (0.02, 0.78);
 
@@ -291,12 +355,13 @@ pub(crate) fn globe(p: &mut Pen, planet: u32, c: Vec2, r: f32, t: f32, farm: Opt
     if k == 1 {
         clouds(p, &ball, t, false);
     }
-    let edge = ball.edge([KNOLLS, PUFFS, HILLS][k]);
+    let edge = ball.edge(LUMPS[k]);
     p.sh1(land.ground, 4.0, edge.clone());
     match k {
         0 => sand(p, &ball),
         1 => moss(p, &ball),
-        _ => heather(p, &ball),
+        2 => heather(p, &ball),
+        _ => clay(p, &ball),
     }
     if let Some(full) = farm {
         field(p, &ball, FARM[k], full);
@@ -305,9 +370,14 @@ pub(crate) fn globe(p: &mut Pen, planet: u32, c: Vec2, r: f32, t: f32, farm: Opt
         Color::hex(0x5b3a2c),
         Color::hex(0x1f4a4a),
         Color::hex(0x3a2355),
+        Color::hex(0x57202c),
     ][k];
     p.fill_a(dark, 0.2, &ball.dark(&edge, DUSK));
-    p.fill_a(dark, [0.42, 0.42, 0.68][k], &ball.dark(&edge, NIGHT_IN));
+    p.fill_a(
+        dark,
+        [0.42, 0.42, 0.68, 0.46][k],
+        &ball.dark(&edge, NIGHT_IN),
+    );
     if k == 2 {
         lamps(p, &ball);
     }
@@ -438,6 +508,71 @@ fn clouds(p: &mut Pen, ball: &Ball, t: f32, before: bool) {
         .collect();
         let late = ball.night(way);
         p.sh(mix(GLOVE, Color::hex(0x8fb0b0), late * 0.8), 1.8, &puffs);
+    }
+}
+
+/// Baked ground: broad stains, cracks right across it, an empty lake, and table rocks.
+fn clay(p: &mut Pen, ball: &Ball) {
+    let land = crate::view::land_of(DRY);
+    for (i, (at, wide)) in [
+        ((0.7, 0.2), 0.5),
+        ((-0.5, -0.8), 0.56),
+        ((0.3, 1.9), 0.6),
+        ((-0.6, 2.4), 0.55),
+        ((0.5, -2.2), 0.6),
+        ((-0.5, 0.9), 0.4),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let color = if i % 2 == 0 { land.lip } else { land.dim };
+        let out = ball.round(at, 26, |a| {
+            wide * (1.0 + 0.14 * trig::sin(a * 3.0 + i as f32 * 1.7))
+        });
+        p.fill(color, &out);
+    }
+    let dark = Color::hex(0xa95a42);
+    for crack in CRACKS {
+        // its bends rounded off, and thinner toward its end
+        let points: Vec<Vec2> = crack.iter().map(|&(up, round)| vec2(up, round)).collect();
+        let spots: Vec<Spot> = spline(&points).into_iter().map(|q| (q.x, q.y)).collect();
+        for line in ball.line(&spots) {
+            p.path(&line, 3.4 * (ball.r / 100.0).max(0.6), dark);
+        }
+    }
+    // the bed of the lake, pale and cracked, with the shore round it
+    let shore = ball.round(LAKEBED, 22, |a| 0.2 * (1.0 + 0.3 * trig::cos(a * 2.0)));
+    if !shore.is_empty() {
+        p.sh1(Color::hex(0xc67c5a), 1.4, shore);
+        p.fill(
+            Color::hex(0xf9dcbb),
+            &ball.round(LAKEBED, 22, |a| 0.165 * (1.0 + 0.3 * trig::cos(a * 2.0))),
+        );
+        for a in [0.4f32, 2.5, 4.4] {
+            let (s, c) = trig::sin_cos(a);
+            let to = (LAKEBED.0 + s * 0.14, LAKEBED.1 + c * 0.2);
+            for line in ball.line(&[LAKEBED, to]) {
+                p.path(&line, 1.4, dark);
+            }
+        }
+    }
+    for (i, &(at, wide, _)) in TABLES.iter().enumerate() {
+        let foot = ball.cap(at, wide * 0.95);
+        if foot.is_empty() {
+            continue;
+        }
+        let ink = 1.4 * ease((ball.way(at).z - 0.1) / 0.3);
+        p.fill(INK, &grown(&foot, ink));
+        p.fill(Color::hex(0xa8493a), &foot);
+        let side = [0xc9573d, 0xd2694a][i % 2];
+        p.fill(
+            Color::hex(side),
+            &ball.cap((at.0 + 0.03, at.1 - 0.03), wide * 0.8),
+        );
+        p.fill(
+            Color::hex(0xf6bd84),
+            &ball.cap((at.0 + 0.055, at.1 - 0.055), wide * 0.5),
+        );
     }
 }
 
@@ -641,7 +776,7 @@ mod tests {
                     turn: t * TAU / DAY[nth(planet)],
                     lean: LEAN[nth(planet)],
                 };
-                let edge = ball.edge([KNOLLS, PUFFS, HILLS][nth(planet)]);
+                let edge = ball.edge(LUMPS[nth(planet)]);
                 let far = |q: &Vec2| q.distance(c);
                 assert!(edge.iter().all(|q| (119.9..128.2).contains(&far(q))));
                 for deep in [DUSK, NIGHT_IN] {
@@ -664,7 +799,7 @@ mod tests {
         for (k, &at) in FARM.iter().enumerate() {
             let ball = Ball {
                 c: Vec2::ZERO,
-                r: [56.0, 82.0, 120.0][k],
+                r: crate::stars_art::ball(k as u32).1,
                 turn: 0.0,
                 lean: LEAN[k],
             };

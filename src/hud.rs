@@ -30,6 +30,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
         hour(w, &mut p, vec2(1190.0, 630.0), 73.0);
     }
     warm(w, &mut p);
+    crate::water_art::gauge(w, &mut p);
     crate::crew_page::chip(w, &mut p);
     if down {
         crate::pups_page::chip(w, &mut p);
@@ -50,14 +51,22 @@ fn cargo(w: &World, p: &mut Pen) {
         let crops = w.crops().into_iter();
         let far = w.loadable().into_iter();
         let all = crops.chain(far.filter(|c| c.planet() != w.planet as usize));
-        let all: Vec<_> = all.take(6).collect();
+        let all: Vec<_> = all.collect();
         // one row stands in the middle of the card, two fill it
-        let top = if all.len() > 3 { 58.0 } else { 76.0 };
+        let (wide, step, size) = if all.len() > 6 {
+            (4, 62.0, 16.0)
+        } else {
+            (3, 84.0, 18.0)
+        };
+        let top = if all.len() > wide { 58.0 } else { 76.0 };
         for (i, crop) in all.into_iter().enumerate() {
-            let (x, y) = (42.0 + (i % 3) as f32 * 84.0, top + (i / 3) as f32 * 38.0);
+            let (x, y) = (
+                40.0 + (i % wide) as f32 * step,
+                top + (i / wide) as f32 * 38.0,
+            );
             p.at(x, y, 0.0, 0.72, 0.72, |p| picked(p, crop));
             let words = w.stored(crop).to_string();
-            letters::text(p.d, Face::Loud, x + 16.0, y - 3.0, 18.0, INK, &words);
+            letters::text(p.d, Face::Loud, x + 15.0, y - 3.0, size, INK, &words);
         }
         letters::text(
             p.d,
@@ -313,6 +322,19 @@ fn does(w: &World, p: &mut Pen) {
             }
             Ok(Chore::Water(_)) => "{a} Water".into(),
             Ok(Chore::Fill(_)) => "{a} Fill your can".into(),
+            Ok(Chore::Hose(from)) => {
+                if from == crate::water::TOWER {
+                    "{a} Take the hose".into()
+                } else {
+                    "{a} Lead a hose on from this tap".into()
+                }
+            }
+            Ok(Chore::Lay(_)) => "{a} Hook up this row".into(),
+            Ok(Chore::Coil) => "Walk it to a tap    {a} Put it back".into(),
+            Ok(Chore::Wheel(n)) => format!("{{a}} A larger wheel for the pump: {n} cogs"),
+            Err(Some(Stuck::Hosing)) => "Walk the hose to a tap    {b} Let go of it".into(),
+            Err(Some(Stuck::TowerDry)) => "The tower is dry. The well never is".into(),
+            Err(Some(Stuck::BestWheel)) => "The largest wheel there is, and going round".into(),
             Ok(Chore::Tip) => "{a} Tip it into the rocket".into(),
             Ok(Chore::Drop(c)) => format!("{{a}} Put it in the {} crate", crate_name(c)),
             Ok(Chore::Take(c)) => format!("{{a}} Take from the {} crate", crate_name(c)),
@@ -410,6 +432,7 @@ fn joins(w: &World) -> &'static str {
         Weekday::Tunesday => "{a} Join the dance",
         Weekday::Weldsday => "{a} Hold the lamp for a bit",
         Weekday::Thirstday if w.birthday().is_some() => "{a} Have some cake",
+        Weekday::Thirstday if w.planet == DRY => "{a} Sit down to the picnic",
         Weekday::Thirstday => "{a} Dip your feet in",
         Weekday::Fryday => "{a} Sit down to supper",
         Weekday::Snoozeday => "{a} Sit down with everybody",
@@ -476,6 +499,7 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
             match planet {
                 0 => "The old street, and the first field you ever plowed.",
                 1 => "Soft moss, bells on poles, and nobody in a hurry.",
+                DRY => "Baked hard and red. One well, one pump, and a lot of hose.",
                 _ => "The big one. Town is down the road, past the windmill.",
             },
         ),
@@ -501,11 +525,15 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
                         Who::Gasket => "Happy birthday, Gasket!",
                         Who::Blip => "Happy birthday, Blip!",
                     },
-                    "There is cake by the dark pond, and a plate for you.",
+                    "There is cake by the water, and a plate for you.",
                 ),
                 _ if day == Weekday::Snoozeday => (
                     "Knock, knock!",
                     "Everybody is over at yours, sitting on things.",
+                ),
+                Some(_) if day == Weekday::Thirstday && w.planet == DRY => (
+                    "Picnic!",
+                    "Everybody is off to the lake. It is quite empty.",
                 ),
                 Some(_) if day == Weekday::Weldsday && w.is_unveiled() => {
                     ("Rub, rub, rub!", "Burr is out with the polish.")
@@ -528,6 +556,10 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
                 Weekday::Thirstday if w.birthday().is_some() => {
                     ("Hip, hip!", "You got the piece with the star on it.")
                 }
+                Weekday::Thirstday if w.planet == DRY => (
+                    "Lovely and dry!",
+                    "Everybody shared their water. Your can is full.",
+                ),
                 Weekday::Thirstday => ("Lovely and cool!", "And your can is full again."),
                 Weekday::Fryday => (
                     "What a supper!",
@@ -615,6 +647,18 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
         News::BigCan => (
             "A bigger watering can!".into(),
             "It waters twice as much before it runs dry.",
+        ),
+        News::AllPiped => (
+            "Every row has water!".into(),
+            "Put the can down. The pump does the rest.",
+        ),
+        News::Wheeled(n) => (
+            if n > 2 {
+                "The largest wheel there is!".into()
+            } else {
+                "A larger wheel!".into()
+            },
+            "The pump lifts more, and more rows can drink.",
         ),
         News::BigBasket => (
             "A bigger basket!".into(),
@@ -856,6 +900,15 @@ pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
             p.fill(NIGHT_2, &ell(q.x, q.y, size.x * k, size.y * k));
         }
     }
+    if let Some(well) = w.map().well {
+        // the bed of the lake, dry as it is
+        if let Some(q) = on(well.lake.0) {
+            p.fill(
+                land.lip,
+                &ell(q.x, q.y, well.lake.1.x * k, well.lake.1.y * k),
+            );
+        }
+    }
     for field in w.map().fields {
         let middle = field + vec2(2.5 * T, ROW_PITCH);
         if let Some(q) = on(middle) {
@@ -901,6 +954,13 @@ pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
         dot(robot.pos, color, 2.2);
     }
     dot(w.forge_at(), WOOD, 2.8);
+    if let Some(well) = w.map().well {
+        dot(well.pump, RED_L, 2.8);
+        dot(well.tower, WATER, 2.8);
+        for pipe in &w.water.works.laid {
+            dot(w.source(pipe.tap), WATER, 1.3);
+        }
+    }
     if let Some(at) = w.map().cave {
         dot(at, ROCK, 3.6);
         if w.brims() {

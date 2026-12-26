@@ -66,6 +66,8 @@ pub struct Land {
     pub path: Color,
     /// Mixed with the ground already: a see-through patch this large costs more to draw.
     patches: [Color; 3],
+    /// The edge of a bed, its soil, that soil wet, and the light on it.
+    soil: [Color; 4],
     /// Round a crater, and the light on its lip.
     rim: Color,
     pub(crate) lip: Color,
@@ -88,6 +90,7 @@ const LANDS: [Land; PLANETS] = [
             Color::hex(0xecd9ac),
             Color::hex(0xcfc591),
         ],
+        soil: [SOIL_EDGE, SOIL, SOIL_WET, SOIL_HI],
         rim: Color::hex(0xc9ab74),
         lip: Color::hex(0xf3e4bd),
         tuft: Color::hex(0xa9a468),
@@ -106,6 +109,7 @@ const LANDS: [Land; PLANETS] = [
             Color::hex(0xd1e0c1),
             Color::hex(0xb3cfc0),
         ],
+        soil: [SOIL_EDGE, SOIL, SOIL_WET, SOIL_HI],
         rim: Color::hex(0x9cb58f),
         lip: Color::hex(0xe2eed3),
         tuft: Color::hex(0x7f9f78),
@@ -124,6 +128,7 @@ const LANDS: [Land; PLANETS] = [
             Color::hex(0xe8dbe6),
             Color::hex(0xd6c3c9),
         ],
+        soil: [SOIL_EDGE, SOIL, SOIL_WET, SOIL_HI],
         rim: Color::hex(0xb79fbd),
         lip: Color::hex(0xefe5ee),
         tuft: Color::hex(0x9c7fa8),
@@ -131,6 +136,30 @@ const LANDS: [Land; PLANETS] = [
         bank: Color::hex(0xb9a2be),
         dashes: Color::hex(0xb196b8),
         dust: Color::hex(0xe6d9e6),
+    },
+    // baked clay
+    Land {
+        ground: Color::hex(0xeeb288),
+        dim: Color::hex(0xdf9c72),
+        path: Color::hex(0xdd9a6e),
+        patches: [
+            Color::hex(0xe6a478),
+            Color::hex(0xf6c59f),
+            Color::hex(0xe89a7a),
+        ],
+        soil: [
+            Color::hex(0x5b2e32),
+            Color::hex(0x6f3b3c),
+            Color::hex(0x4f272d),
+            Color::hex(0x8b4f4a),
+        ],
+        rim: Color::hex(0xcf8660),
+        lip: Color::hex(0xfbd9b8),
+        tuft: Color::hex(0xc27b52),
+        pebble: Color::hex(0xc9805c),
+        bank: Color::hex(0xcf8660),
+        dashes: Color::hex(0xc98660),
+        dust: Color::hex(0xf9d3b0),
     },
 ];
 
@@ -210,6 +239,17 @@ fn ground(look: &Look, p: &mut Pen) {
             pool(p, at, r);
         }
         p.sun = was;
+    }
+    if let Some(well) = look.w.map().well {
+        let (at, r) = well.lake;
+        look.each(at, r.x + 30.0, |q| {
+            p.tag("lake", 0).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
+                p.fill(land.lip, &ell(0.0, 5.0, r.x + 17.0, r.y + 15.0));
+                p.fill(land.rim, &ell(0.0, 0.0, r.x + 8.0, r.y + 7.0));
+                let (crack, plate) = (Color::hex(0xb5694f), Color::hex(0xdfa07a));
+                crate::water_art::mud(p, 7, r, crack, plate);
+            });
+        });
     }
     for (i, &(at, r)) in look.w.map().ponds.iter().enumerate() {
         look.each(at, r.x + 30.0, |q| pond(p, q, r, i == 0, land.bank));
@@ -326,6 +366,7 @@ fn pond(p: &mut Pen, q: Vec2, r: Vec2, starry: bool, bank: Color) {
 
 fn soil(look: &Look, p: &mut Pen) {
     let w = look.w;
+    let [edge, bed, wet, light] = land(w).soil;
     // one long bed for each row
     for f in 0..2 {
         for row in 0..ROWS {
@@ -334,12 +375,9 @@ fn soil(look: &Look, p: &mut Pen) {
             let half = COLS as f32 * T / 2.0 + 5.0;
             look.each(middle, half + 10.0, |q| {
                 p.tag("bed", (f * ROWS + row) as u32);
+                p.fill(edge, &rr(q.x - half, q.y - 23.0, half * 2.0, 51.0, 17.0));
                 p.fill(
-                    SOIL_EDGE,
-                    &rr(q.x - half, q.y - 23.0, half * 2.0, 51.0, 17.0),
-                );
-                p.fill(
-                    SOIL,
+                    bed,
                     &rr(q.x - half + 3.0, q.y - 20.0, half * 2.0 - 6.0, 43.0, 14.0),
                 );
             });
@@ -366,8 +404,8 @@ fn soil(look: &Look, p: &mut Pen) {
                 if right { 27.0 } else { 24.0 },
             );
             let round = if left && right { 0.0 } else { 12.0 };
-            p.fill(SOIL_EDGE, &rr(q.x - l, q.y - 23.0, l + r, 51.0, round));
-            p.fill(SOIL, &rr(q.x - l, q.y - 20.0, l + r, 43.0, round));
+            p.fill(edge, &rr(q.x - l, q.y - 23.0, l + r, 51.0, round));
+            p.fill(bed, &rr(q.x - l, q.y - 20.0, l + r, 43.0, round));
         });
     }
     for (i, tile) in w.tiles.iter().enumerate() {
@@ -379,17 +417,10 @@ fn soil(look: &Look, p: &mut Pen) {
             if tile.wet > 0.0 {
                 // it dries from its edges in
                 let k = (tile.wet / (w.tuning.wet * 0.4)).min(1.0);
-                p.fill(
-                    SOIL_WET,
-                    &ell(q.x, q.y + 2.0, 12.0 + 12.5 * k, 9.0 + 10.5 * k),
-                );
+                p.fill(wet, &ell(q.x, q.y + 2.0, 12.0 + 12.5 * k, 9.0 + 10.5 * k));
             } else {
-                p.path(
-                    &[q + vec2(-14.0, -9.0), q + vec2(12.0, -10.0)],
-                    2.6,
-                    SOIL_HI,
-                );
-                p.path(&[q + vec2(-12.0, 13.0), q + vec2(14.0, 12.0)], 2.6, SOIL_HI);
+                p.path(&[q + vec2(-14.0, -9.0), q + vec2(12.0, -10.0)], 2.6, light);
+                p.path(&[q + vec2(-12.0, 13.0), q + vec2(14.0, 12.0)], 2.6, light);
             }
         });
     }
@@ -576,6 +607,12 @@ enum Thing {
     Cave,
     Forge,
     Bell,
+    /// The pump over the well, the tower, the reel by it, a tap, and a tumbleweed.
+    Nodder,
+    Tower,
+    Reel,
+    Tap(usize),
+    Weed(usize),
     /// One of the rocket's pups.
     Pup(usize),
     Farmer,
@@ -601,8 +638,14 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
     for (i, at) in w.map().trees().enumerate() {
         add(at, 120.0, 0.0, &|| Thing::Tree(i));
     }
-    for i in 400..430 {
-        let at = vec2(hash(i, 1) * W, hash(i, 2) * H);
+    // on the dry planet it is twigs, all over it
+    let (n, wide) = if w.planet == DRY {
+        (90, vec2(w.globe().w, w.globe().h))
+    } else {
+        (30, vec2(W, H))
+    };
+    for i in 400..400 + n {
+        let at = vec2(hash(i, 1) * wide.x, hash(i, 2) * wide.y);
         let wet = w.map().ponds.iter().any(|(c, r)| {
             vec2((at.x - c.x) / (r.x + 30.0), (at.y - c.y) / (r.y + 30.0)).length() < 1.0
         });
@@ -673,6 +716,18 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
     }
     if let Some(at) = w.map().cave {
         add(at, 270.0, 0.0, &|| Thing::Cave);
+    }
+    if let Some(well) = w.map().well {
+        add(well.pump, 190.0, 0.0, &|| Thing::Nodder);
+        add(well.tower, 190.0, 0.0, &|| Thing::Tower);
+        add(well.tower + crate::water::REEL, 60.0, 0.0, &|| Thing::Reel);
+        for (i, tap) in w.taps().iter().enumerate() {
+            add(tap.at, 50.0, 0.0, &|| Thing::Tap(i));
+        }
+        for (i, &(_, y, _)) in WEEDS.iter().enumerate() {
+            let at = w.globe().norm(vec2(weed(w, i).0, y * T));
+            add(at, 60.0, 0.0, &|| Thing::Weed(i));
+        }
     }
     for (i, at) in w.map().crates.into_iter().enumerate() {
         add(at, 60.0, 0.0, &|| Thing::Crate(i));
@@ -859,6 +914,20 @@ fn brushed(w: &World, at: Vec2) -> f32 {
     lean.clamp(-0.5, 0.5)
 }
 
+/// Tumbleweeds: from where, along which line in tiles, and how fast.
+const WEEDS: [(f32, f32, f32); 4] = [
+    (420.0, 5.4, 112.0),
+    (1900.0, 23.1, 92.0),
+    (900.0, 33.6, 118.0),
+    (2500.0, 45.2, 104.0),
+];
+
+/// How far one has rolled by now, and how fast it goes.
+fn weed(w: &World, i: usize) -> (f32, f32) {
+    let (from, _, speed) = WEEDS[i];
+    (from + w.clock as f32 / 60.0 * speed, speed)
+}
+
 fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
     let w = look.w;
     match *thing {
@@ -883,6 +952,48 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
             if w.pup_does(i) == crate::PupDoes::Rests {
                 snores(p, q + vec2(14.0, -70.0));
             }
+        }
+        Thing::Nodder => {
+            p.tag("pump", 0)
+                .at(q.x, q.y, 0.0, 1.0, 1.0, crate::lands_art::pump);
+        }
+        Thing::Tower => {
+            p.tag("tower", 0).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
+                crate::lands_art::tower(p, w.tower_full())
+            });
+        }
+        Thing::Reel => {
+            let out = w.water.hose.as_ref();
+            let bare = out.is_some_and(|h| h.from == crate::TOWER);
+            p.tag("reel", 0)
+                .at(q.x, q.y, 0.0, 1.0, 1.0, |p| crate::lands_art::reel(p, bare));
+        }
+        Thing::Tap(i) => {
+            use crate::lands_art::Tapped;
+            let laid = w.is_laid(i);
+            let does = match &w.water.hose {
+                Some(h) if !laid => {
+                    let far = w.globe().distance(w.source(h.from), w.source(i as u8));
+                    if far < w.hose_reach() {
+                        Tapped::Wants
+                    } else {
+                        Tapped::Dry
+                    }
+                }
+                _ if laid && w.water.works.level >= 1.0 => Tapped::Drips,
+                _ => Tapped::Dry,
+            };
+            p.tag("tap", i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
+                crate::lands_art::tap(p, i as u32, w.taps()[i].face, does)
+            });
+        }
+        Thing::Weed(i) => {
+            let (gone, _) = weed(w, i);
+            // it bounds
+            let up = trig::sin((gone / 74.0).fract() * PI) * 20.0;
+            p.tag("weed", i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
+                crate::lands_art::weed(p, gone / 16.0, up)
+            });
         }
         Thing::Bell => {
             let rang = w.crew.out.as_ref().map_or(9.0, |t| t.age as f32 / 60.0);
@@ -962,18 +1073,32 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
             });
         }
         Thing::Rock(i) => {
+            let s = w.map().rocks[i].1;
             p.tag("rock", i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
-                place::rock(p, i as u32, w.map().rocks[i].1)
+                if w.planet == DRY {
+                    crate::lands_art::mesa(p, i as u32, s)
+                } else {
+                    place::rock(p, i as u32, s)
+                }
             });
         }
         Thing::Tree(i) => {
-            p.tag("tree", i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
-                place::curl_tree(p, i as u32, gust(p.t, w.map().tree(i).x))
-            });
+            let wind = gust(p.t, w.map().tree(i).x);
+            p.tag("tree", i as u32)
+                .at(q.x, q.y, 0.0, 1.0, 1.0, |p| match (w.planet, i % 4) {
+                    (DRY, 3) => crate::lands_art::barrel(p, i as u32),
+                    (DRY, _) => crate::lands_art::cactus(p, i as u32, wind),
+                    _ => place::curl_tree(p, i as u32, wind),
+                });
         }
         Thing::Flower(i) => {
             p.tag("flower", i).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
-                place::star_flower(p, i, gust(p.t, hash(i, 1) * W))
+                let wind = gust(p.t, hash(i, 1) * W);
+                if w.planet == DRY {
+                    crate::lands_art::twig(p, i, wind)
+                } else {
+                    place::star_flower(p, i, wind)
+                }
             });
         }
         Thing::Rocket => {
@@ -1172,6 +1297,9 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                     town_art::Prop::Mailbox => w.town.life.post.waiting.len() as u32,
                     town_art::Prop::Secret => w.town.life.secret,
                     town_art::Prop::Lab => crate::lab_art::state(w),
+                    town_art::Prop::Boat => {
+                        u32::from(w.town.told(crate::Ask::Mast).stage == crate::Stage::Done)
+                    }
                     town_art::Prop::Clock => (w.town.life.share(w.tuning.day) * 1000.0) as u32,
                     _ => 0,
                 };
@@ -1905,6 +2033,7 @@ fn lit(w: &World, d: &mut DrawList, gloom: f32) {
     ground(&look, &mut p);
     soil(&look, &mut p);
     laid(&look, &mut p);
+    crate::water_art::on_ground(w, &mut p, look.cam);
     look.each(w.map().pad, 90.0, |q| {
         p.tag("rings", 0).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
             crate::pup_art::rings(p, w.pups.len())

@@ -447,6 +447,17 @@ pub static VOICE: Voice = Voice {
             ],
         ),
         Say(
+            On::Dry,
+            0,
+            &["The whole planet's a BISCUIT! I licked it! It's NOT!"],
+        ),
+        Say(
+            On::Dry,
+            1,
+            &["The pump keeps saying YES! I asked it for a PONY!"],
+        ),
+        Say(On::DryPicnic, 0, &["I jumped in the lake! It's the FLOOR!"]),
+        Say(
             On::Main,
             0,
             &["This planet is SO BIG I got lost on PURPOSE!"],

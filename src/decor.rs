@@ -1138,7 +1138,7 @@ impl World {
         // the letters, and where everybody comes together of an evening
         out.push((crate::MAILBOX + vec2(0.0, 14.0), vec2(30.0, 22.0)));
         out.push((self.square() + vec2(0.0, 6.0), vec2(150.0, 62.0)));
-        let (pond, r) = map.ponds[0];
+        let (pond, r) = map.picnic();
         out.push((pond + vec2(0.0, r.y + 40.0), vec2(150.0, 32.0)));
         let secret = crate::SECRET[crate::nth(self.planet)];
         out.push((secret + vec2(-46.0, 26.0), vec2(134.0, 54.0)));
@@ -1503,14 +1503,17 @@ mod tests {
                     };
                     let mut d = DrawList::default();
                     let mut p = crate::pen::Pen::new(&mut d, 3.0);
-                    if kind.flat() {
-                        for pass in 0..2 {
-                            flat_under(&mut p, &it, &Joins::NONE, pass);
+                    // in the middle, as what is off the picture is not drawn
+                    p.at(640.0, 480.0, 0.0, 1.0, 1.0, |p| {
+                        if kind.flat() {
+                            for pass in 0..2 {
+                                flat_under(p, &it, &Joins::NONE, pass);
+                            }
+                            flat_top(p, &it, &Joins::NONE);
+                        } else {
+                            piece(p, &it, &About::default());
                         }
-                        flat_top(&mut p, &it, &Joins::NONE);
-                    } else {
-                        piece(&mut p, &it, &About::default());
-                    }
+                    });
                     most = most.max(d.len());
                 }
             }

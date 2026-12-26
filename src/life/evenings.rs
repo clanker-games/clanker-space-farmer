@@ -104,11 +104,18 @@ impl World {
         })
     }
 
+    /// A picnic by the water, where there is none.
+    pub(crate) fn is_dry_picnic(&self) -> bool {
+        self.planet == DRY
+            && self.birthday().is_none()
+            && self.gathering() == Some(Weekday::Thirstday)
+    }
+
     /// The middle of the evening.
     pub fn evening_middle(&self) -> Vec2 {
         match self.weekday() {
             Weekday::Thirstday => {
-                let (at, r) = self.map().ponds[0];
+                let (at, r) = self.map().picnic();
                 at + vec2(0.0, r.y + 34.0)
             }
             Weekday::Weldsday => SECRET[nth(self.planet)] + vec2(-26.0, 20.0),
@@ -392,17 +399,19 @@ impl World {
             && let Some(who) = self.birthday_this_week()
         {
             return match who {
-                Who::Crumb => "It's Auntie Crumb's birthday! Cake at the pond this evening.",
-                Who::Burr => "It's Burr's birthday! Cake at the pond this evening.",
-                Who::Dash => "It's Dash's birthday! Cake at the pond this evening.",
-                Who::Gasket => "It's Gasket's birthday! Cake at the pond this evening.",
-                Who::Blip => "It's Blip's birthday! Cake at the pond this evening.",
+                Who::Crumb => "It's Auntie Crumb's birthday! Cake and a party this evening.",
+                Who::Burr => "It's Burr's birthday! Cake and a party this evening.",
+                Who::Dash => "It's Dash's birthday! Cake and a party this evening.",
+                Who::Gasket => "It's Gasket's birthday! Cake and a party this evening.",
+                Who::Blip => "It's Blip's birthday! Cake and a party this evening.",
             };
         }
         if day == Weekday::Snoozeday && self.town.yard.is_some() {
             "No work today. Everybody comes over to yours this evening."
         } else if day == Weekday::Weldsday && self.is_unveiled() {
             "Burr polishes his statue this evening."
+        } else if day == Weekday::Thirstday && self.planet == DRY {
+            "A picnic at the dry lake this evening."
         } else {
             day.plan()
         }
@@ -553,6 +562,7 @@ impl World {
             When::Evening(day) => {
                 self.birthday().is_none()
                     && self.gathering() == Some(day)
+                    && !self.is_dry_picnic()
                     && !(self.is_unveiled() && day == Weekday::Weldsday)
             }
             When::StoryOfYou => {
@@ -566,6 +576,8 @@ impl World {
                     && !(self.is_unveiled() && day == Weekday::Weldsday)
             }
             When::Moss => self.planet == 1 && self.gathering().is_none(),
+            When::Dry => self.planet == DRY && self.gathering().is_none(),
+            When::DryPicnic => self.is_dry_picnic(),
             When::Secret(from, to) => (from..=to).contains(&self.town.life.secret),
             When::Did(deed) => {
                 let day = self.town.life.day;

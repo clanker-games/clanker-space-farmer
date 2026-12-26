@@ -22,6 +22,9 @@ pub enum When {
     Beside(Piece),
     /// On the second planet.
     Moss,
+    /// On the dry planet, and at the picnic there.
+    Dry,
+    DryPicnic,
     /// Burr's secret is this far along.
     Secret(u32, u32),
     /// It is a Weldsday evening, and the secret is out.
@@ -815,6 +818,64 @@ pub static SCRIPTS: &[Script] = &[
             (Gasket, "So this is the frontier."),
             (Blip, "It's Moss Planet!"),
             (Gasket, "We'd have called it Site Two."),
+        ],
+    ),
+    // on the dry planet
+    say(
+        Dry,
+        &[
+            (Dash, "Is it always this dry?"),
+            (Gasket, "It drizzled once."),
+            (Dash, "What was it like?"),
+            (Gasket, "Brief."),
+        ],
+    ),
+    say(
+        Dry,
+        &[
+            (Blip, "Does the pump get TIRED?"),
+            (Gasket, "Now and then it nods off."),
+            (Blip, "And then it nods ON!"),
+        ],
+    ),
+    say(
+        Dry,
+        &[
+            (Crumb, "Are you drinking enough?"),
+            (Dash, "I'm mostly puddle!"),
+            (Crumb, "That's not a yes, dear."),
+        ],
+    ),
+    say(
+        Dry,
+        &[
+            (Burr, "Walked into a cactus."),
+            (Gasket, "How was it?"),
+            (Burr, "Pointed."),
+        ],
+    ),
+    say(
+        DryPicnic,
+        &[
+            (Blip, "SPLASH!"),
+            (Gasket, "There's no water, Blip."),
+            (Blip, "I KNOW! I'm helping!"),
+        ],
+    ),
+    say(
+        DryPicnic,
+        &[
+            (Dash, "Is the tide out?"),
+            (Burr, "Sixty years now."),
+            (Dash, "It's even later than ME!"),
+        ],
+    ),
+    say(
+        DryPicnic,
+        &[
+            (Crumb, "Who left the boat there?"),
+            (Gasket, "The lake did."),
+            (Crumb, "...Have a sandwich."),
         ],
     ),
     // about the farmer's own things, and at them
