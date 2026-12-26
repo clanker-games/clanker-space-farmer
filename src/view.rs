@@ -461,6 +461,8 @@ fn laid(look: &Look, p: &mut Pen) {
     }
 }
 
+/// How far down onto a seat the farmer is when they are drawn with it.
+const SEATED: f32 = 0.4;
 /// The longest string of flags between two poles.
 const STRING: f32 = 330.0;
 
@@ -564,7 +566,7 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
     if !w.farmer.driving && !w.lifting() {
         // on a seat they are before its back, or behind it as they look the other way
         let (at, before) = match w.rest {
-            Some(r) if r.down > 0.4 => (r.at, if r.facing == Facing::Up { -30.0 } else { 14.0 }),
+            Some(r) if r.down > SEATED => (r.at, if r.facing == Facing::Up { -30.0 } else { 14.0 }),
             _ => (w.farmer.pos, 0.0),
         };
         add(at, 120.0, before, &|| Thing::Farmer);
@@ -1056,18 +1058,15 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
             };
             let mut feet = q - vec2(0.0, w.hop(w.farmer.pos));
             if let Some(r) = &w.rest {
-                let wrap = w.tuning.wrap;
-                let seat = q + if r.down > 0.4 {
-                    Vec2::ZERO
-                } else {
-                    wrap.delta(w.farmer.pos, r.at)
-                } - vec2(0.0, r.high - crate::farmer_art::SEAT);
-                if r.down > 0.4 {
-                    feet = feet + wrap.delta(r.at, w.farmer.pos);
-                }
+                // `things` puts them at the seat once they are nearly down: from there on, the
+                // way back is to where they stood
+                let on = r.down > SEATED;
+                let e = w.tuning.wrap.delta(w.farmer.pos, r.at);
+                let (stood, seat) = if on { (feet - e, q) } else { (feet, q + e) };
+                let seat = seat - vec2(0.0, r.high - crate::farmer_art::SEAT);
                 // a little spring onto it
                 let up = trig::sin(r.down * PI) * 9.0;
-                feet = feet + (seat - feet) * ease(r.down) - vec2(0.0, up);
+                feet = stood + (seat - stood) * ease(r.down) - vec2(0.0, up);
             }
             p.tag("farmer", 0)
                 .at(feet.x, feet.y, 0.0, flip, 1.0, |p| farmer(p, &pose));

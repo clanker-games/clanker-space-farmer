@@ -1528,9 +1528,16 @@ pub fn balloons(p: &mut Pen, (color, _): Coat, it: &Placed, about: &About) {
         (18.0, -76.0, TEAL_L),
         (0.0, -92.0, color),
     ];
-    for (i, &(x, y, _)) in places.iter().enumerate() {
+    let float = |i: usize| {
         let sway = trig::sin(t * 1.1 + i as f32 * 2.0) * 3.0;
-        let end = (x + sway, y + 16.0);
+        let up = trig::sin(t * 1.7 + i as f32) * 1.6 + boop * if i == 2 { 12.0 } else { -5.0 };
+        (sway, up, sway * 0.03 + boop * 0.3)
+    };
+    for (i, &(x, y, _)) in places.iter().enumerate() {
+        // up to the balloon's own knot, however it leans
+        let (sway, up, lean) = float(i);
+        let (s, c) = trig::sin_cos(lean);
+        let end = (x + sway - s * 16.0, y + up + c * 16.0 * (1.0 - boop * 0.14));
         p.line(
             &[(knot.x, knot.y), (x * 0.4 - sway, y * 0.5), end],
             1.9,
@@ -1538,12 +1545,11 @@ pub fn balloons(p: &mut Pen, (color, _): Coat, it: &Placed, about: &About) {
         );
     }
     for (i, (x, y, ink)) in places.into_iter().enumerate() {
-        let sway = trig::sin(t * 1.1 + i as f32 * 2.0) * 3.0;
-        let up = trig::sin(t * 1.7 + i as f32) * 1.6 + boop * if i == 2 { 12.0 } else { -5.0 };
+        let (sway, up, lean) = float(i);
         p.at(
             x + sway,
             y + up,
-            sway * 0.03 + boop * 0.3,
+            lean,
             1.0 + boop * 0.14,
             1.0 - boop * 0.14,
             |p| {
@@ -2093,13 +2099,15 @@ pub fn kite(p: &mut Pen, it: &Placed, about: &About) {
             -112.0 + trig::sin(t * 1.3 + 1.0) * 6.0 + tug * 16.0,
         );
         p.line(&[(3.0, -14.0), (4.0, -60.0), (x, y + 6.0)], 1.8, INK);
-        // the tail, with its bows
+        let bank = 0.22 + trig::sin(t * 0.8 + 0.6) * 0.16 + tug * 0.5;
+        let (s, c) = trig::sin_cos(bank);
+        // the tail, with its bows, from the kite's lowest corner
         let tail: Vec<(f32, f32)> = (0..=6)
             .map(|i| {
                 let u = i as f32 / 6.0;
                 (
-                    x - 6.0 * u + trig::sin(t * 2.6 - u * 5.0) * 7.0 * u,
-                    y + 22.0 + u * 36.0,
+                    x - s * 22.0 - 6.0 * u + trig::sin(t * 2.6 - u * 5.0) * 7.0 * u,
+                    y + c * 22.0 + u * 36.0,
                 )
             })
             .collect();
@@ -2114,7 +2122,6 @@ pub fn kite(p: &mut Pen, it: &Placed, about: &About) {
                 );
             }
         }
-        let bank = 0.22 + trig::sin(t * 0.8 + 0.6) * 0.16 + tug * 0.5;
         p.at(x, y, bank, 1.0, 1.0, |p| {
             let cloth = p.sh1(
                 RED,

@@ -385,3 +385,87 @@ fn a_neighbor_can_look_about_and_give_a_piece() {
     );
     let _ = START;
 }
+
+#[test]
+fn the_farmer_sits_down_and_gets_up_where_they_stood() {
+    let mut w = at("robots");
+    w.decor.begun = true;
+    w.news = None;
+    let mut none = Vec::new();
+    // each seat in open ground, and the farmer beside it
+    for (piece, turn) in [
+        (Piece::Bench, 0),
+        (Piece::Bench, 1),
+        (Piece::Bench, 2),
+        (Piece::Bench, 3),
+        (Piece::MoonSeat, 1),
+        (Piece::Stool, 0),
+        (Piece::GeodeSeat, 0),
+    ] {
+        let spot = vec2(26.0 * 48.0, 15.5 * 48.0);
+        let cell = cell_for(w.tuning.wrap, piece, turn, spot);
+        w.give_pieces(piece, 1, &mut none);
+        w.put(piece, turn, 0, cell, &mut none).unwrap();
+        w.farmer.pos = spot + vec2(0.0, 30.0);
+        let stood = w.farmer.pos;
+        hold(&mut w, Input::NONE, 40);
+        let events = press(
+            &mut w,
+            Input {
+                a: true,
+                ..Input::NONE
+            },
+        );
+        assert!(
+            events.iter().any(|e| matches!(e, Event::Touched { .. })),
+            "{piece:?} {turn}: {events:?}"
+        );
+        hold(&mut w, Input::NONE, 60);
+        assert!(w.sits());
+        assert_eq!(w.farmer.pos, stood);
+        // up again by a press, which does nothing else, or by walking off
+        if turn % 2 == 0 {
+            let events = press(
+                &mut w,
+                Input {
+                    a: true,
+                    ..Input::NONE
+                },
+            );
+            assert!(!events.iter().any(|e| matches!(e, Event::Touched { .. })));
+        } else {
+            hold(
+                &mut w,
+                Input {
+                    down: true,
+                    ..Input::NONE
+                },
+                4,
+            );
+            assert_ne!(w.farmer.pos, stood);
+        }
+        assert!(!w.sits());
+        hold(&mut w, Input::NONE, 40);
+        assert!(w.rest.is_none());
+        w.take_up(0, &mut none);
+        w.check_invariants().unwrap();
+    }
+}
+
+#[test]
+fn no_screen_holds_more_than_can_be_drawn() {
+    let mut w = at("robots");
+    scatter(&mut w, 11, 9000);
+    let wrap = w.tuning.wrap;
+    for (_, at) in w.pieces() {
+        let mut shapes = 0;
+        for (it, there) in w.pieces() {
+            let e = wrap.delta(at, there);
+            if e.x.abs() < 640.0 && e.y.abs() < 360.0 {
+                shapes += u32::from(HEFT[it.piece as usize]);
+            }
+        }
+        // one set down later at the side of this screen had a middle of its own
+        assert!(shapes < CROWD * 2, "{shapes} about {at:?}");
+    }
+}

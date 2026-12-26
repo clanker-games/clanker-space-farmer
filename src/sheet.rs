@@ -17,11 +17,11 @@ use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::TAU;
 
-pub const SHEETS: [&str; 32] = [
+pub const SHEETS: [&str; 33] = [
     "dry", "drylap", "drycrop", "dryfar", "dark", "darklap", "darkcrop", "darkfar", "lands",
-    "decor", "sit", "wrench", "stomp", "folk", "folk2", "town", "hall", "cave", "cleared", "caves",
-    "mine", "walk", "later", "mines", "ahead", "farmer", "farmer2", "robots", "robots2", "crops",
-    "machines", "cast",
+    "decor", "sit", "plays", "wrench", "stomp", "folk", "folk2", "town", "hall", "cave", "cleared",
+    "caves", "mine", "walk", "later", "mines", "ahead", "farmer", "farmer2", "robots", "robots2",
+    "crops", "machines", "cast",
 ];
 
 /// A row of frames: its name, how long it lasts, and how a frame of it is drawn at a moment.
@@ -141,6 +141,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
     match SHEETS[world.choice.0 as usize] {
         "decor" => pieces(world, d),
         "sit" => seats(world, d),
+        "plays" => plays(world, d),
         "wrench" => rows(
             d,
             0.95,
@@ -1343,6 +1344,41 @@ fn seats(world: &World, d: &mut DrawList) {
             if facing != Facing::Up {
                 sitter(&mut p);
             }
+        }
+    }
+}
+
+/// What each piece does after a touch, a row for each: `goal` turns the page.
+fn plays(world: &World, d: &mut DrawList) {
+    use crate::decor_art::{About, piece};
+    use crate::{Piece, Placed, Use};
+    let plays: Vec<Piece> = Piece::ALL
+        .into_iter()
+        .filter(|p| matches!(p.card().touch, Some(Use::Play(_) | Use::Light)) && !p.flat())
+        .collect();
+    let mut p = Pen::new(d, 0.0);
+    for (r, &kind) in plays
+        .iter()
+        .skip(world.tuning.goal as usize * 5)
+        .take(5)
+        .enumerate()
+    {
+        for k in 0..14 {
+            let since = k as f32 * 0.12;
+            p.t = 3.0 + since;
+            let at = vec2(50.0 + k as f32 * 90.0, 136.0 + r as f32 * 140.0);
+            let it = Placed {
+                piece: kind,
+                cell: (0, 0),
+                turn: 0,
+                paint: 0,
+                on: true,
+                since: 9.0,
+                touched: since,
+            };
+            p.at(at.x, at.y, 0.0, 1.0, 1.0, |p| {
+                piece(p, &it, &About::default())
+            });
         }
     }
 }

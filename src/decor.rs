@@ -879,6 +879,8 @@ pub enum No {
     Tractor,
     /// There are as many on this planet as there can be.
     Many,
+    /// One screen would hold more than can be drawn in good time.
+    Crowd,
 }
 
 impl No {
@@ -892,9 +894,21 @@ impl No {
             No::Lost => "Something lies here",
             No::Tractor => "The tractor is in the way",
             No::Many => "This planet is full of things",
+            No::Crowd => "Too crowded here",
         }
     }
 }
+
+/// How much there is to draw of a piece, in shapes, by its place in `Piece::ALL`. A test counts
+/// them again.
+pub static HEFT: [u16; 46] = [
+    12, 25, 8, 36, 22, 28, 48, 86, 8, 7, 27, 13, 25, 47, 35, 22, 26, 9, 32, 33, 40, 31, 9, 58, 13,
+    7, 34, 26, 46, 18, 21, 32, 16, 4, 18, 41, 48, 64, 46, 148, 23, 25, 44, 30, 32, 56,
+];
+
+/// The most shapes of pieces on one screen: a frame of them takes about two thirds as long as
+/// the farm without any.
+pub const CROWD: u32 = 2000;
 
 /// The most pieces on one planet.
 pub const MOST: usize = 300;
@@ -980,6 +994,16 @@ impl World {
             if e.x.abs() < r.x + q.x - 1.0 && e.y.abs() < r.y + q.y - 1.0 {
                 return Err(No::Taken);
             }
+        }
+        let mut heft = u32::from(HEFT[piece as usize]);
+        for other in &self.decor.placed {
+            let e = wrap.delta(at, other.at(wrap));
+            if e.x.abs() < 640.0 && e.y.abs() < 360.0 {
+                heft += u32::from(HEFT[other.piece as usize]);
+            }
+        }
+        if heft > CROWD {
+            return Err(No::Crowd);
         }
         let map = self.map();
         // the beds, with the ground between their rows, which the robots work from
@@ -1374,6 +1398,48 @@ mod tests {
                 set.pieces().count() <= 8,
                 "{} overflows its tray",
                 set.name()
+            );
+        }
+    }
+
+    /// A piece costs what `HEFT` says.
+    #[test]
+    fn hefts_are_what_is_drawn() {
+        use crate::decor_art::{About, Joins, flat_top, flat_under, piece};
+        let count = |kind: Piece| {
+            let mut most = 0;
+            for turn in 0..kind.card().turns {
+                for touched in [0.4, 1.0, LONG] {
+                    let it = Placed {
+                        piece: kind,
+                        cell: (0, 0),
+                        turn,
+                        paint: 0,
+                        on: true,
+                        since: LONG,
+                        touched,
+                    };
+                    let mut d = DrawList::default();
+                    let mut p = crate::pen::Pen::new(&mut d, 3.0);
+                    if kind.flat() {
+                        for pass in 0..2 {
+                            flat_under(&mut p, &it, &Joins::NONE, pass);
+                        }
+                        flat_top(&mut p, &it, &Joins::NONE);
+                    } else {
+                        piece(&mut p, &it, &About::default());
+                    }
+                    most = most.max(d.len());
+                }
+            }
+            most as u16
+        };
+        let counted: Vec<u16> = Piece::ALL.into_iter().map(count).collect();
+        for (piece, n) in Piece::ALL.into_iter().zip(counted) {
+            let says = HEFT[piece as usize];
+            assert!(
+                says.abs_diff(n) <= 6 + n / 5,
+                "{piece:?} is {n}, not {says}"
             );
         }
     }
