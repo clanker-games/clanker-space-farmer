@@ -679,3 +679,16 @@ fn a_friendly_player_joins_in_at_home() {
     }
     assert!(world.has_joined());
 }
+
+/// Whoever never takes the first letters round has evenings all the same, from the second day.
+#[test]
+fn evenings_do_not_wait_for_the_mail() {
+    let mut world = at("robots");
+    assert!(world.mail_is_out());
+    world.town.life.day = 1;
+    world.town.life.time = 0.51 * world.tuning.day;
+    hold(&mut world, Input::NONE, 60 * 40);
+    let there = world.about().filter(|v| v.is_at(Spot::Evening)).count();
+    assert_eq!(there, 4, "all but Dash, who has letters");
+    assert!(world.kept_seat().is_some());
+}

@@ -520,6 +520,12 @@ impl World {
         let wrap = self.tuning.wrap;
         let farmer = self.farmer.pos;
         let now = self.now();
+        // nobody dawdles when there is something on
+        let stagger = if self.gathering().is_some() {
+            STAGGER * 0.4
+        } else {
+            STAGGER
+        };
         let inside = self.inside.as_ref().map(|i| i.room().host);
         for i in 0..self.town.folk.len() {
             let who = self.town.folk[i].who;
@@ -530,7 +536,7 @@ impl World {
                 // a new part of the day: off to something else before long
                 v.planned = now;
                 v.leg = 0;
-                v.stay = v.stay.min(0.5 + hash(now, 7 + who as u32) * STAGGER);
+                v.stay = v.stay.min(0.5 + hash(now, 7 + who as u32) * stagger);
             }
             if errand && v.spot != Spot::Doorstep {
                 v.stay = 0.0;
@@ -668,7 +674,11 @@ impl World {
         }
         v.act = Act::Own;
         let far = wrap.distance(v.pos, stop.at);
-        v.pace = if far > 260.0 { 1.9 } else { 1.0 };
+        v.pace = match far {
+            ..260.0 => 1.0,
+            ..700.0 => 1.9,
+            _ => 2.5,
+        };
         let from = v.pos;
         let mut path = Grid::new(wrap, blocks, self.map()).way(from, wrap.norm(stop.at));
         if path.is_empty() {

@@ -76,7 +76,9 @@ impl World {
         let day = self.weekday();
         // the first evening there is nobody to come yet
         let is_on = day.gathers(self.part()) || self.part() == Part::Evening && self.comes_over();
-        (is_on && !self.mail_is_out()).then_some(day)
+        // later on they do not wait for Dash, who waits for you
+        let early = self.town.life.day == 0 && self.mail_is_out();
+        (is_on && !early).then_some(day)
     }
 
     /// Whose birthday it is: most Thirstdays are somebody's, once the first has gone by.
