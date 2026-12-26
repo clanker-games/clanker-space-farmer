@@ -7,7 +7,8 @@ use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
 
 /// What an extractor can stand on. Each kind has a shape of its own as well as a color.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Ore {
     /// Tall splinters of teal glass.
     Shard,
@@ -38,6 +39,27 @@ impl Ore {
                 Color::hex(0xfbd3ec),
             ],
         }
+    }
+    /// What enough of it does for the farm.
+    pub fn does(self) -> &'static str {
+        match self {
+            Ore::Shard => "Crops stay wet longer",
+            Ore::Ember => "Robots walk faster",
+            Ore::Curl => "Robots work faster",
+        }
+    }
+    /// What it becomes, for the news of it.
+    pub fn does_to(self) -> &'static str {
+        match self {
+            Ore::Shard => "Glass beads",
+            Ore::Ember => "Hot boilers",
+            Ore::Curl => "New springs",
+        }
+    }
+    /// How many of it are told: "1 shard", "7 shards".
+    pub fn count(self, n: u32) -> String {
+        let name = self.name().to_lowercase();
+        format!("{n} {name}{}", if n == 1 { "" } else { "s" })
     }
     pub fn name(self) -> &'static str {
         match self {

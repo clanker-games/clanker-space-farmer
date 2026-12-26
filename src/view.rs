@@ -13,7 +13,7 @@ use crate::planet::*;
 use crate::robot_art::{self, Kind, Pose, crate_of};
 use crate::robots::Nap;
 use crate::town_art::{self, House, Stand};
-use crate::{Fly, Mote, RIPE, World, tractor_art};
+use crate::{Fly, Mote, RIPE, World, cave_art, tractor_art};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
 
@@ -127,7 +127,7 @@ pub fn land(w: &World) -> &'static Land {
 
 fn ground(look: &Look, p: &mut Pen) {
     let land = land(look.w);
-    p.d.clear(land.ground);
+    p.d.clear(mix(land.ground, p.gloom.0, p.gloom.1));
     p.tag("ground", 0);
     for i in 0..30 {
         let at = vec2(hash(i, 1) * W, hash(i, 2) * H);
@@ -354,6 +354,7 @@ enum Thing {
     Prop(usize),
     Folk(usize),
     Lost(usize),
+    Cave,
     Farmer,
 }
 
@@ -400,6 +401,9 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
             }
         }
     }
+    if let Some(at) = w.map().cave {
+        add(at, 270.0, 0.0, &|| Thing::Cave);
+    }
     for (i, at) in w.map().crates.into_iter().enumerate() {
         add(at, 60.0, 0.0, &|| Thing::Crate(i));
     }
@@ -424,7 +428,7 @@ fn through(spent: f32, lasts: f32) -> f32 {
     (spent * 24.0).floor() / 24.0 / lasts
 }
 
-fn farmer_pose(w: &World) -> Farmer {
+pub(crate) fn farmer_pose(w: &World) -> Farmer {
     let f = &w.farmer;
     let u = through(f.spent, f.act.lasts());
     let act = if f.act != Act::None && u < 1.3 {
@@ -464,6 +468,7 @@ fn farmer_pose(w: &World) -> Farmer {
         lamp: false,
         big_can: f.big_can,
         ribbon: w.town.owns(crate::Good::Ribbon),
+        overalls: w.town.wears.cloth(),
         still: f.still,
         basket,
         crops: w.crops(),
@@ -538,6 +543,22 @@ fn brushed(w: &World, at: Vec2) -> f32 {
 fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
     let w = look.w;
     match *thing {
+        Thing::Cave => {
+            let Some(at) = w.map().cave else { return };
+            let e = w.tuning.wrap.delta(at, w.farmer.pos).normalized();
+            let gulp = w.den.as_ref().map_or(0.0, |den| den.gulp());
+            p.tag("cave", 0)
+                .at(q.x, q.y, 0.0, cave_art::WAY_IN, cave_art::WAY_IN, |p| {
+                    cave_art::way_in(
+                        p,
+                        &cave_art::WayIn {
+                            cleared: w.mine.cleared,
+                            look: (e.x * 0.9, e.y * 0.9),
+                            gulp,
+                        },
+                    )
+                });
+        }
         Thing::Crop(i) => {
             let tile = &w.tiles[i];
             let Some(kind) = tile.crop else { return };
@@ -691,6 +712,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                                 &Farmer {
                                     view: View::Side,
                                     act: Act::Drive,
+                                    overalls: w.town.wears.cloth(),
                                     still: 1.0 - k.run,
                                     ..Farmer::STILL
                                 },
@@ -913,7 +935,7 @@ pub fn calls(w: &World, who: Who) -> Option<Call> {
     w.next_ask(who).map(|_| Call::New)
 }
 
-fn call_bubble(p: &mut Pen, x: f32, y: f32, call: Call) {
+pub(crate) fn call_bubble(p: &mut Pen, x: f32, y: f32, call: Call) {
     let color = if call == Call::New { CREAM } else { GOLD_L };
     p.sh1(color, 2.4, ell(x, y - 17.0, 17.0, 16.0));
     p.sh1(
@@ -1040,62 +1062,59 @@ fn motes(look: &Look, p: &mut Pen) {
                     })
                 });
             }
-            Mote::Drop { dx } => {
-                let at = fx.at + vec2(dx * u, -34.0 * u + 60.0 * u * u);
-                // drawn out along its way
-                let lean = -dx * 0.016 * (1.0 - u);
-                look.each(wrap.norm(at), 20.0, |q| {
-                    p.sh1(
-                        WATER,
-                        1.3,
-                        ell_r(q.x, q.y, 2.7 * (1.2 - u), 4.6 * (1.2 - u), lean),
-                    );
-                });
-            }
-            Mote::Dust { dx, size } => {
-                let at = fx.at + vec2(dx * u * 2.0, -24.0 * u * size.max(0.5));
-                let r = (6.0 + ease(u * 1.6) * 12.0) * size * (1.0 - ease(u * 2.0 - 1.0));
-                look.each(wrap.norm(at), 30.0, |q| {
-                    p.fill(land(w).dust, &ell(q.x, q.y, r, r * 0.82))
-                });
-            }
-            Mote::Clod { dx, up } => {
-                let at = fx.at + vec2(dx * u * 1.6, -up * 4.0 * u * (1.0 - u) + 4.0);
-                let r = 3.6 * (1.15 - u * 0.6);
-                look.each(wrap.norm(at), 20.0, |q| {
-                    p.sh1(SOIL, 1.2, ell_r(q.x, q.y, r, r * 0.76, u * 7.0));
-                });
-            }
-            Mote::Steam { dx } => {
-                let at = fx.at
-                    + vec2(
-                        dx * ease(u * 1.5) + trig::sin(u * 6.0 + dx) * 3.0,
-                        -46.0 * u,
-                    );
-                let r = (4.0 + ease(u * 2.0) * 8.0) * (1.0 - ease(u * 2.0 - 1.0));
-                look.each(wrap.norm(at), 30.0, |q| {
-                    p.sh1(CREAM, 1.6, ell(q.x, q.y, r, r * 0.9));
-                });
-            }
-            Mote::Star { dx, dy } => {
-                let go = 1.0 - (1.0 - u) * (1.0 - u);
-                let at = fx.at + vec2(dx, dy) * go;
-                let r = 8.0 * (1.0 - ease(u * 1.6 - 0.6));
-                look.each(wrap.norm(at), 30.0, |q| {
-                    let star: Vec<Vec2> = (0..8)
-                        .map(|i| {
-                            q + Vec2::from_angle(i as f32 * PI / 4.0 + u)
-                                * if i % 2 == 0 { r } else { r * 0.38 }
-                        })
-                        .collect();
-                    p.sh1(GOLD_L, 1.6, star);
-                });
-            }
-            Mote::Plus { n } => {
-                look.each(wrap.norm(fx.at + vec2(26.0, -80.0 - 46.0 * u)), 40.0, |q| {
-                    letters::inked(p.d, Face::Loud, q.x, q.y, 26.0, GOLD, 3.0, &format!("+{n}"));
-                });
-            }
+            _ => look.each(fx.at, 130.0, |q| speck(p, q, fx.mote, u, land(w).dust)),
+        }
+    }
+}
+
+/// One of the small things that fly, from where it began at `q` on the screen, `u` of its life
+/// gone. A crop on its way somewhere is not one of them.
+pub(crate) fn speck(p: &mut Pen, q: Vec2, mote: Mote, u: f32, dust: Color) {
+    match mote {
+        Mote::Crop { .. } => {}
+        Mote::Drop { dx } => {
+            let q = q + vec2(dx * u, -34.0 * u + 60.0 * u * u);
+            // drawn out along its way
+            let lean = -dx * 0.016 * (1.0 - u);
+            p.sh1(
+                WATER,
+                1.3,
+                ell_r(q.x, q.y, 2.7 * (1.2 - u), 4.6 * (1.2 - u), lean),
+            );
+        }
+        Mote::Dust { dx, size } => {
+            let q = q + vec2(dx * u * 2.0, -24.0 * u * size.max(0.5));
+            let r = (6.0 + ease(u * 1.6) * 12.0) * size * (1.0 - ease(u * 2.0 - 1.0));
+            p.fill(dust, &ell(q.x, q.y, r, r * 0.82));
+        }
+        Mote::Clod { dx, up } => {
+            let q = q + vec2(dx * u * 1.6, -up * 4.0 * u * (1.0 - u) + 4.0);
+            let r = 3.6 * (1.15 - u * 0.6);
+            p.sh1(SOIL, 1.2, ell_r(q.x, q.y, r, r * 0.76, u * 7.0));
+        }
+        Mote::Steam { dx } => {
+            let q = q + vec2(
+                dx * ease(u * 1.5) + trig::sin(u * 6.0 + dx) * 3.0,
+                -46.0 * u,
+            );
+            let r = (4.0 + ease(u * 2.0) * 8.0) * (1.0 - ease(u * 2.0 - 1.0));
+            p.sh1(CREAM, 1.6, ell(q.x, q.y, r, r * 0.9));
+        }
+        Mote::Star { dx, dy } => {
+            let go = 1.0 - (1.0 - u) * (1.0 - u);
+            let q = q + vec2(dx, dy) * go;
+            let r = 8.0 * (1.0 - ease(u * 1.6 - 0.6));
+            let star: Vec<Vec2> = (0..8)
+                .map(|i| {
+                    q + Vec2::from_angle(i as f32 * PI / 4.0 + u)
+                        * if i % 2 == 0 { r } else { r * 0.38 }
+                })
+                .collect();
+            p.sh1(GOLD_L, 1.6, star);
+        }
+        Mote::Plus { n } => {
+            let q = q + vec2(26.0, -80.0 - 46.0 * u);
+            letters::inked(p.d, Face::Loud, q.x, q.y, 26.0, GOLD, 3.0, &format!("+{n}"));
         }
     }
 }
@@ -1139,7 +1158,43 @@ fn pointing(look: &Look, p: &mut Pen) {
         });
 }
 
+/// What is behind the words: the room the farmer is in, or the farm.
+pub fn backdrop(w: &World, d: &mut DrawList) {
+    if w.inside.is_some() {
+        crate::room_art::draw(w, d);
+    } else {
+        farm(w, d);
+        if w.iris < IRIS {
+            let e = w.tuning.wrap.delta(w.cam, w.farmer.pos) + VIEW * 0.5;
+            let mut p = Pen::new(d, 0.0);
+            opening(&mut p, e + vec2(0.0, -50.0), w.iris);
+        }
+    }
+}
+
+/// Steps the picture takes to open once the farmer is through a door.
+const IRIS: u32 = 24;
+
+/// The picture opening about a place, as cartoons did.
+pub(crate) fn opening(p: &mut Pen, at: Vec2, age: u32) {
+    if age < IRIS {
+        let u = age as f32 / IRIS as f32;
+        p.tag("iris", 0);
+        crate::cave::iris(p, at, 20.0 + u * u * 1100.0);
+    }
+}
+
 pub fn farm(w: &World, d: &mut DrawList) {
+    lit(w, d, 0.0);
+}
+
+/// The farm as it lies dim behind a page: each color darker, which costs far less to draw than
+/// a see-through sheet over all of it.
+pub fn dim_farm(w: &World, d: &mut DrawList) {
+    lit(w, d, 0.45);
+}
+
+fn lit(w: &World, d: &mut DrawList, gloom: f32) {
     let t = (w.clock / 5) as f32 / 12.0;
     let climb = w.height();
     // the camera leaves with the rocket
@@ -1153,6 +1208,7 @@ pub fn farm(w: &World, d: &mut DrawList) {
     };
     let look = Look { w, cam };
     let mut p = Pen::new(d, t);
+    p.gloom = (INK, gloom);
     ground(&look, &mut p);
     soil(&look, &mut p);
     if !w.lifting() {

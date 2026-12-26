@@ -146,7 +146,7 @@ impl World {
 
     fn end_talk(&mut self) {
         self.talk = None;
-        self.go(Scene::Farm);
+        self.back();
         // the press that ended it does no chore
         self.farmer.busy = self.farmer.busy.max(0.3);
     }
@@ -156,7 +156,7 @@ impl World {
         let pressed = input.newly_pressed(&self.prev);
         let planet = self.planet;
         let Some(talk) = &mut self.talk else {
-            self.go(Scene::Farm);
+            self.back();
             return;
         };
         talk.age += 1;
@@ -268,7 +268,7 @@ impl World {
             return;
         }
         if leaves {
-            self.go(Scene::Farm);
+            self.back();
             self.farmer.busy = self.farmer.busy.max(0.3);
         } else if buys {
             let good = Good::ALL[self.pick as usize];
@@ -288,14 +288,14 @@ impl World {
             || pressed.mouse_left
             || pressed.held(crate::NOTES);
         if shut && self.scene_age > 8 {
-            self.go(Scene::Farm);
+            self.back();
             self.farmer.busy = self.farmer.busy.max(0.2);
         }
     }
 }
 
 /// Words in lines no wider than `wide`.
-fn wrapped(words: &str, size: f32, wide: f32) -> Vec<String> {
+pub(crate) fn wrapped(words: &str, size: f32, wide: f32) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for word in words.split(' ') {
         match out.last_mut() {
@@ -310,7 +310,7 @@ fn wrapped(words: &str, size: f32, wide: f32) -> Vec<String> {
 }
 
 /// A pill to press.
-fn pill(p: &mut Pen, at: Rect, color: Color, words: &str) {
+pub(crate) fn pill(p: &mut Pen, at: Rect, color: Color, words: &str) {
     p.sh1(color, 3.0, rr(at.x, at.y, at.w, at.h, 16.0));
     let ink = if color == LEAF { GLOVE } else { INK };
     letters::centered(
@@ -446,7 +446,7 @@ fn shelf(i: u32) -> Rect {
     )
 }
 
-fn done(card: Rect) -> Rect {
+pub(crate) fn done(card: Rect) -> Rect {
     Rect::new(card.right() - 206.0, card.bottom() - 60.0, 180.0, 44.0)
 }
 
@@ -551,7 +551,7 @@ pub fn draw_shop(w: &World, d: &mut DrawList) {
     pill(&mut p, done(SHOP), LEAF, "Done {b}");
 }
 
-fn goods(p: &mut Pen, good: Good) {
+pub(crate) fn goods(p: &mut Pen, good: Good) {
     match good {
         Good::Boots => p.at(-1.0, 0.0, 0.0, 1.0, 1.0, town_art::boot),
         Good::Grease => town_art::grease(p),

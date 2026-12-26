@@ -281,6 +281,72 @@ const LAUNCH: Lesson<World> = Lesson::new(
     .marker(|_| Some(Marker::Over(DOOR + vec2(0.0, -76.0))))],
 );
 
+const MINES: Lesson<World> = Lesson::new(
+    "mines",
+    |w| w.wrench() && w.robots.len() >= 3 && w.robots.iter().all(|r| r.ordered) && w.planet == 0,
+    &[Step::new(
+        "mines_mouth",
+        "Something growls in the big sleeping rock. Press {a} at its mouth",
+        // who wants none of it is not asked for ever
+        |w| w.mine.visits > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.then_at,
+    )
+    .marker(|w| Some(Marker::Over(w.map().cave? + vec2(5.0, -126.0))))],
+);
+
+fn foe(w: &World) -> Option<&crate::Foe> {
+    w.den.as_ref()?.foe.as_ref()
+}
+
+fn hits(w: &World) -> u32 {
+    foe(w).map_or(0, |f| {
+        w.tuning.brute_hits[w.planet as usize % 2].saturating_sub(f.left)
+    })
+}
+
+/// What is told in the cave, and nowhere else.
+pub(crate) const CAVE: &[Lesson<World>] = &[
+    Lesson::new(
+        "cave_fight",
+        |w| w.den.is_some() && !w.mine.cleared,
+        &[
+            Step::new("cave_in", "Your hat has a lamp. Somebody is home", |w| {
+                w.mine.cleared || foe(w).is_some_and(crate::Foe::awake)
+            }),
+            Step::new(
+                "cave_swing",
+                "Swing the wrench with {a}, and step back when he lifts his arm",
+                |w| w.mine.cleared || hits(w) >= 5,
+            ),
+            Step::new(
+                "cave_stuck",
+                "When he misses, his claws stick. Hit him then!",
+                |w| w.mine.cleared,
+            ),
+        ],
+    ),
+    Lesson::new(
+        "cave_works",
+        |w| w.mine.cleared && w.den.as_ref().is_some_and(|d| d.foe.is_none()),
+        &[
+            Step::new(
+                "cave_bolt",
+                "Set up an extractor on the ore: three turns of the wrench, {a}",
+                |w| w.mine.works.iter().any(crate::Work::runs),
+            ),
+            Step::new(
+                "cave_glass",
+                "It works by itself now. Empty its glass with {a} when there is ore in it",
+                |w| w.mine.ore.iter().any(|&n| n > 0),
+            ),
+        ],
+    ),
+];
+
+/// All of them, for a save and its check.
+pub(crate) fn every() -> Vec<Lesson<World>> {
+    [LESSONS, CAVE].concat()
+}
+
 pub const LESSONS: &[Lesson<World>] = &[
     LAUNCH,
     order_lesson!(
@@ -314,6 +380,7 @@ pub const LESSONS: &[Lesson<World>] = &[
     THEN,
     TRACTOR_DAY,
     MAIL,
+    MINES,
 ];
 
 #[cfg(test)]
@@ -322,6 +389,6 @@ mod tests {
 
     #[test]
     fn the_lessons_are_sound() {
-        engine::lessons::check_lessons(LESSONS).unwrap();
+        engine::lessons::check_lessons(&every()).unwrap();
     }
 }

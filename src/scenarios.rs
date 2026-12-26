@@ -1,5 +1,6 @@
 //! Moments of the game to start from, for tests, pictures and tuning: `start` in tuning.toml.
 
+use crate::den::{BOLTS, Mine, Way, Work};
 use crate::farm;
 use crate::folk_art::Who;
 use crate::looks::LONG;
@@ -30,6 +31,7 @@ pub fn build(world: &mut World, name: &str) {
         "meadow" => {
             world.planet = 1;
             world.town = Town::new(1);
+            world.mine = Mine::new(1);
             world.farmer.seed = world.crops()[0];
             robots(world);
             world.give_big_can();
@@ -89,11 +91,94 @@ pub fn build(world: &mut World, name: &str) {
             world.town.cogs = 41;
             world.farmer.pos = vec2(14.2 * T, 27.2 * T);
         }
+        // the insides, each as it is after a few favors, with the farmer at what is used there
+        "pies" | "tools" | "post" | "boiler" | "melon" => {
+            town(world);
+            world.town.told[Ask::Marbles as usize].stage = Stage::Done;
+            let i = ["pies", "tools", "post", "boiler", "melon"]
+                .iter()
+                .position(|n| *n == name)
+                .unwrap_or(0);
+            let room = &crate::ROOMS[i];
+            world.go_into(room.house, &mut Vec::new());
+            world.iris = 1000;
+            if let Some(inside) = &mut world.inside {
+                inside.pos = room.spot;
+            }
+            return;
+        }
+        "pan" => {
+            town(world);
+            world.go_into(crate::House::Tools, &mut Vec::new());
+            let mut weld = Weld::new(&mut world.rng);
+            weld.pan = true;
+            world.weld = Some(weld);
+            world.scene = Scene::Weld;
+            return;
+        }
+        "stall" => {
+            town(world);
+            world.farmer.pos = crate::STALL;
+            world.cam = world.farmer.pos + vec2(0.0, -30.0);
+            world.open_stall(&mut Vec::new());
+            return;
+        }
+        "board" => {
+            town(world);
+            world.farmer.pos = crate::BOARD;
+            world.cam = world.farmer.pos + vec2(0.0, -30.0);
+            world.town.board.taken = Some(crate::OddJob::Stretch);
+            world.town.board.n = 24;
+            world.open_board(&mut Vec::new());
+            return;
+        }
+        "trunk" => {
+            town(world);
+            world.go_into(crate::House::Melon, &mut Vec::new());
+            world.town.trunk = vec![crate::Overalls::Barn];
+            world.open_trunk(&mut Vec::new());
+            return;
+        }
         "flags" => {
             town(world);
             world.town.told[Ask::StreetPie as usize].stage = Stage::Done;
             world.town.told[Ask::Friend as usize].stage = Stage::Done;
             world.town.owns.push(Good::Ribbon);
+        }
+        "mouth" => {
+            robots(world);
+            world.farmer.pos = world.mouth().expect("a cave") + vec2(-130.0, 60.0);
+        }
+        "cave" | "hall" | "works" | "works2" => {
+            build(
+                world,
+                if name.ends_with('l') || name.ends_with('2') {
+                    "meadow"
+                } else {
+                    "robots"
+                },
+            );
+            // the farmer went in by the mouth, and is through
+            world.farmer.pos = world.mouth().expect("a cave");
+            if name.starts_with("works") {
+                world.mine.cleared = true;
+                for (i, work) in world.mine.works.iter_mut().enumerate() {
+                    *work = Work {
+                        bolts: if i == 1 { 0 } else { BOLTS },
+                        glass: [8.4, 0.0, 5.2, 10.0, 3.1][i],
+                        since: LONG,
+                    };
+                }
+                world.mine.ore = [7, 12, 4];
+            }
+            world.go_in();
+            if let Some(den) = &mut world.den {
+                den.way = Way::Here;
+                den.pos.y -= 160.0;
+                den.cam.y -= 60.0;
+            }
+            world.farmer.facing = crate::Facing::Up;
+            return;
         }
         "full" => {
             robots(world);
@@ -208,6 +293,9 @@ fn town(world: &mut World) {
     };
     world.town.told[Ask::Oil as usize] = told(Stage::Taken);
     world.town.oiled = 1;
+    for (r, wear) in world.robots.iter_mut().zip([0.2, 0.6, 0.35, 0.7]) {
+        r.wear = wear;
+    }
     world.town.told[Ask::Marbles as usize] = Told {
         got: 0b10110,
         ..told(Stage::Taken)

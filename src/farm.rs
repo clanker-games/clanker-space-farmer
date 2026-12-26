@@ -6,6 +6,7 @@ use crate::folk_art::Who;
 use crate::looks::LONG;
 use crate::planet::*;
 use crate::robots::{Nap, bank};
+use crate::town_art::House;
 use crate::weld::Weld;
 use crate::{Event, Fly, Mote, Scene, World};
 use engine::prelude::*;
@@ -150,6 +151,45 @@ impl Farmer {
     pub fn carries(&self) -> u32 {
         self.basket[0] + self.basket[1]
     }
+
+    /// The legs of one step of a walk, at `speed` and so many times as quick as at first:
+    /// whether a foot came down.
+    pub(crate) fn stride_out(
+        &mut self,
+        way: Vec2,
+        speed: f32,
+        quick: f32,
+        events: &mut Vec<Event>,
+    ) -> bool {
+        use std::f32::consts::PI;
+        let steps = STEPS * quick;
+        let (was, faced) = (self.phase, self.facing);
+        self.phase += DT * steps;
+        self.stride = way.normalized() * (speed / steps);
+        self.moving = (self.moving + DT * 9.0).min(1.0);
+        let stepped = (was / PI).floor() != (self.phase / PI).floor();
+        if stepped {
+            events.push(Event::Stepped);
+        }
+        self.facing = match (way.x != 0.0, way.x > 0.0, way.y > 0.0) {
+            (true, true, _) => Facing::Right,
+            (true, false, _) => Facing::Left,
+            (false, _, true) => Facing::Down,
+            (false, _, false) => Facing::Up,
+        };
+        if self.facing != faced && self.moving > 0.8 {
+            self.still = 0.0;
+        }
+        stepped
+    }
+
+    /// The legs of one step of standing still.
+    pub(crate) fn stand(&mut self) {
+        if self.moving >= 0.9 {
+            self.still = 0.0;
+        }
+        self.moving = (self.moving - DT * 9.0).max(0.0);
+    }
 }
 
 /// Which way the front of a side view is; 0 seen from the front or the back.
@@ -162,7 +202,7 @@ fn lean_x(facing: Facing) -> f32 {
 }
 
 /// Radians of the walk in a second: two steps to a turn.
-const STEPS: f32 = 12.5;
+pub(crate) const STEPS: f32 = 12.5;
 
 /// What A would do, here and now.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -180,6 +220,14 @@ pub enum Chore {
     Launch,
     Talk(Who),
     Shop,
+    /// Through a door.
+    GoIn(House),
+    /// The one thing there is to use in a house.
+    Use(House),
+    Stall,
+    Board,
+    /// In at the mouth of the cave.
+    Enter,
 }
 
 /// What stops the nearest tile's chore, for the line that says so.
@@ -189,6 +237,17 @@ pub enum Stuck {
     BasketFull,
     CrateFull,
     Growing,
+    /// Too few crops in the basket for a pie.
+    NoFilling,
+    /// Burr has no pan to mend yet.
+    NoPan,
+    NothingToSend,
+    NoRobots,
+    NoneWorn,
+    /// It costs this many.
+    Cogs(u32),
+    /// Nobody goes into the cave with empty hands.
+    NoWrench,
 }
 
 impl World {
@@ -221,6 +280,9 @@ impl World {
 
     /// The chore at hand: of all that is in reach, the nearest.
     pub fn chore(&self) -> Result<Chore, Option<Stuck>> {
+        if let Some(inside) = &self.inside {
+            return self.room_chore(inside);
+        }
         let f = &self.farmer;
         let wrap = self.tuning.wrap;
         let lean = match f.facing {
@@ -236,6 +298,13 @@ impl World {
         }
         if f.carries() > 0 && far(HOPPER) < 58.0 {
             return Ok(Chore::Tip);
+        }
+        if self.mouth().is_some_and(|at| far(at) < 58.0) {
+            return if self.wrench() {
+                Ok(Chore::Enter)
+            } else {
+                Err(Some(Stuck::NoWrench))
+            };
         }
         for (c, &at) in self.map().crates.iter().enumerate() {
             let stock: u32 = self.crates[c].iter().sum();
@@ -276,6 +345,18 @@ impl World {
         if let Some((_, Ok(chore))) = best {
             return Ok(chore);
         }
+        // a door, the stall and the board, all in town
+        if let Some(house) = self.door_at_hand() {
+            return Ok(Chore::GoIn(house));
+        }
+        if self.planet == 0 {
+            if far(crate::stall::STALL) < 52.0 {
+                return Ok(Chore::Stall);
+            }
+            if far(crate::board::BOARD) < 46.0 {
+                return Ok(Chore::Board);
+            }
+        }
         // somebody to talk to, or the hatch of the shop
         let hatch = far(crate::town::hatch(self.planet));
         let folk = self.at_hand(from);
@@ -302,6 +383,16 @@ impl World {
             Some((_, stuck)) => stuck,
             None => Err(None),
         }
+    }
+
+    /// Seconds a chore by hand takes: less with a warm pie inside.
+    fn chore_lasts(&self) -> f32 {
+        self.tuning.chore
+            / if self.town.warm > 0.0 {
+                self.tuning.pie_quick
+            } else {
+                1.0
+            }
     }
 
     /// How many tiles a full can waters.
@@ -395,7 +486,8 @@ impl World {
             });
         }
         let way = vec2(input.axis_x(), input.axis_y());
-        let held_up = self.farmer.busy > self.tuning.chore * 0.45;
+        let chore_lasts = self.chore_lasts();
+        let held_up = self.farmer.busy > chore_lasts * 0.45;
         // on springs the steps are longer and a little quicker
         let quick = if self.town.owns(crate::town::Good::Boots) {
             self.tuning.boots
@@ -405,27 +497,15 @@ impl World {
         let speed = self.tuning.walk_speed * quick;
         let steps = STEPS * quick.sqrt();
         if way != Vec2::ZERO && !held_up {
+            // whoever walks up to a door stays before it, and does not slide along the wall
+            let door = way.x == 0.0 && self.door_at_hand().is_some();
             let f = &mut self.farmer;
+            let was = f.pos;
             f.pos = walk(wrap, blocks, f.pos, way.normalized() * (speed * DT));
-            let (was, faced) = (f.phase, f.facing);
-            let mut stepped = false;
-            f.phase += DT * steps;
-            f.stride = way.normalized() * (speed / steps);
-            f.moving = (f.moving + DT * 9.0).min(1.0);
-            if (was / std::f32::consts::PI).floor() != (f.phase / std::f32::consts::PI).floor() {
-                events.push(Event::Stepped);
-                stepped = true;
+            if door && way.y < 0.0 {
+                f.pos.x = was.x;
             }
-            f.facing = match (way.x != 0.0, way.x > 0.0, way.y > 0.0) {
-                (true, true, _) => Facing::Right,
-                (true, false, _) => Facing::Left,
-                (false, _, true) => Facing::Down,
-                (false, _, false) => Facing::Up,
-            };
-            if f.facing != faced && f.moving > 0.8 {
-                f.still = 0.0;
-            }
-            if stepped {
+            if f.stride_out(way, speed, steps / STEPS, events) {
                 let heel = f.pos - way.normalized() * 8.0;
                 self.add(
                     Mote::Dust {
@@ -437,10 +517,7 @@ impl World {
                 );
             }
         } else {
-            if self.farmer.moving >= 0.9 {
-                self.farmer.still = 0.0;
-            }
-            self.farmer.moving = (self.farmer.moving - DT * 9.0).max(0.0);
+            self.farmer.stand();
         }
         if !input.a || self.farmer.busy > 0.0 {
             return;
@@ -455,7 +532,7 @@ impl World {
         {
             return;
         }
-        self.farmer.busy = self.tuning.chore;
+        self.farmer.busy = chore_lasts;
         let from = self.farmer.pos;
         self.farmer.begin(match chore {
             Chore::Pick(_) => Act::Pick,
@@ -465,7 +542,16 @@ impl World {
             Chore::Tip | Chore::Drop(_) => Act::Tip,
             Chore::Take(_) => Act::Load,
             Chore::Oil(_) => Act::Oil,
-            Chore::Weld | Chore::Drive | Chore::Launch | Chore::Talk(_) | Chore::Shop => Act::None,
+            Chore::Weld
+            | Chore::Drive
+            | Chore::Launch
+            | Chore::Talk(_)
+            | Chore::Shop
+            | Chore::GoIn(_)
+            | Chore::Use(_)
+            | Chore::Stall
+            | Chore::Board
+            | Chore::Enter => Act::None,
         });
         self.farmer.tipped = self.farmer.basket;
         let flying = self.fx.len();
@@ -499,7 +585,7 @@ impl World {
                 });
             }
             Chore::Water(i) => {
-                self.tiles[i as usize].wet = self.tuning.wet;
+                self.tiles[i as usize].wet = self.stays_wet();
                 self.farmer.can -= 1;
                 let at = self.map().tile_at(i as usize);
                 self.splash(at, 0.14);
@@ -590,6 +676,15 @@ impl World {
             }
             Chore::Talk(who) => self.begin_talk(who, events),
             Chore::Shop => self.open_shop(events),
+            Chore::GoIn(house) => self.go_into(house, events),
+            Chore::Stall => self.open_stall(events),
+            Chore::Board => self.open_board(events),
+            // only in a room
+            Chore::Use(_) => {}
+            Chore::Enter => {
+                self.go_in();
+                events.push(Event::Entered);
+            }
             Chore::Launch => {
                 self.scene = Scene::Launch;
                 self.scene_age = 0;

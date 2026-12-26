@@ -21,7 +21,14 @@ v0.3, dated today, and commits nothing. -->
 - A big basket is waiting on the second planet.
 - There is a town past the long row: Auntie Crumb bakes, Burr mends and sells, Dash brings the mail, Gasket is retired, and Blip lives in a melon.
 - They ask for favors, fourteen in all on two planets, and pay in cogs. Burr's shelf has springy boots, good grease, strong rods, crate boards and a blue ribbon.
+- Every house in town is open. Walk up to a door and go in: whoever lives there is at home, and the room remembers the favors you did.
+- Each room has one thing to use. Bake a pie and your gloves go quicker for two minutes. Mend Burr's pans for cogs. Mail everything picked straight to the rocket. Oil every robot with one pull of Gasket's lever. Try on overalls in six colors from Blip's trunk.
+- The market stall trades. Sell crops for cogs, swap one kind for the other, or buy a small crate. One of the two crops is wanted at a time and pays better.
+- The notice board has three odd jobs up at a time, for a few cogs each. The cogs come the moment a job is done.
 - A notebook keeps track of who asked for what. Press Q, or Y on a gamepad.
+- A cave: once the tractor is welded you keep the wrench, and the sleeping rock north of the rocket opens its mouth. Somebody with big claws lives in there.
+- Clear the cave and set up extractors on its ore. What they dig up makes the robots faster and the fields stay wet longer.
+- The second planet has a cave of its own.
 - Your farm is saved as you go, in three slots.
 - Everything moves like an old cartoon: the farmer winds up for each chore, robots jump for an order and droop when they need oil, crops leap as they ripen, and the tractor coughs until it is welded.
 
