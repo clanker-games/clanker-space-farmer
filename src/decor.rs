@@ -1167,7 +1167,7 @@ impl World {
         }
     }
 
-    pub(crate) fn buy_pack(&mut self, piece: Piece, events: &mut Vec<Event>) -> bool {
+    pub fn buy_pack(&mut self, piece: Piece, events: &mut Vec<Event>) -> bool {
         if !self.can_buy(piece) {
             events.push(Event::Refused);
             return false;

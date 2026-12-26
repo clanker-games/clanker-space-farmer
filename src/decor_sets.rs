@@ -156,7 +156,7 @@ pub fn night_pad(p: &mut Pen, seed: u32) {
 
 pub fn moon_lamp(p: &mut Pen, (color, dim): Coat, it: &Placed, about: &About) {
     let f = if it.turn == 1 { -1.0 } else { 1.0 };
-    if it.on {
+    if it.on && !about.on_card {
         p.fill_a(GOLD_L, 0.34, &ell(f * 8.0, 2.0, 54.0, 18.0));
     }
     p.shadow(1.0, 0.0, 15.0, 4.6);
@@ -554,7 +554,7 @@ pub fn tin_lamp(p: &mut Pen, (color, dim): Coat, it: &Placed, about: &About) {
     } else {
         1.0 - ease(it.touched / 0.4)
     };
-    if it.on {
+    if it.on && !about.on_card {
         p.fill_a(GOLD_L, 0.34, &ell(0.0, 2.0, 50.0, 17.0));
     }
     p.shadow(1.0, 0.0, 16.0, 5.0);
@@ -1032,7 +1032,7 @@ pub fn shard_lamp(p: &mut Pen, it: &Placed, about: &About) {
             colors[0],
         ]
     };
-    if it.on {
+    if it.on && !about.on_card {
         p.fill_a(colors[2], 0.4, &ell(0.0, 2.0, 48.0, 17.0));
     }
     p.shadow(1.0, 0.0, 17.0, 5.0);
@@ -1065,7 +1065,7 @@ pub fn shard_lamp(p: &mut Pen, it: &Placed, about: &About) {
 
 pub fn brazier(p: &mut Pen, it: &Placed, about: &About) {
     let t = p.t;
-    if it.on {
+    if it.on && !about.on_card {
         p.fill_a(FLAME, 0.26, &ell(0.0, 2.0, 50.0, 18.0));
     }
     p.shadow(1.0, 0.0, 16.0, 5.0);

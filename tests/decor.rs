@@ -469,3 +469,37 @@ fn no_screen_holds_more_than_can_be_drawn() {
         assert!(shapes < CROWD * 2, "{shapes} about {at:?}");
     }
 }
+
+#[test]
+fn the_cavern_set_is_paid_in_ore_and_the_cave_gives_what_it_gave() {
+    let mut w = at("robots");
+    let mut events = Vec::new();
+    assert!(!w.buy_pack(Piece::ShardLamp, &mut events));
+    w.mine.ore = [9, 9, 9];
+    let quick = w.mine.ore;
+    assert!(w.buy_pack(Piece::ShardLamp, &mut events));
+    // what is spent here is counted apart: the robots stay as quick as the ore made them
+    assert_eq!(w.mine.ore, quick);
+    assert_eq!(w.ore_left(Ore::Shard), 4);
+    assert!(!w.buy_pack(Piece::ShardLamp, &mut events));
+    assert_eq!(w.town.cogs, at("robots").town.cogs);
+    w.check_invariants().unwrap();
+}
+
+#[test]
+fn each_keepsake_comes_once_when_what_it_is_for_is_done() {
+    let mut w = at("robots");
+    w.decor.begun = true;
+    w.decor.got = vec![0; Piece::ALL.len()];
+    w.decor.store = vec![0; Piece::ALL.len()];
+    w.mine.cleared = true;
+    let events = hold(&mut w, Input::NONE, 1200);
+    for piece in Set::Keepsakes.pieces() {
+        let came = events
+            .iter()
+            .filter(|e| matches!(e, Event::GotPiece { piece: p, .. } if *p == piece))
+            .count();
+        assert_eq!(came, usize::from(w.earned(piece)), "{piece:?}");
+    }
+    assert!(w.earned(Piece::StoneGrump) && !w.earned(Piece::LittleRocket));
+}

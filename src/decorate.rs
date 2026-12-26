@@ -781,7 +781,14 @@ fn card(w: &World, h: &Hands, p: &mut Pen, i: u32, piece: Piece, down: f32) {
     let (wide, tall) = (card.foot.0 as f32 * CELL + 14.0, card.tall + 6.0);
     let k = ((at.w - 14.0) / wide).min((at.h - 38.0) / tall).min(1.25);
     let hop = if here { bounce(p.t).abs() * 3.0 } else { 0.0 };
-    let foot = at.y + at.h - 34.0 - if card.body == Body::Flat { 26.0 } else { 0.0 };
+    let foot = at.y + at.h
+        - 34.0
+        - if card.body == Body::Flat {
+            26.0
+        } else {
+            // a deep one comes down past its middle
+            (card.foot.1 as f32 - 1.0) * CELL / 2.0 * k
+        };
     let shown = Placed {
         piece,
         cell: (0, 0),
@@ -802,6 +809,7 @@ fn card(w: &World, h: &Hands, p: &mut Pen, i: u32, piece: Piece, down: f32) {
             &shown,
             &About {
                 seed: i,
+                on_card: true,
                 ..About::default()
             },
         )

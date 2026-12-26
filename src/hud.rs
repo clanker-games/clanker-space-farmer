@@ -406,7 +406,11 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
             } else {
                 format!("{}!", piece.card().name)
             },
-            "It's in your box. Press {decorate} to place it.",
+            if w.scene == crate::Scene::Decorate {
+                "It's in your box."
+            } else {
+                "It's in your box. Press {decorate} to place it."
+            },
         ),
         News::BigCan => (
             "A bigger watering can!".into(),

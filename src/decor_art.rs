@@ -34,6 +34,8 @@ pub struct About {
     pub near: f32,
     pub look: (f32, f32),
     pub seed: u32,
+    /// On a card, so a light casts none about it.
+    pub on_card: bool,
 }
 
 const PAINT: [(Color, Color); 5] = [
@@ -535,7 +537,7 @@ pub fn rays(p: &mut Pen, x: f32, y: f32, r: f32, color: Color) {
 
 fn lantern(p: &mut Pen, (color, _): (Color, Color), it: &Placed, about: &About) {
     let f = if it.turn == 1 { -1.0 } else { 1.0 };
-    if it.on {
+    if it.on && !about.on_card {
         p.fill_a(GOLD_L, 0.34, &ell(f * 17.0, 2.0, 50.0, 17.0));
     }
     p.shadow(1.0, 0.0, 14.0, 4.4);

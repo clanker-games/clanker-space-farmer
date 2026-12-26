@@ -435,6 +435,7 @@ fn about(w: &World, i: usize) -> About {
             (0.0, 0.0)
         },
         seed: i as u32,
+        on_card: false,
     }
 }
 
