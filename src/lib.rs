@@ -34,6 +34,8 @@ mod looks;
 mod orders;
 mod panel;
 mod pen;
+mod pest_art;
+mod pests;
 mod place_art;
 mod planet;
 mod robot_art;
@@ -76,6 +78,8 @@ pub use life::{
     Where, evenings::CUSHION, evenings::UNVEILED, rounds::MAILBOX, rounds::SECRET,
 };
 pub use orders::{Blank, Order, Then, What};
+pub use pest_art::{Antic, Vermin};
+pub use pests::{Pest, WAVES};
 pub use planet::*;
 pub use robot_art::Kind;
 pub use robots::{Nap, Robot};
@@ -150,6 +154,10 @@ pub struct Tuning {
     pub stall_crate: u32,
     pub stall_quirky: [u32; 2],
     pub hearts: u32,
+    pub nipper_hits: u32,
+    pub flapper_hits: u32,
+    pub pest_speed: f32,
+    pub pest_rest: [f32; 2],
     pub brute_hits: [u32; 2],
     pub brute_speed: f32,
     pub brute_hears: f32,
@@ -379,6 +387,34 @@ pub enum Event {
         x: f32,
         y: f32,
     },
+    /// One of the small ones comes out of the wall.
+    Crept {
+        x: f32,
+        y: f32,
+    },
+    /// It draws itself in, to go for the farmer.
+    Bristled {
+        x: f32,
+        y: f32,
+    },
+    Dashed {
+        x: f32,
+        y: f32,
+    },
+    /// It missed, and lands on its back.
+    Tumbled {
+        x: f32,
+        y: f32,
+    },
+    /// The wrench sends one off for good.
+    Swatted {
+        x: f32,
+        y: f32,
+    },
+    /// The last of them is gone.
+    Quiet,
+    /// A heart comes back.
+    Mended,
     Stomped {
         x: f32,
         y: f32,
@@ -533,6 +569,11 @@ impl Event {
             Event::Swung { x, y }
             | Event::Bonked { x, y, .. }
             | Event::Roared { x, y }
+            | Event::Crept { x, y }
+            | Event::Bristled { x, y }
+            | Event::Dashed { x, y }
+            | Event::Tumbled { x, y }
+            | Event::Swatted { x, y }
             | Event::Stomped { x, y }
             | Event::Wound { x, y }
             | Event::Swiped { x, y }
@@ -1539,6 +1580,13 @@ impl Game for World {
                 }
             }
             Event::Roared { .. } => "bellow",
+            Event::Crept { .. } => "skitter",
+            Event::Bristled { .. } => "snap",
+            Event::Dashed { .. } => "dart",
+            Event::Tumbled { .. } => "tumble",
+            Event::Swatted { .. } => "swat",
+            Event::Quiet => "closer",
+            Event::Mended => "mended",
             Event::Stomped { .. } => "stomp",
             Event::Wound { .. } => "growl",
             Event::Swiped { .. } => "swipe",

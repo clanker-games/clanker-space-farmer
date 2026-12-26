@@ -37,6 +37,7 @@ A game on Clanker Engine, a 2D engine in Rust made for AI agents: everything is 
   - The notebook opens with the game's one action, `{notes}`: Q, or Y on a gamepad.
 - The cave, under the sleeping rock north of the rocket (`Places::cave`):
   - `src/den.rs`: the rules of a visit. `World::den` is the visit, gone once the farmer is out, and `World::mine` what lasts: cleared or not, each extractor's glass, the ore carried out. The brute's moves are one `match` in `step_foe`; every number is under `# The cave` in `tuning.toml`. Nothing here draws from `World::rng`, and the farm goes on above through `farm_goes_on`, so it grows the same with or without a visit.
+  - `src/pests.rs`: the small ones who come out of the walls first, in two lots (`lot` says who), and `src/pest_art.rs` draws them (`sheet:pests`). `Mine::pests` counts the lots gone, and keeps them gone. While `World::quiet` is false the brute sleeps and cannot be hurt.
   - `src/cave.rs`: a cave from a plan of letters, `DEN` and `HALL`, and its edge: `inside` and `keep_in` hold whoever walks in it. `src/den_view.rs` draws a visit, `src/cave_art.rs` its pieces.
   - The brute and the extractor are in `src/later_art.rs`: `sheet:mines`, `sheet:stomp` (his fight), `sheet:wrench` (the farmer's).
   - Robots do not fight yet, and extractors take no orders. `Den::foe` is one brute with one farmer to go for: robots in the cave would need a list of who is there.

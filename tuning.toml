@@ -79,8 +79,12 @@ stall_swaps = [3, 2]       # so many of one crop for so many of the other
 stall_crate = 7            # cogs for two of each crop
 stall_quirky = [3, 6]      # so many crops with the quirk of the hour, and the cogs for them
 
-# The cave, and its brute.
+# The cave, its small ones and its brute.
 hearts = 5                 # blows the farmer can take before he throws them out
+nipper_hits = 2            # hits a crab from the walls takes; on its back one is enough
+flapper_hits = 1           # and a bat
+pest_speed = 105.0         # how fast the crabs come; the bats a third faster
+pest_rest = [1.1, 0.95]    # seconds on each planet from one going for you to the next
 brute_hits = [30, 36]      # hits the brute can take on each planet; one while his claws stick counts for two
 brute_speed = 80.0         # how fast he comes; past half his hits a third faster
 brute_hears = 330.0        # how near he lets you come before he wakes

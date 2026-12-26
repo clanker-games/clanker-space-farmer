@@ -607,6 +607,9 @@ impl Bot {
             a: tap,
             ..Input::NONE
         };
+        if !w.quiet() || den.rouse > 0.0 {
+            return self.pests(w, den, press, go);
+        }
         if let Some(foe) = &den.foe
             && foe.fights()
         {
@@ -664,6 +667,48 @@ impl Bot {
             Job::Bolt(k) if k as usize == i => press,
             Job::Empty(k) if k as usize == i => press,
             _ => go(spots[i].1 + vec2(0.0, 26.0) - den.pos),
+        }
+    }
+
+    /// Among the small ones: aside when one hunches down or runs, and after whoever is on its
+    /// back, or else at the nearest.
+    fn pests(&self, w: &World, den: &Den, press: Input, go: impl Fn(Vec2) -> Input) -> Input {
+        let coming = den.pests.iter().find(|p| {
+            matches!(p.act, Antic::Crouch | Antic::Dash) && p.pos.distance(den.pos) < 300.0
+        });
+        if let Some(p) = coming
+            && !self.brave
+        {
+            // across its way, to the side the farmer is on already, and off the wall
+            let e = den.pos - p.pos;
+            let side = vec2(-p.way.y, p.way.x);
+            let mut to = side * if e.dot(side) < 0.0 { -1.0 } else { 1.0 };
+            if !w.stands_free(den.pos + to * 60.0) {
+                to *= -1.0;
+            }
+            return go(to * 60.0);
+        }
+        let near = |p: &&Pest| {
+            let far = p.pos.distance(den.pos);
+            if p.act == Antic::Flat {
+                far - 400.0
+            } else {
+                far
+            }
+        };
+        let next = den
+            .pests
+            .iter()
+            .filter(|p| p.open())
+            .min_by(|a, b| near(a).total_cmp(&near(b)));
+        let Some(p) = next else {
+            return Input::NONE;
+        };
+        let e = p.pos - den.pos;
+        if vec2(e.x / 78.0, e.y / 42.0).length() < 1.0 {
+            press
+        } else {
+            go(e)
         }
     }
 

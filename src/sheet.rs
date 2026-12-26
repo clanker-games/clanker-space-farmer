@@ -9,19 +9,21 @@ use crate::folk_art::{Act as FolkAct, Folk, Mood, Who, folk};
 use crate::later_art::{self, Brutal, Extractor, Later};
 use crate::letters::{self, Face};
 use crate::pen::{pal::*, *};
+use crate::pest_art::{self, Antic, Critter, Vermin};
 use crate::place_art::{self, Rocket};
 use crate::robot_art::{Kind, Pose, robot};
 use crate::town_art::{self, House, Prop, Stand};
 use crate::tractor_art;
 use crate::{RIPE, World};
 use engine::prelude::*;
-use std::f32::consts::TAU;
+use std::f32::consts::{PI, TAU};
 
-pub const SHEETS: [&str; 39] = [
-    "quirks", "strolls", "dry", "drylap", "drycrop", "dryfar", "dark", "darklap", "darkcrop",
-    "darkfar", "lands", "decor", "every", "sit", "plays", "wrench", "stomp", "folk", "folk2",
-    "town", "hall", "cave", "cleared", "caves", "mine", "walk", "later", "mines", "ahead", "acts",
-    "acts2", "finds", "farmer", "farmer2", "robots", "robots2", "crops", "machines", "cast",
+pub const SHEETS: [&str; 40] = [
+    "quirks", "pests", "strolls", "dry", "drylap", "drycrop", "dryfar", "dark", "darklap",
+    "darkcrop", "darkfar", "lands", "decor", "every", "sit", "plays", "wrench", "stomp", "folk",
+    "folk2", "town", "hall", "cave", "cleared", "caves", "mine", "walk", "later", "mines", "ahead",
+    "acts", "acts2", "finds", "farmer", "farmer2", "robots", "robots2", "crops", "machines",
+    "cast",
 ];
 
 /// A row of frames: its name, how long it lasts, and how a frame of it is drawn at a moment.
@@ -161,6 +163,61 @@ pub fn draw(world: &World, d: &mut DrawList) {
                 }),
             ],
         ),
+        "pests" => {
+            let one = |kind, act, high: f32, way: Vec2| {
+                move |p: &mut Pen, u: f32| {
+                    let high = match act {
+                        Antic::Off => 24.0 * 4.0 * u * (1.0 - u),
+                        Antic::Dash if kind == Vermin::Flapper => 42.0 - 34.0 * trig::sin(u * PI),
+                        _ => high,
+                    };
+                    let stride = if act == Antic::Roam {
+                        way * 34.0
+                    } else {
+                        Vec2::ZERO
+                    };
+                    if act == Antic::Roam && kind == Vermin::Nipper {
+                        // at a mark on the ground that it passes
+                        p.sh1(RED, 1.4, ell(-way.x * (u * 34.0 - 17.0), 5.0, 3.0, 2.0));
+                    }
+                    pest_art::critter(
+                        p,
+                        &Critter {
+                            kind,
+                            act,
+                            u,
+                            high,
+                            way,
+                            walked: u,
+                            stride,
+                            seed: 0,
+                        },
+                    );
+                }
+            };
+            let (n, f) = (Vermin::Nipper, Vermin::Flapper);
+            let right = vec2(1.0, 0.0);
+            rows(
+                d,
+                0.86,
+                9,
+                &[
+                    ("Roam", 0.4, &one(n, Antic::Roam, 0.0, right)),
+                    ("Crouch", 0.55, &one(n, Antic::Crouch, 0.0, right)),
+                    ("Dash", 0.4, &one(n, Antic::Dash, 0.0, right)),
+                    ("Flat", 1.7, &one(n, Antic::Flat, 0.0, right)),
+                    ("Off", 0.7, &one(n, Antic::Off, 0.0, right)),
+                    ("Hover", 0.3, &one(f, Antic::Roam, 22.0, right)),
+                    ("Swoop", 0.8, &one(f, Antic::Dash, 0.0, right)),
+                    ("Dizzy", 1.0, &one(f, Antic::Flat, 18.0, right)),
+                    ("Asleep", 3.6, &|p, _| {
+                        p.at(0.0, 0.0, 0.0, 0.52, 0.52, |p| {
+                            later_art::brute(p, Brutal::Doze, 0.0)
+                        })
+                    }),
+                ],
+            )
+        }
         "stomp" => rows(
             d,
             0.62,
@@ -833,6 +890,7 @@ fn den(world: &World, d: &mut DrawList, cleared: bool) {
         lamps: if cleared { &lamps } else { &[] },
         works: if cleared { &works } else { &[] },
         brute: (!cleared).then(|| Beast::new(lair(), Brutal::Idle, 0.0)),
+        pests: &[],
         farmer: Some(if cleared {
             (
                 lair() + vec2(20.0, 60.0),
@@ -872,6 +930,7 @@ fn hall(world: &World, d: &mut DrawList) {
         lamps: &[],
         works: &[],
         brute: None,
+        pests: &[],
         farmer: Some((
             vec2(330.0, 340.0),
             vec2(1.0, 0.0),
@@ -1004,6 +1063,7 @@ fn mine(world: &World, d: &mut DrawList) {
             lamps: &[],
             works: &[],
             brute: Some(Beast::new(lair(), act, u)),
+            pests: &[],
             farmer: Some((
                 at,
                 vec2(if runs { -1.0 } else { 1.0 }, 0.0),
@@ -1038,6 +1098,7 @@ fn mine(world: &World, d: &mut DrawList) {
             lamps: &lit,
             works: &[],
             brute: Some(Beast::new(lair() + vec2(0.0, 30.0), Brutal::Beaten, 0.0)),
+            pests: &[],
             farmer: Some((
                 lair() + vec2(-140.0, 146.0),
                 vec2(0.0, 1.0),
@@ -1070,6 +1131,7 @@ fn mine(world: &World, d: &mut DrawList) {
             lamps: &[1.0; 5],
             works: &[0.72, 0.2, 0.62, 0.4, 0.1].map(|a| Rig::at_work(full(a))),
             brute: None,
+            pests: &[],
             farmer: Some((
                 vec2(300.0 + go, 550.0),
                 if on { vec2(1.0, 0.0) } else { vec2(0.0, 1.0) },

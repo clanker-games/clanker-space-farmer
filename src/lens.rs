@@ -135,7 +135,7 @@ impl Lens {
                 fast = 96.0;
             }
             let now = germ.vel.length().max(1.0);
-            germ.vel = germ.vel * (1.0 + (fast / now - 1.0) * 0.08);
+            germ.vel *= 1.0 + (fast / now - 1.0) * 0.08;
             if germ.held <= 0.0 {
                 germ.pos += germ.vel * DT;
             }
@@ -146,7 +146,7 @@ impl Lens {
                 germ.pos = DROP + out * (REACH - 26.0);
                 let into = germ.vel.dot(out);
                 if into > 0.0 {
-                    germ.vel = germ.vel - out * (into * 1.8);
+                    germ.vel -= out * (into * 1.8);
                 }
             }
         }
@@ -157,7 +157,7 @@ impl Lens {
                 if e.length() < 52.0 {
                     let push = e.normalized() * 0.7;
                     self.germs[i].pos += push;
-                    self.germs[j].pos = self.germs[j].pos - push;
+                    self.germs[j].pos -= push;
                 }
             }
         }

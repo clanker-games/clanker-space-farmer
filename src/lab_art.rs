@@ -125,7 +125,7 @@ fn glass(p: &mut Pen, x: f32, y: f32, s: f32, full: f32, mouth: Option<(f32, f32
         };
         p.path(&straw, 4.6, INK);
         p.path(&straw, 2.2, GLOVE);
-        for pair in straw.chunks_exact(2) {
+        for pair in straw.as_chunks::<2>().0 {
             p.path(pair, 2.2, RED);
         }
         let cup = |top: f32| {
@@ -633,7 +633,7 @@ fn flask(p: &mut Pen, color: Color, seed: f32) {
 /// What the table in the farm shows of how things stand: 0 while it is boxed up.
 pub fn state(w: &World) -> u32 {
     if w.lab.open {
-        w.lab.known.len() as u32
+        w.lab.known.how_many() as u32
     } else {
         0
     }

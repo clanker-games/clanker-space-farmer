@@ -9,6 +9,7 @@ use crate::farm::{Facing, STEPS};
 use crate::farmer_art::Act;
 use crate::later_art::Brutal;
 use crate::looks::LONG;
+use crate::pests::{Pest, WAVES};
 use crate::{Event, Fx, Mote, Scene, World};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -41,6 +42,9 @@ pub struct Mine {
     pub visits: u32,
     /// The brute has gone, and the lamps are lit.
     pub cleared: bool,
+    /// How many lots of the small ones are gone for good. An old save says nothing of it.
+    #[serde(default)]
+    pub pests: u32,
     /// One for each place with ore, in the plan's order.
     pub works: Vec<Work>,
     /// All the ore ever carried out, of each kind. It comes along to the next planet.
@@ -122,6 +126,14 @@ pub struct Den {
     /// The swing under way has yet to land.
     pub swings: bool,
     pub foe: Option<Foe>,
+    /// The small ones who are out, whether a lot of them is, and seconds without one.
+    pub pests: Vec<Pest>,
+    pub out: bool,
+    pub lull: f32,
+    /// Seconds until the next of them goes for the farmer.
+    pub rest: f32,
+    /// Seconds since the last of them went, until he wakes; 0 before and after.
+    pub rouse: f32,
     /// Seconds since he was beaten: the lamps come on by it. `LONG` in a cleared cave.
     pub lit: f32,
     pub cam: Vec2,
@@ -165,7 +177,7 @@ pub fn ores(plan: &[&str]) -> Vec<(Ore, Vec2)> {
 type Block = (Vec2, Vec2);
 
 /// Out of whatever is in the way, and a little along it.
-fn slide(blocks: &[Block], at: Vec2, step: Vec2) -> Vec2 {
+pub(crate) fn slide(blocks: &[Block], at: Vec2, step: Vec2) -> Vec2 {
     let mut to = at + step;
     for &(middle, r) in blocks {
         let e = to - middle;
@@ -187,12 +199,12 @@ fn slide(blocks: &[Block], at: Vec2, step: Vec2) -> Vec2 {
 }
 
 /// How far off somebody is, up and down counting for more, as the ground lies.
-fn apart(a: Vec2, b: Vec2) -> f32 {
+pub(crate) fn apart(a: Vec2, b: Vec2) -> f32 {
     vec2(b.x - a.x, (b.y - a.y) * 1.6).length()
 }
 
 /// Whether `at` lies in an oval.
-fn within(at: Vec2, middle: Vec2, r: Vec2) -> bool {
+pub(crate) fn within(at: Vec2, middle: Vec2, r: Vec2) -> bool {
     vec2((at.x - middle.x) / r.x, (at.y - middle.y) / r.y).length() < 1.0
 }
 
@@ -200,7 +212,7 @@ impl Foe {
     fn new(pos: Vec2, left: u32) -> Foe {
         Foe {
             pos,
-            act: Brutal::Idle,
+            act: Brutal::Doze,
             spent: 0.0,
             side: 1.0,
             left,
@@ -216,7 +228,7 @@ impl Foe {
         }
     }
 
-    fn begin(&mut self, act: Brutal) {
+    pub(crate) fn begin(&mut self, act: Brutal) {
         self.act = act;
         self.spent = 0.0;
         if act != Brutal::Winded {
@@ -233,7 +245,7 @@ impl Foe {
             Brutal::Winded => 1.25 * quick,
             Brutal::Reel => 0.5,
             Brutal::Beaten => 3.4,
-            Brutal::Idle | Brutal::Stomp | Brutal::Sulk => LONG,
+            Brutal::Idle | Brutal::Doze | Brutal::Stomp | Brutal::Sulk => LONG,
         }
     }
 
@@ -241,13 +253,13 @@ impl Foe {
     pub fn u(&self) -> f32 {
         match self.act {
             Brutal::Stomp | Brutal::Sulk => self.walked,
-            Brutal::Idle => 0.0,
+            Brutal::Idle | Brutal::Doze => 0.0,
             _ => (self.spent / self.lasts()).min(1.0),
         }
     }
 
     pub fn awake(&self) -> bool {
-        self.act != Brutal::Idle
+        self.act != Brutal::Doze
     }
 
     /// His claws are stuck, and a hit counts for two.
@@ -326,7 +338,7 @@ impl Den {
         });
     }
 
-    fn stars(&mut self, at: Vec2, n: u32, size: f32) {
+    pub(crate) fn stars(&mut self, at: Vec2, n: u32, size: f32) {
         for i in 0..n {
             let way = Vec2::from_angle(i as f32 * 2.0 * PI / n as f32 + 0.3);
             self.add(
@@ -340,7 +352,7 @@ impl Den {
         }
     }
 
-    fn dust(&mut self, at: Vec2, n: u32, size: f32) {
+    pub(crate) fn dust(&mut self, at: Vec2, n: u32, size: f32) {
         for i in 0..n {
             let k = i as f32 - (n - 1) as f32 * 0.5;
             // no two puffs alike
@@ -445,6 +457,11 @@ impl World {
             safe: 0.0,
             push: Vec2::ZERO,
             swings: false,
+            pests: Vec::new(),
+            out: false,
+            lull: 0.0,
+            rest: 0.0,
+            rouse: 0.0,
             foe: cave::spots(plan, "B")
                 .first()
                 .filter(|_| !cleared)
@@ -520,7 +537,10 @@ impl World {
             Way::Down => {
                 self.farmer.moving = 0.0;
                 self.carry(&mut den, plan);
-                if let Some(foe) = &mut den.foe {
+                World::gloat(&mut den);
+                if let Some(foe) = &mut den.foe
+                    && foe.awake()
+                {
                     // he ends his blow, and has something to roar about
                     foe.spent += DT;
                     foe.stung = (foe.stung + DT).min(LONG);
@@ -633,7 +653,7 @@ impl World {
     }
 
     /// What stands in the farmer's way, or in his.
-    fn in_the_way(&self, den: &Den, his: bool) -> Vec<Block> {
+    pub(crate) fn in_the_way(&self, den: &Den, his: bool) -> Vec<Block> {
         let plan = plan(self.planet);
         let more = if his { 1.25 } else { 1.0 };
         let mut out: Vec<Block> = ores(plan)
@@ -753,6 +773,7 @@ impl World {
             den.swings = false;
             self.land(den, job, events);
         }
+        self.step_pests(den, plan, events);
         self.step_foe(den, plan, events);
         if den.hearts == 0 && den.way == Way::Here {
             den.turn(Way::Down);
@@ -773,13 +794,22 @@ impl World {
         };
         match job {
             Job::Swing | Job::Bolt(_) => {
+                let near = den
+                    .pests
+                    .iter()
+                    .filter(|p| p.open())
+                    .map(|p| (apart(den.pos, p.pos), p.pos))
+                    .min_by(|a, b| a.0.total_cmp(&b.0));
                 match (job, &den.foe) {
                     (Job::Bolt(i), _) => {
                         let at = ores(plan(self.planet))[i as usize].1;
                         look(&mut self.farmer, at);
                     }
+                    _ if near.is_some_and(|(far, _)| far < 150.0) => {
+                        look(&mut self.farmer, near.map_or(den.pos, |n| n.1));
+                    }
                     // near him the farmer turns to him, so a swing is never at the air behind
-                    (_, Some(foe)) if apart(den.pos, foe.pos) < 150.0 => {
+                    (_, Some(foe)) if self.quiet() && apart(den.pos, foe.pos) < 150.0 => {
                         look(&mut self.farmer, foe.pos);
                     }
                     _ => {}
@@ -849,8 +879,13 @@ impl World {
             Facing::Down => vec2(0.0, 20.0),
         };
         let from = den.pos + lean;
+        if self.swat(den, from, events) {
+            return;
+        }
+        // in his sleep he feels nothing
+        let sound = !self.quiet() || den.rouse > 0.0;
         let Some(foe) = &mut den.foe else { return };
-        if !foe.fights() || !within(foe.pos, from, vec2(98.0, 58.0)) {
+        if sound || !foe.fights() || !within(foe.pos, from, vec2(98.0, 58.0)) {
             return;
         }
         // with his claws in the ground he feels it twice as much
@@ -872,7 +907,7 @@ impl World {
             foe.mad = true;
             foe.begin(Brutal::Roar);
             events.push(Event::Roared { x, y });
-        } else if foe.act == Brutal::Idle {
+        } else if foe.act == Brutal::Doze {
             foe.begin(Brutal::Roar);
             events.push(Event::Roared { x, y });
         } else if open {
@@ -898,8 +933,12 @@ impl World {
         let e = den.pos - foe.pos;
         let (x, y) = (foe.pos.x, foe.pos.y);
         match foe.act {
-            Brutal::Idle => {
-                if apart(den.pos, foe.pos) < self.tuning.brute_hears {
+            Brutal::Idle | Brutal::Doze => {
+                // through the small ones he sleeps, and a little longer
+                if self.quiet()
+                    && den.rouse <= 0.0
+                    && apart(den.pos, foe.pos) < self.tuning.brute_hears
+                {
                     foe.begin(Brutal::Roar);
                     events.push(Event::Roared { x, y });
                 }
@@ -945,7 +984,7 @@ impl World {
                     events.push(Event::Swiped { x, y });
                     let middle = foe.pos + vec2(-foe.side * 30.0, 12.0);
                     if den.safe <= 0.0 && within(den.pos, middle, vec2(118.0, 66.0)) {
-                        self.hurt(den, foe.pos, events);
+                        self.hurt(den, foe.pos, 460.0, events);
                     }
                 }
                 if over {
@@ -969,14 +1008,14 @@ impl World {
         den.foe = Some(foe);
     }
 
-    fn hurt(&mut self, den: &mut Den, from: Vec2, events: &mut Vec<Event>) {
+    pub(crate) fn hurt(&mut self, den: &mut Den, from: Vec2, push: f32, events: &mut Vec<Event>) {
         den.hearts = den.hearts.saturating_sub(1);
         den.safe = 1.3;
         den.hush = 5;
         den.swings = false;
         let e = den.pos - from;
         let way = if e.length() < 1.0 { vec2(0.0, 1.0) } else { e };
-        den.push = way.normalized() * 460.0;
+        den.push = way.normalized() * push;
         den.stars(den.pos + vec2(0.0, -56.0), 6, 0.8);
         // the farmer still looks at him
         self.farmer.facing = faced(-way, self.farmer.facing);
@@ -1073,6 +1112,9 @@ impl World {
         if self.mine.works.len() != want {
             return Err(format!("{} works, not {want}", self.mine.works.len()));
         }
+        if self.mine.pests > WAVES {
+            return Err(format!("{} lots of small ones gone", self.mine.pests));
+        }
         for w in &self.mine.works {
             if w.bolts > BOLTS || !(0.0..=1000.0).contains(&w.glass) {
                 return Err(format!("an extractor is {w:?}"));
@@ -1093,6 +1135,14 @@ impl World {
             && !cave::inside(plan(self.planet), den.pos)
         {
             return Err(format!("the farmer is in the rock at {:?}", den.pos));
+        }
+        if let Some(den) = &self.den
+            && let Some(p) = den
+                .pests
+                .iter()
+                .find(|p| p.act != crate::Antic::Out && !cave::inside(plan(self.planet), p.pos))
+        {
+            return Err(format!("in the rock: {p:?}"));
         }
         Ok(())
     }

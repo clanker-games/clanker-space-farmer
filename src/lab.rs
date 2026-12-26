@@ -111,7 +111,7 @@ impl Quirks {
     pub fn without(self, quirk: Quirk) -> Quirks {
         Quirks(self.0 & !(1 << quirk as u8))
     }
-    pub fn len(self) -> usize {
+    pub fn how_many(self) -> usize {
         self.0.count_ones() as usize
     }
     pub fn is_none(self) -> bool {
@@ -271,7 +271,7 @@ impl Lab {
 
     pub(crate) fn check(&self) -> Result<(), String> {
         for (mix, caught) in self.mix.iter().zip(&self.caught) {
-            if mix.len() > ROOM || !mix.within(*caught) || !caught.within(self.known) {
+            if mix.how_many() > ROOM || !mix.within(*caught) || !caught.within(self.known) {
                 return Err(format!("the table holds {self:?}"));
             }
         }
@@ -720,7 +720,7 @@ impl World {
             self.lab.mix[k] = self.lab.mix[k].without(quirk);
             self.say(None);
             events.push(Event::Mixed { crop });
-        } else if self.lab.mix[k].len() >= ROOM {
+        } else if self.lab.mix[k].how_many() >= ROOM {
             self.say(Some(Said::Full));
             events.push(Event::Refused);
         } else if self.lab.caught[k].has(quirk) {
@@ -783,7 +783,7 @@ impl World {
             }
         }
         for (i, tile) in self.tiles.iter().enumerate() {
-            if tile.quirks.len() > ROOM || tile.crop.is_none() && !tile.quirks.is_none() {
+            if tile.quirks.how_many() > ROOM || tile.crop.is_none() && !tile.quirks.is_none() {
                 return Err(format!("tile {i} is {tile:?}"));
             }
         }
@@ -876,7 +876,7 @@ mod tests {
     #[test]
     fn four_quirks_have_to_be_found_out_and_every_find_holds_one() {
         let found = Quirks::of(&Find::ALL.map(germ_in));
-        assert_eq!(found.len(), 4);
+        assert_eq!(found.how_many(), 4);
         assert!(!found.has(Quirk::Big) && !found.has(Quirk::Hasty));
     }
 }

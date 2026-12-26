@@ -432,7 +432,11 @@ fn quirky(world: &mut World) {
         };
         let tile = &mut world.tiles[i];
         if tile.crop.is_none() {
-            tile.plant(if i / COLS % 2 == 0 { one } else { two });
+            tile.plant(if (i / COLS).is_multiple_of(2) {
+                one
+            } else {
+                two
+            });
             tile.stage = 3;
             tile.wet = 12.0;
         }

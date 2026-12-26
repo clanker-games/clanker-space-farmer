@@ -34,7 +34,7 @@ v0.3, dated today, and commits nothing. -->
 - The market stall trades. Sell crops for cogs, swap one kind for the other, or buy a small crate. One of the two crops is wanted at a time and pays better.
 - The notice board has three odd jobs up at a time, for a few cogs each. The cogs come the moment a job is done.
 - A notebook keeps track of who asked for what, where everybody is and how close you are, with the week and your pocket on its second page. Press Q, or Y on a gamepad.
-- A cave: once the tractor is welded you keep the wrench, and the sleeping rock north of the rocket opens its mouth. Somebody with big claws lives in there.
+- A cave: once the tractor is welded you keep the wrench, and the sleeping rock north of the rocket opens its mouth. Somebody with big claws sleeps in there, and small ones live in the walls: crabs that run at you and bats that swoop.
 - Clear the cave and set up extractors on its ore. What they dig up makes the robots faster and the fields stay wet longer.
 - The second planet has a cave of its own.
 - Decorate your farm: press E and set down fences, paths, lamps, seats, a fountain, a carousel and more, 46 kinds in six sets, turned and painted as you like. A first box comes once your farm gets going, more can be had for cogs or for ore from the caves, and six keepsakes come only for things you have done.

@@ -10,6 +10,7 @@ use crate::farmer_art::{Act, Farmer};
 use crate::hud;
 use crate::letters::{self, Face};
 use crate::pen::{pal::*, *};
+use crate::pest_art;
 use crate::view::{VIEW, farmer_pose, speck};
 use engine::prelude::*;
 
@@ -79,8 +80,14 @@ fn inside(w: &World, den: &Den, d: &mut DrawList, t: f32, cam: Vec2) {
         Facing::Up => vec2(0.0, -1.0),
         Facing::Down => vec2(0.0, 1.0),
     };
+    let pests: Vec<_> = den
+        .pests
+        .iter()
+        .filter_map(|p| Some((p.pos, p.looks()?, p.stung)))
+        .collect();
     let scene = Scene {
         plan,
+        pests: &pests,
         lamps: &lamps,
         works: &works,
         brute: den.foe.as_ref().map(|b| Beast {
@@ -181,6 +188,20 @@ fn written(w: &World, den: &Den, p: &mut Pen) {
                 1.0
             };
             heart(p, 47.0 + i as f32 * 38.0, 44.0, i < den.hearts, beat);
+        }
+        if !w.quiet() || den.rouse > 0.0 {
+            // who is still about
+            let tally = w.tally(den);
+            p.tag("tally", 0).sh1(
+                CREAM,
+                3.0,
+                rr(18.0, 82.0, tally.len() as f32 * 34.0 + 16.0, 42.0, 15.0),
+            );
+            for (i, (kind, gone)) in tally.into_iter().enumerate() {
+                p.at(43.0 + i as f32 * 34.0, 104.0, 0.0, 1.0, 1.0, |p| {
+                    pest_art::face(p, kind, gone)
+                });
+            }
         }
     }
     let words = match w.job() {

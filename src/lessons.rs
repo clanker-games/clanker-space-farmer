@@ -330,6 +330,13 @@ fn hits(w: &World) -> u32 {
     })
 }
 
+/// Small ones gone from this cave, of all the lots.
+fn swatted(w: &World) -> usize {
+    w.den
+        .as_ref()
+        .map_or(0, |d| w.tally(d).iter().filter(|t| t.1).count())
+}
+
 /// What is told in the cave, and nowhere else.
 pub(crate) const CAVE: &[Lesson<World>] = &[
     Lesson::new(
@@ -337,11 +344,24 @@ pub(crate) const CAVE: &[Lesson<World>] = &[
         |w| w.den.is_some() && !w.mine.cleared,
         &[
             Step::new("cave_in", "Your hat has a lamp. Somebody is home", |w| {
+                w.quiet() || w.den.as_ref().is_some_and(|d| d.out)
+            }),
+            Step::new(
+                "cave_pests",
+                "They live in the walls! Swing the wrench with {a}",
+                |w| w.quiet() || swatted(w) > 0,
+            ),
+            Step::new(
+                "cave_dodge",
+                "When one hunches down, step aside. It lands on its back",
+                crate::World::quiet,
+            ),
+            Step::new("cave_breath", "All quiet. Catch your breath", |w| {
                 w.mine.cleared || foe(w).is_some_and(crate::Foe::awake)
             }),
             Step::new(
                 "cave_swing",
-                "Swing the wrench with {a}, and step back when he lifts his arm",
+                "That woke him! Step back when he lifts his arm",
                 |w| w.mine.cleared || hits(w) >= 5,
             ),
             Step::new(

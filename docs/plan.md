@@ -104,14 +104,17 @@ The owner's plan for the mines: nothing is mined by hand. You clear out a cave, 
 
 - The way in is the mouth of a sleeping rock north of the rocket. It shuts its teeth until the farmer has a wrench, which is kept from the first weld of the tractor.
 - The farm goes on above, and its news waits until the brute is gone.
-- The brute sleeps until you come near or hit him. Then he follows, lifts an arm, and swipes at where you stood. Step back in time and his claws stick in the ground: for a moment every hit counts for two. Past half his hits he roars and is faster.
+- Small ones come first, which the owner asked for after the cave was built. They come out of the holes in the walls, where eyes always were, in two lots: three crabs under pebbles, then two crabs and two bats. The second planet has four and five.
+- A crab hunches down, snaps its claws and runs at you. Step aside and it lands on its back, where one hit is enough, against two on its feet. A bat rises, swoops through where you stood, and is dizzy after. One goes for you at a time.
+- The brute sleeps through all of it. With the last of them gone your hearts come back, and the quiet wakes him. A lot that is gone stays gone, also when you are thrown out, so the way back to him is short.
+- He follows, lifts an arm, and swipes at where you stood. Step back in time and his claws stick in the ground: for a moment every hit counts for two. Past half his hits he roars and is faster.
 - The farmer takes five blows. After the last he throws you out of the cave. Nothing is lost, and he has all his strength again when you come back.
 - Beaten, he sulks off down the passage, unhurt, and the lamps come on. He does not come back.
 - Each heap of ore takes one extractor, three turns of the wrench to set up, for nothing. It fills a glass of ten and stops: come back and empty it by hand.
 - What is carried out makes the robots better, once each: twelve shards and crops stay wet half as long again, twelve embers and robots walk a quarter faster, eight curls and they do their chores faster. That comes along to the second planet.
 - The second planet has a smaller cave of its own, with three heaps of ore and a brute who takes a few more hits.
 
-A careful bot beats him in about twenty seconds without a scratch. One that stands and swings loses just before he does. A whole visit, fight and extractors, takes about a minute and a half. With all three gifts, four robots alone bring in about 138 crops in five minutes, where they bring in 98 without.
+A careful bot is through with the small ones in about twenty seconds, and beats him in twenty more without a scratch. One that stands and swings loses just before he does. A whole visit, fight and extractors, takes about a minute and a half. With all three gifts, four robots alone bring in about 138 crops in five minutes, where they bring in 98 without.
 
 Robots do not come along yet, and the extractors take no orders and no hauler: both are a next step.
 
