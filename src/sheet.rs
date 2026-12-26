@@ -17,7 +17,8 @@ use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::TAU;
 
-pub const SHEETS: [&str; 21] = [
+pub const SHEETS: [&str; 30] = [
+    "dry", "drylap", "drycrop", "dryfar", "dark", "darklap", "darkcrop", "darkfar", "lands",
     "wrench", "stomp", "folk", "folk2", "town", "hall", "cave", "cleared", "caves", "mine", "walk",
     "later", "mines", "ahead", "farmer", "farmer2", "robots", "robots2", "crops", "machines",
     "cast",
@@ -408,6 +409,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
         "mine" => mine(world, d),
         "hall" => hall(world, d),
         "walk" => stroll(world, d),
+        name if name.starts_with("dry") || name.starts_with("dark") || name == "lands" => {
+            crate::lands::sheet(name, world.clock, d)
+        }
         _ => cast(world, d),
     }
 }
