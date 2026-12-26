@@ -54,6 +54,19 @@ const STARTS: [&str; 23] = [
     "crew",
     "crew_orders",
     "moss_crew",
+    "bell",
+    "bell_deep",
+    "bell_bed",
+    "bell_page",
+    "moss_bell",
+    "moss_deep",
+    "moss_bed",
+    "fetch",
+    "cellar",
+    "bedroom",
+    "raid",
+    "raid_bed",
+    "moss_raid",
 ];
 
 #[test]

@@ -3,6 +3,7 @@
 //! work; and hands reach from the body to places counted from the ground, so every mix does its
 //! chore where the chore is.
 
+use crate::fight_art::{self, Bout};
 use crate::lab_art::soft;
 use crate::parts::{Body, Make, Mover};
 use crate::pen::{pal::*, *};
@@ -21,12 +22,12 @@ pub const COATS: [[Color; 3]; crate::parts::COATS as usize] = [
 ];
 
 /// A body's shape: half its width, and its height.
-struct Shape {
-    w: f32,
-    h: f32,
+pub(crate) struct Shape {
+    pub w: f32,
+    pub h: f32,
 }
 
-fn shape(body: Body) -> Shape {
+pub(crate) fn shape(body: Body) -> Shape {
     let (w, h) = match body {
         Body::Thimble => (12.0, 24.0),
         Body::Tin => (15.0, 33.0),
@@ -58,7 +59,7 @@ const HOVER: f32 = 22.0;
 const LOADED: f32 = 40.0;
 
 /// How far before its foot a hand gets to the ground, in its own pixels.
-fn arm(s: &Shape) -> f32 {
+pub(crate) fn arm(s: &Shape) -> f32 {
     s.w + 17.0
 }
 
@@ -87,16 +88,16 @@ pub fn tall(make: &Make) -> f32 {
 
 /// Where the body sits and how it is bent, from the robot's foot.
 #[derive(Clone, Copy)]
-struct Seat {
-    at: Vec2,
-    turn: f32,
-    sx: f32,
-    sy: f32,
+pub(crate) struct Seat {
+    pub at: Vec2,
+    pub turn: f32,
+    pub sx: f32,
+    pub sy: f32,
 }
 
 impl Seat {
     /// A place on the body, from the foot.
-    fn on(&self, x: f32, y: f32) -> Vec2 {
+    pub(crate) fn on(&self, x: f32, y: f32) -> Vec2 {
         let (s, c) = trig::sin_cos(self.turn);
         let (x, y) = (x * self.sx, y * self.sy);
         self.at + vec2(x * c - y * s, x * s + y * c)
@@ -202,6 +203,9 @@ fn bend(kind: Kind, doing: Doing, w: f32, loaded: bool) -> [f32; 3] {
 
 pub fn built(p: &mut Pen, make: &Make, kind: Kind, o: &Pose) {
     let s = shape(make.body);
+    if o.brawl.bout != Bout::None {
+        return fight_art::fights(p, make, kind, &s, o);
+    }
     let doing = match (o.work > 0.0, o.away_job) {
         (false, _) => Doing::Nothing,
         (true, true) => Doing::Errand,
@@ -209,6 +213,7 @@ pub fn built(p: &mut Pen, make: &Make, kind: Kind, o: &Pose) {
     };
     let [lean, low, stretch] = bend(kind, doing, o.work, o.load.is_some());
     let (hop, tall) = o.leap();
+    let hop = hop - o.brawl.high;
     let sy = tall * stretch * if o.asleep { 0.97 } else { 1.0 };
     let seat = Seat {
         at: Vec2::ZERO,
@@ -222,7 +227,14 @@ pub fn built(p: &mut Pen, make: &Make, kind: Kind, o: &Pose) {
         Mover::Spring => on_a_spring(p, &s, o, seat, hop),
         Mover::Balloon => on_a_balloon(p, make, &s, o, seat, hop, low, hat(kind)),
     };
+    if o.brawl.sack > 0.0 {
+        let swing = trig::sin(o.phase * 2.0) * 0.12 * o.moving;
+        fight_art::sack(p, seat.on(-s.w, -s.h * 0.5), o.brawl.sack, swing);
+    }
     tool(p, make, kind, &s, o, seat, doing);
+    if o.brawl.dizzy {
+        fight_art::stars(p, seat.on(0.0, -s.h - 12.0), s.w + 6.0, o.seed);
+    }
 }
 
 fn shoe(p: &mut Pen, at: Vec2, turn: f32, k: f32) {
@@ -235,7 +247,7 @@ fn shoe(p: &mut Pen, at: Vec2, turn: f32, k: f32) {
     });
 }
 
-fn on_legs(p: &mut Pen, make: &Make, s: &Shape, o: &Pose, seat: Seat, hop: f32) -> Seat {
+pub(crate) fn on_legs(p: &mut Pen, make: &Make, s: &Shape, o: &Pose, seat: Seat, hop: f32) -> Seat {
     let (a, long) = (o.moving, legs(make.body));
     let wide = s.w * 0.44;
     let k = 0.86 + s.w * 0.01;
@@ -269,7 +281,14 @@ fn on_legs(p: &mut Pen, make: &Make, s: &Shape, o: &Pose, seat: Seat, hop: f32) 
     }
 }
 
-fn on_a_wheel(p: &mut Pen, make: &Make, s: &Shape, o: &Pose, seat: Seat, hop: f32) -> Seat {
+pub(crate) fn on_a_wheel(
+    p: &mut Pen,
+    make: &Make,
+    s: &Shape,
+    o: &Pose,
+    seat: Seat,
+    hop: f32,
+) -> Seat {
     let r = wheel(make.body);
     p.shadow(0.0, 0.0, r * 1.5 + hop * 0.25, 5.0 + hop * 0.1);
     // the fork, from the axle up
@@ -305,7 +324,7 @@ fn on_a_wheel(p: &mut Pen, make: &Make, s: &Shape, o: &Pose, seat: Seat, hop: f3
     }
 }
 
-fn on_a_spring(p: &mut Pen, s: &Shape, o: &Pose, seat: Seat, hop: f32) -> Seat {
+pub(crate) fn on_a_spring(p: &mut Pen, s: &Shape, o: &Pose, seat: Seat, hop: f32) -> Seat {
     let u = o.phase.rem_euclid(1.0);
     // it lands with the hop it is in, however short its way
     let h = trig::sin(u * PI) * o.moving;
@@ -346,7 +365,7 @@ fn on_a_spring(p: &mut Pen, s: &Shape, o: &Pose, seat: Seat, hop: f32) -> Seat {
 }
 
 /// How far what it wears on its head holds a balloon off.
-fn hat(kind: Kind) -> f32 {
+pub(crate) fn hat(kind: Kind) -> f32 {
     match kind {
         Kind::Picker => 15.0,
         Kind::Planter => 9.0,
@@ -355,7 +374,7 @@ fn hat(kind: Kind) -> f32 {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn on_a_balloon(
+pub(crate) fn on_a_balloon(
     p: &mut Pen,
     make: &Make,
     s: &Shape,
@@ -455,7 +474,7 @@ fn on_a_balloon(
 }
 
 /// The body itself, about the middle of its bottom.
-fn shell(p: &mut Pen, make: &Make, s: &Shape) {
+pub(crate) fn shell(p: &mut Pen, make: &Make, s: &Shape) {
     let (w, h) = (s.w, s.h);
     let [color, shade, shine] = COATS[make.coat as usize % COATS.len()];
     match make.body {
@@ -573,7 +592,7 @@ fn face(p: &mut Pen, s: &Shape, o: &Pose, kind: Kind, doing: Doing) {
 }
 
 /// A steel hook at the end of an arm, hanging down along `turn`.
-fn hook(p: &mut Pen, at: Vec2, turn: f32) {
+pub(crate) fn hook(p: &mut Pen, at: Vec2, turn: f32) {
     p.at(at.x, at.y, turn, 1.0, 1.0, |p| {
         let bow = [(0.0, 0.0), (0.0, 5.0), (3.6, 9.0), (7.4, 6.4), (7.0, 3.0)];
         p.line(&bow, 5.4, INK);

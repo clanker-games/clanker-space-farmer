@@ -2,10 +2,12 @@
 
 use crate::asks::Ask;
 use crate::board::Board;
+use crate::crew::KeptCrew;
 use crate::crop_art::Crop;
 use crate::decor::{Piece, Placed};
 use crate::den::Mine;
 use crate::farm::Tile;
+use crate::hands::Ways;
 use crate::lab::{Lab, Odds, Quirk, Quirks, SILENT, Stroller};
 use crate::life::Life;
 use crate::looks::LONG;
@@ -60,6 +62,9 @@ pub struct Kept {
     /// holds enough.
     #[serde(default)]
     forge: KeptForge,
+    /// A farm put away before robots went into the cave has nobody there.
+    #[serde(default)]
+    crew: KeptCrew,
 }
 
 /// The parts by name, so one added later breaks no save.
@@ -163,6 +168,9 @@ struct KeptRobot {
     /// What it is built of. The first four came with the rocket.
     #[serde(default)]
     made: Option<Make>,
+    /// What it is told for the cave.
+    #[serde(default)]
+    ways: Option<Ways>,
 }
 
 impl World {
@@ -213,6 +221,7 @@ impl World {
                     age: r.age.min(1000),
                     odds: r.odds.clone(),
                     made: r.made,
+                    ways: r.ways,
                 })
                 .collect(),
             knows_then: self.knows_then,
@@ -271,7 +280,14 @@ impl World {
                 mills: self.forge.mills,
                 built: self.forge.built,
             },
-            mine: self.mine.clone(),
+            mine: {
+                let mut mine = self.mine.clone();
+                for (sum, n) in mine.ore.iter_mut().zip(self.ore_below()) {
+                    *sum += n;
+                }
+                mine
+            },
+            crew: self.kept_crew(),
             lab: self.lab.clone(),
             crate_odds: self.crate_odds.clone(),
             strollers: self
@@ -336,6 +352,7 @@ impl World {
                 age: r.age,
                 odds: r.odds,
                 made: r.made,
+                ways: r.ways,
                 ..Robot::new(id, r.kind)
             });
         }
@@ -390,6 +407,9 @@ impl World {
         } else {
             kept.mine
         };
+        if w.mine.deep.is_empty() {
+            w.mine.deep = Mine::floors(w.planet);
+        }
         w.lab = kept.lab;
         if w.planet > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.lab_at {
             w.open_lab();
@@ -419,6 +439,7 @@ impl World {
                 age: 1.0,
             })
             .collect();
+        w.take_up_crew(kept.crew);
         w.town.life.check()?;
         w.settle();
         w.lessons = kept.lessons;

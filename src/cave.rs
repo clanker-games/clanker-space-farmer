@@ -9,6 +9,7 @@ use crate::later_art::{Brutal, Extractor, extractor, walking};
 use crate::pen::{pal::*, *};
 use crate::pest_art::{Antic, Critter, critter};
 use crate::planet::T;
+use crate::robot_art::{Kind, Pose};
 use crate::view::{VIEW, hash};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
@@ -62,6 +63,101 @@ pub const HALL: [&str; 13] = [
     "########..##########",
 ];
 
+/// Under the cave: a cellar full of mushrooms. `x`, `y` and `z` are where a lot of the small ones
+/// lives, in that order, and `h` the hole down to the next floor. Where the brute slept is one
+/// too.
+pub const CELLAR: [&str; 22] = [
+    "##################################",
+    "##################################",
+    "##################################",
+    "######...e..#########...e..#######",
+    "####e.t.....e#######e......1.e####",
+    "####.1...y....###....w...z....####",
+    "###....m...........l.........h.###",
+    "###..l.....s.............s.....###",
+    "####......................m...####",
+    "#####...m....####....l.......#####",
+    "####e........####......2....e#####",
+    "####...........e.........m...#####",
+    "###e..l..............s.......e.###",
+    "####....3...x...m..........l...###",
+    "#####..............3.........#####",
+    "#######......l..........m..#######",
+    "###########.........##############",
+    "#############....#################",
+    "##############..##################",
+    "##############..##################",
+    "##############..##################",
+    "##############..##################",
+];
+
+/// And under that his bedroom: `b` is his bed.
+pub const BEDROOM: [&str; 21] = [
+    "##############################",
+    "##############################",
+    "##############################",
+    "######..e.....########e..#####",
+    "####e1....b.....####e.....e###",
+    "###......................3.###",
+    "###...m....B......w.....l...##",
+    "###.l..........s............##",
+    "##e......................m.###",
+    "###..s.y....l.....2...x...####",
+    "####.....................#####",
+    "###.m.2.............s....#####",
+    "###........l..............####",
+    "####.................l..m.####",
+    "#####.....1............#######",
+    "########.........#############",
+    "############...###############",
+    "#############..###############",
+    "#############..###############",
+    "#############..###############",
+    "#############..###############",
+];
+
+/// How many floors there are under each planet, the cave itself the first of them.
+pub const FLOORS: u32 = 3;
+
+/// The plans, each planet's floors from the top. The second planet's lower ones are the first's
+/// the other way round.
+fn plans() -> &'static [Vec<&'static str>] {
+    static PLANS: OnceLock<Vec<Vec<&'static str>>> = OnceLock::new();
+    PLANS.get_or_init(|| {
+        let turned = |plan: &[&'static str]| -> Vec<&'static str> {
+            let row = |row: &&str| &*row.chars().rev().collect::<String>().leak();
+            plan.iter().map(row).collect()
+        };
+        vec![
+            DEN.to_vec(),
+            CELLAR.to_vec(),
+            BEDROOM.to_vec(),
+            HALL.to_vec(),
+            turned(&CELLAR),
+            turned(&BEDROOM),
+        ]
+    })
+}
+
+/// The plan of a floor under a planet, 0 for its cave.
+pub fn floor(planet: u32, floor: u32) -> &'static [&'static str] {
+    &plans()[(planet % 2 * FLOORS + floor.min(FLOORS - 1)) as usize]
+}
+
+/// The way down from a floor, if there is one: where the brute slept, or a hole of its own.
+pub fn hole(plan: &[&str], floor: u32) -> Option<Vec2> {
+    let letters = if floor == 0 { "B" } else { "h" };
+    spots(plan, letters).first().map(|s| s.1)
+}
+
+/// Where the lots of small ones live, in the order they come. In the cave itself they come to
+/// whoever is there.
+pub fn lairs(plan: &[&str]) -> Vec<Vec2> {
+    let mut out = spots(plan, "xyz");
+    out.sort_by_key(|s| s.0);
+    out.into_iter().map(|s| s.1).collect()
+}
+
 /// One light on the floor and the walls.
 #[derive(Clone, Copy)]
 pub struct Light {
@@ -81,6 +177,10 @@ pub struct Scene<'a> {
     pub brute: Option<Beast>,
     /// The small ones: where each stands, how it looks, and seconds since it was hit.
     pub pests: &'a [(Vec2, Critter, f32)],
+    /// The robots of the crew.
+    pub crew: &'a [Mate],
+    /// The way down to the next floor, and how far it is open, 0 to 1.
+    pub hole: Option<(Vec2, f32)>,
     /// The farmer, where they stand and which way they face.
     pub farmer: Option<(Vec2, Vec2, Farmer)>,
     /// The farmer was hurt a moment ago, and shows pale.
@@ -89,6 +189,21 @@ pub struct Scene<'a> {
     pub cam: Vec2,
     /// How light it is with every lamp out: 0 in the dark, 1 once it is cleared.
     pub cleared: f32,
+}
+
+/// A robot of the crew, as it is drawn.
+#[derive(Clone, Copy)]
+pub struct Mate {
+    pub at: Vec2,
+    pub make: crate::Make,
+    pub kind: Kind,
+    pub pose: Pose,
+    /// How wide it is and which way: 1 to the right, -1 to the left.
+    pub side: f32,
+    /// Seconds since it was hit.
+    pub stung: f32,
+    /// It was hit a moment ago, and shows pale.
+    pub sore: bool,
 }
 
 /// An extractor on its ore.
@@ -163,8 +278,9 @@ pub fn door(plan: &[&str]) -> Vec2 {
 
 /// The edges of a plan's floor, worked out once.
 fn outline(plan: &[&str]) -> &'static [Vec<Vec2>] {
-    static LINES: [OnceLock<Vec<Vec<Vec2>>>; 2] = [const { OnceLock::new() }; 2];
-    LINES[usize::from(plan.len() == HALL.len())].get_or_init(|| edges(plan))
+    static LINES: [OnceLock<Vec<Vec<Vec2>>>; 6] = [const { OnceLock::new() }; 6];
+    let i = plans().iter().position(|p| p == plan);
+    LINES[i.unwrap_or(0)].get_or_init(|| edges(plan))
 }
 
 /// The floor is seen at a slant: a pixel up or down it is more than one along it. Distances to
@@ -238,6 +354,83 @@ pub fn keep_in(plan: &[&str], from: Vec2, to: Vec2, r: f32) -> Vec2 {
         return back(to);
     }
     back(out(from + along * (lean.signum() * far * 0.8)).0)
+}
+
+/// Where to walk to next on the way from one place to another: straight there if nothing but
+/// floor lies between, or else along the shortest way over the tiles.
+pub fn toward(plan: &[&str], from: Vec2, to: Vec2) -> Vec2 {
+    if is_open(plan, from, to) {
+        return to;
+    }
+    let (w, h) = (plan[0].len() as i32, plan.len() as i32);
+    let tile = |at: Vec2| {
+        (
+            ((at.x / T) as i32).clamp(0, w - 1),
+            ((at.y / T) as i32).clamp(0, h - 1),
+        )
+    };
+    // how many tiles every place is from the goal
+    let (start, goal) = (tile(from), tile(to));
+    let mut far = vec![u16::MAX; (w * h) as usize];
+    let at = |(i, j): (i32, i32)| (j * w + i) as usize;
+    let mut edge = std::collections::VecDeque::from([goal]);
+    far[at(goal)] = 0;
+    while let Some(q) = edge.pop_front() {
+        if q == start {
+            break;
+        }
+        for (di, dj) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+            let next = (q.0 + di, q.1 + dj);
+            let free = (0..w).contains(&next.0)
+                && (0..h).contains(&next.1)
+                && (is_floor(plan, next.0, next.1) || next == start);
+            if free && far[at(next)] == u16::MAX {
+                far[at(next)] = far[at(q)] + 1;
+                edge.push_back(next);
+            }
+        }
+    }
+    // down that slope, as far ahead as can be walked to straight
+    let mut here = start;
+    let mut best = to;
+    for k in 0..40 {
+        let next = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            .into_iter()
+            .map(|(di, dj)| (here.0 + di, here.1 + dj))
+            .filter(|n| (0..w).contains(&n.0) && (0..h).contains(&n.1))
+            .min_by_key(|&n| far[at(n)]);
+        let Some(next) = next.filter(|&n| far[at(n)] < u16::MAX) else {
+            break;
+        };
+        let middle = vec2((next.0 as f32 + 0.5) * T, (next.1 as f32 + 0.5) * T);
+        if k > 0 && !is_open(plan, from, middle) {
+            break;
+        }
+        best = middle;
+        here = next;
+        if here == goal {
+            break;
+        }
+    }
+    best
+}
+
+/// Nothing but floor lies between two places, for somebody a little wide.
+fn is_open(plan: &[&str], from: Vec2, to: Vec2) -> bool {
+    let e = to - from;
+    let n = (e.length() / 18.0).ceil().max(1.0);
+    (0..=n as i32).all(|k| {
+        let q = from + e * (k as f32 / n);
+        [(-13.0, 0.0), (13.0, 0.0), (0.0, -10.0), (0.0, 8.0)]
+            .into_iter()
+            .all(|(x, y)| {
+                is_floor(
+                    plan,
+                    ((q.x + x) / T).floor() as i32,
+                    ((q.y + y) / T).floor() as i32,
+                )
+            })
+    })
 }
 
 /// Every place of a plan that holds one of these letters.
@@ -441,6 +634,8 @@ enum Thing {
     Lamp(u32, f32),
     Brute(Beast),
     Pest(usize),
+    Mate(usize),
+    Bed,
     Farmer,
 }
 
@@ -477,6 +672,15 @@ fn lights(s: &Scene, t: f32) -> Vec<Light> {
             out.push(Light {
                 at: at + vec2(14.0, 4.0),
                 reach: vec2(340.0, 226.0) * on,
+                warm: true,
+            });
+        }
+    }
+    if s.cleared < 1.0 {
+        for m in s.crew {
+            out.push(Light {
+                at: m.at + vec2(m.side.signum() * 26.0, 0.0),
+                reach: vec2(104.0, 68.0) * (1.0 - s.cleared),
                 warm: true,
             });
         }
@@ -552,8 +756,21 @@ pub fn draw(d: &mut DrawList, t: f32, s: &Scene) {
         for (i, (at, _, _)) in s.pests.iter().enumerate() {
             things.push((at.y, *at, Thing::Pest(i)));
         }
+        for (i, m) in s.crew.iter().enumerate() {
+            things.push((m.at.y, m.at, Thing::Mate(i)));
+        }
+        if let Some(&(_, at)) = spots(s.plan, "b").first() {
+            things.push((at.y, at, Thing::Bed));
+        }
         if let Some((at, _, _)) = s.farmer {
             things.push((at.y, at, Thing::Farmer));
+        }
+        if let Some((at, open)) = s.hole
+            && seen(at, 90.0)
+        {
+            p.tag("hole", 0).at(at.x, at.y, 0.0, 1.0, 1.0, |p| {
+                crate::deep_art::hole(p, open)
+            });
         }
         things.sort_by(|a, b| a.0.total_cmp(&b.0));
         for (_, at, thing) in &things {
@@ -969,6 +1186,29 @@ fn stand(
                     critter(p, &o);
                 });
         }
+        Thing::Bed => {
+            p.gloom.1 *= 0.8;
+            p.tag("bed", 0)
+                .at(at.x, at.y, 0.0, 1.0, 1.0, crate::deep_art::bed);
+        }
+        Thing::Mate(i) => {
+            let m = &s.crew[i];
+            p.gloom.1 *= 0.3;
+            let hit = m.stung < 0.1;
+            if m.sore {
+                p.gloom = (GLOVE, 0.5);
+            }
+            let k = crate::view::SMALL;
+            p.tag("mate", i as u32)
+                .at(at.x, at.y, 0.0, k * m.side, k, |p| {
+                    if hit {
+                        p.rim = Some((GLOVE, 3.6));
+                        crate::build_art::built(p, &m.make, m.kind, &m.pose);
+                        p.rim = None;
+                    }
+                    crate::build_art::built(p, &m.make, m.kind, &m.pose);
+                });
+        }
         Thing::Farmer => {
             let Some((_, way, f)) = &s.farmer else { return };
             p.gloom.1 = if f.lamp { 0.0 } else { p.gloom.1 };
@@ -1011,8 +1251,15 @@ mod tests {
 
     #[test]
     fn every_plan_is_square_cornered_and_its_lamps_and_ore_stand_on_floor() {
-        for plan in [&DEN[..], &HALL[..]] {
+        for plan in plans() {
             assert!(plan.iter().all(|row| row.len() == plan[0].len()));
+            for (letter, at) in spots(plan, "123smlxyzhBb") {
+                assert!(inside(plan, at), "{letter} at {at:?} is in the rock");
+            }
+            // whoever lives in a wall has one over the hole
+            for at in holes(plan) {
+                assert!(inside(plan, at + vec2(0.0, 46.0)), "a hole at {at:?}");
+            }
             assert!(!spots(plan, "123").is_empty());
             // the longest edge is the outer one, and it closes
             let lines = edges(plan);

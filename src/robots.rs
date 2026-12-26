@@ -88,6 +88,9 @@ pub struct Robot {
     pub stride: Vec2,
     /// Seconds it has been all but there with the oil can.
     pub beside: f32,
+    /// Its part in a trip to the cave, and what it is told to do there.
+    pub trip: Option<crate::crew::Leg>,
+    pub ways: Option<crate::hands::Ways>,
 }
 
 impl Robot {
@@ -120,7 +123,14 @@ impl Robot {
             turn: 1.0,
             stride: Vec2::ZERO,
             beside: 0.0,
+            trip: None,
+            ways: None,
         }
+    }
+
+    /// Up here, and not in the cave.
+    pub fn here(&self) -> bool {
+        self.trip != Some(crate::crew::Leg::Under)
     }
 
     /// One of the farmer's own, before the bench.
@@ -509,6 +519,7 @@ fn squeaky(world: &World, i: usize) -> Option<usize> {
         let r = &world.robots[j];
         let taken = |o: &Robot| o.id != me.id && o.mate == Some(r.id);
         r.kind != Kind::Oiler
+            && r.trip.is_none()
             && r.wear > SQUEAKS
             && me.order.crew.is_none_or(|kind| kind == r.kind)
             && !world.robots.iter().any(taken)
@@ -554,13 +565,19 @@ fn take(world: &mut World, i: usize, job: Option<u32>, aside: f32, behind: f32) 
 }
 
 pub fn step(world: &mut World, blocks: &[(Vec2, Vec2)], events: &mut Vec<Event>) {
-    let springs = if world.boon(crate::Ore::Curl) {
-        world.tuning.curl_pace
-    } else {
-        1.0
-    };
+    let springs = world.boon_of(crate::Ore::Curl);
     for i in 0..world.robots.len() {
         world.robots[i].age += 1;
+        if world.robots[i].trip.is_some() {
+            if world.robots[i].here()
+                && let Some(to) = world.walks_in(i)
+            {
+                let pace = 1.0 - world.tuning.wear_slows * world.robots[i].wear;
+                go(world, i, blocks, to, pace);
+                world.robots[i].work = 0.0;
+            }
+            continue;
+        }
         if world.robots[i].work <= 0.0 && is_waited_on(world, i) {
             // it holds still for the oil can
             world.robots[i].moving = 0.0;
@@ -647,12 +664,7 @@ fn go(world: &mut World, i: usize, blocks: &[(Vec2, Vec2)], to: Vec2, pace: f32)
     let wrap = world.tuning.wrap;
     let life = world.lasts(&world.robots[i]);
     // a fire of embers in their boilers
-    let pace = pace
-        * if world.boon(crate::Ore::Ember) {
-            world.tuning.ember_pace
-        } else {
-            1.0
-        };
+    let pace = pace * world.boon_of(crate::Ore::Ember);
     let base = world.speed_of(&world.robots[i]);
     let wind = world.tuning.wind;
     let map = world.map();
@@ -716,7 +728,7 @@ fn apart(world: &mut World) {
         for j in 0..i {
             let (a, b) = (&world.robots[i], &world.robots[j]);
             // only what keeps to the same height is in each other's way
-            if a.flies() != b.flies() || a.work > 0.0 && b.work > 0.0 {
+            if !a.here() || !b.here() || a.flies() != b.flies() || a.work > 0.0 && b.work > 0.0 {
                 continue;
             }
             let e = wrap.delta(b.pos, a.pos);

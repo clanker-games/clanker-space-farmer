@@ -26,6 +26,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
         hour(w, &mut p, vec2(1190.0, 630.0), 73.0);
     }
     warm(w, &mut p);
+    crate::crew_page::chip(w, &mut p);
     if let Some((news, age)) = w.news {
         banner(w, &mut p, news, age);
     } else if w.inside.is_none() {
@@ -265,6 +266,16 @@ fn does(w: &World, p: &mut Pen) {
                 format!("Something in there blinks. It opens at {n} crops in the rocket")
             }
             Ok(Chore::Forge) => "{a} Build a robot".into(),
+            Ok(Chore::Ring) => {
+                if w.crew.out.is_some() {
+                    "{a} See how your crew is doing".into()
+                } else {
+                    "{a} Send robots into the cave".into()
+                }
+            }
+            Err(Some(Stuck::NoCrew)) => {
+                "A bell to call a cave crew with. Build a robot first".into()
+            }
             Err(Some(Stuck::Nailed(n))) => {
                 format!("Something in there clanks. It opens at {n} crops in the rocket")
             }
@@ -575,13 +586,55 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
         ),
         News::Cleared => (
             "The cave is yours!".into(),
-            "Now set up an extractor on every ore.",
+            if w.raid().is_some() {
+                "Your crew sets up the extractors."
+            } else {
+                "Now set up an extractor on every ore."
+            },
+        ),
+        News::FloorCleared { floor, cogs } => (
+            format!("+{cogs} cogs!"),
+            if floor == 1 {
+                "The cellar is yours, and so is the jar behind the mushrooms."
+            } else {
+                "The bedroom is yours, and so is what was under the mattress."
+            },
+        ),
+        News::CrewHome(report) => (
+            if report.ore > 0 {
+                format!("+{} ore!", report.ore)
+            } else if report.cleared {
+                "Your crew did it!".into()
+            } else {
+                "Your crew is back".into()
+            },
+            if report.cleared {
+                "Every extractor is set up, and everybody is home."
+            } else if report.ore > 0 {
+                "Your crew is home from the extractors."
+            } else if report.vain {
+                "They could do nothing to a shell. Another tool might."
+            } else if report.downs > 0 {
+                "It was too much for them. Some oil, and they can go again."
+            } else {
+                "Nobody the worse for it."
+            },
         ),
         News::ThrownOut => (
             "Out you go!".into(),
             "Nothing is lost, but he gets his breath back too.",
         ),
-        News::Boon(ore) => (format!("{} for the robots!", ore.does_to()), ore.does()),
+        News::Boon(ore) => {
+            let step = w.boon_step(ore);
+            (
+                format!("{} for the robots!", ore.does_to(step)),
+                if step > 1 {
+                    ore.does_more()
+                } else {
+                    ore.does()
+                },
+            )
+        }
         News::Full => ("The rocket is full!".into(), "Climb in at the door."),
         News::MailOut => (
             "The mail is here!".into(),
@@ -794,7 +847,7 @@ pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
     }
     dot(HOME, CREAM, 4.0);
     dot(w.tractor.pos, RED, 3.0);
-    for robot in &w.robots {
+    for robot in w.robots.iter().filter(|r| r.here()) {
         let color = [TEAL_L, RED_L, GOLD, PLUM, STEEL][robot.kind as usize];
         dot(robot.pos, color, 2.2);
     }

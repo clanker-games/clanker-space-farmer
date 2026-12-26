@@ -141,6 +141,7 @@ impl World {
         self.step_town(&blocks, events);
         self.step_decor(events);
         self.extract();
+        self.step_crew(events);
         self.tick_news();
     }
 

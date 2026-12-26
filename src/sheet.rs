@@ -18,7 +18,11 @@ use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
 
-pub const SHEETS: [&str; 44] = [
+pub const SHEETS: [&str; 48] = [
+    "bouts",
+    "bouts2",
+    "rollers",
+    "deep",
     "built",
     "builtwork",
     "gaits",
@@ -65,6 +69,57 @@ pub const SHEETS: [&str; 44] = [
     "cast",
 ];
 
+/// Every tool at somebody, what a blow does and who has had enough, on bodies and movers that
+/// change from row to row.
+fn bouts(d: &mut DrawList, seed: usize) {
+    use crate::fight_art::{Bout, Brawl};
+    use crate::parts::{Body, Make, Mover};
+    let row = |i: usize| -> (&'static str, Bout, Kind) {
+        [
+            ("Jab", Bout::Strike, Kind::Picker),
+            ("Squirt", Bout::Strike, Kind::Waterer),
+            ("Drill", Bout::Strike, Kind::Planter),
+            ("Hook", Bout::Strike, Kind::Hauler),
+            ("Bonk", Bout::Strike, Kind::Oiler),
+            ("Hurt", Bout::Hurt, Kind::ALL[seed]),
+            ("Down", Bout::Down, Kind::ALL[seed + 3]),
+        ][i]
+    };
+    let made = |i: usize| Make {
+        body: Body::ALL[(i + seed * 2) % 3],
+        mover: Mover::ALL[(i + seed) % 4],
+        coat: i as u8,
+        name: 0,
+        clean: 1.0,
+    };
+    let frame = |i: usize| {
+        move |p: &mut Pen, u: f32| {
+            let (_, bout, kind) = row(i);
+            let brawl = Brawl {
+                bout,
+                u,
+                aim: vec2(if kind == Kind::Waterer { 96.0 } else { 58.0 }, 0.0),
+                dizzy: bout == Bout::Down,
+                ..Brawl::NONE
+            };
+            crate::build_art::built(
+                p,
+                &made(i),
+                kind,
+                &Pose {
+                    brawl,
+                    ..Pose::STILL
+                },
+            );
+        }
+    };
+    let frames: Vec<_> = (0..7).map(frame).collect();
+    let all: Vec<Row> = (0..7)
+        .map(|i| (row(i).0, 0.7, &frames[i] as &dyn Fn(&mut Pen, f32)))
+        .collect();
+    rows(d, 0.92, 9, &all);
+}
+
 /// A row of frames: its name, how long it lasts, and how a frame of it is drawn at a moment.
 type Row<'a> = (&'a str, f32, &'a dyn Fn(&mut Pen, f32));
 
@@ -89,6 +144,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
     match SHEETS[world.choice.0 as usize % SHEETS.len()] {
         "built" => return crate::forge_art::sheet(d, world.clock, false),
         "builtwork" => return crate::forge_art::sheet(d, world.clock, true),
+        "bouts" => return bouts(d, 0),
+        "bouts2" => return bouts(d, 1),
         "gaits" => return crate::forge_art::frames(d, 0),
         "gaits2" => return crate::forge_art::frames(d, 2),
         _ => {}
@@ -264,6 +321,54 @@ pub fn draw(world: &World, d: &mut DrawList) {
                 ],
             )
         }
+        "rollers" => {
+            let one = |act| {
+                move |p: &mut Pen, u: f32| {
+                    if act == Antic::Roam {
+                        p.sh1(RED, 1.4, ell(-(u * 22.0 - 11.0), 5.0, 3.0, 2.0));
+                    }
+                    pest_art::critter(
+                        p,
+                        &Critter {
+                            kind: Vermin::Roller,
+                            act,
+                            u,
+                            high: if act == Antic::Off {
+                                96.0 * u * (1.0 - u)
+                            } else {
+                                0.0
+                            },
+                            way: vec2(1.0, 0.0),
+                            walked: u,
+                            stride: vec2(22.0, 0.0),
+                            seed: 0,
+                        },
+                    );
+                }
+            };
+            rows(
+                d,
+                1.3,
+                9,
+                &[
+                    ("Roam", 0.7, &one(Antic::Roam)),
+                    ("Crouch", 0.6, &one(Antic::Crouch)),
+                    ("Dash", 0.7, &one(Antic::Dash)),
+                    ("Flat", 1.7, &one(Antic::Flat)),
+                    ("Off", 0.7, &one(Antic::Off)),
+                ],
+            )
+        }
+        "deep" => rows(
+            d,
+            1.15,
+            4,
+            &[
+                ("Bell", 2.0, &|p, u| crate::deep_art::bell(p, u * 3.0)),
+                ("Hole", 1.0, &|p, u| crate::deep_art::hole(p, u * 1.4)),
+                ("Bed", 4.0, &|p, _| crate::deep_art::bed(p)),
+            ],
+        ),
         "stomp" => rows(
             d,
             0.62,
@@ -937,6 +1042,8 @@ fn den(world: &World, d: &mut DrawList, cleared: bool) {
         works: if cleared { &works } else { &[] },
         brute: (!cleared).then(|| Beast::new(lair(), Brutal::Idle, 0.0)),
         pests: &[],
+        crew: &[],
+        hole: None,
         farmer: Some(if cleared {
             (
                 lair() + vec2(20.0, 60.0),
@@ -977,6 +1084,8 @@ fn hall(world: &World, d: &mut DrawList) {
         works: &[],
         brute: None,
         pests: &[],
+        crew: &[],
+        hole: None,
         farmer: Some((
             vec2(330.0, 340.0),
             vec2(1.0, 0.0),
@@ -1110,6 +1219,8 @@ fn mine(world: &World, d: &mut DrawList) {
             works: &[],
             brute: Some(Beast::new(lair(), act, u)),
             pests: &[],
+            crew: &[],
+            hole: None,
             farmer: Some((
                 at,
                 vec2(if runs { -1.0 } else { 1.0 }, 0.0),
@@ -1145,6 +1256,8 @@ fn mine(world: &World, d: &mut DrawList) {
             works: &[],
             brute: Some(Beast::new(lair() + vec2(0.0, 30.0), Brutal::Beaten, 0.0)),
             pests: &[],
+            crew: &[],
+            hole: None,
             farmer: Some((
                 lair() + vec2(-140.0, 146.0),
                 vec2(0.0, 1.0),
@@ -1178,6 +1291,8 @@ fn mine(world: &World, d: &mut DrawList) {
             works: &[0.72, 0.2, 0.62, 0.4, 0.1].map(|a| Rig::at_work(full(a))),
             brute: None,
             pests: &[],
+            crew: &[],
+            hole: None,
             farmer: Some((
                 vec2(300.0 + go, 550.0),
                 if on { vec2(1.0, 0.0) } else { vec2(0.0, 1.0) },

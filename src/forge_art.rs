@@ -65,6 +65,9 @@ fn told(w: &World) -> String {
             Told::MillsUp => "No more windmills fit on that roof.".into(),
             Told::Sure => "Take it apart? You keep the parts. Once more if you're sure.".into(),
             Told::Apart => "All its parts are back in their drawers.".into(),
+            Told::Below => {
+                "It's off to the cave with the crew. Ring the bell to call it home.".into()
+            }
         };
     }
     if (w.pick as usize) < PARTS {

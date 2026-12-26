@@ -117,6 +117,22 @@ shard_wet = 1.5            # how much longer crops then stay wet
 ember_pace = 1.25          # how much faster robots then walk
 curl_pace = 1.4            # how much faster robots then do a chore
 
+# The floors below the cave, and the robots who go down there. Three numbers are for the thimble,
+# the tin and the barrel, four for legs, a wheel, a spring and a balloon.
+roller_hits = 3            # hits through its shell a roller takes; on its back one is enough
+bed_hits = [40, 48]        # hits the brute takes in his bedroom on each planet
+deep_cogs = [12, 20]       # cogs that lie about in the cellar and under his bed
+deep_boons = [40, 40, 30]  # shards, embers and curls, all told, for a second step of what each does
+deep_wet = 2.0             # how much longer crops then stay wet
+deep_pace = 1.4            # how much faster robots then walk
+deep_hands = 1.7           # how much faster robots then do a chore
+ore_a_cog = 5              # and once an ore has done all that, how many of it make a cog
+body_hearts = [3, 4, 6]    # blows a robot can take
+cave_pace = [1.0, 1.3, 0.8, 1.45]# how fast it gets about down there
+cave_hands = [1.0, 0.9, 1.45, 0.8]# and how quick it is with its tool
+hook_holds = 0.9           # seconds a crate hook keeps his claws in the ground
+pockets = 3                # ore a robot without crate hooks carries; with them as much as crops
+
 # The biology table, and the quirks it gives crops.
 lab_at = 60                # how many crops in the rocket open its box
 dropper_speed = 330.0      # how fast the arrow keys move the dropper under the lens

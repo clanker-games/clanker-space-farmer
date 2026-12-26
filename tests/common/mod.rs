@@ -29,6 +29,8 @@ pub struct Bot {
     pub leaves: bool,
     /// Not before it has something of every ore, though.
     pub waits: bool,
+    /// It goes on down the holes, as deep as there is.
+    pub deep: bool,
     /// The robots it builds, one after another, and what each is told.
     pub builds: Vec<(RobotBody, Mover, Kind, Order)>,
     beat: u64,
@@ -70,6 +72,7 @@ impl Bot {
             brave: false,
             leaves: false,
             waits: false,
+            deep: false,
             builds: Vec::new(),
             beat: 0,
             was: Vec2::ZERO,
@@ -127,6 +130,7 @@ impl Bot {
             | Scene::Stall
             | Scene::Board
             | Scene::Trunk
+            | Scene::Crew
             | Scene::Decorate => Input {
                 b: tap,
                 ..Input::NONE
@@ -647,6 +651,7 @@ impl Bot {
         if den.way != Way::Here {
             return Input::NONE;
         }
+        let plan = floor_plan(w.planet, den.floor);
         let go = |e: Vec2| {
             let (x, y) = (
                 e.x.abs() > 4.0 && e.x.abs() > e.y.abs() * 0.4,
@@ -664,7 +669,13 @@ impl Bot {
             a: tap,
             ..Input::NONE
         };
-        if !w.quiet() || den.rouse > 0.0 {
+        if !w.quiet_on(den.floor) || den.rouse > 0.0 {
+            // the next lot is asleep in a lair of its own
+            if let Some(lair) = w.lair(den.floor)
+                && !den.out
+            {
+                return go(toward(plan, den.pos, lair) - den.pos);
+            }
             return self.pests(w, den, press, go);
         }
         if let Some(foe) = &den.foe
@@ -701,18 +712,28 @@ impl Bot {
                     go(best.unwrap_or(ways[0]) * 40.0)
                 }
                 _ if near => press,
-                _ => go(e),
+                _ => go(toward(plan, den.pos, foe.pos) - den.pos),
             };
         }
-        if !w.mine.cleared || den.foe.is_some() {
+        if !w.mine.clear(den.floor) || den.foe.is_some() {
             return Input::NONE;
         }
         // the nearest ore with something to do
-        let spots = ores(plan(w.planet));
+        let spots = ores(plan);
         let far = |i: usize| spots[i].1.distance(den.pos);
+        let rigs = w.mine.rigs(den.floor);
         let next = (0..spots.len())
-            .filter(|&i| !w.mine.works[i].runs() || w.mine.works[i].glass >= 4.0)
+            .filter(|&i| !rigs[i].runs() || rigs[i].glass >= 4.0)
             .min_by(|&a, &b| far(a).total_cmp(&far(b)));
+        if next.is_none()
+            && self.deep
+            && let Some(hole) = hole(plan, den.floor)
+        {
+            return match w.job() {
+                Job::Climb => press,
+                _ => go(toward(plan, den.pos, hole) - den.pos),
+            };
+        }
         let Some(i) = next else {
             return if self.leaves && !(self.waits && w.mine.ore.contains(&0)) {
                 self.out(w)
@@ -723,7 +744,8 @@ impl Bot {
         match w.job() {
             Job::Bolt(k) if k as usize == i => press,
             Job::Empty(k) if k as usize == i => press,
-            _ => go(spots[i].1 + vec2(0.0, 26.0) - den.pos),
+            _ if far(i) < 70.0 => go(spots[i].1 + vec2(0.0, 26.0) - den.pos),
+            _ => go(toward(plan, den.pos, spots[i].1 + vec2(0.0, 26.0)) - den.pos),
         }
     }
 
@@ -756,7 +778,8 @@ impl Bot {
         let next = den
             .pests
             .iter()
-            .filter(|p| p.open())
+            // a wrench is no use on a shell that is shut
+            .filter(|p| p.open() && !p.shut())
             .min_by(|a, b| near(a).total_cmp(&near(b)));
         let Some(p) = next else {
             return Input::NONE;
@@ -773,7 +796,7 @@ impl Bot {
         let Some(den) = &w.den else {
             return Input::NONE;
         };
-        let plan = plan(w.planet);
+        let plan = floor_plan(w.planet, den.floor);
         let high = plan.len() as f32 * T;
         // the passage is under the middle of the last row's floor
         let row = plan[plan.len() - 1];

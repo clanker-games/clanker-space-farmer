@@ -342,6 +342,23 @@ fn past_building(w: &World) -> bool {
     w.forge.built > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.bench_at + 110
 }
 
+/// How many robots of parts know their work.
+fn hands(w: &World) -> usize {
+    w.crew().filter(|r| r.ordered).count()
+}
+
+const RING: Lesson<World> = Lesson::new(
+    "ring",
+    |w| hands(w) >= 2 && w.wrench() && w.map().cave.is_some() && !w.full(),
+    &[Step::new(
+        "ring_bell",
+        "Your robots would go in the cave for you. Press {a} at the bell by the big rock",
+        // who wants none of it is not asked for ever
+        |w| w.crew.trips > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.bench_at + 170,
+    )
+    .marker(|w| Some(Marker::Over(w.map().bell + vec2(0.0, -112.0))))],
+);
+
 fn has_mixed(w: &World) -> bool {
     w.lab.mix.iter().any(|mix| !mix.is_none())
 }
@@ -355,9 +372,7 @@ fn foe(w: &World) -> Option<&crate::Foe> {
 }
 
 fn hits(w: &World) -> u32 {
-    foe(w).map_or(0, |f| {
-        w.tuning.brute_hits[w.planet as usize % 2].saturating_sub(f.left)
-    })
+    foe(w).map_or(0, |f| w.brute_hits(w.floor()).saturating_sub(f.left))
 }
 
 /// Small ones gone from this cave, of all the lots.
@@ -417,6 +432,36 @@ pub(crate) const CAVE: &[Lesson<World>] = &[
             ),
         ],
     ),
+    Lesson::new(
+        "deep",
+        |w| {
+            let den = w.den.as_ref();
+            w.mine.cleared
+                && den.is_some_and(|d| d.foe.is_none())
+                && w.mine.works.iter().any(crate::Work::runs)
+        },
+        &[
+            Step::new(
+                "deep_hole",
+                "He slept on a hole, and there is a ladder in it. Climb down with {a}",
+                |w| w.floor() > 0 || w.mine.clear(1) || w.mine.visits > 7,
+            ),
+            Step::new(
+                "deep_shell",
+                "Shells are shut tight. Step aside as one rolls, and hit it while it kicks",
+                |w| {
+                    let gone = |t: &(crate::Vermin, bool)| t.0 == crate::Vermin::Roller && t.1;
+                    let den = w.den.as_ref();
+                    w.mine.clear(1) || den.is_some_and(|d| w.tally(d).iter().any(gone))
+                },
+            ),
+            Step::new(
+                "deep_crew",
+                "It's a lot for one. Your robots can come along: ring the bell by the rock",
+                |w| w.crew.trips > 0 || w.mine.clear(1) || w.scene != Scene::Cave,
+            ),
+        ],
+    ),
 ];
 
 /// All of them, for a save and its check.
@@ -460,6 +505,7 @@ pub const LESSONS: &[Lesson<World>] = &[
     MINES,
     QUIRKS,
     BUILD,
+    RING,
 ];
 
 #[cfg(test)]
