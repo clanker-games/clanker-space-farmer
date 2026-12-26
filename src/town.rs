@@ -567,6 +567,9 @@ impl World {
             fell: None,
             ..was
         };
+        // the old farm's yard stays there, and nobody speaks of a rocket that has flown
+        self.town.yard = None;
+        self.town.life.memos.retain(|m| m.deed != crate::Deed::Full);
         // a job from the board, which is at home, does too
         self.town.board.taken = None;
         self.town.board.n = 0;

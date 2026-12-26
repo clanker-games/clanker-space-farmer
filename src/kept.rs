@@ -286,11 +286,11 @@ impl World {
             w.decor.add(piece, n);
         }
         for p in kept.decor.placed {
-            // where something else stands by now, it waits in the box
+            // where something else has been built by now, it waits in the box
             w.decor.add(p.piece, 1);
             let cell = crate::cell_at(w.tuning.wrap, p.cell.0.into(), p.cell.1.into());
             let (turn, paint) = (p.turn % p.piece.card().turns, p.paint % crate::PAINTS);
-            if w.fits(p.piece, turn, cell).is_ok() {
+            if w.has_room(p.piece, turn, cell).is_ok() {
                 w.decor.store[p.piece as usize] -= 1;
                 w.decor.placed.push(Placed {
                     piece: p.piece,
@@ -308,6 +308,7 @@ impl World {
         } else {
             kept.mine
         };
+        w.town.life.check()?;
         w.settle();
         w.lessons = kept.lessons;
         // a lesson that is no longer given is no reason to lose a farm

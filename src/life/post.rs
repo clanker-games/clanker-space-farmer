@@ -77,7 +77,7 @@ impl Life {
 
 impl World {
     /// Whether Dash carries letters to the farmer yet: once the first round is done.
-    fn has_mail(&self) -> bool {
+    pub(crate) fn has_mail(&self) -> bool {
         self.town.told(Ask::MailRound).stage == Stage::Done || self.planet > 0
     }
 

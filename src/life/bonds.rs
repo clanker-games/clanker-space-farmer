@@ -249,6 +249,13 @@ pub struct Memo {
     pub told: u32,
 }
 
+impl Memo {
+    /// An evening is spoken of from the next day on; anything else at once.
+    pub fn is_over(&self, day: u32) -> bool {
+        !matches!(self.deed, Deed::Joined(_) | Deed::Party(_)) || day > self.day
+    }
+}
+
 /// How many deeds they hold in mind, and for how many days one is news.
 const MEMOS: usize = 16;
 pub(crate) const FRESH: u32 = 3;
@@ -486,32 +493,46 @@ impl World {
             self.bring_letters(events);
             return;
         }
-        let bond = &mut self.town.life.bonds[who as usize];
+        let bond = self.town.life.bond(who);
         if bond.level < 3 || bond.helped == today || !on_farm {
             return;
         }
-        bond.helped = today;
+        let warm = self.tuning.pie_lasts;
+        let holds = (self.tuning.weld_tiles * 0.5) as u32;
+        let load = self
+            .crates
+            .iter()
+            .fold([0; 2], |sum, stock| [sum[0] + stock[0], sum[1] + stock[1]]);
+        let map = self.map();
+        let dry: Vec<usize> = (0..TILES)
+            .filter(|&i| {
+                let tile = &self.tiles[i];
+                tile.thirsty()
+                    && tile.wet < self.tuning.wet * 0.5
+                    && self.tuning.wrap.distance(map.tile_at(i), at) < 340.0
+            })
+            .collect();
+        // with nothing to do they are only visiting, and say nothing of helping
+        let has_work = match who {
+            Who::Crumb => self.town.warm < warm,
+            Who::Burr => self.tractor.welds > 0 && self.tractor.strength < holds,
+            Who::Dash => load != [0, 0],
+            Who::Gasket => !self.robots.is_empty(),
+            Who::Blip => !dry.is_empty(),
+        };
+        if !has_work {
+            return;
+        }
+        self.town.life.bonds[who as usize].helped = today;
         match who {
-            Who::Crumb => {
-                self.town.warm = self.town.warm.max(self.tuning.pie_lasts);
-            }
+            Who::Crumb => self.town.warm = warm,
             Who::Burr => {
-                let holds = (self.tuning.weld_tiles * 0.5) as u32;
-                if self.tractor.welds > 0 {
-                    self.tractor.strength = self.tractor.strength.max(holds);
-                    self.tractor.glad = 0.0;
-                }
+                self.tractor.strength = holds;
+                self.tractor.glad = 0.0;
             }
             Who::Dash => {
-                let mut load = [0; 2];
-                for stock in &mut self.crates {
-                    for (all, n) in load.iter_mut().zip(std::mem::take(stock)) {
-                        *all += n;
-                    }
-                }
-                if load != [0, 0] {
-                    self.deliver(load, true, HOPPER + vec2(0.0, -300.0), events);
-                }
+                self.crates.fill([0; 2]);
+                self.deliver(load, true, HOPPER + vec2(0.0, -300.0), events);
             }
             Who::Gasket => {
                 for r in &mut self.robots {
@@ -520,12 +541,8 @@ impl World {
                 }
             }
             Who::Blip => {
-                for i in 0..TILES {
-                    let there = self.map().tile_at(i);
-                    let near = self.tuning.wrap.distance(there, at) < 340.0;
-                    if near && self.tiles[i].thirsty() {
-                        self.tiles[i].wet = self.tuning.wet;
-                    }
+                for i in dry {
+                    self.tiles[i].wet = self.tuning.wet;
                 }
             }
         }

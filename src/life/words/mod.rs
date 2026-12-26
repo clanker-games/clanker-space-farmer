@@ -23,7 +23,7 @@ use crate::decor::{Piece, Set};
 use crate::folk_art::Who;
 use crate::town::Good;
 use crate::view::hash;
-use crate::{RIPE, World};
+use crate::{Kind, RIPE, World};
 use serde::{Deserialize, Serialize};
 
 /// When a line fits.
@@ -37,10 +37,21 @@ pub enum On {
     Evening(Weekday),
     /// It is this one's birthday.
     Birthday(Who),
+    /// The same, before the party.
+    Before(Who),
     /// The farmer did it, not long ago, and this one has not spoken of it.
     Did(Deed),
     /// They are at your farm.
     Farm,
+    /// The same, on the first planet, where melons and droopberries grow.
+    Crops,
+    /// The same, with this many robots about, or one of this kind.
+    Crew(usize),
+    Sort(Kind),
+    /// The same, with nothing in the mail.
+    NoPost,
+    /// They have helped with something there today.
+    Helped,
     /// Crops are ripe all over it, or it is all but bare.
     Ripe,
     Bare,
@@ -258,7 +269,7 @@ static ASKED: [Asked; 10] = [
 
 impl World {
     /// Whether a line fits the moment, and how well: 0 when it does not.
-    fn apt(&self, who: Who, on: On) -> u32 {
+    pub fn apt(&self, who: Who, on: On) -> u32 {
         let life = &self.town.life;
         let part = self.part();
         let evening = self.gathering().is_some()
@@ -293,17 +304,29 @@ impl World {
                 900,
             ),
             On::Birthday(whose) => yes(self.birthday() == Some(whose), 900),
+            On::Before(whose) => yes(self.birthday() == Some(whose) && part < Part::Evening, 900),
             On::After => yes(
                 out && life.weekday() == Weekday::Weldsday,
                 900 / quiet.min(2),
             ),
             On::Did(deed) => {
                 let news = life.memos.iter().any(|m| {
-                    m.deed == deed && life.day < m.day + FRESH && m.told & (1 << who as u32) == 0
+                    m.deed == deed
+                        && life.day < m.day + FRESH
+                        && m.is_over(life.day)
+                        && m.told & (1 << who as u32) == 0
                 });
                 yes(news, 700)
             }
             On::Farm => yes(on_farm, 650),
+            On::Crops => yes(on_farm && self.planet == 0, 650),
+            On::Crew(n) => yes(on_farm && self.robots.len() >= n, 650),
+            On::Sort(kind) => yes(on_farm && self.robots.iter().any(|r| r.kind == kind), 650),
+            On::NoPost => yes(
+                on_farm && life.post.bag.is_empty() && life.post.waiting.is_empty(),
+                650,
+            ),
+            On::Helped => yes(on_farm && life.bond(who).helped == life.day + 1, 860),
             On::Ripe => {
                 let ripe = self.tiles.iter().filter(|t| t.stage >= RIPE).count();
                 yes(on_farm && ripe >= 8, 500)

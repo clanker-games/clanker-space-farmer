@@ -994,7 +994,7 @@ fn meets(e: Vec2, half: Vec2, r: Vec2) -> bool {
 
 impl World {
     /// Whether a piece may stand with its first cell here.
-    pub fn fits(&self, piece: Piece, turn: u8, cell: (u8, u8)) -> Result<(), No> {
+    pub(crate) fn has_room(&self, piece: Piece, turn: u8, cell: (u8, u8)) -> Result<(), No> {
         let wrap = self.tuning.wrap;
         let at = wrap.norm(middle(piece, turn, cell));
         let r = half(piece, turn);
@@ -1056,6 +1056,19 @@ impl World {
         {
             return Err(No::Way);
         }
+        Ok(())
+    }
+
+    /// Whether a piece may be put down there now: where there is room, and nothing is parked or
+    /// lies about.
+    pub fn fits(&self, piece: Piece, turn: u8, cell: (u8, u8)) -> Result<(), No> {
+        self.has_room(piece, turn, cell)?;
+        if piece.flat() {
+            return Ok(());
+        }
+        let wrap = self.tuning.wrap;
+        let at = wrap.norm(middle(piece, turn, cell));
+        let r = half(piece, turn);
         if meets(wrap.delta(at, self.tractor.pos), r, vec2(52.0, 16.0)) {
             return Err(No::Tractor);
         }
@@ -1116,10 +1129,12 @@ impl World {
         out
     }
 
-    /// Whether a piece hides what lies at a place.
+    /// Whether a piece stands where something is to lie, or too near to see it by.
     pub(crate) fn stands_on(&self, at: Vec2) -> bool {
-        self.piece_at(at)
-            .is_some_and(|i| !self.decor.placed[i].piece.flat())
+        let wrap = self.tuning.wrap;
+        self.decor.placed.iter().any(|p| {
+            !p.piece.flat() && meets(wrap.delta(p.at(wrap), at), p.half(), vec2(20.0, 20.0))
+        })
     }
 
     /// The piece at a place, by its number: one that stands before one that lies.

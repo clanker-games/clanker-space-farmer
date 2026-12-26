@@ -363,6 +363,7 @@ impl World {
                 .iter()
                 .copied()
                 .filter(|there| self.town.life.lying[planet].iter().all(|l| l.1 != *there))
+                .filter(|there| !self.stands_on(*there))
                 .collect();
             let middle = self.evening_middle();
             let far = |a: &Vec2| self.tuning.wrap.distance(*a, middle);
@@ -524,6 +525,12 @@ impl World {
                 && self.is_time_for(script.when)
         };
         (0..SCRIPTS.len())
+            .filter(|&i| {
+                // the same again not before a good many others
+                let alone = matches!(SCRIPTS[i].when, When::At(_) | When::Beside(_));
+                life.since(mark(SCRIPTS[i].lines[0].1))
+                    .is_none_or(|n| n > if alone { 60 } else { 24 })
+            })
             .filter(|&i| fits(&SCRIPTS[i]))
             .max_by_key(|&i| {
                 let script = &SCRIPTS[i];
@@ -539,12 +546,6 @@ impl World {
                     since + apt,
                     (hash(life.day + since, i as u32) * 1000.0) as u32,
                 )
-            })
-            .filter(|&i| {
-                // the same again not before a good many others
-                let alone = matches!(SCRIPTS[i].when, When::At(_) | When::Beside(_));
-                life.since(mark(SCRIPTS[i].lines[0].1))
-                    .is_none_or(|n| n > if alone { 60 } else { 24 })
             })
     }
 
@@ -576,7 +577,7 @@ impl World {
                     .life
                     .memos
                     .iter()
-                    .any(|m| m.deed == deed && m.day + 1 >= day)
+                    .any(|m| m.deed == deed && m.day + 1 >= day && m.is_over(day))
             }
         }
     }

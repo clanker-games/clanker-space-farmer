@@ -278,7 +278,7 @@ pub static LETTERS: &[Note] = &[
         "full",
         CRUMB,
         With::Nothing,
-        |w| did(w, Deed::Full),
+        |w| w.planet == 0 && did(w, Deed::Full),
         &[
             "Dear one,",
             "So the rocket is full. I'm not one to fuss. Have you packed a scarf? I know it's space. Pack a scarf.",
@@ -359,7 +359,7 @@ pub static LETTERS: &[Note] = &[
         |w| level(w, Who::Burr, 4),
         &[
             "Farmer.",
-            "I've gone through the books. You have paid me for boots, grease, rods and so on. I find I overcharged you by exactly what's in this envelope.",
+            "I've gone through the books. Boots, grease, rods and so on. I find I overcharge everybody, by habit. What's in this envelope is your share of it.",
             "Don't check my sums.",
         ],
     ),

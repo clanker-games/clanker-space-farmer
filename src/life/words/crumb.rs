@@ -364,12 +364,12 @@ pub static VOICE: Voice = Voice {
         ),
         // on the farm
         Say(
-            On::Farm,
+            On::Crops,
             0,
             &["So this is where they come from! Hello, melons. Don't look at my bag."],
         ),
         Say(
-            On::Farm,
+            On::Crops,
             1,
             &["I came for the air. And the melons. Mostly I came to see if you'd eaten."],
         ),
@@ -379,12 +379,12 @@ pub static VOICE: Voice = Voice {
             &["You've got rows! I do trays. It's the same thing, only yours blink."],
         ),
         Say(
-            On::Farm,
+            On::Crops,
             2,
             &["I could smell these droopberries from my bed. They smell worried. It's delicious."],
         ),
         Say(
-            On::Farm,
+            On::Helped,
             3,
             &["I left something warm by your rocket. Don't make a speech, just eat it."],
         ),
@@ -626,7 +626,7 @@ pub static VOICE: Voice = Voice {
             ],
         ),
         Say(
-            On::Birthday(Who::Crumb),
+            On::Before(Who::Crumb),
             0,
             &[
                 "Another year, and not a crack in the crust. Come to the pond tonight. Somebody else has baked. Pray for us.",

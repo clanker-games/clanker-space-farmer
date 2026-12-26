@@ -120,6 +120,9 @@ impl Life {
         if !self.time.is_finite() || self.time < 0.0 {
             return Err(format!("it is {} s into the day", self.time));
         }
+        if self.day > 100_000_000 {
+            return Err(format!("it is day {}", self.day));
+        }
         for (who, bond) in Who::ALL.into_iter().zip(&self.bonds) {
             if bond.level as usize > LEVELS.len() {
                 return Err(format!("{who:?} is at {}", bond.level));

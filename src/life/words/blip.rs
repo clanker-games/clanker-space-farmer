@@ -366,7 +366,7 @@ pub static VOICE: Voice = Voice {
             &["I came to play! What are we playing? Is it called Farm? I'm the cow!"],
         ),
         Say(
-            On::Farm,
+            On::Crops,
             1,
             &["The droopberries look sad, so I told them a joke. Now they look sad at ME."],
         ),
@@ -376,7 +376,7 @@ pub static VOICE: Voice = Voice {
             &["I counted your robots and there's all of them!"],
         ),
         Say(
-            On::Farm,
+            On::Helped,
             3,
             &["I watered them for you! I did it with my mouth. I'm joking! I did it with a boot!"],
         ),
@@ -395,7 +395,7 @@ pub static VOICE: Voice = Voice {
         Say(
             On::Filling,
             0,
-            &["The rocket's more than half! I looked in the window, and a melon looked OUT!"],
+            &["The rocket's more than half! I looked in the window, and something looked OUT!"],
         ),
         Say(
             On::Robots(2),
@@ -435,7 +435,7 @@ pub static VOICE: Voice = Voice {
             &["I sleep with <gift> you gave me! It's the big spoon!"],
         ),
         Say(
-            On::Secret(1, 5),
+            On::Secret(5, 5),
             0,
             &["I looked under Burr's sheet! It's a leg! It's just a leg! WHOSE LEG IS IT?"],
         ),
@@ -649,7 +649,7 @@ pub static VOICE: Voice = Voice {
             ],
         ),
         Say(
-            On::Birthday(Who::Dash),
+            On::Before(Who::Dash),
             0,
             &[
                 "It's Dash's birthday! I'm going to push him all the way to the party! WHEEE! That's how it'll go!",

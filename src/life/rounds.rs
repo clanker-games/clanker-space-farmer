@@ -342,12 +342,18 @@ impl World {
 
     /// Which end of the bench is free.
     fn seat(&self, who: Who) -> f32 {
-        let taken = self
-            .town
-            .folk
-            .iter()
-            .any(|v| v.who != who && v.spot == Spot::Bench && v.who < who);
-        if taken { 19.0 } else { -19.0 }
+        let on = |v: &&Villager| v.who != who && v.spot == Spot::Bench && v.place == Where::Out;
+        let Some(other) = self.town.folk.iter().find(on) else {
+            return -19.0;
+        };
+        // where the other one sits, or is about to
+        let at = other.path.first().copied().unwrap_or(other.pos);
+        let middle = BENCH[self.planet as usize % 2];
+        if self.tuning.wrap.delta(middle, at).x < 0.0 {
+            19.0
+        } else {
+            -19.0
+        }
     }
 
     fn bench_is_full(&self, who: Who) -> bool {
@@ -410,7 +416,7 @@ impl World {
             return to(Spot::Indoors, Act::Own, late + k(3) * STAGGER);
         }
         // Dash brings what there is to the box by the rocket first of all
-        if who == Who::Dash && !life.post.bag.is_empty() && self.has_done(crate::Ask::MailRound) {
+        if who == Who::Dash && !life.post.bag.is_empty() && self.has_mail() {
             return to(Spot::Mailbox, Act::Help, 9.0);
         }
         let stay = 15.0 + k(4) * 11.0;
@@ -433,7 +439,10 @@ impl World {
                     stay,
                 };
             }
-            let (spot, act) = farm_round(who, day)[n as usize % 3];
+            let (mut spot, mut act) = farm_round(who, day)[n as usize % 3];
+            if spot == Spot::Robots && self.robots.is_empty() {
+                (spot, act) = (Spot::Rocket, Act::Look);
+            }
             return to(spot, act, stay);
         }
         let habits = habits(who, self.planet);
@@ -460,10 +469,6 @@ impl World {
             (spot, act) = (Spot::Door, Act::Own);
         }
         to(spot, act, stay)
-    }
-
-    fn has_done(&self, ask: crate::Ask) -> bool {
-        self.town.told(ask).stage == crate::Stage::Done
     }
 
     /// The rocket is just full: whoever is about comes to see it.

@@ -692,3 +692,133 @@ fn evenings_do_not_wait_for_the_mail() {
     assert_eq!(there, 4, "all but Dash, who has letters");
     assert!(world.kept_seat().is_some());
 }
+
+/// Off to the second planet, by way of the launch.
+fn flown(prepare: impl Fn(&mut World)) -> World {
+    let mut world = at("launch");
+    prepare(&mut world);
+    for step in 0..60 * 120 {
+        if world.planet == 1 && world.scene == Scene::Farm {
+            return world;
+        }
+        let a = step % 20 == 0;
+        world.step(&Input { a, ..Input::NONE }, &mut Vec::new());
+    }
+    panic!("{:?} on planet {}", world.scene, world.planet);
+}
+
+/// Dash brings letters on the second planet whatever was left undone on the first, and nobody
+/// there speaks of the first one's rocket or goes to its yard.
+#[test]
+fn the_street_starts_afresh_after_the_flight() {
+    let full = Memo {
+        deed: Deed::Full,
+        day: 0,
+        told: 0,
+    };
+    let mut world = flown(|w| {
+        w.town.told[Ask::MailRound as usize].stage = Stage::Waiting;
+        w.town.life.memos.push(full);
+    });
+    assert!(!world.comes_over());
+    let memos = &world.town.life.memos;
+    assert!(memos.iter().all(|m| m.deed != Deed::Full), "{memos:?}");
+    let brought = days(&mut world, 6.0)
+        .iter()
+        .filter(|e| matches!(e, Event::Post { .. }))
+        .count();
+    assert!(brought >= 2, "{brought} times");
+}
+
+/// What stands on a farm stands there after loading, wherever the tractor is and whatever has
+/// come to lie about since.
+#[test]
+fn a_decorated_farm_is_loaded_as_it_was() {
+    for start in ["garden", "crowded", "yours"] {
+        let mut world = at(start);
+        for _ in 0..7 {
+            days(&mut world, 1.0);
+            let lantern = world.decor.placed[world.town.life.day as usize % 9];
+            world.tractor.pos = lantern.at(world.tuning.wrap);
+            let save = world.save().unwrap();
+            let back = World::load(1, Tuning::default(), &save).unwrap();
+            assert_eq!(back.decor.placed.len(), world.decor.placed.len(), "{start}");
+            assert_eq!(back.save().unwrap(), save, "{start}");
+        }
+    }
+}
+
+/// Good friends say that they helped once they have, and only if there was something to do.
+#[test]
+fn nobody_claims_to_have_helped_before() {
+    let mut world = alone("robots");
+    world.robots.clear();
+    for bond in &mut world.town.life.bonds {
+        bond.level = 3;
+    }
+    for who in Who::ALL {
+        let claims = |w: &World| w.apt(who, On::Helped) > 0;
+        assert!(!claims(&world));
+        let v = world.town.find_mut(who).unwrap();
+        (v.place, v.spot) = (Where::Out, Spot::Rocket);
+        assert!(!claims(&world), "{who:?} is only there");
+        world.town.life.bonds[who as usize].helped = world.town.life.day + 1;
+        assert!(claims(&world));
+    }
+    // nothing in the crates, no robots, a tractor that was never welded
+    let mut world = alone("farm");
+    world.town.met = [31; 2];
+    for bond in &mut world.town.life.bonds {
+        bond.level = 3;
+    }
+    for event in days(&mut world, 6.0) {
+        if let Event::LentAHand { who } = event {
+            assert!(matches!(who, Who::Crumb | Who::Blip), "{who:?}");
+        }
+    }
+}
+
+/// An evening is spoken of from the next day on.
+#[test]
+fn last_night_is_not_tonight() {
+    let mut world = at("tunesday");
+    let deed = Deed::Joined(Weekday::Tunesday);
+    let day = world.town.life.day;
+    world.town.life.memos.push(Memo { deed, day, told: 0 });
+    assert_eq!(world.apt(Who::Burr, On::Did(deed)), 0);
+    world.town.life.day += 1;
+    assert!(world.apt(Who::Burr, On::Did(deed)) > 0);
+}
+
+/// The bench has two ends, and two who sit there have one each.
+#[test]
+fn nobody_sits_on_anybody() {
+    let mut world = alone("robots");
+    let mut together = 0;
+    for _ in 0..(world.tuning.day * 60.0 * 20.0) as u32 {
+        world.step(&Input::NONE, &mut Vec::new());
+        let on: Vec<Vec2> = world
+            .about()
+            .filter(|v| v.spot == Spot::Bench && v.is_still())
+            .map(|v| v.pos)
+            .collect();
+        if let [a, b] = on[..] {
+            together += 1;
+            assert!(world.tuning.wrap.distance(a, b) > 25.0, "{a:?} {b:?}");
+        }
+    }
+    assert!(together > 60, "{together}");
+}
+
+/// A save that cannot be is refused, and takes nothing down with it.
+#[test]
+fn a_damaged_save_is_refused() {
+    let mut world = at("visit");
+    world.town.life.day = u32::MAX;
+    let save = world.save().unwrap();
+    assert!(World::load(1, Tuning::default(), &save).is_err());
+    let mut world = at("visit");
+    world.town.life.bonds.clear();
+    let save = world.save().unwrap();
+    assert!(World::load(1, Tuning::default(), &save).is_err());
+}

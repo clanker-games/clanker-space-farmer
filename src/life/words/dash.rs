@@ -386,21 +386,21 @@ pub static VOICE: Voice = Voice {
             &["I came by the long row. I came by it for most of the morning. Nice row!"],
         ),
         Say(
-            On::Farm,
+            On::Crew(2),
             1,
             &[
                 "Your robots all have places to be! I love it here. It's like a sorting room, with sky.",
             ],
         ),
         Say(
-            On::Farm,
+            On::NoPost,
             2,
             &[
                 "I don't have any mail for you. I just thought I'd come and not have any mail for you.",
             ],
         ),
         Say(
-            On::Farm,
+            On::Helped,
             3,
             &[
                 "I took what was in your crates along to the rocket. It was on my way! Everything is.",

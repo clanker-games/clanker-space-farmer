@@ -396,12 +396,12 @@ pub static VOICE: Voice = Voice {
             ],
         ),
         Say(
-            On::Farm,
+            On::Crew(2),
             0,
             &["I came to see the young ones work. Look at that. Not one of them's sighing."],
         ),
         Say(
-            On::Farm,
+            On::Sort(Kind::Hauler),
             1,
             &[
                 "Is that your hauler? Look at it, up in the air. We had to be DOWN HERE with the crates.",
@@ -420,7 +420,7 @@ pub static VOICE: Voice = Voice {
             ],
         ),
         Say(
-            On::Farm,
+            On::Helped,
             3,
             &[
                 "I gave your robots the once-over with my own oil. Family bottle. Don't mention it to them.",
@@ -683,7 +683,7 @@ pub static VOICE: Voice = Voice {
             ],
         ),
         Say(
-            On::Birthday(Who::Crumb),
+            On::Before(Who::Crumb),
             0,
             &[
                 "It's Crumb's birthday. Eat whatever they give you tonight, and smile. Burr did the baking.",
@@ -695,7 +695,7 @@ pub static VOICE: Voice = Voice {
             &["It's Burr's birthday. If he says \"hm\" twice, he's overcome. Give him some room."],
         ),
         Say(
-            On::Birthday(Who::Dash),
+            On::Before(Who::Dash),
             0,
             &[
                 "It's Dash's birthday. The surprise party's at the pond. We told him last week, so he'd be there.",

@@ -368,7 +368,7 @@ pub static VOICE: Voice = Voice {
             &["I walked round your rocket. Twice. No reason. She's a good shape."],
         ),
         Say(
-            On::Farm,
+            On::Helped,
             3,
             &["Went over your tractor's seam while I was here. Should hold a while longer now."],
         ),

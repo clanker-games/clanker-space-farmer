@@ -485,7 +485,7 @@ pub static SCRIPTS: &[Script] = &[
         ],
     ),
     say(
-        Secret(4, 5),
+        Secret(5, 5),
         &[
             (Blip, "There's a SHEET on it!"),
             (Burr, "That's so you can't see."),
@@ -1269,7 +1269,7 @@ pub static SCRIPTS: &[Script] = &[
     say(
         At(Spot::Robots),
         &[
-            (Gasket, "Four of them. And they all know what they're for."),
+            (Gasket, "Look at that. Knows just what it's for."),
             (Gasket, "It took me ninety years."),
         ],
     ),

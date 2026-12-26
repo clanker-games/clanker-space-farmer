@@ -63,7 +63,7 @@ pub use farm::{Chore, Facing, Farmer, Stuck, Tile, Tractor};
 pub use folk_art::Who;
 pub use later_art::Brutal;
 pub use lessons::LESSONS;
-pub use life::words::{Quiz, voice};
+pub use life::words::{On, Quiz, voice};
 pub use life::{
     Bond, Deed, Find, Hearing, LEVELS, Letter, Life, Memo, Part, Spot, Taste, Thing, Weekday,
     Where, evenings::CUSHION, evenings::UNVEILED, rounds::MAILBOX, rounds::SECRET,
