@@ -100,7 +100,11 @@ fn stand(p: &mut Pen, it: &Placed, about: &About) {
 /// The ground of a path, which runs into the next one's: its edge, and then what is inside it.
 pub fn flat_under(p: &mut Pen, it: &Placed, joins: &Joins, pass: u32) {
     let (edge, base) = (Color::hex(0xb3925f), Color::hex(0xc7a873));
-    let (color, r) = if pass == 0 { (edge, 24.5) } else { (base, 21.5) };
+    let (color, r) = if pass == 0 {
+        (edge, 24.5)
+    } else {
+        (base, 21.5)
+    };
     p.fill(color, &rr(-r, -r, r * 2.0, r * 2.0, 13.0));
     if joins.right > 0.0 {
         p.fill(color, &rr(0.0, -r, 48.0, r * 2.0, 0.0));
@@ -114,6 +118,7 @@ pub fn flat_under(p: &mut Pen, it: &Placed, joins: &Joins, pass: u32) {
 pub fn flat_top(p: &mut Pen, it: &Placed, _joins: &Joins) {
     // no two pads side by side look alike, and each always looks the same
     let seed = u32::from(it.cell.0 / 2 + it.cell.1 / 2 * 3);
+    #[allow(clippy::single_match)]
     match it.piece {
         Piece::Pavers => {
             // three stones, turned so that no two pads look alike
@@ -180,7 +185,11 @@ fn picket(p: &mut Pen, (color, dim): (Color, Color), about: &About) {
     let alone = j == Joins::NONE;
     p.shadow(j.right * 0.5 - j.left * 0.0, 1.0, 12.0 + j.right * 0.5, 4.0);
     let (from, to) = if alone { (-19.0, 19.0) } else { (0.0, j.right) };
-    let from = if j.left > 0.0 && j.left < 48.0 { -j.left } else { from };
+    let from = if j.left > 0.0 && j.left < 48.0 {
+        -j.left
+    } else {
+        from
+    };
     if to > from {
         for y in [-11.0, -22.0] {
             p.path(&[vec2(from, y), vec2(to, y)], 7.4, INK);
@@ -273,7 +282,15 @@ fn gate(p: &mut Pen, (color, dim): (Color, Color), it: &Placed, about: &About) {
 }
 
 /// A daisy on its stalk, with a face or without.
-fn daisy(p: &mut Pen, x: f32, y: f32, tall: f32, r: f32, color: Color, face: Option<&About>, seed: u32) {
+fn daisy(
+    p: &mut Pen,
+    (x, y): (f32, f32),
+    tall: f32,
+    r: f32,
+    color: Color,
+    face: Option<&About>,
+    seed: u32,
+) {
     let sway = trig::sin(p.t * 1.7 + seed as f32 * 1.9) * 2.4;
     let top = (x + sway, y - tall);
     let stalk = [(x, y), (x - sway * 0.4, y - tall * 0.5), top];
@@ -292,7 +309,15 @@ fn daisy(p: &mut Pen, x: f32, y: f32, tall: f32, r: f32, color: Color, face: Opt
         if let Some(about) = face {
             let open = blink(p.t, seed);
             for s in [-1.0, 1.0] {
-                p.eye_ink(s * r * 0.22, -r * 0.08, r * 0.17, r * 0.26, about.look, open, 1.0);
+                p.eye_ink(
+                    s * r * 0.22,
+                    -r * 0.08,
+                    r * 0.17,
+                    r * 0.26,
+                    about.look,
+                    open,
+                    1.0,
+                );
             }
         }
     });
@@ -309,7 +334,15 @@ fn flower_box(p: &mut Pen, (color, dim): (Color, Color), about: &About) {
     .enumerate()
     {
         let face = (i == 2).then_some(about);
-        daisy(p, x, -17.0, tall, 8.6, petals, face, about.seed + i as u32 * 5);
+        daisy(
+            p,
+            (x, -17.0),
+            tall,
+            8.6,
+            petals,
+            face,
+            about.seed + i as u32 * 5,
+        );
     }
     for (x, turn) in [(-7.0, -0.7), (7.0, 0.7), (-20.0, -0.5), (20.0, 0.5)] {
         p.sh1(LEAF, 1.6, ell_r(x, -20.0, 3.0, 6.0, turn));
@@ -318,12 +351,7 @@ fn flower_box(p: &mut Pen, (color, dim): (Color, Color), about: &About) {
         color,
         2.3,
         blob(
-            &[
-                (-24.0, -20.0),
-                (24.0, -20.0),
-                (21.0, 0.0),
-                (-21.0, 0.0),
-            ],
+            &[(-24.0, -20.0), (24.0, -20.0), (21.0, 0.0), (-21.0, 0.0)],
             0.05,
         ),
     );
@@ -447,9 +475,13 @@ fn lantern(p: &mut Pen, (color, _): (Color, Color), it: &Placed, about: &About) 
         p.sh1(
             color,
             2.0,
-            blob(&[(-10.0, 2.0), (-5.0, -9.0), (5.0, -9.0), (10.0, 2.0)], 0.12),
+            blob(
+                &[(-10.0, 2.0), (-5.0, -9.0), (5.0, -9.0), (10.0, 2.0)],
+                0.12,
+            ),
         );
-        let swing = trig::sin(p.t * 1.6 + about.seed as f32) * 0.07 + wobble(it.touched / 1.2, 3.0) * 0.5;
+        let swing =
+            trig::sin(p.t * 1.6 + about.seed as f32) * 0.07 + wobble(it.touched / 1.2, 3.0) * 0.5;
         p.at(17.0, -73.0, swing, 1.0, 1.0, |p| {
             p.path(&[vec2(0.0, 0.0), vec2(0.0, 6.0)], 3.0, INK);
             let glass = p.sh1(
@@ -473,7 +505,15 @@ fn lantern(p: &mut Pen, (color, _): (Color, Color), it: &Placed, about: &About) 
             // whoever lives in it sleeps when it is out
             let open = if it.on { blink(p.t, about.seed) } else { 0.0 };
             for s in [-1.0, 1.0] {
-                p.eye_ink(s * 3.7, 19.0, 3.1, 4.4, (about.look.0 * p_sign(f), about.look.1), open, 1.4);
+                p.eye_ink(
+                    s * 3.7,
+                    19.0,
+                    3.1,
+                    4.4,
+                    (about.look.0 * p_sign(f), about.look.1),
+                    open,
+                    1.4,
+                );
             }
             p.sh1(color, 2.0, rr(-10.0, 5.0, 20.0, 6.0, 3.0));
             p.sh1(color, 2.0, rr(-7.0, 29.0, 14.0, 5.0, 2.4));
@@ -512,7 +552,15 @@ fn barrow(p: &mut Pen, (color, dim): (Color, Color), it: &Placed, about: &About)
                 look: (about.look.0 * f, about.look.1),
                 ..*about
             });
-            daisy(p, x, -27.0, tall, r, petals, face.as_ref(), about.seed + i as u32 * 3);
+            daisy(
+                p,
+                (x, -27.0),
+                tall,
+                r,
+                petals,
+                face.as_ref(),
+                about.seed + i as u32 * 3,
+            );
         }
         for (x, y, turn) in [(-20.0, -30.0, -0.9), (3.0, -31.0, 0.3), (24.0, -30.0, 0.9)] {
             p.sh1(LEAF, 1.6, ell_r(x, y, 3.4, 7.0, turn));
@@ -524,12 +572,7 @@ fn barrow(p: &mut Pen, (color, dim): (Color, Color), it: &Placed, about: &About)
             color,
             2.4,
             blob(
-                &[
-                    (-26.0, -29.0),
-                    (30.0, -30.0),
-                    (17.0, -10.0),
-                    (-15.0, -10.0),
-                ],
+                &[(-26.0, -29.0), (30.0, -30.0), (17.0, -10.0), (-15.0, -10.0)],
                 0.06,
             ),
         );
@@ -568,8 +611,16 @@ fn straw_friend(p: &mut Pen, (color, dim): (Color, Color), it: &Placed, about: &
         let (hx, hy) = (30.0, -26.0 + shake * 9.0);
         p.line(&[(-8.0, -32.0), (-20.0, -33.0), (-30.0, -30.0)], 12.0, INK);
         p.line(&[(-8.0, -32.0), (-20.0, -33.0), (-30.0, -30.0)], 7.6, RED_L);
-        p.line(&[(8.0, -32.0), (20.0, -33.0 + shake * 4.0), (hx, hy)], 12.0, INK);
-        p.line(&[(8.0, -32.0), (20.0, -33.0 + shake * 4.0), (hx, hy)], 7.6, RED_L);
+        p.line(
+            &[(8.0, -32.0), (20.0, -33.0 + shake * 4.0), (hx, hy)],
+            12.0,
+            INK,
+        );
+        p.line(
+            &[(8.0, -32.0), (20.0, -33.0 + shake * 4.0), (hx, hy)],
+            7.6,
+            RED_L,
+        );
         tuft(p, -31.0, -30.0, PI * 0.9);
         p.glove(hx, hy, 0.25, 0.9, false, Hand::Open, STRAW);
         let body = p.sh1(
@@ -639,12 +690,18 @@ fn straw_friend(p: &mut Pen, (color, dim): (Color, Color), it: &Placed, about: &
                 BROWN,
                 2.2,
                 blob(
-                    &[(-11.0, -24.0), (-9.0, -37.0), (3.0, -40.0), (10.0, -35.0), (11.0, -24.0)],
+                    &[
+                        (-11.0, -24.0),
+                        (-9.0, -37.0),
+                        (3.0, -40.0),
+                        (10.0, -35.0),
+                        (11.0, -24.0),
+                    ],
                     0.1,
                 ),
             );
             p.shade(color, &crown, &rr(-14.0, -30.0, 28.0, 5.0, 0.0));
-            daisy(p, 9.0, -28.0, 6.0, 5.6, GLOVE, None, about.seed);
+            daisy(p, (9.0, -28.0), 6.0, 5.6, GLOVE, None, about.seed);
         });
     });
 }

@@ -1,7 +1,7 @@
 //! Model sheets: every pose laid out like the frames of a film, to judge motion by.
 //! `start` in tuning.toml names one, such as "sheet:farmer". No player comes here.
 
-use crate::cave::{self, DEN, HALL};
+use crate::cave::{self, Beast, DEN, HALL, Rig};
 use crate::cave_art::{self, Ore, WayIn};
 use crate::crop_art::{self, Crop, Plant};
 use crate::farmer_art::{Act, Farmer, View, farmer};
@@ -17,10 +17,10 @@ use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::TAU;
 
-pub const SHEETS: [&str; 20] = [
-    "decor",
-        "folk", "folk2", "town", "hall", "cave", "cleared", "caves", "mine", "walk", "later", "mines",
-    "ahead", "farmer", "farmer2", "robots", "robots2", "crops", "machines", "cast",
+pub const SHEETS: [&str; 22] = [
+    "decor", "wrench", "stomp", "folk", "folk2", "town", "hall", "cave", "cleared", "caves",
+    "mine", "walk", "later", "mines", "ahead", "farmer", "farmer2", "robots", "robots2", "crops",
+    "machines", "cast",
 ];
 
 /// A row of frames: its name, how long it lasts, and how a frame of it is drawn at a moment.
@@ -139,6 +139,42 @@ pub fn draw(world: &World, d: &mut DrawList) {
     };
     match SHEETS[world.choice.0 as usize] {
         "decor" => pieces(world, d),
+        "wrench" => rows(
+            d,
+            0.95,
+            12,
+            &[
+                ("Swing", 0.5, &act(View::Side, Act::Swing, [0, 0])),
+                ("Toward", 0.5, &act(View::Front, Act::Swing, [0, 0])),
+                ("Away", 0.5, &act(View::Back, Act::Swing, [0, 0])),
+                ("Hurt", 0.6, &act(View::Side, Act::Hurt, [0, 0])),
+                ("Down", 2.6, &|p, u| {
+                    p.at(34.0, 0.0, 0.0, 0.75, 0.75, |p| {
+                        act(View::Side, Act::Down, [0, 0])(p, u / 1.3)
+                    })
+                }),
+            ],
+        ),
+        "stomp" => rows(
+            d,
+            0.62,
+            8,
+            &[
+                // to the right, at a mark on the ground that he passes
+                ("Stomp", 1.0, &|p, u| {
+                    p.sh1(RED, 1.6, ell(-u * 57.0 + 28.0, 2.0, 5.0, 3.0));
+                    later_art::walking(p, Brutal::Stomp, u, vec2(57.0, 0.0));
+                }),
+                ("Swipe", 1.2, &|p, u| later_art::brute(p, Brutal::Swipe, u)),
+                ("Winded", 1.2, &|p, u| {
+                    later_art::brute(p, Brutal::Winded, u)
+                }),
+                ("Reel", 0.5, &|p, u| later_art::brute(p, Brutal::Reel, u)),
+                ("Sulk", 1.0, &|p, u| {
+                    later_art::walking(p, Brutal::Sulk, u, vec2(-57.0, 0.0))
+                }),
+            ],
+        ),
         "folk" => townsfolk(world, d),
         "folk2" => frames(d),
         "town" => buildings(world, d),
@@ -715,7 +751,7 @@ fn den(world: &World, d: &mut DrawList, cleared: bool) {
     let t = (world.clock / 5) as f32 / 12.0;
     let slow = (t * 0.14).fract();
     let lamps = [1.0; 5];
-    let works = [0.86, 0.45, 1.0, 0.3 + slow * 0.6, 0.62];
+    let works = [0.86, 0.45, 1.0, 0.3 + slow * 0.6, 0.62].map(Rig::at_work);
     let o = Farmer {
         lamp: true,
         ..Farmer::STILL
@@ -724,7 +760,7 @@ fn den(world: &World, d: &mut DrawList, cleared: bool) {
         plan: &DEN,
         lamps: if cleared { &lamps } else { &[] },
         works: if cleared { &works } else { &[] },
-        brute: (!cleared).then(|| (lair(), Brutal::Idle, 0.0)),
+        brute: (!cleared).then(|| Beast::new(lair(), Brutal::Idle, 0.0)),
         farmer: Some(if cleared {
             (
                 lair() + vec2(20.0, 60.0),
@@ -744,6 +780,7 @@ fn den(world: &World, d: &mut DrawList, cleared: bool) {
                 },
             )
         }),
+        sore: false,
         cam: vec2(16.0 * 48.0, 8.6 * 48.0),
         cleared: if cleared { 1.0 } else { 0.0 },
     };
@@ -772,6 +809,7 @@ fn hall(world: &World, d: &mut DrawList) {
                 ..Farmer::STILL
             },
         )),
+        sore: false,
         cam: vec2(480.0, 330.0),
         cleared: 0.0,
     };
@@ -893,12 +931,13 @@ fn mine(world: &World, d: &mut DrawList) {
             plan: &DEN,
             lamps: &[],
             works: &[],
-            brute: Some((lair(), act, u)),
+            brute: Some(Beast::new(lair(), act, u)),
             farmer: Some((
                 at,
                 vec2(if runs { -1.0 } else { 1.0 }, 0.0),
                 walks(on, true),
             )),
+            sore: false,
             cam: cam + vec2(0.0, thud),
             cleared: 0.0,
         };
@@ -926,7 +965,7 @@ fn mine(world: &World, d: &mut DrawList) {
             plan: &DEN,
             lamps: &lit,
             works: &[],
-            brute: Some((lair() + vec2(0.0, 30.0), Brutal::Beaten, 0.0)),
+            brute: Some(Beast::new(lair() + vec2(0.0, 30.0), Brutal::Beaten, 0.0)),
             farmer: Some((
                 lair() + vec2(-140.0, 146.0),
                 vec2(0.0, 1.0),
@@ -935,6 +974,7 @@ fn mine(world: &World, d: &mut DrawList) {
                     ..walks(false, false)
                 },
             )),
+            sore: false,
             cam: vec2(896.0, 392.0),
             cleared: ease((s - 1.7) / 1.9),
         };
@@ -956,7 +996,7 @@ fn mine(world: &World, d: &mut DrawList) {
         let scene = cave::Scene {
             plan: &DEN,
             lamps: &[1.0; 5],
-            works: &[full(0.72), full(0.2), full(0.62), full(0.4), full(0.1)],
+            works: &[0.72, 0.2, 0.62, 0.4, 0.1].map(|a| Rig::at_work(full(a))),
             brute: None,
             farmer: Some((
                 vec2(300.0 + go, 550.0),
@@ -967,6 +1007,7 @@ fn mine(world: &World, d: &mut DrawList) {
                     ..walks(on, on)
                 },
             )),
+            sore: false,
             cam: vec2(768.0, 392.0),
             cleared: 1.0,
         };
@@ -1213,10 +1254,7 @@ fn pieces(world: &World, d: &mut DrawList) {
         );
         letters::text(p.d, Face::Plain, x - 60.0, y - 160.0, 20.0, INK, card.name);
         for k in 0..6u8 {
-            let at = vec2(
-                x + (k % 3) as f32 * 100.0,
-                y + (k / 3) as f32 * 130.0,
-            );
+            let at = vec2(x + (k % 3) as f32 * 100.0, y + (k / 3) as f32 * 130.0);
             let it = Placed {
                 piece: kind,
                 cell: (k, 0),

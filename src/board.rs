@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Job {
+pub enum OddJob {
     Water,
     Stretch,
     Visit,
@@ -50,18 +50,18 @@ fn has_robots(w: &World) -> bool {
     !w.robots.is_empty()
 }
 
-impl Job {
-    pub const ALL: [Job; 10] = [
-        Job::Water,
-        Job::Stretch,
-        Job::Visit,
-        Job::Plant,
-        Job::Trade,
-        Job::Pan,
-        Job::Pick,
-        Job::Load,
-        Job::Oil,
-        Job::Order,
+impl OddJob {
+    pub const ALL: [OddJob; 10] = [
+        OddJob::Water,
+        OddJob::Stretch,
+        OddJob::Visit,
+        OddJob::Plant,
+        OddJob::Trade,
+        OddJob::Pan,
+        OddJob::Pick,
+        OddJob::Load,
+        OddJob::Oil,
+        OddJob::Order,
     ];
 
     pub fn notice(self) -> &'static Notice {
@@ -69,7 +69,7 @@ impl Job {
     }
 }
 
-/// In the order of `Job::ALL`.
+/// In the order of `OddJob::ALL`.
 static NOTICES: [Notice; 10] = [
     Notice {
         title: "Thirsty!",
@@ -167,14 +167,14 @@ static NOTICES: [Notice; 10] = [
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Board {
-    pub posts: [Option<Job>; 3],
-    pub taken: Option<Job>,
+    pub posts: [Option<OddJob>; 3],
+    pub taken: Option<OddJob>,
     /// How far along it is.
     pub n: u32,
     /// Who has been spoken to for it, a bit for each.
     seen: u32,
     /// The last one done, which is not asked for again at once.
-    last: Option<Job>,
+    last: Option<OddJob>,
     /// Which job is pinned up next.
     turn: u32,
     /// Jobs done so far.
@@ -191,8 +191,8 @@ impl World {
             if self.town.board.posts[i].is_some() {
                 continue;
             }
-            for _ in 0..Job::ALL.len() {
-                let job = Job::ALL[self.town.board.turn as usize % Job::ALL.len()];
+            for _ in 0..OddJob::ALL.len() {
+                let job = OddJob::ALL[self.town.board.turn as usize % OddJob::ALL.len()];
                 self.town.board.turn += 1;
                 let board = &self.town.board;
                 if board.last != Some(job)
@@ -241,17 +241,19 @@ impl World {
         for event in &events[from..] {
             let board = &mut self.town.board;
             let more = match (job, event) {
-                (Job::Water, Event::Watered { by_hand: true, .. })
-                | (Job::Stretch, Event::Stepped)
-                | (Job::Plant, Event::Planted { by_hand: true, .. })
-                | (Job::Trade, Event::Traded { .. })
-                | (Job::Pan, Event::PanMended { .. })
-                | (Job::Pick, Event::Picked { by_hand: true, .. })
-                | (Job::Oil, Event::Oiled { .. } | Event::OiledAll)
-                | (Job::Order, Event::Turned) => 1,
+                (OddJob::Water, Event::Watered { by_hand: true, .. })
+                | (OddJob::Stretch, Event::Stepped)
+                | (OddJob::Plant, Event::Planted { by_hand: true, .. })
+                | (OddJob::Trade, Event::Traded { .. })
+                | (OddJob::Pan, Event::PanMended { .. })
+                | (OddJob::Pick, Event::Picked { by_hand: true, .. })
+                | (OddJob::Oil, Event::Oiled { .. } | Event::OiledAll)
+                | (OddJob::Order, Event::Turned) => 1,
                 // what goes by mail was not tipped in by hand
-                (Job::Load, Event::Delivered { n, by_hand: true }) if self.inside.is_none() => *n,
-                (Job::Visit, Event::Talked { who }) => {
+                (OddJob::Load, Event::Delivered { n, by_hand: true }) if self.inside.is_none() => {
+                    *n
+                }
+                (OddJob::Visit, Event::Talked { who }) => {
                     let bit = 1 << *who as u32;
                     let new = board.seen & bit == 0;
                     board.seen |= bit;
@@ -292,9 +294,9 @@ fn paper(i: u32) -> Rect {
 }
 
 /// What a job is about, about the middle of its foot.
-fn picture(p: &mut Pen, job: Job) {
+fn picture(p: &mut Pen, job: OddJob) {
     match job {
-        Job::Water => {
+        OddJob::Water => {
             p.line(&[(14.0, -10.0), (30.0, -28.0)], 9.0, INK);
             p.line(&[(14.0, -10.0), (30.0, -28.0)], 4.4, TEAL);
             let tin = p.sh1(TEAL, 2.4, rr(-20.0, -34.0, 38.0, 34.0, 8.0));
@@ -304,13 +306,13 @@ fn picture(p: &mut Pen, job: Job) {
                 p.sh1(WATER, 1.6, ell(x, y, 3.4, 5.0));
             }
         }
-        Job::Stretch => p.at(-4.0, 0.0, 0.0, 1.9, 1.9, town_art::boot),
-        Job::Visit => {
+        OddJob::Stretch => p.at(-4.0, 0.0, 0.0, 1.9, 1.9, town_art::boot),
+        OddJob::Visit => {
             for (x, turn, flip) in [(-22.0, -1.2, false), (22.0, -1.94, true)] {
                 p.glove(x, -14.0, turn, 1.5, flip, Hand::Open, RED);
             }
         }
-        Job::Plant => {
+        OddJob::Plant => {
             p.fill(SOIL, &ell(0.0, -2.0, 34.0, 9.0));
             let sprout = |x: f32, stage: u8, p: &mut Pen| {
                 p.at(x, -2.0, 0.0, 1.0, 1.0, |p| {
@@ -326,20 +328,20 @@ fn picture(p: &mut Pen, job: Job) {
             sprout(-16.0, 1, p);
             sprout(14.0, 2, p);
         }
-        Job::Trade => p.at(0.0, 0.0, 0.0, 1.1, 1.1, |p| {
+        OddJob::Trade => p.at(0.0, 0.0, 0.0, 1.1, 1.1, |p| {
             town_art::till(p, crate::looks::LONG, (0.0, 0.0))
         }),
-        Job::Pan => p.at(-8.0, -20.0, 0.0, 1.5, 1.5, |p| town_art::pan(p, true)),
-        Job::Pick => {
+        OddJob::Pan => p.at(-8.0, -20.0, 0.0, 1.5, 1.5, |p| town_art::pan(p, true)),
+        OddJob::Pick => {
             for (x, y, kind) in [(-15.0, 0.0, Crop::Melon), (17.0, 1.0, Crop::Berry)] {
                 p.at(x, y, 0.0, 1.15, 1.15, |p| picked(p, kind));
             }
         }
-        Job::Load => p.at(0.0, 0.0, 0.0, 0.42, 0.42, |p| {
+        OddJob::Load => p.at(0.0, 0.0, 0.0, 0.42, 0.42, |p| {
             crate::place_art::rocket(p, &crate::place_art::Rocket::STILL)
         }),
-        Job::Oil => p.at(0.0, 0.0, 0.0, 1.9, 1.9, town_art::grease),
-        Job::Order => p.at(0.0, 0.0, 0.0, 0.92, 0.92, |p| {
+        OddJob::Oil => p.at(0.0, 0.0, 0.0, 1.9, 1.9, town_art::grease),
+        OddJob::Order => p.at(0.0, 0.0, 0.0, 0.92, 0.92, |p| {
             robot_art::robot(p, Kind::Waterer, &robot_art::Pose::STILL)
         }),
     }
@@ -505,7 +507,7 @@ mod tests {
 
     #[test]
     fn every_notice_fits_its_paper() {
-        for job in Job::ALL {
+        for job in OddJob::ALL {
             let notice = job.notice();
             let lines = wrapped(notice.words, 22.0, WORDS);
             assert!(lines.len() <= 3, "{} lines: {}", lines.len(), notice.words);

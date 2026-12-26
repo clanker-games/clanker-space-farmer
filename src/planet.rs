@@ -121,9 +121,19 @@ pub struct Places {
     /// The street's houses, and what stands about in it.
     pub houses: &'static [(House, Vec2)],
     pub props: &'static [(Prop, Vec2)],
+    /// The sleeping rock whose mouth is the way into a cave: its foot.
+    pub cave: Option<Vec2>,
 }
 
 const STEP: Vec2 = vec2(HOME.x, HOME.y + 14.0);
+
+/// The way worn to the sleeping rock.
+const CAVE: &[Vec2] = &[
+    vec2(22.4 * T, 14.5 * T),
+    vec2(25.8 * T, 12.9 * T),
+    vec2(28.0 * T, 10.4 * T),
+    vec2(28.5 * T, 8.0 * T),
+];
 
 pub static MAPS: [Places; 2] = [
     Places {
@@ -141,7 +151,7 @@ pub static MAPS: [Places; 2] = [
             (vec2(15.2 * T, 1.4 * T), 1.25, 5),
             (vec2(17.6 * T, 0.7 * T), 1.0, 6),
             (vec2(13.2 * T, 0.6 * T), 1.0, 7),
-            (vec2(28.6 * T, 8.6 * T), 0.7, 8),
+            (vec2(24.9 * T, 9.8 * T), 0.7, 8),
             (vec2(3.6 * T, 7.4 * T), 0.75, 9),
         ],
         trees: [
@@ -180,6 +190,7 @@ pub static MAPS: [Places; 2] = [
                 vec2(20.0 * T, 14.6 * T),
                 vec2(TRACTOR.x, TRACTOR.y + 14.0),
             ],
+            CAVE,
             // past the long row to town, and along its street
             &[
                 vec2(20.0 * T, 14.7 * T),
@@ -198,6 +209,7 @@ pub static MAPS: [Places; 2] = [
         ],
         houses: HOUSES[0],
         props: PROPS[0],
+        cave: Some(vec2(28.6 * T, 7.2 * T)),
     },
     // the fields lie apart, one each side of the rocket, and each has its own crate
     Places {
@@ -211,7 +223,7 @@ pub static MAPS: [Places; 2] = [
             (vec2(2.6 * T, 11.8 * T), 1.25, 1),
             (vec2(30.9 * T, 14.2 * T), 1.1, 2),
             (vec2(0.8 * T, 15.6 * T), 1.2, 3),
-            (vec2(30.2 * T, 9.0 * T), 0.9, 4),
+            (vec2(31.2 * T, 11.2 * T), 0.9, 4),
             (vec2(20.4 * T, 1.6 * T), 1.25, 5),
             (vec2(22.8 * T, 0.8 * T), 1.0, 6),
             (vec2(18.2 * T, 0.7 * T), 1.0, 7),
@@ -224,7 +236,7 @@ pub static MAPS: [Places; 2] = [
             (28.4, 12.0),
             (28.6, 17.8),
             (13.8, 18.4),
-            (27.2, 5.6),
+            (25.2, 2.8),
             (16.4, 4.2),
             (10.4, 24.6),
             (21.4, 24.2),
@@ -254,6 +266,7 @@ pub static MAPS: [Places; 2] = [
                 vec2(20.0 * T, 14.6 * T),
                 vec2(TRACTOR.x, TRACTOR.y + 14.0),
             ],
+            CAVE,
             // past the long row to town, and along its street
             &[
                 vec2(20.0 * T, 14.7 * T),
@@ -270,6 +283,7 @@ pub static MAPS: [Places; 2] = [
         ],
         houses: HOUSES[1],
         props: PROPS[1],
+        cave: Some(vec2(28.4 * T, 8.0 * T)),
     },
 ];
 
@@ -305,6 +319,9 @@ impl Places {
             let e = wrap.delta(middle, at);
             let r = prop.foot() + vec2(margin, margin) * 0.6;
             vec2(e.x / r.x, e.y / r.y).length() < 1.0
+        }) || self.cave.is_some_and(|foot| {
+            let e = wrap.delta(foot, at);
+            e.x.abs() < 176.0 + margin && (-150.0..50.0 + margin).contains(&e.y)
         })
     }
 
@@ -340,6 +357,10 @@ impl Places {
             self.props
                 .iter()
                 .map(|&(prop, at)| (at + vec2(0.0, -3.0), prop.foot())),
+        );
+        out.extend(
+            self.cave
+                .map(|at| (at + vec2(4.0, -22.0), vec2(178.0, 34.0))),
         );
         out
     }

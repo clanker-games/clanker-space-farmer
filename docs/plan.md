@@ -22,7 +22,7 @@ Each is easy to change.
 | How the planet wraps | as hexagons: over the top you come out half the map to the side | `wrap` in tuning.toml |
 | What you work toward | filling the rocket | `goal` |
 | Whether robots wear out | slowly: they get slower and never stop, and a press of A beside one oils it | `robot_life`, `wear_slows` |
-| Fighting | none here; it comes later, in the mines | |
+| Fighting | in the cave only, by hand, with a wrench | `# The cave` in tuning.toml, `src/den.rs` |
 | A town | a street of five houses past the long row, whose people ask for favors | `src/asks.rs`, `src/town.rs` |
 | Crops ripe and left | drop a seed on the empty tile beside them | `reseed` |
 
@@ -73,9 +73,26 @@ The rooms remember: pies and jam stand on Auntie Crumb's shelves once she could 
 
 A bot that does every favor has nine of the eleven at home done in about six minutes. The last two wait for robots to wear and to haul, so it launches after about fourteen, where one that does none launches after nine and a half.
 
+## The cave
+
+The owner's plan for the mines: nothing is mined by hand. You clear out a cave, fighting the big clawed creature of the first prototype, then set up extractors. He asked for the walk in, a fight with a wrench, and the extractors, with the fight kept simple. How it plays, what losing costs and what the ore is for were not said: those below are proposals.
+
+- The way in is the mouth of a sleeping rock north of the rocket. It shuts its teeth until the farmer has a wrench, which is kept from the first weld of the tractor.
+- The farm goes on above, and its news waits until the brute is gone.
+- The brute sleeps until you come near or hit him. Then he follows, lifts an arm, and swipes at where you stood. Step back in time and his claws stick in the ground: for a moment every hit counts for two. Past half his hits he roars and is faster.
+- The farmer takes five blows. After the last he throws you out of the cave. Nothing is lost, and he has all his strength again when you come back.
+- Beaten, he sulks off down the passage, unhurt, and the lamps come on. He does not come back.
+- Each heap of ore takes one extractor, three turns of the wrench to set up, for nothing. It fills a glass of ten and stops: come back and empty it by hand.
+- What is carried out makes the robots better, once each: twelve shards and crops stay wet half as long again, twelve embers and robots walk a quarter faster, eight curls and they do their chores faster. That comes along to the second planet.
+- The second planet has a smaller cave of its own, with three heaps of ore and a brute who takes a few more hits.
+
+A careful bot beats him in about twenty seconds without a scratch. One that stands and swings loses just before he does. A whole visit, fight and extractors, takes about a minute and a half. With all three gifts, four robots alone bring in about 138 crops in five minutes, where they bring in 98 without.
+
+Robots do not come along yet, and the extractors take no orders and no hauler: both are a next step.
+
 ## Not in it
 
-Building robots from parts, an "only when" on an order.
+Building robots from parts, an "only when" on an order, robots in the cave, orders for extractors.
 
 ## How long it takes
 
@@ -83,6 +100,6 @@ A bot that never hesitates fills the rocket in about ten minutes, one that rests
 
 ## For later
 
-- The mines, the owner's plan: not mined by hand. You clear out a cave, fighting yourself and with robots you have built, then set up extractors. The big clawed creature of the first prototype is an enemy there.
+- More of the mines: the owner wants to clear caves both ways, by hand and by sending in robots you have built.
 - The first prototype's tractor has a long swept hood and handlebars, and its farmer a yellow helmet with a dark visor: a second tractor and a second suit, perhaps.
 - Crops for other planets, the owner's other old ones, two of which now grow on the second planet: a purple berry cluster, blue-tipped grass in green and in rust, a red stalk with lime fruit, a teal bulb with yellow shoots, and a pale leek with dark leaves.

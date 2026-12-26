@@ -1,0 +1,381 @@
+//! Decorations: the hand that places them, where they may stand, and that they are never in
+//! the way of the farm.
+
+use engine::prelude::*;
+use space_farmer::*;
+
+fn at(start: &str) -> World {
+    World::new(
+        1,
+        Tuning {
+            start: start.into(),
+            ..Tuning::default()
+        },
+    )
+}
+
+fn hold(world: &mut World, input: Input, steps: u32) -> Vec<Event> {
+    let mut events = Vec::new();
+    for _ in 0..steps {
+        world.step(&input, &mut events);
+        world.check_invariants().unwrap();
+    }
+    events
+}
+
+fn press(world: &mut World, input: Input) -> Vec<Event> {
+    let mut events = hold(world, input, 1);
+    events.extend(hold(world, Input::NONE, 1));
+    events
+}
+
+const A: Input = Input {
+    a: true,
+    ..Input::NONE
+};
+const B: Input = Input {
+    b: true,
+    ..Input::NONE
+};
+const RIGHT: Input = Input {
+    right: true,
+    ..Input::NONE
+};
+const START: Input = Input {
+    start: true,
+    ..Input::NONE
+};
+
+fn act(name: &str) -> Input {
+    let i = World::ACTIONS.iter().position(|a| a.name == name).unwrap();
+    let mut input = Input::NONE;
+    input.actions |= 1 << i;
+    input
+}
+
+/// Everything there is, a few of each.
+fn rich(world: &mut World) {
+    world.decor.begun = true;
+    for piece in Piece::ALL {
+        world.give_pieces(piece, 6, &mut Vec::new());
+    }
+}
+
+/// Puts pieces down anywhere they fit, by a number of its own.
+fn scatter(world: &mut World, seed: u64, tries: u32) {
+    let mut rng = Rng::new(seed);
+    let mut none = Vec::new();
+    for _ in 0..tries {
+        let piece = Piece::ALL[rng.index(Piece::ALL.len())];
+        let turn = rng.range_i32(0, i32::from(piece.card().turns)) as u8;
+        let cell = cell_at(
+            world.tuning.wrap,
+            rng.range_i32(0, 64),
+            rng.range_i32(0, 56),
+        );
+        if world.fits(piece, turn, cell).is_ok() {
+            world.give_pieces(piece, 1, &mut none);
+            world.put(piece, turn, 0, cell, &mut none).unwrap();
+        }
+    }
+    world.check_invariants().unwrap();
+}
+
+/// What the farm did, without what is only of decorations.
+fn farm_events(events: &[Event]) -> Vec<Event> {
+    events
+        .iter()
+        .filter(|e| !matches!(e, Event::FirstBox | Event::Touched { .. }))
+        .cloned()
+        .collect()
+}
+
+#[test]
+fn the_first_box_comes_and_the_hand_sets_a_piece_down() {
+    let mut w = at("robots");
+    let events = hold(&mut w, Input::NONE, 2);
+    assert!(events.contains(&Event::FirstBox));
+    press(&mut w, act("decorate"));
+    assert_eq!(w.scene, Scene::Decorate);
+    hold(&mut w, Input::NONE, 10);
+    // the first card is the fence
+    press(&mut w, A);
+    let had = w.decor.stored(Piece::Picket);
+    let mut set = None;
+    for _ in 0..40 {
+        press(&mut w, RIGHT);
+        if let Some(e) = press(&mut w, A)
+            .into_iter()
+            .find(|e| matches!(e, Event::SetDown { .. }))
+        {
+            set = Some(e);
+            break;
+        }
+    }
+    assert!(set.is_some());
+    assert_eq!(w.decor.stored(Piece::Picket), had - 1);
+    assert_eq!(w.decor.placed.len(), 1);
+    // away with what is in the hand, and up with what stands there
+    press(&mut w, B);
+    let events = press(&mut w, A);
+    assert!(events.iter().any(|e| matches!(e, Event::TakenUp { .. })));
+    assert_eq!(w.decor.stored(Piece::Picket), had);
+    press(&mut w, B);
+    press(&mut w, B);
+    assert_eq!(w.scene, Scene::Farm);
+}
+
+#[test]
+fn a_run_of_fence_is_laid_with_the_button_held() {
+    let mut w = at("robots");
+    rich(&mut w);
+    // open sand east of the rocket, all the way over the edge
+    w.farmer.pos = vec2(24.0 * T, 11.2 * T);
+    w.begin_decorating(&mut Vec::new());
+    hold(&mut w, Input::NONE, 10);
+    press(&mut w, A);
+    hold(&mut w, Input { ..A }, 1);
+    hold(&mut w, Input { right: true, ..A }, 90);
+    let laid: Vec<_> = w
+        .pieces()
+        .filter(|(p, _)| p.piece == Piece::Picket)
+        .collect();
+    assert!(laid.len() >= 4, "{} laid", laid.len());
+    for pair in laid.windows(2) {
+        let e = w.tuning.wrap.delta(pair[0].1, pair[1].1);
+        assert!((e.x.rem_euclid(T)).min(T - e.x.rem_euclid(T)) < 0.1 && e.y.abs() < 0.1);
+    }
+}
+
+#[test]
+fn the_mouse_sets_down_takes_up_and_buys() {
+    let mut w = at("robots");
+    rich(&mut w);
+    w.town.cogs = 20;
+    w.farmer.pos = vec2(24.0 * T, 11.8 * T);
+    w.cam = w.farmer.pos;
+    w.begin_decorating(&mut Vec::new());
+    let mouse = |x, y, left| Input {
+        pointer: Some((x, y)),
+        mouse_left: left,
+        ..Input::NONE
+    };
+    hold(&mut w, mouse(600, 300, false), 12);
+    // the fifth card is the bench
+    let bench = (18 + 12 + 4 * 118 + 50, 640);
+    press(&mut w, mouse(bench.0, bench.1, true));
+    hold(&mut w, mouse(640, 330, false), 4);
+    let events = hold(&mut w, mouse(640, 330, true), 1);
+    assert!(
+        events.iter().any(|e| matches!(
+            e,
+            Event::SetDown {
+                piece: Piece::Bench,
+                ..
+            }
+        )),
+        "{events:?}"
+    );
+    // the pointer is where it stands
+    let at = w.pieces().next().unwrap().1;
+    let there = w.tuning.wrap.norm(w.cam + vec2(0.0, 330.0 - 360.0));
+    assert!(w.tuning.wrap.distance(at, there) < CELL * 1.5);
+    // none left of a kind: a press on its card buys more
+    w.decor.got[Piece::Gate as usize] -= w.decor.store[Piece::Gate as usize];
+    w.decor.store[Piece::Gate as usize] = 0;
+    let gate = (18 + 12 + 118 + 50, 640);
+    hold(&mut w, mouse(gate.0, gate.1, false), 2);
+    let events = hold(&mut w, mouse(gate.0, gate.1, true), 1);
+    assert!(events.contains(&Event::BoughtPiece { piece: Piece::Gate }));
+    assert!(w.town.cogs < 20);
+}
+
+/// The whole promise of the thing: whatever stands wherever, the farm does as it does without.
+#[test]
+fn no_layout_changes_what_the_farm_does() {
+    let steps = 2400;
+    for (start, seed) in [
+        ("robots", 1),
+        ("robots", 2),
+        ("robots", 3),
+        ("tractor", 4),
+        ("town", 5),
+        ("meadow", 6),
+    ] {
+        let mut plain = at(start);
+        let mut full = at(start);
+        plain.decor.begun = true;
+        full.decor.begun = true;
+        scatter(&mut full, seed, 900);
+        assert!(full.decor.placed.len() > 60, "{start}");
+        let mut rng = Rng::new(seed);
+        let mut input = Input::NONE;
+        for step in 0..steps {
+            if step % 20 == 0 {
+                input = Input {
+                    left: rng.chance(0.3),
+                    right: rng.chance(0.4),
+                    up: rng.chance(0.3),
+                    down: rng.chance(0.3),
+                    ..Input::NONE
+                };
+            }
+            let (mut a, mut b) = (Vec::new(), Vec::new());
+            plain.step(&input, &mut a);
+            full.step(&input, &mut b);
+            assert_eq!(farm_events(&a), farm_events(&b), "{start} at {step}");
+            assert_eq!(plain.farmer.pos, full.farmer.pos, "{start} at {step}");
+        }
+        for (a, b) in plain.robots.iter().zip(&full.robots) {
+            assert_eq!(a.pos, b.pos);
+        }
+        assert_eq!(plain.tiles, full.tiles);
+        assert_eq!(plain.tractor.pos, full.tractor.pos);
+        assert_eq!(plain.cargo, full.cargo);
+    }
+}
+
+#[test]
+fn doors_the_rocket_the_cave_and_the_crops_stay_clear() {
+    for start in ["town", "meadow"] {
+        for seed in 0..6 {
+            let mut w = at(start);
+            scatter(&mut w, seed, 1500);
+            let wrap = w.tuning.wrap;
+            let clear = |at: Vec2, what: &str| {
+                for (p, middle) in w.pieces().filter(|(p, _)| !p.piece.flat()) {
+                    let (e, r) = (wrap.delta(middle, at), p.half());
+                    assert!(
+                        e.x.abs() > r.x || e.y.abs() > r.y,
+                        "{:?} stands on {what}",
+                        p.piece
+                    );
+                }
+            };
+            for tile in 0..TILES {
+                clear(w.map().tile_at(tile), "a tile");
+            }
+            clear(DOOR + vec2(0.0, 24.0), "the rocket's door");
+            clear(HOPPER + vec2(6.0, 20.0), "the hopper");
+            clear(w.mouth().unwrap(), "the cave's mouth");
+            for &(house, at) in w.map().houses {
+                clear(doorstep(house, at) + vec2(0.0, 12.0), "a doorstep");
+            }
+            // no two stand in each other, over the edges too
+            let all: Vec<_> = w.pieces().collect();
+            for (i, (a, at)) in all.iter().enumerate() {
+                for (b, there) in &all[..i] {
+                    if a.piece.flat() != b.piece.flat() {
+                        continue;
+                    }
+                    let (e, r) = (wrap.delta(*at, *there), a.half() + b.half());
+                    assert!(e.x.abs() > r.x - 1.5 || e.y.abs() > r.y - 1.5);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_decorated_farm_is_kept_and_an_old_save_has_none() {
+    let mut w = at("robots");
+    rich(&mut w);
+    scatter(&mut w, 3, 400);
+    for (i, p) in w.decor.placed.iter_mut().enumerate() {
+        p.paint = i as u8 % PAINTS;
+        p.on = i % 2 == 0;
+    }
+    let save = w.save().unwrap();
+    let back = World::load(1, Tuning::default(), &save).unwrap();
+    assert_eq!(back.decor.store, w.decor.store);
+    assert_eq!(back.decor.got, w.decor.got);
+    let look = |w: &World| -> Vec<_> {
+        w.decor
+            .placed
+            .iter()
+            .map(|p| (p.piece, p.cell, p.turn, p.paint, p.on))
+            .collect()
+    };
+    assert_eq!(look(&back), look(&w));
+}
+
+#[test]
+fn it_all_comes_along_to_the_next_planet() {
+    let mut w = at("end");
+    rich(&mut w);
+    scatter(&mut w, 8, 300);
+    let got = w.decor.got.clone();
+    hold(&mut w, Input::NONE, 100);
+    press(&mut w, A);
+    assert_eq!(w.planet, 1);
+    assert!(w.decor.placed.is_empty());
+    assert_eq!(w.decor.store, got);
+}
+
+/// Buttons and the mouse at random, on a farm full of things: nothing is lost, and no step
+/// breaks a rule.
+#[test]
+fn any_hand_leaves_everything_whole() {
+    for seed in 0..10 {
+        let mut w = at("robots");
+        rich(&mut w);
+        w.town.cogs = 60;
+        scatter(&mut w, seed, 200);
+        w.begin_decorating(&mut Vec::new());
+        let mut rng = Rng::new(seed);
+        let mut input = Input::NONE;
+        for step in 0..1500 {
+            if step % 5 == 0 {
+                input = Input {
+                    left: rng.chance(0.2),
+                    right: rng.chance(0.25),
+                    up: rng.chance(0.2),
+                    down: rng.chance(0.2),
+                    a: rng.chance(0.3),
+                    b: rng.chance(0.08),
+                    start: rng.chance(0.05),
+                    mouse_left: rng.chance(0.2),
+                    mouse_right: rng.chance(0.05),
+                    pointer: Some((rng.range_i32(0, 1280), rng.range_i32(0, 720)))
+                        .filter(|_| rng.chance(0.5)),
+                    ..Input::NONE
+                };
+                if rng.chance(0.2) {
+                    input.actions = act(["turn", "paint"][rng.index(2)]).actions;
+                }
+            }
+            w.step(&input, &mut Vec::new());
+            w.check_invariants().unwrap();
+            if w.scene == Scene::Farm {
+                w.begin_decorating(&mut Vec::new());
+            }
+        }
+        let mut list = DrawList::default();
+        w.draw(&mut list);
+    }
+}
+
+/// What a neighbor asks: what stands near a place, and a piece for the farmer.
+#[test]
+fn a_neighbor_can_look_about_and_give_a_piece() {
+    let mut w = at("decorated");
+    let bench = w
+        .pieces()
+        .find(|(p, _)| p.piece.card().touch == Some(Use::Seat))
+        .map(|(_, at)| at)
+        .unwrap();
+    let near = w.pieces_near(bench, 100.0);
+    assert_eq!(near[0].0.piece, Piece::Bench);
+    let had = w.decor.stored(Piece::Barrow);
+    let mut events = Vec::new();
+    w.give_pieces(Piece::Barrow, 1, &mut events);
+    assert_eq!(w.decor.stored(Piece::Barrow), had + 1);
+    assert_eq!(
+        events,
+        [Event::GotPiece {
+            piece: Piece::Barrow,
+            n: 1
+        }]
+    );
+    let _ = START;
+}

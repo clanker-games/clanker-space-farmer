@@ -70,7 +70,7 @@ pub enum Body {
 
 /// What A does beside it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Touch {
+pub enum Use {
     /// On or off, and it stays so.
     Light,
     /// Somewhere to sit.
@@ -93,7 +93,7 @@ pub struct Card {
     /// How tall it is drawn.
     pub tall: f32,
     pub body: Body,
-    pub touch: Option<Touch>,
+    pub touch: Option<Use>,
     /// It joins the next one of its kind: a fence, a path.
     pub joins: bool,
     /// How many ways it can stand: 1, 2 with its mirror, or 4 with its back and sides.
@@ -184,7 +184,7 @@ impl Piece {
                 foot: (3, 1),
                 tall: 42.0,
                 body: Body::Low(20.0),
-                touch: Some(Touch::Seat),
+                touch: Some(Use::Seat),
                 turns: 4,
                 side: Some((1, 2)),
                 paints: true,
@@ -194,7 +194,7 @@ impl Piece {
                 name: "Lantern post",
                 cost: Cost::Cogs(6),
                 tall: 92.0,
-                touch: Some(Touch::Light),
+                touch: Some(Use::Light),
                 turns: 2,
                 paints: true,
                 ..farm
@@ -213,7 +213,7 @@ impl Piece {
                 name: "Straw friend",
                 cost: Cost::Cogs(8),
                 tall: 96.0,
-                touch: Some(Touch::Play("Shake hands")),
+                touch: Some(Use::Play("Shake hands")),
                 paints: true,
                 ..farm
             },
@@ -471,6 +471,9 @@ impl World {
                 .iter()
                 .map(|&(house, at)| (doorstep(house, at) + vec2(0.0, 16.0), door)),
         );
+        if let Some(cave) = self.mouth() {
+            out.push((cave + vec2(0.0, 16.0), vec2(60.0, 34.0)));
+        }
         if self.planet == 0 {
             out.push((crate::STALL, vec2(60.0, 24.0)));
             out.push((crate::BOARD, vec2(46.0, 24.0)));
@@ -511,7 +514,7 @@ impl World {
             cell,
             turn,
             paint,
-            on: piece.card().touch == Some(Touch::Light),
+            on: piece.card().touch == Some(Use::Light),
             since: 0.0,
             touched: LONG,
         };
@@ -609,7 +612,7 @@ impl World {
             return;
         };
         p.touched = 0.0;
-        if p.piece.card().touch == Some(Touch::Light) {
+        if p.piece.card().touch == Some(Use::Light) {
             p.on = !p.on;
         }
         let (piece, at, on) = (p.piece, p.at(wrap), p.on);
@@ -713,7 +716,11 @@ mod tests {
             );
         }
         for set in Set::ALL {
-            assert!(set.pieces().count() <= 8, "{} overflows its tray", set.name());
+            assert!(
+                set.pieces().count() <= 8,
+                "{} overflows its tray",
+                set.name()
+            );
         }
     }
 }

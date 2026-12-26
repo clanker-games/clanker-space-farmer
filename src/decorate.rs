@@ -1,7 +1,7 @@
 //! The hand that decorates: a tray of pieces along the bottom, and a glove over the farm that
 //! sets them down, takes them up, turns and paints them. The farm goes on meanwhile.
 
-use crate::decor::{Body, CELL, Cost, No, PAINTS, Piece, Placed, Set, Touch, cell_for};
+use crate::decor::{Body, CELL, Cost, No, PAINTS, Piece, Placed, Set, Use, cell_for};
 use crate::decor_art::{self, About, coat};
 use crate::letters::{self, Face};
 use crate::looks::LONG;
@@ -90,7 +90,7 @@ impl World {
         self.decor.begun
     }
 
-    pub(crate) fn begin_decorating(&mut self, events: &mut Vec<Event>) {
+    pub fn begin_decorating(&mut self, events: &mut Vec<Event>) {
         let at = self.tuning.wrap.norm(self.farmer.pos + vec2(0.0, 40.0));
         self.hands = Some(Hands {
             at,
@@ -137,12 +137,8 @@ impl World {
         crate::robots::step(self, &blocks, events);
         self.step_town(&blocks, events);
         self.step_decor(events);
-        if let Some((_, age)) = &mut self.news {
-            *age += 1;
-            if *age > 210 {
-                self.news = None;
-            }
-        }
+        self.extract();
+        self.tick_news();
     }
 
     pub(crate) fn step_decorate(&mut self, input: &Input, events: &mut Vec<Event>) {
@@ -203,7 +199,13 @@ impl World {
     }
 
     /// The mouse over the tray. True when it leaves.
-    fn click_tray(&mut self, h: &mut Hands, at: Vec2, click: bool, events: &mut Vec<Event>) -> bool {
+    fn click_tray(
+        &mut self,
+        h: &mut Hands,
+        at: Vec2,
+        click: bool,
+        events: &mut Vec<Event>,
+    ) -> bool {
         let n = World::tray_pieces(h.set).len() as u32;
         if let Some(i) = (0..n).find(|&i| card_at(i).contains(at)) {
             if h.pick != i {
@@ -336,7 +338,11 @@ impl World {
                 events.push(Event::PutAway);
                 return false;
             }
-            if first || down && h.laid.is_some_and(|was| self.next_in_run(h, held.piece, was)) {
+            if first
+                || down
+                    && h.laid
+                        .is_some_and(|was| self.next_in_run(h, held.piece, was))
+            {
                 self.set_down(h, held, first, events);
             }
             return false;
@@ -353,7 +359,9 @@ impl World {
             h.at = placed.at(self.tuning.wrap);
             h.seen = h.at;
             h.since = 0.0;
-        } else if pressed.mouse_right && let Some(i) = under {
+        } else if pressed.mouse_right
+            && let Some(i) = under
+        {
             self.take_up(i, events);
             events.push(Event::PutAway);
         }
@@ -554,7 +562,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
         .sh1(CREAM, 3.0, rr(18.0, 20.0, wide, 48.0, 16.0));
     purse(&mut p, 42.0, 53.0, 24.0, INK, &mine);
     if let Some((news, age)) = w.news {
-        crate::hud::banner(&mut p, news, age);
+        crate::hud::banner(w, &mut p, news, age);
     }
 }
 
@@ -602,7 +610,13 @@ fn hand(w: &World, h: &Hands, p: &mut Pen, on: &dyn Fn(Vec2) -> Vec2) {
             8.0,
         ),
     );
-    corners(p, at, new.half(), if fits.is_ok() { GLOVE } else { RED_L }, beat);
+    corners(
+        p,
+        at,
+        new.half(),
+        if fits.is_ok() { GLOVE } else { RED_L },
+        beat,
+    );
     // it hangs from the glove by its top
     let card = held.piece.card();
     let up = 12.0 + beat * 2.0 + (1.0 - ease(h.since / 0.2)) * -12.0;
@@ -676,7 +690,10 @@ fn tray(w: &World, h: &Hands, p: &mut Pen) {
     }
     let piece = h.held.map(|held| held.piece);
     let card = piece.map(|piece| piece.card());
-    for (i, words) in ["{turn} Turn", "{paint} Paint", "Done"].into_iter().enumerate() {
+    for (i, words) in ["{turn} Turn", "{paint} Paint", "Done"]
+        .into_iter()
+        .enumerate()
+    {
         let at = knob(i as u32);
         let can = match i {
             0 => card.is_none_or(|c| c.turns > 1),
@@ -707,9 +724,16 @@ fn tray(w: &World, h: &Hands, p: &mut Pen) {
             },
             words,
         );
-        if i == 1 && can && let Some(piece) = piece {
+        if i == 1
+            && can
+            && let Some(piece) = piece
+        {
             let (light, _) = coat(piece, h.paint);
-            p.sh1(light, 2.0, ell(at.right() - 26.0, at.y + 19.0 + down, 10.0, 10.0));
+            p.sh1(
+                light,
+                2.0,
+                ell(at.right() - 26.0, at.y + 19.0 + down, 10.0, 10.0),
+            );
         }
     }
 }
@@ -796,15 +820,15 @@ fn card(w: &World, h: &Hands, p: &mut Pen, i: u32, piece: Piece, down: f32) {
 /// What A would do with a piece on the farm, in words.
 pub fn touches(placed: &Placed) -> &'static str {
     match placed.piece.card().touch {
-        Some(Touch::Light) => {
+        Some(Use::Light) => {
             if placed.on {
                 "Put out the light"
             } else {
                 "Light it"
             }
         }
-        Some(Touch::Seat) => "Sit down",
-        Some(Touch::Play(words)) => words,
+        Some(Use::Seat) => "Sit down",
+        Some(Use::Play(words)) => words,
         None => "",
     }
 }

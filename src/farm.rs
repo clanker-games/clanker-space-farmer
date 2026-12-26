@@ -202,7 +202,7 @@ fn lean_x(facing: Facing) -> f32 {
 }
 
 /// Radians of the walk in a second: two steps to a turn.
-const STEPS: f32 = 12.5;
+pub(crate) const STEPS: f32 = 12.5;
 
 /// What A would do, here and now.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -223,11 +223,13 @@ pub enum Chore {
     Touch(u32),
     Shop,
     /// Through a door.
-    Enter(House),
+    GoIn(House),
     /// The one thing there is to use in a house.
     Use(House),
     Stall,
     Board,
+    /// In at the mouth of the cave.
+    Enter,
 }
 
 /// What stops the nearest tile's chore, for the line that says so.
@@ -246,6 +248,8 @@ pub enum Stuck {
     NoneWorn,
     /// It costs this many.
     Cogs(u32),
+    /// Nobody goes into the cave with empty hands.
+    NoWrench,
 }
 
 impl World {
@@ -297,6 +301,13 @@ impl World {
         if f.carries() > 0 && far(HOPPER) < 58.0 {
             return Ok(Chore::Tip);
         }
+        if self.mouth().is_some_and(|at| far(at) < 58.0) {
+            return if self.wrench() {
+                Ok(Chore::Enter)
+            } else {
+                Err(Some(Stuck::NoWrench))
+            };
+        }
         for (c, &at) in self.map().crates.iter().enumerate() {
             let stock: u32 = self.crates[c].iter().sum();
             if far(at) < 48.0 && (f.carries() > 0 || stock > 0) {
@@ -338,7 +349,7 @@ impl World {
         }
         // a door, the stall and the board, all in town
         if let Some(house) = self.door_at_hand() {
-            return Ok(Chore::Enter(house));
+            return Ok(Chore::GoIn(house));
         }
         if self.planet == 0 {
             if far(crate::stall::STALL) < 52.0 {
@@ -543,10 +554,11 @@ impl World {
             | Chore::Talk(_)
             | Chore::Touch(_)
             | Chore::Shop
-            | Chore::Enter(_)
+            | Chore::GoIn(_)
             | Chore::Use(_)
             | Chore::Stall
-            | Chore::Board => Act::None,
+            | Chore::Board
+            | Chore::Enter => Act::None,
         });
         self.farmer.tipped = self.farmer.basket;
         let flying = self.fx.len();
@@ -580,7 +592,7 @@ impl World {
                 });
             }
             Chore::Water(i) => {
-                self.tiles[i as usize].wet = self.tuning.wet;
+                self.tiles[i as usize].wet = self.stays_wet();
                 self.farmer.can -= 1;
                 let at = self.map().tile_at(i as usize);
                 self.splash(at, 0.14);
@@ -672,11 +684,15 @@ impl World {
             Chore::Talk(who) => self.begin_talk(who, events),
             Chore::Touch(i) => self.touch(i as usize, events),
             Chore::Shop => self.open_shop(events),
-            Chore::Enter(house) => self.go_in(house, events),
+            Chore::GoIn(house) => self.go_into(house, events),
             Chore::Stall => self.open_stall(events),
             Chore::Board => self.open_board(events),
             // only in a room
             Chore::Use(_) => {}
+            Chore::Enter => {
+                self.go_in();
+                events.push(Event::Entered);
+            }
             Chore::Launch => {
                 self.scene = Scene::Launch;
                 self.scene_age = 0;

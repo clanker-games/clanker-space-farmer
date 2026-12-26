@@ -340,13 +340,18 @@ fn take(world: &mut World, i: usize, job: Option<u32>, aside: f32, behind: f32) 
 }
 
 pub fn step(world: &mut World, blocks: &[(Vec2, Vec2)], events: &mut Vec<Event>) {
+    let springs = if world.boon(crate::Ore::Curl) {
+        world.tuning.curl_pace
+    } else {
+        1.0
+    };
     for i in 0..world.robots.len() {
         world.robots[i].age += 1;
         let pace = 1.0 - world.tuning.wear_slows * world.robots[i].wear;
         if world.robots[i].work > 0.0 {
             let was = world.robots[i].work;
             let r = &mut world.robots[i];
-            r.work += DT * pace / world.tuning.robot_chore;
+            r.work += DT * pace * springs / world.tuning.robot_chore;
             r.moving = 0.0;
             if r.kind == Kind::Planter {
                 r.phase += DT * 1.6 * pace;
@@ -388,6 +393,13 @@ fn go(world: &mut World, i: usize, blocks: &[(Vec2, Vec2)], to: Vec2, pace: f32)
     let life = world.tuning.robot_life
         / if world.town.owns(crate::town::Good::Grease) {
             world.tuning.grease
+        } else {
+            1.0
+        };
+    // a fire of embers in their boilers
+    let pace = pace
+        * if world.boon(crate::Ore::Ember) {
+            world.tuning.ember_pace
         } else {
             1.0
         };
@@ -512,7 +524,7 @@ fn half_way(world: &mut World, i: usize, events: &mut Vec<Event>) {
 }
 
 fn finish(world: &mut World, i: usize, events: &mut Vec<Event>) {
-    let wet = world.tuning.wet;
+    let wet = world.stays_wet();
     let r = &world.robots[i];
     let (pos, order) = (r.pos, r.order);
     match r.kind {

@@ -24,8 +24,9 @@ pub fn draw(w: &World, d: &mut DrawList) {
     }
     warm(w, &mut p);
     if let Some((news, age)) = w.news {
-        banner(&mut p, news, age);
-    } else {
+        banner(w, &mut p, news, age);
+    } else if w.inside.is_none() {
+        // what is asked of a new player is all out on the farm
         lesson(w, &mut p);
     }
 }
@@ -291,7 +292,7 @@ fn does(w: &World, p: &mut Pen) {
                     "{a} Look in Burr's book".into()
                 }
             }
-            Ok(Chore::Enter(house)) => format!("{{a}} Go in {}", house.whose()),
+            Ok(Chore::GoIn(house)) => format!("{{a}} Go in {}", house.whose()),
             Ok(Chore::Use(house)) => format!("{{a}} {}", uses(w, house)),
             Ok(Chore::Stall) => "{a} Trade at the stall".into(),
             Ok(Chore::Board) => "{a} Read the notice board".into(),
@@ -310,26 +311,38 @@ fn does(w: &World, p: &mut Pen) {
                 w.town.cogs
             ),
             Err(None) if w.inside.is_some() => "{b} Go out".into(),
+            Ok(Chore::Enter) => {
+                if w.mine.cleared {
+                    "{a} Go down to your extractors".into()
+                } else {
+                    "{a} Go into the cave".into()
+                }
+            }
+            Err(Some(Stuck::NoWrench)) => {
+                "It growls! Weld the tractor first, and bring the wrench".into()
+            }
             Err(Some(Stuck::CanEmpty)) => "Your can is empty".into(),
             Err(Some(Stuck::BasketFull)) => "Your basket is full".into(),
             Err(Some(Stuck::CrateFull)) => "This crate is full".into(),
             Err(Some(Stuck::Growing)) => "Growing".into(),
-            Err(None) => {
-                match (w.robots.is_empty(), w.can_decorate()) {
-                    (true, false) => return,
-                    (true, true) => "{decorate} Decorate".into(),
-                    (false, false) => "{start} Orders".into(),
-                    (false, true) => "{start} Orders    {decorate} Decorate".into(),
-                }
-            }
+            Err(None) => match (w.robots.is_empty(), w.can_decorate()) {
+                (true, false) => return,
+                (true, true) => "{decorate} Decorate".into(),
+                (false, false) => "{start} Orders".into(),
+                (false, true) => "{start} Orders    {decorate} Decorate".into(),
+            },
         }
     };
-    let width = letters::width(Face::Plain, &words, 26.0) + 44.0;
     // under the middle of the room, or of the farm
-    let x = if w.inside.is_some() { 787.0 } else { 640.0 };
+    pill(p, if w.inside.is_some() { 787.0 } else { 640.0 }, &words);
+}
+
+/// The line at the foot of the picture, about `x`.
+pub fn pill(p: &mut Pen, x: f32, words: &str) {
+    let width = letters::width(Face::Plain, words, 26.0) + 44.0;
     p.tag("does", 0)
         .sh1(CREAM, 3.0, rr(x - width / 2.0, 652.0, width, 48.0, 16.0));
-    letters::centered(p.d, Face::Plain, x, 685.0, 26.0, INK, &words);
+    letters::centered(p.d, Face::Plain, x, 685.0, 26.0, INK, words);
 }
 
 /// What the thing in a house would do, and what it costs.
@@ -351,9 +364,13 @@ fn uses(w: &World, house: House) -> String {
 }
 
 fn lesson(w: &World, p: &mut Pen) {
-    let Some(now) = w.lessons.now(LESSONS) else {
-        return;
-    };
+    if let Some(now) = w.lessons.now(LESSONS) {
+        asked(p, &now);
+    }
+}
+
+/// A lesson's line, over the picture.
+pub fn asked(p: &mut Pen, now: &engine::lessons::Now<World>) {
     let words = now.step.text;
     let width = letters::width(Face::Plain, words, 26.0) + 52.0;
     // it drops in from above
@@ -364,7 +381,7 @@ fn lesson(w: &World, p: &mut Pen) {
     letters::text(p.d, Face::Plain, x + 26.0, y + 35.0, 26.0, INK, words);
 }
 
-pub fn banner(p: &mut Pen, news: News, age: u32) {
+pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
     let k = (age as f32 / 12.0)
         .min(1.0)
         .min((210 - age.min(210)) as f32 / 12.0);
@@ -408,6 +425,19 @@ pub fn banner(p: &mut Pen, news: News, age: u32) {
             "The furrow meets itself: 32 new tiles.",
         ),
         News::Cracked => ("The weld cracked".into(), "Weld it again where it stands."),
+        News::Wrench => (
+            "You kept the wrench!".into(),
+            "It's good for more than tractors.",
+        ),
+        News::Cleared => (
+            "The cave is yours!".into(),
+            "Now set up an extractor on every ore.",
+        ),
+        News::ThrownOut => (
+            "Out you go!".into(),
+            "Nothing is lost, but he gets his breath back too.",
+        ),
+        News::Boon(ore) => (format!("{} for the robots!", ore.does_to()), ore.does()),
         News::Full => ("The rocket is full!".into(), "Climb in at the door."),
         News::MailOut => (
             "The mail is here!".into(),
@@ -436,6 +466,7 @@ pub fn banner(p: &mut Pen, news: News, age: u32) {
     p.tag("news", 0);
     letters::inked(p.d, Face::Loud, 777.0, y, 52.0, GOLD, 6.0, &big);
     letters::inked(p.d, Face::Plain, 777.0, y + 42.0, 28.0, CREAM, 4.0, small);
+    let _ = w;
 }
 
 pub fn cursor(d: &mut DrawList, x: f32, y: f32) {
@@ -563,6 +594,12 @@ pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
     for robot in &w.robots {
         let color = [TEAL_L, RED_L, GOLD, PLUM][robot.kind as usize];
         dot(robot.pos, color, 2.2);
+    }
+    if let Some(at) = w.map().cave {
+        dot(at, ROCK, 3.6);
+        if w.brims() {
+            dot(at, GOLD, 2.6 + trig::sin(w.clock as f32 * 0.12) * 0.6);
+        }
     }
     // whoever has something for you, or wants to hear of something
     let beat = 3.0 + trig::sin(w.clock as f32 * 0.12) * 0.7;

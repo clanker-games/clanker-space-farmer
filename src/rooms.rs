@@ -216,7 +216,7 @@ impl World {
             .map(|&(house, _)| house)
     }
 
-    pub(crate) fn go_in(&mut self, house: House, events: &mut Vec<Event>) {
+    pub(crate) fn go_into(&mut self, house: House, events: &mut Vec<Event>) {
         let Some(i) = room_of(house) else { return };
         let room = &ROOMS[i];
         // whoever carries the mail out to you is not at home
@@ -232,7 +232,7 @@ impl World {
         self.farmer.busy = 0.2;
         self.iris = 0;
         self.go(Scene::Inside);
-        events.push(Event::Entered { house });
+        events.push(Event::WentIn { house });
     }
 
     pub(crate) fn go_out(&mut self, events: &mut Vec<Event>) {

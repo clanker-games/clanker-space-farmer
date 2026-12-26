@@ -690,21 +690,32 @@ const MASK: Color = Color::hex(0xb9bac4);
 const MASK_S: Color = Color::hex(0x8d8fa0);
 
 /// What the cave's brute is at.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Brutal {
     Idle,
     Stomp,
     /// A wind-up it can be seen coming by, then the swipe.
     Swipe,
     Roar,
+    /// Its claws stick in the ground, and it is out of breath.
+    Winded,
     /// It is hit.
     Reel,
     /// It has had enough, and sits down seeing stars.
     Beaten,
+    /// It stomps off, and is sorry for itself.
+    Sulk,
 }
 
 /// The clawed thing that lives in the caves, facing you. `u` is how far through the act.
 pub fn brute(p: &mut Pen, act: Brutal, u: f32) {
+    walking(p, act, u, Vec2::ZERO);
+}
+
+/// The same on his way somewhere: `stride` is how far he goes in one turn of his stomp, as he is
+/// drawn. A foot on the ground stays where it is, and the one in the air goes ahead.
+pub fn walking(p: &mut Pen, act: Brutal, u: f32, stride: Vec2) {
     let t = p.t;
     let b = bounce(t * 0.6);
     let (s, c) = trig::sin_cos(u * TAU);
@@ -728,6 +739,15 @@ pub fn brute(p: &mut Pen, act: Brutal, u: f32) {
             62.0 + s.min(0.0) * 16.0,
             -26.0 + c * 6.0,
             62.0 - s.max(0.0) * 16.0,
+        ],
+        Brutal::Sulk => [
+            4.0 - s.abs() * 5.0,
+            0.95 + (s.abs() - 0.5) * 0.08,
+            s * 0.08,
+            20.0 + c * 7.0,
+            74.0 + s.min(0.0) * 6.0,
+            -20.0 + c * 7.0,
+            74.0 - s.max(0.0) * 6.0,
         ],
         Brutal::Swipe => keys(
             u,
@@ -760,6 +780,29 @@ pub fn brute(p: &mut Pen, act: Brutal, u: f32) {
                 (1.0, rest),
             ],
         ),
+        // bent over the arm that struck, and puffing
+        Brutal::Winded => {
+            let puff = if u < 0.82 { trig::sin(t * 9.0) } else { 0.0 };
+            let [down, tall, lean, rx, ry, lx, ly] = keys(
+                u,
+                &[
+                    (0.0, [5.0, 0.95, -0.22, -52.0, 60.0, -42.0, 48.0]),
+                    (0.12, [15.0, 0.84, -0.2, -44.0, 66.0, -30.0, 62.0]),
+                    (0.82, [15.0, 0.84, -0.2, -44.0, 66.0, -30.0, 62.0]),
+                    (0.92, [2.0, 1.08, 0.06, 20.0, 44.0, -30.0, 58.0]),
+                    (1.0, rest),
+                ],
+            );
+            [
+                down + puff,
+                tall + puff * 0.025,
+                lean,
+                rx,
+                ry - puff,
+                lx,
+                ly - puff,
+            ]
+        }
         Brutal::Beaten => [
             27.0 + b,
             0.9,
@@ -778,8 +821,21 @@ pub fn brute(p: &mut Pen, act: Brutal, u: f32) {
     // short legs, with three toes each
     for f in [-1.0, 1.0] {
         let (x, y) = match act {
-            Brutal::Stomp => (f * 23.0, -(f * s).max(0.0) * 15.0),
+            Brutal::Stomp | Brutal::Sulk => {
+                // the right foot is up in the first half of a turn, the left one in the second
+                let q = (u + if f > 0.0 { 0.0 } else { 0.5 }).rem_euclid(1.0);
+                let ahead = if q < 0.5 {
+                    ease(q * 2.0) * 0.5 - 0.25
+                } else {
+                    0.25 - (q - 0.5)
+                };
+                (
+                    f * 23.0 + stride.x * ahead,
+                    stride.y * ahead - (f * s).max(0.0) * 15.0,
+                )
+            }
             Brutal::Beaten => (f * 36.0, 0.0),
+            Brutal::Winded => (f * 29.0, 0.0),
             _ => (f * 23.0, 0.0),
         };
         let hip = (f * 18.0 + shake, -40.0 + down);
@@ -854,7 +910,8 @@ pub fn brute(p: &mut Pen, act: Brutal, u: f32) {
     };
     // the far arm goes behind, except the one that strikes
     arm(p, -1.0);
-    if act != Brutal::Swipe {
+    let over = act == Brutal::Swipe || act == Brutal::Winded && u < 0.88;
+    if !over {
         arm(p, 1.0);
     }
     p.at(
@@ -927,7 +984,25 @@ pub fn brute(p: &mut Pen, act: Brutal, u: f32) {
             face(p, act, u, t, roar, beaten);
         },
     );
-    if act == Brutal::Swipe {
+    if act == Brutal::Winded && u < 0.82 {
+        // sweat flies off him
+        for i in 0..3 {
+            let q = (t * 1.7 + i as f32 / 3.0).fract();
+            let way = [-1.0, 0.7, -0.3][i];
+            p.sh1(
+                WATER,
+                1.6,
+                ell_r(
+                    way * (30.0 + q * 26.0),
+                    -128.0 - trig::sin(q * PI) * 20.0 + q * 16.0,
+                    3.0,
+                    4.8,
+                    way * 0.6,
+                ),
+            );
+        }
+    }
+    if over {
         arm(p, 1.0);
         if struck {
             // three cuts in the air, where the claws went
@@ -1030,6 +1105,25 @@ fn face(p: &mut Pen, act: Brutal, u: f32, t: f32, roar: bool, beaten: bool) {
                 &poly(&[(x - 3.0, top), (x + 3.0, top), (x, top + 7.0)]),
             );
         }
+    } else if act == Brutal::Winded && u < 0.82 {
+        // out of breath, his tongue out
+        let puff = bounce(t * 0.9);
+        let mouth = p.sh1(HIDE_S, 2.2, ell(0.0, -35.0, 12.0, 6.6 + puff * 1.4));
+        p.shade(RED, &mouth, &ell(0.0, -29.0, 9.0, 6.0));
+        p.sh1(TONGUE, 1.8, ell(3.0, -27.0 + puff, 5.0, 6.4));
+    } else if act == Brutal::Sulk {
+        // the corners of it down, and a lip that shakes
+        let lip = trig::sin(t * 15.0) * 0.7;
+        p.line(
+            &[
+                (-10.0, -32.0),
+                (-4.0, -37.6 + lip),
+                (4.0, -37.6 - lip),
+                (10.0, -32.0),
+            ],
+            2.8,
+            INK,
+        );
     } else if beaten || act == Brutal::Reel {
         p.line(
             &[
@@ -1078,7 +1172,13 @@ fn face(p: &mut Pen, act: Brutal, u: f32, t: f32, roar: bool, beaten: bool) {
             }
             continue;
         }
-        let open = if roar { 1.1 } else { blink(t, 9) };
+        let open = if roar {
+            1.1
+        } else if act == Brutal::Winded && u < 0.82 || act == Brutal::Sulk {
+            0.6
+        } else {
+            blink(t, 9)
+        };
         let white = p.sh1(GLOVE, 2.0, ell(x, -55.0, 8.4, 9.6 * open.max(0.16)));
         if open > 0.3 {
             let look = if act == Brutal::Swipe && u < 0.55 {
@@ -1095,6 +1195,20 @@ fn face(p: &mut Pen, act: Brutal, u: f32, t: f32, roar: bool, beaten: bool) {
         } else {
             0.0
         };
+        // sorry for itself, they go up in the middle
+        if act == Brutal::Sulk {
+            p.path(
+                &[vec2(x - f * 10.0, -70.0), vec2(x + f * 11.0, -62.0)],
+                7.0,
+                INK,
+            );
+            p.path(
+                &[vec2(x - f * 9.4, -69.6), vec2(x + f * 10.0, -62.4)],
+                2.8,
+                CORAL,
+            );
+            continue;
+        }
         p.path(
             &[vec2(x - f * 11.0, -59.0 + mad), vec2(x + f * 11.0, -68.0)],
             7.0,
