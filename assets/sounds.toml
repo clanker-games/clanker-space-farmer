@@ -62,6 +62,27 @@ tube = { preset = "whoosh", energy = -27, pitch = 0.8, stretch = 1.5 }
 # the stall's till rings
 till = { preset = "hand_bell", energy = -28, pitch = 1.7 }
 
+# the sleeping rock swallows whoever goes in
+gulp = { preset = "pipe", energy = -30, pitch = 0.5, stretch = 1.4 }
+# a wrench as long as an arm cuts the air
+swing = { preset = "whoosh", energy = -34, vary = 1.0, pitch = 1.4 }
+# it lands on a thick hide
+bonk = { preset = "knock", energy = -27, vary = 1.0, pitch = 0.8 }
+# and where it hurts
+bonk_hard = { preset = "bar", energy = -25, vary = 0.8, pitch = 0.55 }
+# the brute bellows
+bellow = { preset = "hull_groan", energy = -16, pitch = 0.9 }
+# his foot comes down
+stomp = { preset = "thud", energy = -28, vary = 1.0, pitch = 0.6 }
+# he lifts his arm, and it can be heard coming
+growl = { preset = "hull_groan", energy = -21, pitch = 1.7, stretch = 0.5 }
+# four claws through the air and into the ground
+swipe = { preset = "drag", energy = -26, pitch = 1.2 }
+# a blow lands on the farmer
+hurt = { preset = "body_hit", energy = -26, pitch = 1.3 }
+# somebody sits down hard
+flop = { preset = "thud", energy = -23, pitch = 0.5, stretch = 1.5 }
+
 # the tractor's engine, a low hum
 [engine]
 loop = 2.0

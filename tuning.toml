@@ -72,3 +72,15 @@ stall_sells = 4            # how many of a crop are sold at a time
 stall_pays = [2, 3]        # the cogs for that: for a crop nobody much wants, and for the wanted one
 stall_swaps = [3, 2]       # so many of one crop for so many of the other
 stall_crate = 7            # cogs for two of each crop
+
+# The cave, and its brute.
+hearts = 5                 # blows the farmer can take before he throws them out
+brute_hits = [30, 36]      # hits the brute can take on each planet; one while his claws stick counts for two
+brute_speed = 80.0         # how fast he comes; past half his hits a third faster
+brute_hears = 330.0        # how near he lets you come before he wakes
+pull = 5.0                 # seconds an extractor needs for one ore
+glass = 10                 # ore its glass holds
+boons = [12, 12, 8]        # shards, embers and curls that have to be carried out for what each does
+shard_wet = 1.5            # how much longer crops then stay wet
+ember_pace = 1.25          # how much faster robots then walk
+curl_pace = 1.4            # how much faster robots then do a chore

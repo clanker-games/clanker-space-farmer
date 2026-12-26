@@ -66,9 +66,9 @@ fn enter(world: &mut World, what: House) {
         v.pos = vec2(20.0 * T, 27.8 * T);
     }
     hold(world, UP, 20);
-    assert_eq!(world.chore(), Ok(Chore::Enter(what)), "{what:?}");
+    assert_eq!(world.chore(), Ok(Chore::GoIn(what)), "{what:?}");
     let events = press(world, A);
-    assert!(events.contains(&Event::Entered { house: what }));
+    assert!(events.contains(&Event::WentIn { house: what }));
     assert_eq!(world.scene, Scene::Inside);
 }
 
@@ -414,7 +414,7 @@ fn read(world: &mut World) {
 }
 
 /// Takes a job on, whatever hangs on the board.
-fn take(world: &mut World, job: Job) {
+fn take(world: &mut World, job: OddJob) {
     world.town.board.posts[0] = Some(job);
     for i in 1..3 {
         if world.town.board.posts[i] == Some(job) {
@@ -439,30 +439,30 @@ fn the_board_has_three_jobs_and_pins_up_another_for_each_done() {
     assert!(first.iter().all(Option::is_some));
     // nothing for robots is asked of a farm without any
     for post in first.into_iter().flatten() {
-        assert!(!matches!(post, Job::Oil | Job::Order));
+        assert!(!matches!(post, OddJob::Oil | OddJob::Order));
     }
     press(&mut world, B);
-    take(&mut world, Job::Plant);
+    take(&mut world, OddJob::Plant);
     let mut done = false;
     for i in 0..10 {
         world.farmer.pos = world.map().tile_at(i) + vec2(0.0, 6.0);
         world.farmer.busy = 0.0;
         let events = press(&mut world, A);
-        done |= events.contains(&Event::JobDone { job: Job::Plant });
+        done |= events.contains(&Event::JobDone { job: OddJob::Plant });
         assert_eq!(done, i == 9, "after {} seeds", i + 1);
     }
-    assert_eq!(world.town.cogs, Job::Plant.notice().pay);
+    assert_eq!(world.town.cogs, OddJob::Plant.notice().pay);
     assert_eq!((world.town.board.taken, world.town.board.done), (None, 1));
     read(&mut world);
     let posts = world.town.board.posts;
     assert!(posts.iter().all(Option::is_some));
-    assert!(!posts.contains(&Some(Job::Plant)), "{posts:?}");
+    assert!(!posts.contains(&Some(OddJob::Plant)), "{posts:?}");
 }
 
 /// What each job counts is what its notice says.
 #[test]
 fn every_job_can_be_done() {
-    for job in Job::ALL {
+    for job in OddJob::ALL {
         let mut world = at("robots");
         take(&mut world, job);
         let mut events = Vec::new();
@@ -472,18 +472,18 @@ fn every_job_can_be_done() {
             }
             world.farmer.busy = 0.0;
             match job {
-                Job::Water => {
+                OddJob::Water => {
                     world.farmer.can = 6;
                     world.tiles[0].wet = 0.0;
                     world.tiles[0].plant(Crop::Melon);
                     world.farmer.pos = world.map().tile_at(0) + vec2(0.0, 6.0);
                     events.extend(press(&mut world, A));
                 }
-                Job::Stretch => {
+                OddJob::Stretch => {
                     world.farmer.pos = vec2(9.0 * T, 26.9 * T);
                     events.extend(hold(&mut world, RIGHT, 20));
                 }
-                Job::Visit => {
+                OddJob::Visit => {
                     let i = (events.len() / 2) % 5;
                     let to = world.town.folk[i].pos;
                     world.farmer.pos = world.tuning.wrap.norm(to + vec2(-30.0, 8.0));
@@ -495,12 +495,12 @@ fn every_job_can_be_done() {
                     }
                     events.push(Event::Stepped);
                 }
-                Job::Plant => {
+                OddJob::Plant => {
                     world.tiles[0].clear();
                     world.farmer.pos = world.map().tile_at(0) + vec2(0.0, 6.0);
                     events.extend(press(&mut world, A));
                 }
-                Job::Trade => {
+                OddJob::Trade => {
                     world.farmer.basket = [4, 0];
                     world.farmer.pos = STALL + vec2(0.0, 10.0);
                     press(&mut world, A);
@@ -508,7 +508,7 @@ fn every_job_can_be_done() {
                     events.extend(press(&mut world, A));
                     press(&mut world, B);
                 }
-                Job::Pan => {
+                OddJob::Pan => {
                     enter(&mut world, House::Tools);
                     work(&mut world);
                     while world.scene == Scene::Weld {
@@ -517,26 +517,26 @@ fn every_job_can_be_done() {
                     }
                     press(&mut world, B);
                 }
-                Job::Pick => {
+                OddJob::Pick => {
                     world.tiles[0].plant(Crop::Melon);
                     world.tiles[0].stage = RIPE;
                     world.farmer.basket = [0, 0];
                     world.farmer.pos = world.map().tile_at(0) + vec2(0.0, 6.0);
                     events.extend(press(&mut world, A));
                 }
-                Job::Load => {
+                OddJob::Load => {
                     world.farmer.basket = [4, 4];
                     world.farmer.pos = HOPPER + vec2(20.0, 24.0);
                     events.extend(press(&mut world, A));
                 }
-                Job::Oil => {
+                OddJob::Oil => {
                     world.town.cogs = 4;
                     world.robots[0].wear = 0.9;
                     enter(&mut world, House::Boiler);
                     events.extend(work(&mut world));
                     press(&mut world, B);
                 }
-                Job::Order => {
+                OddJob::Order => {
                     world.farmer.pos = vec2(9.0 * T, 26.9 * T);
                     press(
                         &mut world,
@@ -563,7 +563,7 @@ fn a_save_keeps_what_was_won_in_town_and_an_older_one_loads() {
     world.town.wears = Overalls::Plum;
     world.town.warm = 40.0;
     world.town.pan_wait = 12.0;
-    take(&mut world, Job::Water);
+    take(&mut world, OddJob::Water);
     world.town.board.n = 7;
     enter(&mut world, House::Post);
     let save = world.save().unwrap();
@@ -596,6 +596,58 @@ fn a_save_from_before_the_insides_loads() {
     assert_eq!(back.town.cogs, world.town.cogs);
     assert_eq!(back.town.wears, Overalls::Denim);
     assert_eq!(back.town.board, Board::default());
+}
+
+/// The cave and the town on one farm: a job taken in the street is counted down there, the
+/// overalls are worn there, and a save keeps what was won in both.
+#[test]
+fn the_town_goes_into_the_cave_and_back() {
+    let mut world = at("mouth");
+    world.town.wears = Overalls::Barn;
+    world.town.trunk.push(Overalls::Barn);
+    world.town.board.posts[0] = Some(OddJob::Stretch);
+    world.town.board.taken = Some(OddJob::Stretch);
+    world.town.warm = world.tuning.pie_lasts;
+    let mut bot = Bot::new();
+    bot.caves = true;
+    bot.leaves = true;
+    bot.waits = true;
+    let (mut events, mut there) = (Vec::new(), Vec::new());
+    for _ in 0..240 * 60 {
+        if world.scene == Scene::Farm && world.mine.ore.iter().all(|&n| n > 0) {
+            break;
+        }
+        let input = bot.input(&world);
+        let from = events.len();
+        world.step(&input, &mut events);
+        world.check_invariants().unwrap();
+        if world.scene == Scene::Cave {
+            assert!(world.inside.is_none());
+            there.extend_from_slice(&events[from..]);
+        }
+    }
+    assert!(world.mine.cleared);
+    let done = Event::JobDone {
+        job: OddJob::Stretch,
+    };
+    assert!(there.contains(&done), "steps in the cave count");
+    assert!(
+        world.town.warm < world.tuning.pie_lasts - 30.0,
+        "a pie cools down there too"
+    );
+    // straight from the cave to a house, and the save holds both
+    enter(&mut world, House::Boiler);
+    let save = world.save().unwrap();
+    let again = World::load(1, world.tuning.clone(), &save).unwrap();
+    assert_eq!(again.mine, world.mine);
+    assert_eq!(again.town.wears, Overalls::Barn);
+    assert_eq!(again.town.board, world.town.board);
+    assert_eq!(again.town.cogs, world.town.cogs);
+    // and the way in is still there after the way out
+    hold(&mut world, B, 1);
+    world.farmer.pos = world.mouth().unwrap();
+    hold(&mut world, Input::NONE, 30);
+    assert_eq!(world.chore(), Ok(Chore::Enter));
 }
 
 /// A player who does everything there is to do in town with the buttons alone.
@@ -658,12 +710,12 @@ impl Visitor {
         let door = house(&self.world, what);
         self.walk(door + vec2(0.0, 44.0), 8.0);
         for _ in 0..60 {
-            if self.world.chore() == Ok(Chore::Enter(what)) {
+            if self.world.chore() == Ok(Chore::GoIn(what)) {
                 break;
             }
             self.hold(UP, 1);
         }
-        assert_eq!(self.world.chore(), Ok(Chore::Enter(what)));
+        assert_eq!(self.world.chore(), Ok(Chore::GoIn(what)));
         self.hold(Input::NONE, 6);
         self.press(A);
         assert_eq!(self.world.scene, Scene::Inside);

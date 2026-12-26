@@ -18,6 +18,14 @@ pub struct Bot {
     pub flies_on: bool,
     /// It does what the townsfolk ask, and spends its cogs.
     pub neighbor: bool,
+    /// It clears the cave once it has the wrench, and comes back for full glasses.
+    pub caves: bool,
+    /// In the cave it stands and swings, whatever he does.
+    pub brave: bool,
+    /// It walks out once there is nothing left to do down there.
+    pub leaves: bool,
+    /// Not before it has something of every ore, though.
+    pub waits: bool,
     beat: u64,
     was: Vec2,
     round_it: u32,
@@ -51,6 +59,10 @@ impl Bot {
             rests: false,
             flies_on: false,
             neighbor: false,
+            caves: false,
+            brave: false,
+            leaves: false,
+            waits: false,
             beat: 0,
             was: Vec2::ZERO,
             round_it: 0,
@@ -105,6 +117,7 @@ impl Bot {
                 ..Input::NONE
             },
             Scene::Weld => weld(w),
+            Scene::Cave => self.cave(w, tap),
             Scene::Farm => {
                 let input = self.farm(w, tap);
                 // up against something: a few steps down and it goes round
@@ -116,7 +129,7 @@ impl Bot {
                     self.was = w.farmer.pos;
                 }
                 // a door holds whoever walks up to it: a step to the side leads round the house
-                if matches!(w.chore(), Ok(Chore::Enter(_))) && input.up && !input.a {
+                if matches!(w.chore(), Ok(Chore::GoIn(_))) && input.up && !input.a {
                     self.sidle = 30;
                 }
                 if self.sidle > 0 {
@@ -285,6 +298,14 @@ impl Bot {
         {
             return input;
         }
+        if self.caves
+            && w.wrench()
+            && w.robots.iter().all(|r| r.ordered)
+            && (!w.mine.cleared || w.brims() && (0..3).any(|i| w.mine.ore[i] < w.tuning.boons[i]))
+            && let Some(mouth) = w.mouth()
+        {
+            return Bot::toward(w, mouth + vec2(0.0, 14.0), 26.0).unwrap_or(press);
+        }
         let carries = w.farmer.carries();
         if carries >= w.basket_room() {
             return Bot::toward(w, HOPPER + vec2(20.0, 24.0), 20.0).unwrap_or(hold);
@@ -417,6 +438,118 @@ fn shop(w: &World, tap: bool) -> Input {
             a: true,
             ..Input::NONE
         },
+    }
+}
+
+impl Bot {
+    /// In the cave: it keeps out of reach of a lifted arm, hits while his claws stick, and then
+    /// sets up every extractor and empties the glasses.
+    pub fn cave(&self, w: &World, tap: bool) -> Input {
+        let Some(den) = &w.den else {
+            return Input::NONE;
+        };
+        if den.way != Way::Here {
+            return Input::NONE;
+        }
+        let go = |e: Vec2| {
+            let (x, y) = (
+                e.x.abs() > 4.0 && e.x.abs() > e.y.abs() * 0.4,
+                e.y.abs() > 4.0 && e.y.abs() > e.x.abs() * 0.4,
+            );
+            Input {
+                right: x && e.x > 0.0,
+                left: x && e.x < 0.0,
+                down: y && e.y > 0.0,
+                up: y && e.y < 0.0,
+                ..Input::NONE
+            }
+        };
+        let press = Input {
+            a: tap,
+            ..Input::NONE
+        };
+        if let Some(foe) = &den.foe
+            && foe.fights()
+        {
+            let e = foe.pos - den.pos;
+            let near = vec2(e.x / 92.0, e.y / 46.0).length() < 1.0;
+            return match foe.act {
+                Brutal::Swipe if !self.brave && !foe.landed && e.length() < 190.0 => {
+                    // whichever way gets the farmer farthest from him
+                    let ways = [
+                        vec2(1.0, 0.0),
+                        vec2(-1.0, 0.0),
+                        vec2(0.0, 1.0),
+                        vec2(1.0, 1.0),
+                        vec2(-1.0, 1.0),
+                        vec2(1.0, -1.0),
+                        vec2(-1.0, -1.0),
+                        vec2(0.0, -1.0),
+                    ];
+                    let after = |way: Vec2| {
+                        let mut next = w.clone();
+                        for _ in 0..24 {
+                            next.step(&go(way * 40.0), &mut Vec::new());
+                        }
+                        next.den.as_ref().map_or(0.0, |d| {
+                            let e = d.pos - foe.pos;
+                            vec2(e.x, e.y * 1.6).length()
+                        })
+                    };
+                    let best = ways
+                        .into_iter()
+                        .max_by(|&a, &b| after(a).total_cmp(&after(b)));
+                    go(best.unwrap_or(ways[0]) * 40.0)
+                }
+                _ if near => press,
+                _ => go(e),
+            };
+        }
+        if !w.mine.cleared || den.foe.is_some() {
+            return Input::NONE;
+        }
+        // the nearest ore with something to do
+        let spots = ores(plan(w.planet));
+        let far = |i: usize| spots[i].1.distance(den.pos);
+        let next = (0..spots.len())
+            .filter(|&i| !w.mine.works[i].runs() || w.mine.works[i].glass >= 4.0)
+            .min_by(|&a, &b| far(a).total_cmp(&far(b)));
+        let Some(i) = next else {
+            return if self.leaves && !(self.waits && w.mine.ore.contains(&0)) {
+                self.out(w)
+            } else {
+                Input::NONE
+            };
+        };
+        match w.job() {
+            Job::Bolt(k) if k as usize == i => press,
+            Job::Empty(k) if k as usize == i => press,
+            _ => go(spots[i].1 + vec2(0.0, 26.0) - den.pos),
+        }
+    }
+
+    fn out(&self, w: &World) -> Input {
+        let Some(den) = &w.den else {
+            return Input::NONE;
+        };
+        let plan = plan(w.planet);
+        let high = plan.len() as f32 * T;
+        // the passage is under the middle of the last row's floor
+        let row = plan[plan.len() - 1];
+        let first = row.find('.').unwrap_or(0) as f32;
+        let x = (first + 1.0) * T;
+        if (den.pos.x - x).abs() > 8.0 {
+            return Input {
+                right: den.pos.x < x,
+                left: den.pos.x > x,
+                down: den.pos.y < high - 260.0,
+                ..Input::NONE
+            };
+        }
+        Input {
+            down: true,
+            ..Input::NONE
+        }
     }
 }
 

@@ -36,6 +36,12 @@ pub enum Act {
     Wave,
     /// At the tractor's handlebars.
     Drive,
+    /// The wrench, up over the shoulder and down.
+    Swing,
+    /// A blow lands on the farmer.
+    Hurt,
+    /// Flat on their back, seeing stars, and up again at the end of it.
+    Down,
 }
 
 /// The share of the walk a foot stands, seen from the side, and up or down the screen where a
@@ -303,7 +309,61 @@ fn hold(act: Act, u: f32, t: f32) -> Option<Hold> {
                 None,
             )
         }
-        Act::None | Act::Wave | Act::Drive => None,
+        // up over the shoulder, down past the feet, and the weight of it pulls the body after
+        Act::Swing => {
+            let body = keys(
+                u,
+                &[
+                    (0.0, [2.0, 0.96, -0.1]),
+                    (0.2, [-6.0, 1.12, -0.26]),
+                    (0.36, [9.0, 0.88, 0.32]),
+                    (0.62, [8.0, 0.9, 0.28]),
+                    (1.0, [0.0, 1.0, 0.0]),
+                ],
+            );
+            let [x, y, turn] = keys(
+                u,
+                &[
+                    (0.0, [4.0, -6.0, -1.2]),
+                    (0.2, [-15.0, -31.0, -2.7]),
+                    (0.36, [29.0, 9.0, 0.55]),
+                    (0.62, [25.0, 20.0, 1.0]),
+                    (1.0, [9.0, 22.0, 0.9]),
+                ],
+            );
+            make(
+                body,
+                grip(x, y, turn, Hand::Fist),
+                Some(grip(x - 7.0, y + 3.0, turn, Hand::Fist)),
+            )
+        }
+        // thrown back, arms and all
+        Act::Hurt => {
+            let body = keys(
+                u,
+                &[
+                    (0.0, [4.0, 0.8, -0.1]),
+                    (0.2, [-7.0, 1.1, -0.42]),
+                    (0.55, [-2.0, 1.02, -0.3]),
+                    (1.0, [0.0, 1.0, 0.0]),
+                ],
+            );
+            let [x, y] = keys(
+                u,
+                &[
+                    (0.0, [10.0, 6.0]),
+                    (0.2, [25.0, -20.0]),
+                    (0.55, [23.0, -12.0]),
+                    (1.0, [8.0, 20.0]),
+                ],
+            );
+            make(
+                body,
+                grip(x, y, -0.7, Hand::Open),
+                Some(grip(x - 4.0, y + 12.0, -0.2, Hand::Open)),
+            )
+        }
+        Act::None | Act::Wave | Act::Drive | Act::Down => None,
     }
 }
 
@@ -332,6 +392,31 @@ fn shoe(p: &mut Pen, x: f32, y: f32, side: bool, front: bool, rot: f32) {
 }
 
 pub fn farmer(p: &mut Pen, f: &Farmer) {
+    if f.act != Act::Down {
+        figure(p, f);
+        return;
+    }
+    // over backwards with a bounce, and up again at the end
+    let up = ease((f.u - 0.86) / 0.14);
+    let k = (ease(f.u / 0.13) + wobble((f.u - 0.13) / 0.16, 1.0) * 0.12) * (1.0 - up);
+    p.shadow(-34.0 * k, 0.0, 21.0 + 26.0 * k, 7.0);
+    p.at(0.0, -9.0 * k, -1.5 * k, 1.0, 1.0, |p| figure(p, f));
+    if f.u > 0.13 && up < 0.3 {
+        for i in 0..3 {
+            let (s, c) = trig::sin_cos(p.t * 3.6 + i as f32 * std::f32::consts::TAU / 3.0);
+            let q = vec2(-72.0 + c * 27.0, -44.0 + s * 8.0);
+            let star: Vec<Vec2> = (0..10)
+                .map(|j| {
+                    q + Vec2::from_angle(j as f32 * PI / 5.0 + p.t)
+                        * if j % 2 == 0 { 7.0 } else { 3.0 }
+                })
+                .collect();
+            p.sh1(GOLD_L, 1.7, star);
+        }
+    }
+}
+
+fn figure(p: &mut Pen, f: &Farmer) {
     let t = p.t;
     let (side, back) = (f.view == View::Side, f.view == View::Back);
     let (ph, a) = (f.phase, f.moving);
@@ -367,7 +452,7 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
     } else {
         0.0
     };
-    if !driving {
+    if !driving && f.act != Act::Down {
         // the shadow draws in as both feet leave the ground
         p.shadow(0.0, 0.0, 21.0 - up * 3.0 * a, 6.5 - up * a);
     }
@@ -500,6 +585,12 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
             // from the front and the back the act is toward you or away: it goes down the middle
             let (gx, gy) = if side {
                 (g.x, g.y)
+            } else if f.act == Act::Hurt {
+                (out * (13.0 + g.x * 0.5), g.y)
+            } else if f.act == Act::Swing {
+                // up over the head, and down before them
+                let (x, up) = if back { (15.0, 14.0) } else { (3.0, 0.0) };
+                (out * 4.0 + x, g.y - up)
             } else if h.far.is_some() {
                 (out * 10.0, g.y + g.x * 0.22)
             } else {
@@ -508,7 +599,24 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
             let k = has;
             (hx, hy) = (hx + (gx - hx) * k, hy + (sho + gy - hy) * k);
             if k > 0.4 {
-                (an, hand) = (if side { g.turn } else { PI / 2.0 }, g.hand);
+                let turn = match f.act {
+                    _ if side => g.turn,
+                    Act::Swing => {
+                        let [front, away] = keys(
+                            f.u,
+                            &[
+                                (0.0, [-1.2, -1.2]),
+                                (0.2, [-1.8, -1.9]),
+                                (0.36, [1.3, -1.3]),
+                                (1.0, [1.5, -1.0]),
+                            ],
+                        );
+                        if back { away } else { front }
+                    }
+                    Act::Hurt => -PI / 2.0 + out * 0.6,
+                    _ => PI / 2.0,
+                };
+                (an, hand) = (turn, g.hand);
             }
             let reach = vec2(hx - sx, hy - sho).length();
             length = (length + (27.0 - length) * k).max(reach);
@@ -660,10 +768,26 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
                     _ => 0.7,
                 };
                 let lx = looks;
+                let dazed = f.act == Act::Down && f.u < 0.9 || f.act == Act::Hurt && busy;
                 let wide = busy
                     && (0.45..0.95).contains(&f.u)
                     && matches!(f.act, Act::Pick | Act::Tip | Act::Fill);
-                if side {
+                if dazed {
+                    // eyes shut tight, and all teeth
+                    let (a, b) = if side { (3.0, 11.6) } else { (-5.6, 5.6) };
+                    for (x, k) in [(a, 1.0), (b, if side { 0.8 } else { 1.0 })] {
+                        for d in [-1.0, 1.0] {
+                            p.line(
+                                &[(x - 3.8 * k, Y - 4.0 * d), (x + 3.8 * k, Y + 4.0 * d)],
+                                2.8,
+                                INK,
+                            );
+                        }
+                    }
+                    let x = if side { 8.0 } else { 0.0 };
+                    p.oh(x, Y + 9.6, 5.6, 2.2);
+                    p.sh1(TONGUE, 1.5, ell(x * 1.95, Y + 6.2, 3.4, 2.7));
+                } else if side {
                     p.eye(3.4, Y + 0.4, 4.2, 6.8, (0.5 + lx * 0.5, ly), open);
                     p.eye(11.6, Y + 0.4, 3.5, 6.4, (0.5 + lx * 0.5, ly), open);
                     if wide {
@@ -782,6 +906,10 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
 /// What the hand holds in a chore.
 #[allow(clippy::too_many_arguments)]
 fn tool(p: &mut Pen, act: Act, x: f32, y: f32, turn: f32, side: bool, big: bool, u: f32, t: f32) {
+    if act == Act::Swing {
+        wrench(p, x, y, turn, side, u);
+        return;
+    }
     let turn = if side { turn } else { 0.25 };
     match act {
         Act::Water | Act::Fill => {
@@ -862,6 +990,53 @@ fn tool(p: &mut Pen, act: Act, x: f32, y: f32, turn: f32, side: bool, big: bool,
         }
         _ => {}
     }
+}
+
+/// The wrench, long as an arm, and the air it cuts.
+fn wrench(p: &mut Pen, x: f32, y: f32, turn: f32, side: bool, u: f32) {
+    if side && (0.26..0.5).contains(&u) {
+        // from over the shoulder down to the ground, thin where it began
+        let k = ease((u - 0.26) / 0.1);
+        let gone = ease((u - 0.38) / 0.12);
+        let (from, to) = (-2.3 + gone * 2.4, -2.3 + k * 2.9);
+        if to > from + 0.1 {
+            let arc = |r: f32, a: f32| vec2(4.0, -44.0) + Vec2::from_angle(a) * r;
+            let mut out: Vec<Vec2> = (0..=10)
+                .map(|i| arc(64.0, from + (to - from) * i as f32 / 10.0))
+                .collect();
+            out.extend((0..=10).rev().map(|i| {
+                let q = i as f32 / 10.0;
+                arc(64.0 - 22.0 * q, from + (to - from) * q)
+            }));
+            p.sh1(CREAM, 1.8, out);
+        }
+    }
+    p.at(x, y, turn, 1.0, 1.0, |p| {
+        p.sh(
+            STEEL,
+            2.2,
+            &[
+                rr(-9.0, -4.0, 42.0, 8.0, 3.6),
+                blob(
+                    &[
+                        (28.0, -5.0),
+                        (36.0, -12.0),
+                        (49.0, -11.0),
+                        (47.0, -4.0),
+                        (39.0, -2.6),
+                        (39.0, 2.6),
+                        (47.0, 4.0),
+                        (49.0, 11.0),
+                        (36.0, 12.0),
+                        (28.0, 5.0),
+                    ],
+                    0.1,
+                ),
+            ],
+        );
+        p.sh1(RED, 1.8, rr(-10.0, -4.6, 21.0, 9.2, 4.0));
+        p.line(&[(15.0, -1.4), (31.0, -1.4)], 1.8, GLOVE);
+    });
 }
 
 /// The basket overhead: it lags the walk, and its crops hop in it.

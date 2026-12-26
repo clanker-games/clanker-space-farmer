@@ -17,6 +17,9 @@ impl Act {
         match self {
             Act::Fill | Act::Tip | Act::Load => 0.5,
             Act::Oil => 0.7,
+            Act::Hurt => 0.55,
+            // as long as `den.rs` leaves the farmer lying
+            Act::Down => 2.6,
             _ => 0.42,
         }
     }
