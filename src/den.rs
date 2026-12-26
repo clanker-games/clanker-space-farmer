@@ -520,6 +520,18 @@ impl World {
             Way::Down => {
                 self.farmer.moving = 0.0;
                 self.carry(&mut den, plan);
+                if let Some(foe) = &mut den.foe {
+                    // he ends his blow, and has something to roar about
+                    foe.spent += DT;
+                    foe.stung = (foe.stung + DT).min(LONG);
+                    if foe.act != Brutal::Roar && foe.spent >= foe.lasts().min(1.0) {
+                        foe.begin(Brutal::Roar);
+                        events.push(Event::Roared {
+                            x: foe.pos.x,
+                            y: foe.pos.y,
+                        });
+                    }
+                }
                 if den.age >= LIES {
                     den.turn(Way::Thrown);
                     if let Some(at) = self.mouth() {
@@ -745,6 +757,7 @@ impl World {
         if den.hearts == 0 && den.way == Way::Here {
             den.turn(Way::Down);
             den.swings = false;
+            self.farmer.facing = Facing::Right;
             self.farmer.begin(Act::Down);
             events.push(Event::Fell {
                 x: den.pos.x,

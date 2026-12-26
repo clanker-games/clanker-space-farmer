@@ -164,14 +164,22 @@ fn outline(plan: &[&str]) -> &'static [Vec<Vec2>] {
     LINES[usize::from(plan.len() == HALL.len())].get_or_init(|| edges(plan))
 }
 
-/// The nearest place on the edge of the floor, up and down counting for more, how far it is,
-/// and whether `at` is on the floor.
+/// The floor is seen at a slant: a pixel up or down it is more than one along it. Distances to
+/// its edge are measured with that undone.
+const FLAT: f32 = 1.5;
+
+fn upright(at: Vec2) -> Vec2 {
+    vec2(at.x, at.y * FLAT)
+}
+
+/// The nearest place on the edge of the floor, how far it is, and whether `at` is on the
+/// floor, all of it upright.
 fn nearest(plan: &[&str], at: Vec2) -> (Vec2, f32, bool) {
     let mut best = (at, f32::MAX);
     let mut inside = false;
     for line in outline(plan) {
         for (i, &a) in line.iter().enumerate() {
-            let b = line[(i + 1) % line.len()];
+            let (a, b) = (upright(a), upright(line[(i + 1) % line.len()]));
             if (a.y > at.y) != (b.y > at.y) && at.x < a.x + (at.y - a.y) / (b.y - a.y) * (b.x - a.x)
             {
                 inside = !inside;
@@ -179,7 +187,7 @@ fn nearest(plan: &[&str], at: Vec2) -> (Vec2, f32, bool) {
             let way = b - a;
             let k = ((at - a).dot(way) / way.dot(way).max(0.001)).clamp(0.0, 1.0);
             let q = a + way * k;
-            let far = vec2(at.x - q.x, (at.y - q.y) * FLAT).length();
+            let far = (at - q).length();
             if far < best.1 {
                 best = (q, far);
             }
@@ -188,31 +196,45 @@ fn nearest(plan: &[&str], at: Vec2) -> (Vec2, f32, bool) {
     (best.0, best.1, inside)
 }
 
-/// The floor is seen at a slant: a pixel up or down it is more than one along it.
-const FLAT: f32 = 1.5;
-
 /// Whether a place is on the floor.
 pub fn inside(plan: &[&str], at: Vec2) -> bool {
-    nearest(plan, at).2
+    nearest(plan, upright(at)).2
 }
 
 /// Where somebody `r` wide ends up who goes from `from` to `to`: along the wall if it is in the
-/// way. Only the passage out may be left, by its open end.
+/// way, at most of their pace, unless they walk straight at it.
 pub fn keep_in(plan: &[&str], from: Vec2, to: Vec2, r: f32) -> Vec2 {
-    let mut to = to;
-    for _ in 0..4 {
-        let (q, far, inside) = nearest(plan, to);
-        if inside && far >= r - 0.05 {
-            return to;
+    let back = |at: Vec2| vec2(at.x, at.y / FLAT);
+    let from = upright(from);
+    let step = upright(to) - from;
+    // out of the wall, and which way that is
+    let out = |to: Vec2| {
+        let mut to = to;
+        let mut off = Vec2::ZERO;
+        for _ in 0..4 {
+            let (q, far, inside) = nearest(plan, to);
+            if inside && far >= r - 0.05 {
+                return (to, off);
+            }
+            let e = if inside { to - q } else { q - to };
+            off = if e.length() < 0.01 { from - q } else { e }.normalized();
+            to = q + off * r;
         }
-        let e = if inside { to - q } else { q - to };
-        let e = vec2(e.x, e.y * FLAT);
-        let e = if e.length() < 0.01 { from - q } else { e }.normalized();
-        to = q + vec2(e.x * r, e.y * r / FLAT);
+        // a corner too narrow for that
+        let (_, far, inside) = nearest(plan, to);
+        (if inside && far >= r * 0.7 { to } else { from }, off)
+    };
+    let (to, off) = out(from + step);
+    if off == Vec2::ZERO {
+        return back(to);
     }
-    // a corner too narrow for that
-    let (_, far, inside) = nearest(plan, to);
-    if inside && far >= r * 0.7 { to } else { from }
+    let along = vec2(-off.y, off.x);
+    let lean = along.dot(step);
+    let far = step.length();
+    if lean.abs() < far * 0.2 || (to - from).length() >= far * 0.8 {
+        return back(to);
+    }
+    back(out(from + along * (lean.signum() * far * 0.8)).0)
 }
 
 /// Every place of a plan that holds one of these letters.

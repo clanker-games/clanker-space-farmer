@@ -14,7 +14,7 @@ use crate::view::{VIEW, farmer_pose, speck};
 use engine::prelude::*;
 
 /// Dust in the dark, and in the light of the lamps.
-const DUST: [Color; 2] = [Color::hex(0x566a8c), Color::hex(0xd2bfa4)];
+const DUST: [Color; 2] = [Color::hex(0x78819a), Color::hex(0xd2bfa4)];
 
 pub fn draw(w: &World, d: &mut DrawList) {
     let Some(den) = &w.den else { return };

@@ -437,3 +437,30 @@ fn random_buttons_keep_to_the_floor() {
         }
     }
 }
+
+/// Whoever walks at a wall on the slant goes along it, all round the cave and its pillar.
+#[test]
+fn walls_let_you_slide() {
+    let mut world = at("works");
+    for (from, way) in [
+        // under the pillar, up and to either side
+        (vec2(700.0, 580.0), vec2(1.0, -1.0)),
+        (vec2(840.0, 580.0), vec2(-1.0, -1.0)),
+        // under the wall at the top
+        (vec2(700.0, 330.0), vec2(-1.0, -1.0)),
+        // along the foot of the cave, clear of its stone teeth
+        (vec2(780.0, 690.0), vec2(-1.0, 1.0)),
+    ] {
+        world.den.as_mut().unwrap().pos = from;
+        let input = Input {
+            left: way.x < 0.0,
+            right: way.x > 0.0,
+            up: way.y < 0.0,
+            down: way.y > 0.0,
+            ..Input::NONE
+        };
+        hold(&mut world, input, 60);
+        let went = world.den.as_ref().unwrap().pos - from;
+        assert!(went.x * way.x > 90.0, "from {from:?} it went {went:?}");
+    }
+}
