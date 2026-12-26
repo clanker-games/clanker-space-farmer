@@ -55,7 +55,7 @@ The owner asked for larger planets later in the game, so that it takes longer to
 | Who lives there | Burr with his shop, Gasket | Dash's mail stop | Crumb, Blip, Dash and the post, the market, the notice board |
 
 - From the rocket on Roundabout to the town is 11 seconds on foot along a road, and 5.4 on the tractor, which is quick on it.
-- Filling a rocket the first time opens the star map. From then on the rocket flies wherever you like, back too, as often as you like, and nothing has to be full.
+- Filling a rocket the first time opens the star map, where the planets are seen from space and turn slowly, each farm a green patch that grows with what is planted. From then on the rocket flies wherever you like, back too, as often as you like, and nothing has to be full.
 - A flight takes 40 crops along, and 20 more for each further rocket filled. What another planet wants shows on the map.
 - A farm stands still while you are away. Nothing wilts, no robot wears out and nobody waits crossly.
 - Robots, tools, cogs, the biology table, the bench and the box of decorations fly along. Fields, stores, what stands on the farm and the home stay. Robots remember the orders they had on each planet.

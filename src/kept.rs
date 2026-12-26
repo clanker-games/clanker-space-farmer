@@ -130,6 +130,12 @@ pub struct Left {
 }
 
 impl Left {
+    /// How many tiles something grows on, and how many there are.
+    pub(crate) fn planted(&self) -> (usize, usize) {
+        let n = self.tiles.iter().filter(|t| t.crop.is_some()).count();
+        (n, self.tiles.len())
+    }
+
     /// How many of a crop lie by its rocket.
     pub fn stored(&self, crop: Crop) -> u32 {
         self.store.get(crop as usize).copied().unwrap_or(0)

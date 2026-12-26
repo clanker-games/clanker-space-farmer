@@ -61,6 +61,7 @@ mod rooms;
 mod roundabout;
 mod scenarios;
 mod sheet;
+mod space_art;
 mod stall;
 mod stars_art;
 mod talk;
@@ -993,6 +994,9 @@ pub struct World {
     /// The farms the farmer left, each as it was.
     pub away: Vec<Left>,
     pub stars: Option<Stars>,
+    /// Steps the star map or the page of routes has been open: how far the planets have turned.
+    #[serde(default)]
+    pub map_open: u32,
     /// The small rockets that fly by themselves, and the page of their routes.
     pub pups: Vec<Pup>,
     pub routes: Routes,
@@ -1139,6 +1143,7 @@ impl World {
             flown: 0,
             away: Vec::new(),
             stars: None,
+            map_open: 0,
             pups: Vec::new(),
             routes: Routes::default(),
             landing: 0,
@@ -1266,6 +1271,11 @@ impl World {
     }
 
     pub(crate) fn go(&mut self, scene: Scene) {
+        let maps = [Scene::Stars, Scene::Routes];
+        if maps.contains(&scene) && !maps.contains(&self.scene) {
+            // the farms face whoever opens it
+            self.map_open = 0;
+        }
         self.scene = scene;
         self.scene_age = 0;
     }
@@ -1462,6 +1472,7 @@ impl Game for World {
     fn step(&mut self, input: &Input, events: &mut Vec<Event>) {
         self.clock = self.clock.wrapping_add(1);
         self.scene_age = self.scene_age.saturating_add(1);
+        self.map_open = self.map_open.saturating_add(1);
         self.iris = self.iris.saturating_add(1);
         let pressed = input.newly_pressed(&self.prev);
         let from = events.len();

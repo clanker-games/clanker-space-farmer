@@ -68,7 +68,7 @@ pub struct Land {
     patches: [Color; 3],
     /// Round a crater, and the light on its lip.
     rim: Color,
-    lip: Color,
+    pub(crate) lip: Color,
     tuft: Color,
     pebble: Color,
     bank: Color,

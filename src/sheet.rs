@@ -18,7 +18,7 @@ use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
 
-pub const SHEETS: [&str; 49] = [
+pub const SHEETS: [&str; 50] = [
     "bouts",
     "bouts2",
     "rollers",
@@ -49,6 +49,7 @@ pub const SHEETS: [&str; 49] = [
     "folk2",
     "town",
     "marks",
+    "globes",
     "hall",
     "cave",
     "cleared",
@@ -457,6 +458,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
         }
         "town" => buildings(world, d),
         "marks" => marks(world, d),
+        "globes" => globes(world, d),
         "farmer" => rows(
             d,
             0.95,
@@ -1701,6 +1703,23 @@ fn plays(world: &World, d: &mut DrawList) {
             p.at(at.x, at.y, 0.0, 1.0, 1.0, |p| {
                 piece(p, &it, &About::default())
             });
+        }
+    }
+}
+
+/// The planets from space, as they turn: a row for each, an eighth of a turn at a time, each with
+/// more planted than the one before.
+fn globes(world: &World, d: &mut DrawList) {
+    let mut p = Pen::new(d, 0.0);
+    p.d.clear(NIGHT);
+    for planet in 0..3 {
+        for k in 0..8 {
+            let c = vec2(84.0 + k as f32 * 159.0, 120.0 + planet as f32 * 240.0);
+            let t =
+                world.clock as f32 / 60.0 + k as f32 * crate::space_art::DAY[planet as usize] / 8.0;
+            let r = [44.0, 56.0, 72.0][planet as usize];
+            let farm = (k > 0).then(|| (k - 1) as f32 / 6.0);
+            crate::space_art::globe(&mut p, planet, c, r, t, farm);
         }
     }
 }

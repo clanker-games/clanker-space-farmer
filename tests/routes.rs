@@ -372,6 +372,8 @@ fn a_route_is_given_with_the_buttons() {
     assert_eq!(world.scene, Scene::Stars);
     hold(&mut world, Input::NONE, 14);
     let to = world.stars.as_ref().unwrap().to;
+    let turned = world.map_open;
+    assert!(turned < 30, "the farms face whoever opens the map");
     for _ in 0..=world.loadable().len() {
         press(&mut world, DOWN);
     }
@@ -381,6 +383,7 @@ fn a_route_is_given_with_the_buttons() {
     press(&mut world, B);
     assert_eq!(world.scene, Scene::Stars);
     assert_eq!(world.stars.as_ref().unwrap().to, to);
+    assert!(world.map_open > turned + 12, "the planets jump back");
     hold(&mut world, Input::NONE, 14);
     press(&mut world, B);
     assert_eq!(world.scene, Scene::Farm);

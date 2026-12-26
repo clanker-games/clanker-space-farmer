@@ -7,7 +7,6 @@ use crate::letters::{self, Face};
 use crate::pen::{pal::*, *};
 use crate::place_art::Rocket;
 use crate::planet::*;
-use crate::town_art::Prop;
 use crate::{Crop, World};
 use engine::prelude::*;
 use std::f32::consts::PI;
@@ -44,71 +43,6 @@ pub fn routes_button() -> Rect {
 
 pub fn back_button() -> Rect {
     Rect::new(CARD.right() - 214.0, CARD.bottom() - 112.0, 190.0, 42.0)
-}
-
-/// A planet as it looks from outside: its ground, its water, its fields and its roofs.
-pub(crate) fn planet(p: &mut Pen, planet: u32, c: Vec2, r: f32) {
-    let (map, land) = (map(planet), crate::view::land_of(planet));
-    let globe = map.globe(Wrap::Hexagon);
-    let reach = globe.w * 0.5;
-    let from = globe.norm(if planet == 2 {
-        vec2(34.0 * T, 27.0 * T)
-    } else {
-        HOME + vec2(0.0, 4.0 * T)
-    });
-    let on = |at: Vec2| {
-        let e = globe.delta(from, at);
-        let d = e.length() / reach;
-        if d > 0.94 {
-            return None;
-        }
-        let k = if d < 0.001 {
-            PI / 2.0
-        } else {
-            trig::sin(d * PI / 2.0) / d
-        };
-        Some(c + e * (k * r / reach))
-    };
-    let ball = p.sh1(land.ground, 4.0, ell_n(c.x, c.y, r, r, 0.0, 64));
-    let dim = clipped(&ball, &ell_n(c.x + r * 0.5, c.y + r * 0.55, r, r, 0.0, 40));
-    p.fill(land.dim, &dim);
-    let k = r / reach * PI / 2.0;
-    for road in map.roads.iter().chain(map.ways) {
-        let line: Vec<Vec2> = road.iter().filter_map(|&at| on(at)).collect();
-        if line.len() > 1 {
-            p.path(&line, 1.6, land.path);
-        }
-    }
-    for &(at, size) in map.ponds {
-        if let Some(q) = on(at) {
-            p.fill(NIGHT_2, &ell(q.x, q.y, size.x * k, size.y * k));
-        }
-    }
-    for field in map.fields {
-        if let Some(q) = on(field + vec2(2.5 * T, ROW_PITCH)) {
-            let (hw, hh) = (3.1 * T * k, 2.0 * T * k);
-            p.fill(SOIL, &rr(q.x - hw, q.y - hh, hw * 2.0, hh * 2.0, 2.0));
-        }
-    }
-    for at in map.trees() {
-        if let Some(q) = on(at) {
-            p.fill(TEAL, &ell(q.x, q.y, 1.7, 1.7));
-        }
-    }
-    let mut dot = |at: Vec2, color: Color, s: f32| {
-        if let Some(q) = on(at) {
-            p.sh1(color, 1.3, ell(q.x, q.y, s, s));
-        }
-    };
-    for &(what, at) in map.props {
-        if what.is_a_mark() || what == Prop::Clock {
-            dot(at, GLOVE, 2.6);
-        }
-    }
-    for &(house, at) in map.houses {
-        dot(at, house.color(), 3.6);
-    }
-    dot(HOME, CREAM, 4.2);
 }
 
 fn little_rocket(w: &World, p: &mut Pen, at: Vec2, turn: f32, k: f32) {
@@ -151,7 +85,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
                 p.sh1(GOLD, 1.8, ell(q.x, q.y, 4.6, 4.6));
             }
         }
-        planet(&mut p, planet_, c, r);
+        crate::space_art::planet(&mut p, w, planet_, c, r);
         if flies {
             continue;
         }

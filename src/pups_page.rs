@@ -440,7 +440,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
     for planet in 0..PLANETS as u32 {
         let (c, r) = small(planet);
         p.tag("planet", planet);
-        crate::stars_art::planet(&mut p, planet, c, r);
+        crate::space_art::planet(&mut p, w, planet, c, r);
         let here = planet == w.planet;
         let (words, color) = if w.been(planet) {
             (planet_name(planet), if here { GOLD_L } else { CREAM })
