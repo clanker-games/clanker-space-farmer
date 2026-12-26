@@ -29,7 +29,8 @@ v0.3, dated today, and commits nothing. -->
 - A cave: once the tractor is welded you keep the wrench, and the sleeping rock north of the rocket opens its mouth. Somebody with big claws lives in there.
 - Clear the cave and set up extractors on its ore. What they dig up makes the robots faster and the fields stay wet longer.
 - The second planet has a cave of its own.
-- Decorate your farm: press E for a tray of fences, paths, lamps, benches and flowers, and set them down anywhere. A first box comes once your farm gets going, and more can be had for cogs.
+- Decorate your farm: press E and set down fences, paths, lamps, seats, a fountain, a carousel and more, 46 kinds in six sets, turned and painted as you like. A first box comes once your farm gets going, more can be had for cogs or for ore from the caves, and six keepsakes come only for things you have done.
+- Touch what you set down: ring the gong, play a tune, light the lamps, or sit down and swing your legs.
 - Your farm is saved as you go, in three slots.
 - Everything moves like an old cartoon: the farmer winds up for each chore, robots jump for an order and droop when they need oil, crops leap as they ripen, and the tractor coughs until it is welded.
 
