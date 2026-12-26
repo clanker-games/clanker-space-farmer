@@ -5,7 +5,7 @@ use crate::asks::Ask;
 use crate::crop_art::{self, BERRY, Crop, Plant, RUST, picked};
 use crate::farm::Facing;
 use crate::farmer_art::farmer;
-use crate::folk_art::{Folk, Who, folk, letter};
+use crate::folk_art::{Act, Folk, Who, folk, letter};
 use crate::letters::{self, Face};
 use crate::looks::width;
 use crate::pen::{pal::*, *};
@@ -924,7 +924,7 @@ fn rack(p: &mut Pen) {
             p.path(&[vec2(0.0, 0.0), vec2(0.0, -h)], 4.6, color);
         });
     }
-    prop(p, Prop::Barrel, 0, 0);
+    prop(p, Prop::Barrel, 0, 0, 0);
     p.fill(TIRE, &ell(0.0, -36.0, 14.0, 4.4));
 }
 
@@ -1371,7 +1371,14 @@ pub fn draw(w: &World, d: &mut DrawList) {
     if inside.host.is_none() {
         // nobody home: a note says where to look
         let at = on_canvas(vec2(350.0, 300.0));
-        crate::view::bubble(&mut p, at.x, at.y, "Out with the mail. Back slowly.");
+        let words = match inside.room().host {
+            Who::Crumb => "Out. The oven knows what to do. Help yourself, dear.",
+            Who::Burr => "Out. Bench is free. Put things back.",
+            Who::Dash => "Out with the mail. Back slowly.",
+            Who::Gasket => "Gone for a sit somewhere else. Lever sticks.",
+            Who::Blip => "I AM NOT HERE. DO NOT LOOK UNDER THE BED.",
+        };
+        crate::view::bubble(&mut p, at.x, at.y, words);
     }
     opening(&mut p, on_canvas(inside.pos + vec2(0.0, -46.0)), w.iris);
 }
@@ -1429,6 +1436,8 @@ fn stand(w: &World, p: &mut Pen, inside: &Inside) {
                     mood,
                     spent: (spent * 24.0).floor() / 24.0,
                     talks: w.talk.is_some(),
+                    act: Act::Own,
+                    seat: 0.0,
                     look: (e.x * face.signum() * 0.9, e.y * 0.6),
                 };
                 p.tag("folk", v.who as u32)

@@ -343,6 +343,11 @@ static CARDS: [Card; 14] = [
 /// What somebody says the first time you meet.
 pub fn hello(who: Who, planet: u32) -> &'static [&'static str] {
     match (who, planet) {
+        (Who::Crumb, 1) => &["I came up to see how you're eating. I brought a pie. I brought two."],
+        (Who::Burr, 1) => &["Came to look at the ground here. Soft. Hm. I like it anyway."],
+        (Who::Gasket, 1) => {
+            &["They let me ride up for the day. I sat by the window. There's one window."]
+        }
         (Who::Crumb, _) => &["You must be the farmer from the rocket! I'm Auntie Crumb. I bake."],
         (Who::Burr, _) => &["Name's Burr. I mend what's cracked, and I sell what isn't."],
         (Who::Dash, 0) => {
@@ -357,46 +362,6 @@ pub fn hello(who: Who, planet: u32) -> &'static [&'static str] {
             &["I hid in the rocket! Don't tell Auntie Crumb. I already told her, in a letter."]
         }
     }
-}
-
-/// Small talk, in turns, for when there is nothing to ask.
-pub fn chat(who: Who, planet: u32, n: u32) -> &'static str {
-    let lines: &[&str] = match (who, planet) {
-        (Who::Crumb, _) => &[
-            "The trick to a good crust is not telling anyone the trick.",
-            "I live over the shop. Under it, too. It's a deep dish.",
-            "Eat something, dear. You're all helmet.",
-        ],
-        (Who::Burr, _) => &[
-            "Everything on my shelf works. I tested it all on Gasket.",
-            "There are caves under here. I dig quietly, and I don't go far.",
-            "If it squeaks, oil it. If it cracks, weld it. If it talks, listen.",
-        ],
-        (Who::Dash, 0) => &[
-            "Nothing to deliver just now. I'll be a while getting nowhere, then.",
-            "I've never once been late. I just say when I'll arrive, afterwards.",
-            "My shell has a stamp on it, in case I need to send myself home.",
-        ],
-        (Who::Dash, _) => &[
-            "The moss is lovely to slide on. I nearly broke into a crawl.",
-            "Burr's whole shelf is in my book. Just ask at the hatch.",
-        ],
-        (Who::Gasket, _) => &[
-            "In my day, orders had one word in them. It was \"lift\".",
-            "This chair rocks by itself. I've stopped asking it about that.",
-            "They offered me a new model's legs. I said no. These know the way.",
-        ],
-        (Who::Blip, 0) => &[
-            "If I spin my cap fast enough I'm going to FLY. Not today. But soon.",
-            "I live in a melon! What do you live in?",
-            "I can count to ten. One, two, ten!",
-        ],
-        (Who::Blip, _) => &[
-            "This planet is SQUISHY.",
-            "I'm going to live here and also at home and also in the rocket.",
-        ],
-    };
-    lines[n as usize % lines.len()]
 }
 
 /// What is said as a letter is opened.

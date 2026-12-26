@@ -49,6 +49,8 @@ torch_speed = 300.0        # how fast the arrow keys move the torch
 
 # The town.
 folk_speed = 46.0          # how fast its people stroll
+day = 240.0                # seconds a day of theirs lasts, night and all; it stands still while nobody plays
+night = 0.5                # how dark the night is: 0 leaves it as light as noon
 # What Burr asks for the boots, the grease, the rods, the boards and the ribbon, in cogs.
 prices = [30, 25, 25, 20, 10]
 boots = 1.2                # how much faster the boots walk

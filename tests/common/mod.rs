@@ -112,7 +112,12 @@ impl Bot {
             },
             Scene::Shop => shop(w, tap),
             // it has no business inside, and lays down whatever it picked up
-            Scene::Notes | Scene::Inside | Scene::Stall | Scene::Board | Scene::Trunk => Input {
+            Scene::Notes
+            | Scene::Letter
+            | Scene::Inside
+            | Scene::Stall
+            | Scene::Board
+            | Scene::Trunk => Input {
                 b: tap,
                 ..Input::NONE
             },
@@ -210,7 +215,8 @@ impl Bot {
         let far = |at: Vec2| wrap.distance(w.farmer.pos, at);
         let to = |at: Vec2, near: f32| Some(Bot::toward(w, at, near).unwrap_or(press));
         // whoever has something new, is owed news, or gets what is in the basket
-        let calls = w.town.folk.iter().filter(|v| {
+        let calls = w.town.folk.iter().filter(|v| v.place == Where::Out);
+        let calls = calls.filter(|v| {
             let who = v.who;
             let brings = w.open_ask(who).is_some_and(|ask| {
                 let lacks = w.progress(ask).1 - w.progress(ask).0;

@@ -2,7 +2,9 @@
 
 use crate::crop_art::picked;
 use crate::farm::{Chore, Stuck};
+use crate::folk_art::Who;
 use crate::letters::{self, Face};
+use crate::life::{Part, Weekday, Where};
 use crate::pen::{pal::*, *};
 use crate::planet::*;
 use crate::robot_art::Kind;
@@ -21,6 +23,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
     // nobody sees the planet from a room
     if w.inside.is_none() {
         planet_at(w, &mut p, vec2(1190.0, 630.0), 62.0, false);
+        hour(w, &mut p, vec2(1190.0, 630.0), 73.0);
     }
     warm(w, &mut p);
     if let Some((news, age)) = w.news {
@@ -292,6 +295,12 @@ fn does(w: &World, p: &mut Pen) {
             Ok(Chore::Use(house)) => format!("{{a}} {}", uses(w, house)),
             Ok(Chore::Stall) => "{a} Trade at the stall".into(),
             Ok(Chore::Board) => "{a} Read the notice board".into(),
+            Ok(Chore::Mail) => match w.town.life.post.waiting.len() {
+                0 => "{a} Read your old letters".into(),
+                1 => "{a} Open your letter".into(),
+                n => format!("{{a}} Open your {n} letters"),
+            },
+            Ok(Chore::Join) => joins(w.weekday()).into(),
             Err(Some(Stuck::NoFilling)) => {
                 let [one, two] = w.crops().map(crate::Crop::plural);
                 let n = w.tuning.pie_crops;
@@ -331,6 +340,18 @@ fn does(w: &World, p: &mut Pen) {
     };
     // under the middle of the room, or of the farm
     pill(p, if w.inside.is_some() { 787.0 } else { 640.0 }, &words);
+}
+
+/// What the place kept for the farmer is for.
+fn joins(day: Weekday) -> &'static str {
+    match day {
+        Weekday::Bunday => "{a} Sit down for the story",
+        Weekday::Tunesday => "{a} Join the dance",
+        Weekday::Weldsday => "{a} Hold the lamp for a bit",
+        Weekday::Thirstday => "{a} Dip your feet in",
+        Weekday::Fryday => "{a} Sit down to supper",
+        Weekday::Starday | Weekday::Snoozeday => "{a} Look up with everybody",
+    }
 }
 
 /// The line at the foot of the picture, about `x`.
@@ -382,7 +403,70 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
         .min(1.0)
         .min((210 - age.min(210)) as f32 / 12.0);
     let y = 150.0 - 190.0 * (1.0 - k);
+    let planet = w.planet;
     let (big, small) = match news {
+        News::Day(day) => {
+            let day = Weekday::of(day);
+            (day.name().to_string(), day.plan_on(planet))
+        }
+        News::Evening(day) => {
+            let (big, small) = day.call_on(planet).unwrap_or(("Evening", ""));
+            (big.to_string(), small)
+        }
+        News::Joined(day) => {
+            let (big, small) = match day {
+                Weekday::Bunday => (
+                    "What a story!",
+                    "The bun was warm, too. Your gloves feel it.",
+                ),
+                Weekday::Tunesday => ("What a dance!", "Nobody counted the steps. Nobody could."),
+                Weekday::Weldsday => ("Steady hands!", "Nobody says what it is. Yet."),
+                Weekday::Thirstday => ("Lovely and cool!", "And your can is full again."),
+                Weekday::Fryday => (
+                    "What a supper!",
+                    "Warm pie for afters. Your gloves go quicker.",
+                ),
+                Weekday::Starday | Weekday::Snoozeday => {
+                    ("There goes one!", "Whatever falls is yours to keep.")
+                }
+            };
+            (big.to_string(), small)
+        }
+        News::Kept(find) => (find.name().to_string(), find.says()),
+        News::Post(n) => (
+            "You've got mail!".into(),
+            if n == 1 {
+                "One letter, in the box by the rocket."
+            } else {
+                "In the box by the rocket."
+            },
+        ),
+        News::LentAHand(who) => (
+            format!("Thank you, {}!", who.name()),
+            match who {
+                Who::Crumb => "A warm pie, just for passing by.",
+                Who::Burr => "The tractor is good and tight.",
+                Who::Dash => "Your crates are on their way to the rocket.",
+                Who::Gasket => "Every robot is oiled.",
+                Who::Blip => "The Boss of Water has been round your fields.",
+            },
+        ),
+        News::Closer(who) => {
+            let level = w.town.life.bond(who).level;
+            (
+                format!("{}!", w.town.life.bond(who).name()),
+                match level {
+                    1 => "They will drop by the farm, now and then.",
+                    2 => "There is something for you in your pocket.",
+                    3 => "They will lend a hand when they drop by.",
+                    _ => "For good, and for always.",
+                },
+            )
+        }
+        News::Unveiled => (
+            "The sheet is off!".into(),
+            "Burr's secret stands in the middle of town.",
+        ),
         News::Woke(kind) => (
             format!("The {} woke up!", kind.name().to_lowercase()),
             match kind {
@@ -450,7 +534,6 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
     p.tag("news", 0);
     letters::inked(p.d, Face::Loud, 777.0, y, 52.0, GOLD, 6.0, &big);
     letters::inked(p.d, Face::Plain, 777.0, y + 42.0, 28.0, CREAM, 4.0, small);
-    let _ = w;
 }
 
 pub fn cursor(d: &mut DrawList, x: f32, y: f32) {
@@ -470,6 +553,34 @@ pub fn cursor(d: &mut DrawList, x: f32, y: f32) {
             p.sh1(RED, 1.8, ell(-9.0, 0.0, 3.4, 7.4));
         });
     });
+}
+
+/// What day it is, over the little planet, and what of it is over: the sun goes across its rim
+/// from left to right, and then the moon does.
+fn hour(w: &World, p: &mut Pen, c: Vec2, r: f32) {
+    let life = &w.town.life;
+    let share = life.share(w.tuning.day);
+    let dusk = Part::Night.begins();
+    let night = share >= dusk;
+    let u = if night {
+        (share - dusk) / (1.0 - dusk)
+    } else {
+        share / dusk
+    };
+    let (s, co) = trig::sin_cos(PI + PI * u);
+    p.tag("hour", 0);
+    crate::life_art::sky(p, c.x + co * r, c.y + s * r, 11.0, night);
+    if !w.town_is_known() {
+        return;
+    }
+    let name = life.weekday().name();
+    let wide = letters::width(Face::Loud, name, 19.0) + 28.0;
+    p.tag("day", 0).sh1(
+        CREAM,
+        2.6,
+        rr(c.x - wide / 2.0, c.y - r - 56.0, wide, 32.0, 12.0),
+    );
+    letters::centered(p.d, Face::Loud, c.x, c.y - r - 33.0, 19.0, INK, name);
 }
 
 /// The planet as a ball, turned so the farmer is in its middle: the map, and in the launch the
@@ -588,9 +699,22 @@ pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
     // whoever has something for you, or wants to hear of something
     let beat = 3.0 + trig::sin(w.clock as f32 * 0.12) * 0.7;
     for v in &w.town.folk {
+        if v.place == Where::Away {
+            continue;
+        }
         if crate::view::calls(w, v.who).is_some() {
             dot(v.pos, GOLD, beat);
+        } else if v.place == Where::Out && w.town.met.iter().any(|m| m & (1 << v.who as u32) != 0) {
+            dot(v.pos, v.who.color(), 2.4);
         }
+    }
+    if let Some(at) = w.kept_seat()
+        && !w.has_joined()
+    {
+        dot(at, GOLD, beat);
+    }
+    if !w.town.life.post.waiting.is_empty() {
+        dot(crate::MAILBOX, RED_L, beat);
     }
     if let Some((ask, places)) = w.finds() {
         for (i, &at) in places.iter().enumerate() {

@@ -349,6 +349,14 @@ pub struct Pen<'a> {
     pub rim: Option<(Color, f32)>,
 }
 
+/// What gives light of its own: windows, the star of a lamp, a flame.
+const SHINES: [Color; 4] = [
+    Color::hex(0xf6d58a),
+    Color::hex(0xffe3a1),
+    Color::hex(0xffb03a),
+    Color::hex(0xfff0b8),
+];
+
 /// The color a share of the way from one to another.
 pub fn mix(a: Color, b: Color, k: f32) -> Color {
     let part = |a: u8, b: u8| (a as f32 + (b as f32 - a as f32) * k.clamp(0.0, 1.0)).round() as u8;
@@ -422,7 +430,8 @@ impl<'a> Pen<'a> {
     }
 
     fn lit(&self, color: Color) -> Color {
-        if self.gloom.1 <= 0.0 {
+        // a lit window and a lamp are as bright by night
+        if self.gloom.1 <= 0.0 || SHINES.contains(&color) && self.gloom.0 != INK {
             color
         } else {
             mix(color, self.gloom.0, self.gloom.1)

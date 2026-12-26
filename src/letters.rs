@@ -28,6 +28,12 @@ fn glyph(face: Face, c: char) -> &'static Glyph {
     }
 }
 
+/// Whether there is a letter for it.
+#[cfg(test)]
+pub(crate) fn has(c: char) -> bool {
+    MORE.contains(&c) || (32..127).contains(&(c as usize))
+}
+
 /// A piece of a line: words, or a button's mark.
 fn pieces(text: &str) -> Vec<&str> {
     let mut out = Vec::new();

@@ -226,6 +226,10 @@ pub enum Chore {
     Use(House),
     Stall,
     Board,
+    /// What waits in the mailbox, or what was read before.
+    Mail,
+    /// In with everybody, of an evening.
+    Join,
     /// In at the mouth of the cave.
     Enter,
 }
@@ -349,18 +353,25 @@ impl World {
         if let Some(house) = self.door_at_hand() {
             return Ok(Chore::GoIn(house));
         }
+        if !self.has_joined() && self.kept_seat().is_some_and(|at| far(at) < 34.0) {
+            return Ok(Chore::Join);
+        }
+        // somebody right before you goes before what they stand by
+        let folk = self.at_hand(from);
+        let first = |at: f32, reach: f32| at < reach && folk.is_none_or(|(near, _)| at < near);
+        if self.has_letters() && first(far(crate::life::rounds::MAILBOX + vec2(0.0, 8.0)), 46.0) {
+            return Ok(Chore::Mail);
+        }
         if self.planet == 0 {
-            if far(crate::stall::STALL) < 52.0 {
+            if first(far(crate::stall::STALL), 52.0) {
                 return Ok(Chore::Stall);
             }
-            if far(crate::board::BOARD) < 46.0 {
+            if first(far(crate::board::BOARD), 46.0) {
                 return Ok(Chore::Board);
             }
         }
         // somebody to talk to, or the hatch of the shop
-        let hatch = far(crate::town::hatch(self.planet));
-        let folk = self.at_hand(from);
-        if hatch < 46.0 && folk.is_none_or(|(near, _)| hatch < near) {
+        if first(far(crate::town::hatch(self.planet)), 46.0) {
             return Ok(Chore::Shop);
         }
         if let Some((_, who)) = folk {
@@ -551,6 +562,8 @@ impl World {
             | Chore::Use(_)
             | Chore::Stall
             | Chore::Board
+            | Chore::Mail
+            | Chore::Join
             | Chore::Enter => Act::None,
         });
         self.farmer.tipped = self.farmer.basket;
@@ -679,6 +692,8 @@ impl World {
             Chore::GoIn(house) => self.go_into(house, events),
             Chore::Stall => self.open_stall(events),
             Chore::Board => self.open_board(events),
+            Chore::Mail => self.open_letter(events),
+            Chore::Join => self.join_in(events),
             // only in a room
             Chore::Use(_) => {}
             Chore::Enter => {

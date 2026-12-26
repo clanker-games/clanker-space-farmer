@@ -19,6 +19,8 @@ mod later_art;
 mod launch;
 mod lessons;
 mod letters;
+mod life;
+mod life_art;
 mod looks;
 mod orders;
 mod panel;
@@ -50,6 +52,11 @@ pub use farm::{Chore, Facing, Farmer, Stuck, Tile, Tractor};
 pub use folk_art::Who;
 pub use later_art::Brutal;
 pub use lessons::LESSONS;
+pub use life::words::{Quiz, voice};
+pub use life::{
+    Bond, Deed, Find, Hearing, LEVELS, Letter, Life, Memo, Part, Spot, Taste, Thing, Weekday,
+    Where, evenings::UNVEILED, rounds::MAILBOX, rounds::SECRET,
+};
 pub use orders::{Blank, Order, Then, What};
 pub use planet::*;
 pub use robot_art::Kind;
@@ -102,6 +109,8 @@ pub struct Tuning {
     pub weld_tiles: f32,
     pub torch_speed: f32,
     pub folk_speed: f32,
+    pub day: f32,
+    pub night: f32,
     pub prices: [u32; 5],
     pub boots: f32,
     pub grease: f32,
@@ -356,6 +365,65 @@ pub enum Event {
     Boon {
         ore: Ore,
     },
+    /// A day of the town's begins, the `day`th from 0.
+    NewDay {
+        day: u32,
+    },
+    /// Everybody sets off for the evening.
+    Evening {
+        day: Weekday,
+    },
+    /// The farmer joined in.
+    Joined {
+        day: Weekday,
+    },
+    /// Something small found of a morning, for the pocket.
+    Kept {
+        find: Find,
+        x: f32,
+        y: f32,
+    },
+    Gave {
+        who: Who,
+        taste: Taste,
+    },
+    /// You are a neighbor now, or a friend, by how close: 1 to 4.
+    Closer {
+        who: Who,
+        level: u32,
+    },
+    /// So many letters in the mailbox.
+    Post {
+        n: u32,
+    },
+    LetterRead {
+        new: bool,
+    },
+    /// A good friend did something for the farm.
+    LentAHand {
+        who: Who,
+    },
+    /// The sheet is off Burr's secret.
+    Unveiled,
+    StarFell {
+        x: f32,
+        y: f32,
+    },
+    /// The band: a note, so many steps up the scale, and its drum.
+    Note {
+        note: u8,
+        x: f32,
+        y: f32,
+    },
+    Drum {
+        high: bool,
+        x: f32,
+        y: f32,
+    },
+    Hammer {
+        x: f32,
+        y: f32,
+    },
 }
 
 impl Event {
@@ -390,6 +458,11 @@ impl Event {
             | Event::Crated { x, y }
             | Event::Lifted { x, y }
             | Event::Oiled { x, y, .. }
+            | Event::Kept { x, y, .. }
+            | Event::StarFell { x, y }
+            | Event::Note { x, y, .. }
+            | Event::Drum { x, y, .. }
+            | Event::Hammer { x, y }
             | Event::Plowed { x, y }
             | Event::Cracked { x, y } => Some((x, y)),
             _ => None,
@@ -408,6 +481,8 @@ pub enum Scene {
     End,
     /// Somebody in town speaks.
     Talk,
+    /// A letter from the mailbox.
+    Letter,
     /// Burr's shelf.
     Shop,
     /// The notebook of what was asked.
@@ -539,6 +614,8 @@ pub struct World {
     pub news: Option<(News, u32)>,
     pub town: Town,
     pub talk: Option<Talk>,
+    /// The letter that is open.
+    pub letter: Option<Letter>,
     /// What is chosen on Burr's shelf, the stall, the board or in the trunk.
     pub pick: u32,
     /// The house the farmer is in.
@@ -574,6 +651,14 @@ pub enum News {
     Cleared,
     ThrownOut,
     Boon(Ore),
+    Day(u32),
+    Evening(Weekday),
+    Joined(Weekday),
+    Kept(Find),
+    Post(u32),
+    LentAHand(Who),
+    Closer(Who),
+    Unveiled,
 }
 
 impl World {
@@ -623,6 +708,7 @@ impl World {
             news: None,
             town: Town::new(0),
             talk: None,
+            letter: None,
             pick: 0,
             inside: None,
             iris: 1000,
@@ -818,6 +904,7 @@ impl World {
         let about = matches!(self.scene, Scene::Farm | Scene::Inside);
         if about && pressed.held(NOTES) && !self.farmer.driving {
             self.farmer.moving = 0.0;
+            self.pick = 0;
             self.go(Scene::Notes);
             events.push(Event::PanelOpened);
         }
@@ -949,8 +1036,9 @@ impl Game for World {
             Scene::Weld => self.step_weld(input, events),
             Scene::Launch => self.step_launch(events),
             Scene::Talk => self.step_talk(input, events),
+            Scene::Letter => self.step_letter(input, events),
             Scene::Shop => self.step_shop(input, events),
-            Scene::Notes => self.step_notes(input),
+            Scene::Notes => self.step_notes(input, events),
             Scene::Inside => self.step_farm(input, events),
             Scene::Stall => self.step_stall(input, events),
             Scene::Board => self.step_board(input, events),
@@ -970,6 +1058,7 @@ impl Game for World {
             }
         }
         self.count_job(events, from);
+        self.notice(&events[from..]);
         for event in &mut events[from..] {
             // told from where the camera is, so what is over an edge is heard as near as it is
             if let Some((x, y)) = event.place() {
@@ -997,6 +1086,14 @@ impl Game for World {
                 Event::Cleared => News::Cleared,
                 Event::ThrownOut => News::ThrownOut,
                 Event::Boon { ore } => News::Boon(ore),
+                Event::NewDay { day } => News::Day(day),
+                Event::Evening { day } => News::Evening(day),
+                Event::Joined { day } => News::Joined(day),
+                Event::Kept { find, .. } => News::Kept(find),
+                Event::Post { n } => News::Post(n),
+                Event::LentAHand { who } => News::LentAHand(who),
+                Event::Closer { who, .. } => News::Closer(who),
+                Event::Unveiled => News::Unveiled,
                 _ => continue,
             };
             self.news = Some((news, 0));
@@ -1018,6 +1115,10 @@ impl Game for World {
             Scene::Talk => {
                 view::backdrop(self, d);
                 talk::draw_talk(self, d);
+            }
+            Scene::Letter => {
+                view::dim_farm(self, d);
+                talk::draw_letter(self, d);
             }
             Scene::Shop => {
                 view::backdrop(self, d);
@@ -1080,6 +1181,12 @@ impl Game for World {
                 | Event::Traded { .. }
                 | Event::JobTaken { .. }
                 | Event::JobDone { .. }
+                | Event::NewDay { .. }
+                | Event::Joined { .. }
+                | Event::Kept { .. }
+                | Event::Gave { .. }
+                | Event::Closer { .. }
+                | Event::LetterRead { new: true }
                 | Event::Cleared
                 | Event::SetUp { .. }
                 | Event::Emptied { .. }
@@ -1186,6 +1293,37 @@ impl Game for World {
             Event::Bolted { .. } => "clank",
             Event::SetUp { .. } => "work",
             Event::Emptied { .. } => "found",
+            Event::NewDay { .. } => "cockcrow",
+            Event::Evening { .. } | Event::Post { .. } | Event::LentAHand { .. } => "news",
+            Event::Joined { .. } | Event::Closer { .. } | Event::Unveiled => "closer",
+            Event::Kept { .. } => "found",
+            Event::Gave { taste, .. } => {
+                if *taste == Taste::Loves {
+                    "closer"
+                } else {
+                    "letter"
+                }
+            }
+            Event::LetterRead { .. } => "letter",
+            Event::StarFell { .. } => "star",
+            Event::Hammer { .. } => "clank",
+            Event::Drum { high, .. } => {
+                if *high {
+                    "drum_high"
+                } else {
+                    "drum_low"
+                }
+            }
+            Event::Note { note, .. } => match note {
+                1 => "note_1",
+                2 => "note_2",
+                3 => "note_3",
+                4 => "note_4",
+                5 => "note_5",
+                6 => "note_6",
+                7 => "note_7",
+                _ => "note_8",
+            },
         })
     }
 

@@ -3,7 +3,9 @@
 
 use crate::asks::{Ask, Need};
 use crate::board::Board;
-use crate::folk_art::{Mood, Who};
+use crate::folk_art::{Act, Mood, Who};
+use crate::life::rounds::{MAILBOX, SECRET};
+use crate::life::{Hearing, Life, Spot, Where};
 use crate::looks::LONG;
 use crate::planet::*;
 use crate::town_art::{House, Prop};
@@ -85,17 +87,39 @@ pub struct Villager {
     pub pos: Vec2,
     /// 1 facing right, -1 left.
     pub face: f32,
-    /// Where it is off to, and the seconds it stands before it goes.
+    /// Whether it is out and about, where it means to be, and what it does there.
+    pub place: Where,
+    pub spot: Spot,
+    pub act: Act,
+    pub(crate) next: Act,
+    /// The way there, the last of it first, and how fast it goes.
+    pub(crate) path: Vec<Vec2>,
+    pub(crate) pace: f32,
+    /// Seconds it still stays.
+    pub(crate) stay: f32,
+    /// The part of which day it was planned for, and how many places it has been to in it.
+    pub(crate) planned: u32,
+    pub(crate) leg: u32,
+    /// Seconds it has been held up, and how often it has looked for another way.
+    pub(crate) stuck: f32,
+    pub(crate) tries: u32,
+    /// Seconds it would still stop for the farmer on its way, and has stayed on for them.
+    pub(crate) patience: f32,
+    pub(crate) lingers: f32,
+    /// It has done here what it came to help with.
+    pub(crate) helped: bool,
+    /// It stands and talks with one of the others.
+    pub(crate) busy_talking: bool,
+    /// Where a stroll about its own room leads, after how long, and which stroll it is.
     to: Vec2,
     wait: f32,
-    /// How many times it has set out: where it goes next comes from this.
     trips: u32,
     pub phase: f32,
     pub moving: f32,
     pub mood: Mood,
     pub spent: f32,
     /// Seconds until it waves again at who comes near.
-    waved: f32,
+    pub(crate) waved: f32,
     /// For the eye alone: how far round it has turned.
     pub turn: f32,
 }
@@ -120,8 +144,14 @@ pub struct Town {
     pub trunk: Vec<Overalls>,
     pub wears: Overalls,
     pub board: Board,
-    /// For the eye alone: seconds since the till last rang.
+    /// The days, and what they remember.
+    pub life: Life,
+    /// What some of them are saying to each other, and seconds until anybody may begin.
+    pub hearing: Option<Hearing>,
+    pub hush: f32,
+    /// For the eye alone: seconds since the till last rang, and a star that comes down.
     pub rang: f32,
+    pub fell: Option<(Vec2, f32)>,
 }
 
 impl Villager {
@@ -130,6 +160,22 @@ impl Villager {
             who,
             pos,
             face: 1.0,
+            place: Where::Out,
+            spot: Spot::Door,
+            act: Act::Own,
+            next: Act::Own,
+            path: Vec::new(),
+            pace: 1.0,
+            stay: 14.0 + who as u32 as f32 * 5.0,
+            // the first part of the first day
+            planned: 1,
+            leg: 1,
+            stuck: 0.0,
+            tries: 0,
+            patience: 5.0,
+            lingers: 0.0,
+            helped: false,
+            busy_talking: false,
             to: pos,
             wait: 1.0 + who as u32 as f32 * 0.7,
             trips: who as u32 * 31,
@@ -184,25 +230,6 @@ impl Villager {
     }
 }
 
-/// Who lives where on a planet: their spot, and how far to either side they stroll.
-fn homes(planet: u32) -> &'static [(Who, Vec2, f32)] {
-    const STREET: f32 = 26.55 * T;
-    static HOMES: [&[(Who, Vec2, f32)]; 2] = [
-        &[
-            (Who::Crumb, vec2(6.6 * T, STREET), 60.0),
-            (Who::Burr, vec2(12.2 * T, STREET + 4.0), 30.0),
-            (Who::Dash, vec2(16.9 * T, STREET), 50.0),
-            (Who::Gasket, vec2(22.4 * T, STREET + 2.0), 40.0),
-            (Who::Blip, vec2(29.6 * T, STREET + 8.0), 44.0),
-        ],
-        &[
-            (Who::Dash, vec2(16.6 * T, STREET - 24.0), 46.0),
-            (Who::Blip, vec2(11.6 * T, STREET - 16.0), 80.0),
-        ],
-    ];
-    HOMES[planet as usize % 2]
-}
-
 /// Where Dash waits by the rocket with the first mail.
 pub const DOORSTEP: Vec2 = vec2(19.0 * T, 15.2 * T);
 
@@ -238,9 +265,17 @@ pub fn lost(planet: u32) -> &'static [Vec2] {
 impl Town {
     pub fn new(planet: u32) -> Town {
         Town {
-            folk: homes(planet)
-                .iter()
-                .map(|&(who, at, _)| Villager::new(who, at))
+            folk: Who::ALL
+                .into_iter()
+                .map(|who| {
+                    let mut v = Villager::new(who, crate::life::rounds::home(who, planet));
+                    // on the second planet live only two of them
+                    if planet % 2 == 1 && !matches!(who, Who::Dash | Who::Blip) {
+                        v.place = Where::Away;
+                        v.stay = 0.0;
+                    }
+                    v
+                })
                 .collect(),
             told: vec![Told::default(); Ask::ALL.len()],
             cogs: 0,
@@ -253,7 +288,11 @@ impl Town {
             trunk: Vec::new(),
             wears: Overalls::Denim,
             board: Board::default(),
+            life: Life::default(),
+            hearing: None,
+            hush: 6.0,
             rang: LONG,
+            fell: None,
         }
     }
 
@@ -269,7 +308,7 @@ impl Town {
         self.folk.iter().find(|v| v.who == who)
     }
 
-    pub(crate) fn find_mut(&mut self, who: Who) -> Option<&mut Villager> {
+    pub fn find_mut(&mut self, who: Who) -> Option<&mut Villager> {
         self.folk.iter_mut().find(|v| v.who == who)
     }
 }
@@ -370,6 +409,7 @@ impl World {
         self.town
             .folk
             .iter()
+            .filter(|v| v.place == Where::Out)
             .map(|v| {
                 let e = wrap.delta(from, v.pos);
                 // a snail is long
@@ -381,64 +421,23 @@ impl World {
             .min_by(|a, b| a.0.total_cmp(&b.0))
     }
 
-    /// One step of the street while the farm runs.
+    /// One step of the town while the farm runs.
     pub(crate) fn step_town(&mut self, blocks: &[(Vec2, Vec2)], events: &mut Vec<Event>) {
-        let wrap = self.tuning.wrap;
-        let farmer = self.farmer.pos;
-        let out = self.mail_is_out();
         self.town.warm = (self.town.warm - DT).max(0.0);
         self.town.pan_wait = (self.town.pan_wait - DT).max(0.0);
-        for (i, v) in self.town.folk.iter_mut().enumerate() {
-            let (_, home, reach) = homes(self.planet)[i];
-            v.waved = (v.waved - DT).max(0.0);
-            let near = wrap.distance(v.pos, farmer);
-            let errand = out && v.who == Who::Dash;
-            // whoever has mail for you comes all the way; the rest stop to look
-            let looks = near < 105.0 && !(errand && wrap.distance(v.pos, DOORSTEP) > 8.0);
-            if looks {
-                let x = wrap.delta(v.pos, farmer).x;
-                if x.abs() > 12.0 {
-                    v.face = x.signum();
-                }
-                if v.waved <= 0.0 && v.moving < 0.2 {
-                    v.feel(Mood::Wave);
-                    v.waved = 25.0;
-                }
-            }
-            let spot = if errand { DOORSTEP } else { v.to };
-            let way = wrap.delta(v.pos, spot);
-            let stands = looks || !errand && v.wait > 0.0 || way.length() < 5.0;
-            if stands {
-                v.moving = (v.moving - DT * 5.0).max(0.0);
-                if !looks {
-                    v.wait -= DT;
-                }
-                if v.wait <= 0.0 && !errand && way.length() < 5.0 {
-                    v.set_out(home, reach, i as u32);
-                }
-                continue;
-            }
-            let far = wrap.distance(v.pos, home) > reach + 60.0;
-            let speed = self.tuning.folk_speed * if errand || far { 1.6 } else { 1.0 };
-            let step = way * ((speed * DT).min(way.length()) / way.length());
-            let was = v.pos;
-            v.pos = walk(wrap, blocks, v.pos, step);
-            if errand && way.length() >= 5.0 && wrap.distance(v.pos, DOORSTEP) < 5.0 {
-                events.push(Event::MailOut);
-            }
-            v.moving = (v.moving + DT * 5.0).min(1.0);
-            // it steps just as far as it goes
-            v.phase += wrap.distance(was, v.pos) / STRIDE;
-            if way.x.abs() > 6.0 {
-                v.face = way.x.signum();
-            }
-        }
+        self.step_life(blocks, events);
         self.pick_up(events);
     }
 
     /// What the street does for the eye alone, whatever is on the screen.
     pub(crate) fn tick_town(&mut self) {
         self.town.rang = (self.town.rang + DT).min(LONG);
+        if let Some((_, age)) = &mut self.town.fell {
+            *age += DT;
+            if *age > 3.0 {
+                self.town.fell = None;
+            }
+        }
         for v in &mut self.town.folk {
             v.spent = (v.spent + DT).min(LONG);
             let lasts = if v.mood == Mood::Wave { 1.7 } else { 1.0 };
@@ -549,6 +548,8 @@ impl World {
     pub(crate) fn move_town(&mut self, was: Town) {
         self.town = Town {
             folk: Town::new(self.planet).folk,
+            hearing: None,
+            fell: None,
             ..was
         };
         // a job from the board, which is at home, does too
@@ -567,7 +568,8 @@ impl World {
         if town.told.len() != Ask::ALL.len() {
             return Err(format!("{} asks", town.told.len()));
         }
-        if town.folk.len() != homes(self.planet).len() {
+        town.life.check()?;
+        if town.folk.len() != Who::ALL.len() {
             return Err(format!("{} townsfolk", town.folk.len()));
         }
         for ask in Ask::ALL {
@@ -631,15 +633,18 @@ pub static PROPS: [&[(Prop, Vec2)]; 2] = [
         (Prop::Lamp, vec2(17.35 * T, 25.6 * T)),
         (Prop::Barrel, vec2(29.0 * T, 25.3 * T)),
         (Prop::Pump, vec2(23.3 * T, 25.6 * T)),
+        (Prop::Mailbox, MAILBOX),
         // across the street, which is over the top edge
         (Prop::Board, vec2(5.0 * T, 0.9 * T)),
         (Prop::Bench, vec2(1.2 * T, 1.0 * T)),
         (Prop::Stall, vec2(23.6 * T, 1.5 * T)),
+        (Prop::Secret, SECRET),
     ],
     &[
         (Prop::Signpost, vec2(20.9 * T, 18.2 * T)),
         (Prop::Lamp, vec2(18.4 * T, 25.2 * T)),
         (Prop::Bench, vec2(9.4 * T, 25.6 * T)),
+        (Prop::Mailbox, MAILBOX),
     ],
 ];
 

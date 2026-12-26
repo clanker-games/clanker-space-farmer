@@ -63,7 +63,7 @@ fn enter(world: &mut World, what: House) {
     world.farmer.busy = 0.0;
     // nobody in the way
     for v in &mut world.town.folk {
-        v.pos = vec2(20.0 * T, 27.8 * T);
+        v.place = Where::Home;
     }
     hold(world, UP, 20);
     assert_eq!(world.chore(), Ok(Chore::GoIn(what)), "{what:?}");
@@ -485,6 +485,7 @@ fn every_job_can_be_done() {
                 }
                 OddJob::Visit => {
                     let i = (events.len() / 2) % 5;
+                    world.town.folk[i].place = Where::Out;
                     let to = world.town.folk[i].pos;
                     world.farmer.pos = world.tuning.wrap.norm(to + vec2(-30.0, 8.0));
                     world.farmer.facing = Facing::Right;

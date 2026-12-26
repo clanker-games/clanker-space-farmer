@@ -5,6 +5,7 @@ use crate::board::Board;
 use crate::crop_art::Crop;
 use crate::den::Mine;
 use crate::farm::Tile;
+use crate::life::Life;
 use crate::looks::LONG;
 use crate::orders::{EVERY, Order};
 use crate::planet::*;
@@ -59,6 +60,8 @@ struct KeptTown {
     trunk: Vec<Overalls>,
     wears: Overalls,
     board: Board,
+    /// A town saved before it had days begins with its first.
+    life: Life,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -161,6 +164,7 @@ impl World {
                 trunk: self.town.trunk.clone(),
                 wears: self.town.wears,
                 board: self.town.board.clone(),
+                life: self.town.life.clone(),
             },
             mine: self.mine.clone(),
         }
@@ -228,6 +232,8 @@ impl World {
         w.town.trunk = kept.town.trunk;
         w.town.wears = kept.town.wears;
         w.town.board = kept.town.board;
+        w.town.life = kept.town.life;
+        w.town.life.sort_post();
         for (ask, told) in kept.town.told {
             w.town.told[ask as usize] = told;
         }
@@ -236,6 +242,7 @@ impl World {
         } else {
             kept.mine
         };
+        w.settle();
         w.lessons = kept.lessons;
         // a lesson that is no longer given is no reason to lose a farm
         w.lessons.taken.retain(|taken| {

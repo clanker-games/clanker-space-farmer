@@ -4,8 +4,9 @@ use crate::asks::Need;
 use crate::crop_art::{self, Crop, Plant};
 use crate::farm::{Chore, Facing};
 use crate::farmer_art::{Act, Farmer, View, farmer};
-use crate::folk_art::{Folk, Who, folk};
+use crate::folk_art::{Act as Doing, Folk, Who, folk};
 use crate::letters::{self, Face};
+use crate::life::{Spot, Where, daylight};
 use crate::looks::width;
 use crate::pen::{pal::*, *};
 use crate::place_art::{self as place, Rocket};
@@ -13,7 +14,7 @@ use crate::planet::*;
 use crate::robot_art::{self, Kind, Pose, crate_of};
 use crate::robots::Nap;
 use crate::town_art::{self, House, Stand};
-use crate::{Fly, Mote, RIPE, World, cave_art, tractor_art};
+use crate::{Fly, Mote, RIPE, World, cave_art, life_art, tractor_art};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
 
@@ -180,6 +181,24 @@ fn ground(look: &Look, p: &mut Pen) {
             let points: Vec<Vec2> = spline(way).iter().map(|&w| w + q).collect();
             p.path(&points, 28.0, land.path);
         });
+    }
+    // a pool of light under every lamp, once it is dark enough to see it
+    let dark = p.gloom.1;
+    if dark > 0.12 && p.gloom.0 != INK {
+        for &(what, at) in look.w.map().props {
+            if what != town_art::Prop::Lamp {
+                continue;
+            }
+            look.each(at + vec2(30.0, 4.0), 130.0, |q| {
+                for (k, r) in [(0.45, 116.0), (0.8, 74.0)] {
+                    let lit = mix(land.ground, p.gloom.0, dark * (1.0 - k));
+                    let warm = mix(lit, town_art::GLOW, k * dark * 0.7);
+                    let was = std::mem::replace(&mut p.gloom, (INK, 0.0));
+                    p.fill(warm, &ell(q.x, q.y, r, r * 0.42));
+                    p.gloom = was;
+                }
+            });
+        }
     }
     for (i, (at, r)) in look.w.map().ponds.into_iter().enumerate() {
         look.each(at, r.x + 30.0, |q| pond(p, q, r, i == 0, land.bank));
@@ -353,6 +372,11 @@ enum Thing {
     Prop(usize),
     Folk(usize),
     Lost(usize),
+    Find(usize),
+    /// The long table of a supper.
+    Table,
+    /// The place kept for the farmer of an evening.
+    Seat,
     Cave,
     Farmer,
 }
@@ -391,7 +415,26 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
         add(at, 130.0, 0.0, &|| Thing::Prop(i));
     }
     for (i, v) in w.town.folk.iter().enumerate() {
-        add(v.pos, 140.0, 0.0, &|| Thing::Folk(i));
+        if v.place == Where::Out {
+            // on the bench, not behind it
+            let lift = if v.is_at(Spot::Bench) { 4.0 } else { 0.0 };
+            add(v.pos, 140.0, lift, &|| Thing::Folk(i));
+        }
+    }
+    for (i, &(_, at)) in w.lying().iter().enumerate() {
+        add(at, 40.0, 0.0, &|| Thing::Find(i));
+    }
+    if let Some(day) = w.gathering() {
+        if day == crate::Weekday::Fryday {
+            add(w.evening_middle() + vec2(0.0, 6.0), 200.0, 0.0, &|| {
+                Thing::Table
+            });
+        }
+        if let Some(at) = w.kept_seat()
+            && !w.has_joined()
+        {
+            add(at, 60.0, -30.0, &|| Thing::Seat);
+        }
     }
     if let Some((ask, places)) = w.finds() {
         for (i, &at) in places.iter().enumerate() {
@@ -742,20 +785,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
             if r.nap == Some(Nap::NoOrder) {
                 bubble(p, q.x, top - 6.0, "?");
             } else if r.nap.is_some() {
-                for k in 0..3 {
-                    let u = (p.t * 0.4 + k as f32 / 3.0).fract();
-                    let a = ((1.0 - u) * 3.0).min(1.0);
-                    let color = INK.with_alpha((a * 200.0) as u8);
-                    letters::text(
-                        p.d,
-                        Face::Loud,
-                        q.x + 10.0 + u * 16.0,
-                        top + 14.0 - u * 26.0,
-                        9.0 + u * 8.0,
-                        color,
-                        "z",
-                    );
-                }
+                snores(p, vec2(q.x + 10.0, top + 14.0));
             } else if r.wear > 0.55 {
                 // a worn robot puffs
                 for k in 0..2 {
@@ -789,16 +819,35 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 .at(q.x, q.y, 0.0, crate::HOUSE, crate::HOUSE, |p| {
                     town_art::house(p, what, &stand)
                 });
+            // somebody at home who has something for you is called for over their roof
+            let calls = w.town.folk.iter().find_map(|v| {
+                let house = crate::life::rounds::house_of(v.who);
+                let here = v.place == Where::Home && (house == what || what == House::Stop);
+                calls(w, v.who).filter(|_| here)
+            });
+            if let Some(call) = calls
+                && w.scene == crate::Scene::Farm
+            {
+                let up = bounce(p.t) * 3.0;
+                call_bubble(p, q.x, q.y - roof(what) - 34.0 + up, call);
+            }
         }
         Thing::Prop(i) => {
             let (what, _) = w.map().props[i];
             p.tag("prop", i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
-                town_art::prop(p, what, i as u32, w.planet)
+                let state = match what {
+                    town_art::Prop::Mailbox => w.town.life.post.waiting.len() as u32,
+                    town_art::Prop::Secret => w.town.life.secret,
+                    _ => 0,
+                };
+                town_art::prop(p, what, i as u32, w.planet, state)
             });
         }
         Thing::Folk(i) => {
             let v = &w.town.folk[i];
-            let speaks = w.talk.as_ref().is_some_and(|t| t.who == v.who);
+            let speaks = w.talk.as_ref().is_some_and(|t| t.who == v.who)
+                || w.town.hearing.is_some_and(|h| h.now().0 == v.who)
+                || w.town.hearing.is_none() && chatters(w, i);
             let near = w.tuning.wrap.delta(v.pos, w.farmer.pos);
             let side = v.moving > 0.3;
             // only Dash has a left and a right as it stands: the rest face you
@@ -813,6 +862,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
             } else {
                 (trig::sin(p.t * 0.7 + i as f32 * 2.0) * 0.6, 0.0)
             };
+            let act = if v.is_still() { v.act } else { Doing::Own };
             let pose = Folk {
                 who: v.who,
                 side,
@@ -822,12 +872,25 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 mood: v.mood,
                 spent: (v.spent * 24.0).floor() / 24.0,
                 talks: speaks,
+                act,
+                seat: if v.is_at(Spot::Bench) { 18.0 } else { 0.0 },
                 look,
             };
             p.tag("folk", v.who as u32)
                 .at(q.x, q.y, 0.0, width(face), 1.0, |p| folk(p, &pose));
+            if act == Doing::Nap {
+                snores(p, q + vec2(10.0, 12.0 - v.who.tall()));
+            } else if act == Doing::Splash {
+                for k in 0..3 {
+                    let u = (p.t * 1.7 + k as f32 / 3.0).fract();
+                    let x = (k as f32 - 1.0) * (18.0 + u * 14.0);
+                    let y = -6.0 - trig::sin(u * PI) * 16.0;
+                    p.sh1(WATER, 1.3, ell(q.x + x, q.y + y, 3.0, 3.8 * (1.2 - u)));
+                }
+            }
             if let Some(call) = calls(w, v.who)
                 && w.scene != crate::Scene::Talk
+                && w.town.hearing.is_none()
                 && !w.lifting()
             {
                 let hop = trig::sin(p.t * 5.0 + i as f32).abs() * 5.0;
@@ -860,19 +923,26 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 } else {
                     crate::folk_art::letter(p, 0.0, -10.0 - up, trig::sin(p.t * 3.0) * 0.12, 1.0);
                 }
-                // it glints
-                let g = (p.t * 0.9 + i as f32 * 0.3).fract();
-                if g < 0.35 {
-                    let r = trig::sin(g / 0.35 * PI) * 8.0;
-                    for (x, y) in [(r, 0.0), (0.0, r)] {
-                        p.path(
-                            &[vec2(9.0 - x, -20.0 - y - up), vec2(9.0 + x, -20.0 + y - up)],
-                            2.6,
-                            GLOVE,
-                        );
-                    }
-                }
+                glint(p, 9.0, -20.0 - up, i as f32);
             });
+        }
+        Thing::Find(i) => {
+            let (what, _) = w.lying()[i];
+            p.tag("find", i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
+                p.shadow(0.0, 0.0, 11.0, 3.4);
+                let k = 1.0 + trig::sin(p.t * 2.4 + i as f32) * 0.04;
+                p.at(0.0, 0.0, 0.0, 1.15 * (2.0 - k), 1.15 * k, |p| {
+                    life_art::find(p, what)
+                });
+                glint(p, 11.0, -24.0, i as f32);
+            });
+        }
+        Thing::Table => {
+            p.tag("table", 0)
+                .at(q.x, q.y, 0.0, 1.0, 1.0, life_art::supper);
+        }
+        Thing::Seat => {
+            p.tag("seat", 0).at(q.x, q.y, 0.0, 1.0, 1.0, life_art::seat);
         }
         Thing::Farmer => {
             let pose = farmer_pose(w);
@@ -885,6 +955,120 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 .at(q.x, q.y, 0.0, flip, 1.0, |p| farmer(p, &pose));
         }
     }
+}
+
+/// A small thing that lies about glints now and then.
+fn glint(p: &mut Pen, x: f32, y: f32, late: f32) {
+    let g = (p.t * 0.9 + late * 0.3).fract();
+    if g < 0.35 {
+        let r = trig::sin(g / 0.35 * PI) * 8.0;
+        for (dx, dy) in [(r, 0.0), (0.0, r)] {
+            p.path(&[vec2(x - dx, y - dy), vec2(x + dx, y + dy)], 2.6, GLOVE);
+        }
+    }
+}
+
+/// Whether somebody is in the middle of a word with a friend beside them. From far off nobody
+/// hears what it is.
+fn chatters(w: &World, i: usize) -> bool {
+    let v = &w.town.folk[i];
+    let with = |a: &crate::Villager, b: Who| a.is_still() && a.spot == Spot::By(b);
+    let Some(other) = w
+        .about()
+        .find(|o| o.is_still() && (with(v, o.who) || with(o, v.who)))
+    else {
+        return false;
+    };
+    let near = w.tuning.wrap.distance(v.pos, other.pos) < 120.0;
+    // turn about, a while each
+    let turn = (w.clock / 100) % 4;
+    v.is_still() && near && turn == if v.who < other.who { 0 } else { 2 }
+}
+
+/// Three letters on their way up from whoever sleeps.
+fn snores(p: &mut Pen, at: Vec2) {
+    for k in 0..3 {
+        let u = (p.t * 0.4 + k as f32 / 3.0).fract();
+        let a = ((1.0 - u) * 3.0).min(1.0);
+        letters::text(
+            p.d,
+            Face::Loud,
+            at.x + u * 16.0,
+            at.y - u * 26.0,
+            9.0 + u * 8.0,
+            INK.with_alpha((a * 200.0) as u8),
+            "z",
+        );
+    }
+}
+
+/// What two of them say to each other, over whoever says it.
+fn overheard(look: &Look, p: &mut Pen) {
+    let w = look.w;
+    let Some(now) = w.town.hearing else { return };
+    let (who, words) = now.now();
+    let Some(v) = w.town.find(who) else { return };
+    if v.place != Where::Out || w.scene != crate::Scene::Farm {
+        return;
+    }
+    let lines = crate::talk::wrapped(words, 20.0, 330.0);
+    let wide = lines
+        .iter()
+        .map(|l| letters::width(Face::Plain, l, 20.0))
+        .fold(0.0, f32::max)
+        + 28.0;
+    let high = 14.0 + lines.len() as f32 * 23.0;
+    let grow = pop((now.age * 7.0).min(1.0));
+    let sat = if v.act == Doing::Sit { 12.0 } else { 0.0 };
+    p.tag("heard", who as u32);
+    look.each(v.pos, 220.0, |q| {
+        // whole on the picture, wherever the speaker is
+        let x = q.x.clamp(wide / 2.0 + 300.0, VIEW.x - wide / 2.0 - 12.0);
+        let y = (q.y - who.tall() - 14.0 + sat).max(high + 12.0);
+        if (x - q.x).abs() > 260.0 {
+            return;
+        }
+        let tail = q.x.clamp(x - wide / 2.0 + 16.0, x + wide / 2.0 - 16.0);
+        p.at(tail, y, 0.0, grow, grow, |p| {
+            let x = x - tail;
+            p.sh1(CREAM, 2.4, rr(x - wide / 2.0, -high, wide, high, 13.0));
+            p.sh1(CREAM, 2.4, poly(&[(-6.0, -1.0), (6.0, -1.0), (0.0, 9.0)]));
+            p.fill(CREAM, &rr(-9.0, -8.0, 18.0, 8.0, 0.0));
+        });
+        if now.age * 7.0 < 0.8 {
+            return;
+        }
+        for (i, line) in lines.iter().enumerate() {
+            let y = y - high + 25.0 + i as f32 * 23.0;
+            letters::centered(p.d, Face::Plain, x, y, 20.0, INK, line);
+        }
+    });
+}
+
+/// The star that comes down on its night, and its trail.
+fn falling(look: &Look, p: &mut Pen) {
+    let Some((at, age)) = look.w.town.fell else {
+        return;
+    };
+    let u = age / 0.9;
+    if u > 1.0 {
+        return;
+    }
+    p.tag("star", 0);
+    look.each(at, 700.0, |q| {
+        let way = vec2(-420.0, -560.0);
+        let tip = q + way * (1.0 - u) + vec2(0.0, -14.0);
+        let tail = tip + way.normalized() * 130.0;
+        p.path(&[tail, tip], 7.0, GOLD);
+        p.path(&[tail + (tip - tail) * 0.5, tip], 10.0, FLAME_L);
+        let star: Vec<Vec2> = (0..10)
+            .map(|i| {
+                let r = if i % 2 == 0 { 17.0 } else { 8.0 };
+                tip + Vec2::from_angle(i as f32 * PI / 5.0 + u * 5.0) * r
+            })
+            .collect();
+        p.sh1(GOLD_L, 2.4, star);
+    });
 }
 
 /// The smoke a rocket leaves, from the ground up to its flame.
@@ -975,19 +1159,23 @@ pub fn bubble(p: &mut Pen, x: f32, y: f32, words: &str) {
     letters::centered(p.d, Face::Plain, x, y - 9.0, 20.0, INK, words);
 }
 
-/// The street's flags, up from roof to roof once everyone has had pie.
-fn flags(look: &Look, p: &mut Pen) {
-    if !look.w.street_is_glad() {
-        return;
-    }
-    let roof = |house: House| match house {
+/// How high a house is, as it stands in town.
+fn roof(house: House) -> f32 {
+    match house {
         House::Pies => 170.0,
         House::Tools => 176.0,
         House::Post => 172.0,
         House::Boiler => 130.0,
         House::Melon => 176.0,
         House::Stop => 118.0,
-    };
+    }
+}
+
+/// The street's flags, up from roof to roof once everyone has had pie.
+fn flags(look: &Look, p: &mut Pen) {
+    if !look.w.street_is_glad() {
+        return;
+    }
     for (i, pair) in look.w.map().houses.windows(2).enumerate() {
         let [(one, a), (two, b)] = pair else { continue };
         let e = *b - *a;
@@ -1207,7 +1395,10 @@ fn lit(w: &World, d: &mut DrawList, gloom: f32) {
     };
     let look = Look { w, cam };
     let mut p = Pen::new(d, t);
-    p.gloom = (INK, gloom);
+    // evening and night turn every color a little: nothing more is drawn for it
+    let light = daylight(w.town.life.share(w.tuning.day), w.tuning.night);
+    let dark = if w.lifting() { (INK, 0.0) } else { light };
+    p.gloom = if gloom > 0.0 { (INK, gloom) } else { dark };
     ground(&look, &mut p);
     soil(&look, &mut p);
     if !w.lifting() {
@@ -1218,6 +1409,12 @@ fn lit(w: &World, d: &mut DrawList, gloom: f32) {
     }
     flags(&look, &mut p);
     motes(&look, &mut p);
+    falling(&look, &mut p);
+    // words are as clear by night as by day
+    if gloom == 0.0 {
+        p.gloom = (INK, 0.0);
+    }
+    overheard(&look, &mut p);
     if w.scene == crate::Scene::Farm {
         // a robot that naps says why, when you are near
         let mut asked = false;

@@ -1204,8 +1204,12 @@ fn buildings(world: &World, d: &mut DrawList) {
         });
     }
     for (i, what) in Prop::ALL.into_iter().enumerate() {
-        let x = [90.0, 215.0, 370.0, 545.0, 740.0, 890.0, 1010.0][i];
-        p.at(x, 440.0, 0.0, 1.2, 1.2, |p| town_art::prop(p, what, 0, 0));
+        let x = [
+            70.0, 175.0, 300.0, 440.0, 600.0, 740.0, 850.0, 950.0, 1100.0,
+        ][i];
+        p.at(x, 440.0, 0.0, 1.2, 1.2, |p| {
+            town_art::prop(p, what, 0, 0, 6)
+        });
     }
     town_art::bunting(&mut p, vec2(1080.0, 340.0), vec2(1260.0, 350.0), 7);
     let goods: [&dyn Fn(&mut Pen); 5] = [

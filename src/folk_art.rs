@@ -88,8 +88,48 @@ pub enum Mood {
     Glad,
 }
 
+/// What one of them does for as long as it stands somewhere.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Act {
+    /// Its own small business, as in `Mood::Own`.
+    #[default]
+    Own,
+    /// A hand to the chin.
+    Look,
+    Sit,
+    Nap,
+    Dance,
+    /// The band: a squeezebox, and a barrel for a drum.
+    Play,
+    Eat,
+    /// Up at the stars.
+    Gaze,
+    /// With a hammer.
+    Work,
+    /// From foot to foot in the wet.
+    Splash,
+    /// A story, with both hands.
+    Tell,
+    /// Bent over something that wants doing.
+    Help,
+}
+
+impl Act {
+    /// Whether it looks up from this to wave.
+    pub fn greets(self) -> bool {
+        !matches!(
+            self,
+            Act::Nap | Act::Play | Act::Dance | Act::Work | Act::Splash
+        )
+    }
+}
+
 pub struct Folk {
     pub who: Who,
+    pub act: Act,
+    /// How high it sits when it does: a bench, or 0 for the ground.
+    pub seat: f32,
     /// Seen from the side as it walks right, and otherwise from the front.
     pub side: bool,
     /// The walk, as the farmer's: radians, how much of one it is, and pixels in a radian.
@@ -107,6 +147,8 @@ impl Folk {
     pub const fn still(who: Who) -> Folk {
         Folk {
             who,
+            act: Act::Own,
+            seat: 0.0,
             side: false,
             phase: 0.0,
             moving: 0.0,
@@ -116,6 +158,212 @@ impl Folk {
             talks: false,
             look: (0.0, 0.0),
         }
+    }
+}
+
+/// What it does now: a walk, a word and a leap of joy go before anything it stands and does.
+fn doing(o: &Folk) -> Act {
+    if o.side || o.moving > 0.3 || o.mood != Mood::Own || o.talks && o.act != Act::Sit {
+        Act::Own
+    } else {
+        o.act
+    }
+}
+
+/// Where the hands are for what it does, and what is in them.
+fn busy_hands(o: &Folk, b: &Build, sho: f32, t: f32) -> [Option<Rest>; 2] {
+    let (wide, long) = (b.sho.0, b.arm.0);
+    let rest = |x: f32, y: f32, turn: f32, hand: Hand| Some(Rest { x, y, turn, hand });
+    match doing(o) {
+        Act::Own | Act::Tell => [None, None],
+        Act::Look => {
+            let tap = trig::sin(t * 2.6).max(0.0) * 1.6;
+            [
+                rest(4.0, sho + long * 0.62, 0.1, Hand::Fist),
+                rest(9.0, sho - 5.0 - tap, -2.2, Hand::Fist),
+            ]
+        }
+        Act::Sit => {
+            // both hands in the lap
+            let y = sho + long * 0.86;
+            [
+                rest(-6.0, y, 0.5, Hand::Open),
+                rest(6.0, y, PI - 0.5, Hand::Open),
+            ]
+        }
+        Act::Nap => {
+            let y = sho + long * 0.8 + trig::sin(t * 1.4);
+            [
+                rest(-5.0, y, 0.2, Hand::Fist),
+                rest(5.0, y, PI - 0.2, Hand::Fist),
+            ]
+        }
+        Act::Gaze => {
+            let y = sho + long * 0.86;
+            [
+                rest(-(wide + 5.0), y, PI / 2.0 + 0.4, Hand::Open),
+                rest(wide + 5.0, y, PI / 2.0 - 0.4, Hand::Open),
+            ]
+        }
+        Act::Dance | Act::Splash => [-1.0, 1.0].map(|out: f32| {
+            // one up as the other goes down, on the beat of the band
+            let k = trig::sin(t * TAU * BEAT * 0.5) * out;
+            rest(
+                out * (wide + long * 0.6),
+                sho - long * 0.5 * k,
+                if k > 0.0 { -PI / 2.0 } else { PI / 2.0 }
+                    + out * 0.5 * if k > 0.0 { 1.0 } else { -1.0 },
+                Hand::Open,
+            )
+        }),
+        Act::Play if o.who == Who::Gasket => {
+            let k = squeeze(t);
+            let y = sho + long * 0.5;
+            [
+                rest(-13.0 - k * 9.0, y, 0.0, Hand::Fist),
+                rest(13.0 + k * 9.0, y, PI, Hand::Fist),
+            ]
+        }
+        Act::Play => [0.0, 1.0].map(|i| {
+            // first one stick, then the other
+            let u = (t * BEAT + i * 0.5).fract();
+            let up = keys(
+                u,
+                &[(0.0, [0.0]), (0.35, [1.0]), (0.85, [1.0]), (1.0, [0.0])],
+            )[0];
+            let out = i * 2.0 - 1.0;
+            rest(
+                out * 13.0,
+                -30.0 - up * 13.0,
+                PI / 2.0 + out * (0.5 - up * 0.6),
+                Hand::Fist,
+            )
+        }),
+        Act::Eat => {
+            let u = (t * 0.42 + o.who as u32 as f32 * 0.21).fract();
+            let up = keys(
+                u,
+                &[
+                    (0.0, [0.0]),
+                    (0.14, [1.0]),
+                    (0.34, [1.0]),
+                    (0.5, [0.0]),
+                    (1.0, [0.0]),
+                ],
+            )[0];
+            [
+                rest(-(wide * 0.5), sho + long * 0.72, 0.3, Hand::Open),
+                rest(
+                    15.0 - up * 5.0,
+                    sho + long * 0.5 - up * (long * 0.5 + 4.0),
+                    PI + 0.5 * up,
+                    Hand::Hold,
+                ),
+            ]
+        }
+        Act::Work => {
+            let up = swing(t);
+            [
+                rest(12.0, -20.0, 0.4, Hand::Fist),
+                rest(
+                    wide + 5.0 + up * 3.0,
+                    -20.0 - up * (long + 12.0),
+                    0.5 - up * 1.7,
+                    Hand::Fist,
+                ),
+            ]
+        }
+        Act::Help => {
+            let k = trig::sin(t * 7.0) * 3.0;
+            [
+                rest(4.0, -14.0 + k, 1.2, Hand::Open),
+                rest(17.0, -14.0 - k, 1.2, Hand::Open),
+            ]
+        }
+    }
+}
+
+/// Beats of the band in a second.
+const BEAT: f32 = 2.3;
+
+fn squeeze(t: f32) -> f32 {
+    trig::sin(t * TAU * BEAT * 0.25) * 0.5 + 0.5
+}
+
+/// The hammer, 0 down on the work to 1 lifted.
+fn swing(t: f32) -> f32 {
+    let u = (t * 1.15).fract();
+    keys(
+        u,
+        &[
+            (0.0, [0.0]),
+            (0.5, [1.0]),
+            (0.8, [1.0]),
+            (0.92, [0.0]),
+            (1.0, [0.0]),
+        ],
+    )[0]
+}
+
+/// What is in a hand that is busy, before the hand is drawn over it. The second hand is drawn
+/// last, so what both hold is drawn with the first.
+fn held(p: &mut Pen, o: &Folk, i: usize, x: f32, y: f32) {
+    let t = p.t;
+    match doing(o) {
+        Act::Eat if i == 1 => {
+            // a bun with a bite out of it
+            let bun = p.sh1(CRUST, 1.8, ell(x - 9.0, y - 2.0, 7.4, 5.8));
+            p.shade(CRUST_S, &bun, &ell(x - 9.0, y + 3.0, 8.0, 3.4));
+            p.fill(CRUST_L, &ell_r(x - 11.0, y - 4.6, 2.6, 1.1, -0.4));
+        }
+        Act::Play if o.who == Who::Gasket && i == 0 => {
+            let w = 13.0 + squeeze(t) * 9.0;
+            p.sh1(RED, 1.8, rr(-w, y - 9.0, w * 2.0, 18.0, 2.0));
+            for k in 1..6 {
+                let x = -w + w * 2.0 * k as f32 / 6.0;
+                p.path(&[vec2(x, y - 8.0), vec2(x, y + 8.0)], 1.8, RED_S);
+            }
+            for s in [-1.0, 1.0] {
+                p.sh1(GOLD, 1.8, rr(s * w - 4.0, y - 11.0, 8.0, 22.0, 2.4));
+            }
+        }
+        Act::Play if o.who != Who::Gasket => {
+            if i == 0 {
+                // a barrel on its end, before the drummer
+                let tub = p.sh1(
+                    WOOD,
+                    2.2,
+                    blob(
+                        &[
+                            (-17.0, -25.0),
+                            (17.0, -25.0),
+                            (19.0, -10.0),
+                            (15.0, 3.0),
+                            (-15.0, 3.0),
+                            (-19.0, -10.0),
+                        ],
+                        0.12,
+                    ),
+                );
+                p.shade(WOOD_S, &tub, &rr(6.0, -30.0, 20.0, 40.0, 0.0));
+                p.shade(STEEL_S, &tub, &rr(-24.0, -19.0, 48.0, 3.6, 0.0));
+                p.shade(STEEL_S, &tub, &rr(-24.0, -4.0, 48.0, 3.6, 0.0));
+                p.sh1(CREAM, 2.0, ell(0.0, -25.0, 17.0, 5.0));
+            }
+            let tip = vec2(x * 0.3, (y + 13.0).min(-26.0));
+            p.path(&[vec2(x, y), tip], 5.0, INK);
+            p.path(&[vec2(x, y), tip], 2.0, WOOD);
+        }
+        Act::Work if i == 1 => {
+            let up = swing(t);
+            p.at(x, y, 0.4 - up * 1.5, 1.0, 1.0, |p| {
+                p.path(&[vec2(0.0, 0.0), vec2(17.0, -4.0)], 6.0, INK);
+                p.path(&[vec2(0.0, 0.0), vec2(17.0, -4.0)], 2.8, WOOD);
+                let head = p.sh1(STEEL, 1.8, rr(13.0, -13.0, 9.0, 18.0, 2.0));
+                p.shade(STEEL_S, &head, &rr(13.0, -1.0, 12.0, 8.0, 0.0));
+            });
+        }
+        _ => {}
     }
 }
 
@@ -211,11 +459,24 @@ fn walker(
     holds: impl Fn(&mut Pen, usize, f32, f32, f32),
 ) {
     let t = p.t;
-    let (side, ph, a) = (o.side, o.phase, o.moving);
-    let (jump, tall) = leap(o);
+    let act = doing(o);
+    let side = o.side;
+    // a dance is a walk that goes nowhere, on the beat
+    let (ph, a) = match act {
+        Act::Dance | Act::Splash => (t * TAU * BEAT * 0.5, 0.85),
+        _ => (o.phase, o.moving),
+    };
+    let (mut jump, tall) = leap(o);
+    if act == Act::Splash {
+        jump -= trig::sin(t * TAU * BEAT).max(0.0) * 7.0;
+    }
     let up = trig::sin(ph - 0.6).abs();
-    let sg = bounce(t + o.who as u32 as f32 * 0.23) * (1.0 - a);
-    let bob = -(up - 0.25) * 3.4 * a + sg * 1.0 + jump;
+    let slow = if act == Act::Nap { 0.35 } else { 1.0 };
+    let sg = bounce(t * slow + o.who as u32 as f32 * 0.23) * (1.0 - a);
+    // sat down, the hip is on the seat
+    let sits = act == Act::Sit || act == Act::Nap && o.seat > 0.0;
+    let down = if sits { -b.hip - o.seat.max(5.0) } else { 0.0 };
+    let bob = -(up - 0.25) * 3.4 * a + sg * 1.0 + jump + down;
     let sq = (1.0 + (up - 0.5) * 0.07 * a - sg * 0.018) * tall;
     let s = trig::sin(ph);
     let steps = [0.0, PI].map(|late| step(ph + late, STANCE));
@@ -233,6 +494,15 @@ fn walker(
         } else {
             0.0
         };
+        if sits {
+            // on a bench they swing, on the ground they stick out
+            let kick = if o.seat > 0.0 {
+                trig::sin(t * 2.4 + k_) * 2.0 - 1.0
+            } else {
+                4.0
+            };
+            return (rest * if o.seat > 0.0 { 1.0 } else { 1.5 }, kick);
+        }
         (
             rest + if side { o_.ahead * o.stride * a } else { 0.0 },
             (-o_.lift * 7.0 - tip) * a + jump * 0.9,
@@ -259,6 +529,8 @@ fn walker(
         shoe(p, fx, fy, side, roll, b.shoe);
     };
     let sho = b.sho.1 * sq + bob;
+    let busy = busy_hands(o, b, b.sho.1 * sq, t);
+    let rests = if act == Act::Own { rests } else { busy };
     // a hand is ahead when the other side's foot is
     let beat = ph - (STANCE - 0.5) * PI;
     let near = trig::cos(beat - 0.15);
@@ -287,7 +559,7 @@ fn walker(
         if let Some(r) = rests[i] {
             (hx, hy) = (r.x, r.y + bob);
             (an, hand) = (r.turn, r.hand);
-        } else if o.talks {
+        } else if o.talks || act == Act::Tell {
             // one hand at a time makes the point
             let say = trig::sin(t * 5.2 + if i == 1 { 0.0 } else { 2.4 });
             let k = ease(say * 1.6);
@@ -322,7 +594,11 @@ fn walker(
         }
         let reach = vec2(hx - sx, hy - sho).length();
         p.hose((sx, sho), (hx, hy), long.max(reach), bend, b.arm.1, b.limb);
-        holds(p, i, hx, hy, an);
+        if act == Act::Own {
+            holds(p, i, hx, hy, an);
+        } else {
+            held(p, o, i, hx, hy);
+        }
         p.glove(hx, hy, an, b.hand, out < 0.0 || side, hand, b.cuff);
     };
     if side {
@@ -332,7 +608,14 @@ fn walker(
     leg(p, first);
     leg(p, 1 - first);
     let held = Held {
-        lean: if side { 0.05 * a } else { -s * 0.05 * a },
+        lean: match act {
+            // the head goes down, and comes up with a start
+            Act::Nap => 0.07 + trig::sin(t * 1.4) * 0.03,
+            Act::Look => 0.04,
+            Act::Dance | Act::Splash => -s * 0.12,
+            _ if side => 0.05 * a,
+            _ => -s * 0.05 * a,
+        },
         drag: trig::sin(ph * 2.0 - 0.9) * a + sg * 0.4 - jump * 0.05,
         air: -jump,
     };
@@ -350,8 +633,20 @@ fn mouth(p: &mut Pen, o: &Folk, x: f32, y: f32, w: f32) {
     if o.mood == Mood::Glad && o.spent < LEAP {
         return p.grin(x, y - 1.0, w * 1.15, w * 0.42);
     }
-    if !o.talks {
+    let act = doing(o);
+    if act == Act::Nap {
+        return p.oh(x, y + 0.6, w * 0.7, w * (0.2 + trig::sin(p.t * 1.4) * 0.08));
+    }
+    if act == Act::Gaze {
+        return p.oh(x, y + 0.4, w * 0.7, w * 0.3);
+    }
+    let chews = act == Act::Eat && !o.talks;
+    if !o.talks && act != Act::Tell && !chews {
         return p.grin(x, y, w, w * 0.24);
+    }
+    if chews {
+        let k = trig::sin(p.t * 9.0) * 0.5 + 0.5;
+        return p.oh(x, y + 0.6, w * (1.0 - k * 0.3), w * (0.18 + k * 0.2));
     }
     match (p.t * 9.0) as u32 % 7 {
         0 | 4 => p.oh(x, y + 0.6, w * 0.8, w * 0.34),
@@ -364,8 +659,18 @@ fn mouth(p: &mut Pen, o: &Folk, x: f32, y: f32, w: f32) {
 
 /// Two eyes about `x`: seen from the side the far one is narrower and close to the edge.
 fn eyes(p: &mut Pen, o: &Folk, x: f32, y: f32, apart: f32, r: (f32, f32), open: f32) {
-    let shut = blink(p.t, 5 + o.who as u32 * 3) * open;
-    let look = if o.side { (0.5, o.look.1) } else { o.look };
+    let act = doing(o);
+    let shut = if act == Act::Nap {
+        0.0
+    } else {
+        blink(p.t, 5 + o.who as u32 * 3) * open
+    };
+    let look = match act {
+        Act::Gaze => (trig::sin(p.t * 0.5 + o.who as u32 as f32) * 0.5, -1.0),
+        Act::Work | Act::Help => (0.4, 0.9),
+        _ if o.side => (0.5, o.look.1),
+        _ => o.look,
+    };
     if o.side {
         p.eye(x - apart * 0.75, y, r.0 * 0.95, r.1, look, shut);
         p.eye(x + apart * 0.85, y, r.0 * 0.8, r.1 * 0.95, look, shut);
@@ -387,7 +692,7 @@ pub fn folk(p: &mut Pen, o: &Folk) {
 
 /// It stands and minds its own business.
 fn at_ease(o: &Folk) -> bool {
-    o.mood == Mood::Own && !o.talks && o.moving < 0.3
+    o.mood == Mood::Own && !o.talks && o.moving < 0.3 && (o.side || o.act == Act::Own)
 }
 
 /// The baker: a stout mushroom whose cap is a loaf, scored and browned.
@@ -706,13 +1011,28 @@ pub fn letter(p: &mut Pen, x: f32, y: f32, turn: f32, s: f32) {
 /// wave that runs along its foot, and it is always seen from the side.
 fn dash(p: &mut Pen, o: &Folk) {
     let t = p.t;
-    let a = o.moving;
+    // always seen from the side, it stands as others do who face you
+    let o = &Folk {
+        side: false,
+        look: if doing(o) == Act::Gaze {
+            (0.2, -1.0)
+        } else {
+            o.look
+        },
+        ..*o
+    };
+    let act = doing(o);
+    let (phase, a) = if act == Act::Dance {
+        (t * TAU * BEAT * 0.5, 0.9)
+    } else {
+        (o.phase, o.moving)
+    };
     let (jump, tall) = leap(o);
     let sg = bounce(t + 0.4) * (1.0 - a);
     // it reaches out, then draws its shell up after it
-    let inch = trig::sin(o.phase);
+    let inch = trig::sin(phase);
     let long = 1.0 + inch * 0.09 * a;
-    let pull = trig::sin(o.phase - 1.1) * a;
+    let pull = trig::sin(phase - 1.1) * a;
     p.shadow(-2.0, 0.0, 42.0 * long, 6.5);
     let foot: Vec<(f32, f32)> = {
         let mut out = vec![
@@ -729,7 +1049,7 @@ fn dash(p: &mut Pen, o: &Folk) {
         // the wave under it runs from the tail to the head
         for i in 0..5 {
             let x = 24.0 - i as f32 * 15.0;
-            let w = trig::sin(o.phase * 2.0 - x * 0.11).max(0.0) * 3.0 * a;
+            let w = trig::sin(phase * 2.0 - x * 0.11).max(0.0) * 3.0 * a;
             out.push((x * long, 1.6 - w + jump * 0.6));
         }
         out
@@ -738,7 +1058,7 @@ fn dash(p: &mut Pen, o: &Folk) {
         let out = if i == 1 { 1.0 } else { -1.0 };
         let sho = (20.0 * long + out * 3.0, -33.0 + jump);
         let (mut hx, mut hy, mut an, mut hand) = (
-            sho.0 + 10.0 + out * 6.0 + trig::sin(o.phase + out) * 3.0 * a,
+            sho.0 + 10.0 + out * 6.0 + trig::sin(phase + out) * 3.0 * a,
             sho.1 + 13.0 + sg,
             0.6,
             Hand::Open,
@@ -749,6 +1069,15 @@ fn dash(p: &mut Pen, o: &Folk) {
             hx = sho.0 + 21.0;
             hy = sho.1 + 1.0 + sg;
             (an, hand) = (-0.2, Hand::Hold);
+        } else if act == Act::Dance {
+            let k = trig::sin(t * TAU * BEAT * 0.5) * out;
+            hx = sho.0 + out * 14.0 + 4.0;
+            hy = sho.1 - 13.0 * k;
+            an = if k > 0.0 { -PI / 2.0 } else { 0.9 };
+        } else if act == Act::Eat && i == 1 {
+            let u = trig::sin(t * 2.6).max(0.0);
+            (hx, hy) = (sho.0 + 19.0 - u * 3.0, sho.1 - 1.0 - u * 13.0);
+            (an, hand) = (PI + 0.6, Hand::Hold);
         } else if o.talks {
             let say = ease(trig::sin(t * 5.2 + if i == 1 { 0.0 } else { 2.4 }) * 1.6);
             hx += 6.0 * say;
@@ -771,7 +1100,9 @@ fn dash(p: &mut Pen, o: &Folk) {
         }
         let reach = vec2(hx - sho.0, hy - sho.1).length();
         p.hose(sho, (hx, hy), 23.0f32.max(reach), 1.0, 6.2, Some(SNAIL));
-        if i == 1 && o.mood == Mood::Own && !o.talks {
+        if act == Act::Eat {
+            held(p, o, i, hx, hy);
+        } else if i == 1 && o.mood == Mood::Own && !o.talks && act != Act::Dance {
             let flip = trig::sin(t * 1.3) * 0.2;
             letter(p, hx + 12.0, hy - 4.0, -0.25 + flip, 0.95);
         }
@@ -876,7 +1207,11 @@ fn dash(p: &mut Pen, o: &Folk) {
     p.fill(CHEEK, &ell(hx - 8.0, hy + 3.4, 3.2, 2.2));
     p.fill(CHEEK, &ell(hx + 11.0, hy + 3.4, 2.6, 2.2));
     mouth(p, o, hx + 2.4, hy + 3.0, 5.8);
-    let open = blink(t, 5 + o.who as u32 * 3);
+    let open = if act == Act::Nap {
+        0.0
+    } else {
+        blink(t, 5 + o.who as u32 * 3)
+    };
     for (x, y) in tips {
         p.eye(
             x,

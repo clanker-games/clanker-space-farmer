@@ -36,7 +36,9 @@ const B: Input = Input {
 
 /// Puts the farmer beside somebody and presses A: the talk is open.
 fn greet(world: &mut World, who: Who) -> Vec<Event> {
-    let pos = world.town.find(who).unwrap().pos;
+    let v = world.town.find_mut(who).unwrap();
+    v.place = Where::Out;
+    let pos = v.pos;
     world.farmer.pos = world.tuning.wrap.norm(pos + vec2(-30.0, 8.0));
     world.farmer.facing = Facing::Right;
     world.farmer.busy = 0.0;
@@ -338,29 +340,27 @@ fn a_save_keeps_the_town_and_an_old_save_gets_one() {
     assert_eq!((back.town.cogs, back.town.folk.len()), (0, 5));
 }
 
-/// Nobody stands in a house or a pond, however long they stroll.
+/// Nobody walks through a house or a pond, wherever a whole day takes them.
 #[test]
-fn the_townsfolk_keep_to_the_street() {
+fn nobody_walks_through_a_house() {
     for start in ["robots", "meadow"] {
         let mut world = at(start);
         world.town.told[Ask::MailRound as usize].stage = Stage::Done;
         world.farmer.pos = vec2(9.0 * T, 6.0 * T);
         let blocks = world.map().blocks();
         let mut events = Vec::new();
-        for step in 0..60 * 120 {
+        for step in 0..60 * 240 {
             world.step(&Input::NONE, &mut events);
             events.clear();
             if step % 10 != 0 {
                 continue;
             }
-            for v in &world.town.folk {
+            for v in world.about() {
                 for &(middle, r) in &blocks {
                     let e = world.tuning.wrap.delta(middle, v.pos);
                     let q = vec2(e.x / r.x, e.y / r.y).length();
                     assert!(q > 0.98, "{:?} stands in {middle:?}", v.who);
                 }
-                let y = v.pos.y / T;
-                assert!((25.5..28.0).contains(&y), "{:?} strays to {y}", v.who);
             }
         }
     }

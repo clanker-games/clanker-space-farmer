@@ -173,7 +173,7 @@ const MAIL: Lesson<World> = Lesson::new(
                 .town
                 .folk
                 .iter()
-                .filter(|v| w.letter_for(v.who))
+                .filter(|v| v.place == crate::Where::Out && w.letter_for(v.who))
                 .min_by(|a, b| far(a).total_cmp(&far(b)))?;
             Some(Marker::Over(v.pos + vec2(0.0, -62.0 - v.who.tall())))
         }),

@@ -219,8 +219,8 @@ impl World {
     pub(crate) fn go_into(&mut self, house: House, events: &mut Vec<Event>) {
         let Some(i) = room_of(house) else { return };
         let room = &ROOMS[i];
-        // whoever carries the mail out to you is not at home
-        let out = room.host == Who::Dash && self.mail_is_out();
+        // whoever is off somewhere is not at home; whoever is near by comes in after you
+        let out = !self.hosts(room.host);
         self.inside = Some(Inside {
             room: i as u32,
             pos: MAT,

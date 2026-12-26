@@ -73,7 +73,9 @@ pub(crate) const COPPER_L: Color = Color::hex(0xe9aa82);
 pub(crate) const BLUE_S: Color = Color::hex(0x3a7ba6);
 pub(crate) const BLUE_L: Color = Color::hex(0x8fc8e8);
 pub(crate) const ROOM: Color = Color::hex(0x3d2b2a);
+/// Both of these are as bright by night: see `Pen`.
 pub(crate) const GLOW: Color = Color::hex(0xf6d58a);
+const LAMP: Color = Color::hex(0xffe3a1);
 
 pub(crate) fn sign(p: &mut Pen, x: f32, y: f32, size: f32, color: Color, words: &str) {
     for out in letters::outlines(Face::Loud, x, y, size, words) {
@@ -865,10 +867,14 @@ pub enum Prop {
     Stall,
     Barrel,
     Pump,
+    /// Where letters for the farmer wait, by the rocket.
+    Mailbox,
+    /// What Burr builds on the square.
+    Secret,
 }
 
 impl Prop {
-    pub const ALL: [Prop; 7] = [
+    pub const ALL: [Prop; 9] = [
         Prop::Signpost,
         Prop::Lamp,
         Prop::Board,
@@ -876,6 +882,8 @@ impl Prop {
         Prop::Stall,
         Prop::Barrel,
         Prop::Pump,
+        Prop::Mailbox,
+        Prop::Secret,
     ];
     pub fn foot(self) -> Vec2 {
         match self {
@@ -885,11 +893,14 @@ impl Prop {
             Prop::Stall => vec2(60.0, 18.0),
             Prop::Barrel => vec2(18.0, 10.0),
             Prop::Pump => vec2(24.0, 11.0),
+            Prop::Mailbox => vec2(12.0, 8.0),
+            Prop::Secret => vec2(30.0, 11.0),
         }
     }
 }
 
-pub fn prop(p: &mut Pen, what: Prop, seed: u32, planet: u32) {
+/// `state` is how many letters wait in the mailbox, and how far along Burr's secret is.
+pub fn prop(p: &mut Pen, what: Prop, seed: u32, planet: u32, state: u32) {
     let t = p.t;
     match what {
         Prop::Signpost => {
@@ -964,8 +975,8 @@ pub fn prop(p: &mut Pen, what: Prop, seed: u32, planet: u32) {
                         vec2(c * r, 20.0 + s * r)
                     })
                     .collect();
-                p.sh1(GOLD_L, 2.4, star);
-                p.fill(GLOVE, &ell(0.0, 20.0, 4.0, 4.0));
+                p.sh1(LAMP, 2.4, star);
+                p.fill(FLAME_L, &ell(0.0, 20.0, 4.0, 4.0));
             });
         }
         Prop::Board => {
@@ -1084,7 +1095,175 @@ pub fn prop(p: &mut Pen, what: Prop, seed: u32, planet: u32) {
             p.sh1(STEEL, 2.2, rr(-34.0, -12.0, 24.0, 13.0, 3.0));
             p.fill(WATER, &rr(-32.0, -10.6, 20.0, 4.0, 2.0));
         }
+        Prop::Mailbox => mailbox(p, state),
+        Prop::Secret => secret(p, state),
     }
+}
+
+/// The farmer's own mailbox, as the post office is one: its flag up while a letter waits.
+fn mailbox(p: &mut Pen, waiting: u32) {
+    let t = p.t;
+    p.shadow(2.0, 0.0, 18.0, 5.0);
+    p.path(&[vec2(0.0, -2.0), vec2(0.0, -40.0)], 12.0, INK);
+    p.path(&[vec2(0.0, -2.0), vec2(0.0, -40.0)], 6.8, WOOD_S);
+    let full = waiting > 0;
+    // it hops for joy when there is something in it
+    let hop = if full { (t * 0.8).fract() } else { 1.0 };
+    let give = wobble(hop / 0.5, 1.5) * 0.1;
+    p.at(0.0, -36.0, 0.0, 1.0 + give, 1.0 - give, |p| {
+        p.at(
+            21.0,
+            -20.0,
+            if full { 0.0 } else { PI / 2.0 },
+            1.0,
+            1.0,
+            |p| {
+                p.path(&[vec2(0.0, 0.0), vec2(0.0, -24.0)], 5.6, INK);
+                p.path(&[vec2(0.0, 0.0), vec2(0.0, -24.0)], 2.6, RED);
+                p.sh1(RED, 1.8, rr(-1.0, -26.0, 14.0, 10.0, 2.0));
+            },
+        );
+        let tin = p.sh1(BLUE, 2.4, arch(0.0, 0.0, 44.0, 38.0));
+        p.shade(BLUE_S, &tin, &ell_r(20.0, -14.0, 7.0, 26.0, 0.04));
+        p.line(
+            &[(-16.0, -16.0), (-14.0, -25.0), (-8.0, -31.0)],
+            2.8,
+            BLUE_L,
+        );
+        if full {
+            crate::folk_art::letter(p, 0.0, -16.0 + trig::sin(t * 2.2) * 1.5, -0.12, 1.15);
+        }
+        p.sh1(NIGHT, 1.6, rr(-14.0, -14.0, 28.0, 5.0, 2.4));
+        p.fill(BLUE, &rr(-15.0, -9.2, 30.0, 6.0, 0.0));
+        p.fill(GOLD, &ell(0.0, -5.0, 2.0, 2.0));
+    });
+}
+
+const BRONZE: Color = Color::hex(0xc08a4e);
+const BRONZE_S: Color = Color::hex(0x99683a);
+const BRONZE_L: Color = Color::hex(0xe0b57d);
+
+/// What Burr builds on the square, a piece at a time: boots, legs, a body, a basket held up, all
+/// of it under a sheet, and then it is you.
+fn secret(p: &mut Pen, stage: u32) {
+    let t = p.t;
+    p.shadow(4.0, 1.0, 40.0, 8.0);
+    let foot = p.sh1(ROCK, 2.6, rr(-32.0, -20.0, 64.0, 21.0, 4.0));
+    p.shade(ROCK_S, &foot, &rr(-40.0, -7.0, 80.0, 12.0, 0.0));
+    let top = p.sh1(ROCK, 2.4, rr(-26.0, -28.0, 52.0, 11.0, 3.0));
+    p.shade(ROCK_S, &top, &rr(12.0, -32.0, 20.0, 20.0, 0.0));
+    if stage == 0 {
+        // nothing yet but a tool or two, and a board that says so
+        p.at(-9.0, -28.0, 0.0, 0.8, 0.8, |p| wrench(p, 1.0));
+        p.at(9.0, -28.0, trig::sin(t * 1.4) * 0.03, 1.0, 1.0, |p| {
+            p.path(&[vec2(0.0, 0.0), vec2(0.0, -14.0)], 6.0, INK);
+            p.path(&[vec2(0.0, 0.0), vec2(0.0, -14.0)], 2.6, WOOD_S);
+            p.sh1(WOOD, 1.8, rr(-16.0, -29.0, 32.0, 16.0, 3.0));
+            sign(p, 0.0, -17.4, 9.0, INK, "SOON");
+        });
+        return;
+    }
+    p.at(0.0, -27.0, 0.0, 0.92, 0.92, |p| {
+        if stage >= 6 {
+            // all of it, in bronze, waving
+            let was = p.gloom;
+            p.gloom = (mix(BRONZE, was.0, was.1), 0.7 + was.1 * 0.3);
+            crate::farmer_art::farmer(
+                p,
+                &crate::farmer_art::Farmer {
+                    act: crate::farmer_art::Act::None,
+                    basket: [2, 2],
+                    ..crate::farmer_art::Farmer::STILL
+                },
+            );
+            p.gloom = was;
+            return;
+        }
+        if stage == 5 {
+            for x in [-7.0, 7.0] {
+                p.sh1(BRONZE, 2.0, ell(x, -5.0, 9.0, 6.0));
+            }
+            let stir = trig::sin(t * 1.3) * 1.4;
+            let sheet = p.sh1(
+                CREAM,
+                2.4,
+                blob(
+                    &[
+                        (-28.0 + stir, -6.0),
+                        (-24.0, -44.0),
+                        (-22.0, -92.0),
+                        (0.0, -104.0),
+                        (22.0, -92.0),
+                        (24.0, -44.0),
+                        (28.0 + stir, -6.0),
+                        (14.0 + stir, -11.0),
+                        (0.0 + stir, -5.0),
+                        (-14.0 + stir, -11.0),
+                    ],
+                    0.16,
+                ),
+            );
+            p.shade(GLOVE_S, &sheet, &ell_r(24.0, -46.0, 9.0, 50.0, 0.0));
+            for x in [-11.0, 2.0] {
+                p.line(
+                    &[(x * 0.7, -76.0), (x, -44.0), (x * 1.3 + stir, -14.0)],
+                    2.0,
+                    GLOVE_S,
+                );
+            }
+            // a rope round the middle, in a bow
+            p.line(&[(-24.0, -48.0), (0.0, -43.0), (24.0, -48.0)], 5.0, INK);
+            p.line(&[(-24.0, -48.0), (0.0, -43.0), (24.0, -48.0)], 2.4, RED);
+            p.at(0.0, -30.0, 0.0, 0.8, 0.8, |p| ribbon(p, RED));
+            return;
+        }
+        if stage >= 2 {
+            for x in [-6.5, 6.5] {
+                p.path(&[vec2(x, -6.0), vec2(x, -26.0)], 11.0, INK);
+                p.path(&[vec2(x, -6.0), vec2(x, -26.0)], 7.0, BRONZE);
+            }
+        }
+        for x in [-7.0, 7.0] {
+            let boot = p.sh1(BRONZE, 2.0, ell(x, -5.0, 9.0, 6.0));
+            p.shade(BRONZE_S, &boot, &rr(x - 10.0, -3.0, 20.0, 6.0, 0.0));
+        }
+        if stage >= 3 {
+            let body = p.sh1(
+                BRONZE,
+                2.4,
+                blob(
+                    &[
+                        (-13.0, -52.0),
+                        (13.0, -52.0),
+                        (17.0, -34.0),
+                        (15.0, -20.0),
+                        (-15.0, -20.0),
+                        (-17.0, -34.0),
+                    ],
+                    0.15,
+                ),
+            );
+            p.shade(BRONZE_S, &body, &ell_r(15.0, -34.0, 6.0, 22.0, 0.0));
+            p.line(
+                &[(-10.0, -28.0), (-10.5, -38.0), (-8.0, -47.0)],
+                2.4,
+                BRONZE_L,
+            );
+        }
+        if stage >= 4 {
+            for s in [-1.0, 1.0] {
+                let arm = [(s * 12.0, -49.0), (s * 22.0, -62.0), (s * 16.0, -78.0)];
+                p.line(&arm, 10.0, INK);
+                p.line(&arm, 6.0, BRONZE);
+            }
+            let basket = p.sh1(
+                BRONZE_L,
+                2.2,
+                poly(&[(-23.0, -92.0), (23.0, -92.0), (17.0, -76.0), (-17.0, -76.0)]),
+            );
+            p.shade(BRONZE, &basket, &rr(-30.0, -83.0, 60.0, 12.0, 0.0));
+        }
+    });
 }
 
 /// Flags on a line between two roofs.

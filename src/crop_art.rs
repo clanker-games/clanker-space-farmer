@@ -48,6 +48,15 @@ impl Crop {
             Crop::Root => "pinkroots",
         }
     }
+    /// A single one.
+    pub fn one(self) -> &'static str {
+        match self {
+            Crop::Melon => "gold melon",
+            Crop::Berry => "droopberry",
+            Crop::Vine => "bellvine",
+            Crop::Root => "pinkroot",
+        }
+    }
     pub fn other(self) -> Crop {
         Crop::PAIRS[self.planet()][1 - self.index()]
     }
