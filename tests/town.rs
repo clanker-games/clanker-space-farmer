@@ -475,8 +475,8 @@ fn a_good_neighbor_does_every_favor() {
         if events.contains(&Event::FirstBox) {
             // the bot has no eye for it: a seat and a lamp are set out for it
             let wrap = world.tuning.wrap;
-            for (piece, x) in [(Piece::Bench, 17.5), (Piece::Lantern, 19.0)] {
-                let cell = cell_for(wrap, piece, 0, vec2(x * T, 14.5 * T));
+            for (piece, x) in [(Piece::Bench, 23.0), (Piece::Lantern, 25.0)] {
+                let cell = cell_for(wrap, piece, 0, vec2(x * T, 15.25 * T));
                 world.put(piece, 0, 0, cell, &mut Vec::new()).unwrap();
             }
         }

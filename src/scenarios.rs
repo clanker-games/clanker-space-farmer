@@ -222,6 +222,11 @@ pub fn build(world: &mut World, name: &str) {
         // a farm somebody has made their own, and the hand over it
         "decorated" => decorated(world),
         "garden" => garden(world),
+        "garden_night" => {
+            garden(world);
+            world.town.life.time = (Part::Night.begins() + 0.08) * world.tuning.day;
+            world.settle_there();
+        }
         // somebody's birthday, and everybody at the cake
         "birthday" => {
             build(world, "thirstday");

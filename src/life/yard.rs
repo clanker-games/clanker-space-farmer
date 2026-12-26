@@ -243,7 +243,25 @@ impl World {
         let kept = self
             .spots(middle)
             .filter(|&at| taken.iter().all(|p| wrap.distance(p.at, at) > 88.0))
-            .find(|&at| self.is_clear(at, &taken))
+            .filter(|&at| self.is_clear(at, &taken));
+        // and with nothing before it, if that can be
+        let is_seen = |at: Vec2| {
+            let behind = |p: &Place| {
+                let e = wrap.delta(at, p.at);
+                e.x.abs() < 60.0 && (0.0..110.0).contains(&e.y)
+            };
+            !taken.iter().any(behind)
+                && !self.pieces().any(|(it, there)| {
+                    let e = wrap.delta(at, there);
+                    !it.piece.flat()
+                        && e.x.abs() < it.half().x + 26.0
+                        && (0.0..it.piece.card().tall).contains(&e.y)
+                })
+        };
+        let kept: Vec<Vec2> = kept.collect();
+        let kept = (kept.iter().copied())
+            .find(|&at| is_seen(at))
+            .or(kept.first().copied())
             .unwrap_or(middle);
         Some(Yard {
             at: middle,

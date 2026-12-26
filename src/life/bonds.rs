@@ -429,7 +429,7 @@ impl World {
                 .map(|i| nooks[(first + i) % nooks.len()])
                 .find(|at| {
                     let taken = &self.town.life.lying[planet];
-                    taken.iter().all(|(_, there)| there != at)
+                    taken.iter().all(|(_, there)| there != at) && !self.stands_on(*at)
                 });
             // star crumbs come down on their own night
             let find = Find::ALL[1 + (day as usize * 2 + k as usize * 3) % 7];

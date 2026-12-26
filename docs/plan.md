@@ -86,13 +86,15 @@ He asked for living neighbors, after asking what people like about Animal Crossi
 | Bunday | Gasket tells a story; from the second week it is about you | a bun, which is half a warm pie |
 | Tunesday | The band: a squeezebox and a barrel | |
 | Weldsday | Burr builds his secret, a statue of the farmer, in six steps as the town gets to know you | |
-| Thirstday | A picnic at the dark pond | a full can |
+| Thirstday | A picnic at the dark pond, or a birthday with cake: each has one, a week apart | a full can |
 | Fryday | One long supper | a warm pie |
 | Starday | Stars fall, and lie where they fell | star crumbs |
-| Snoozeday | Nothing, on purpose | |
+| Snoozeday | Nothing, on purpose. Once eight pieces worth a look stand on the farm, everybody comes over to it | a decoration or two, another each week |
 
 - Friendship has four steps, at 4, 12, 24 and 38 points: the first talk of a day is 2, an evening 2, a present 1 to 5, a favor 3. Somebody who does it all has old friends in about six days, twenty minutes; the owner wants it far quicker than Stardew Valley. A neighbor visits the farm, a friend gives you something, a good friend helps when they drop by (a warm pie, a tighter weld, crates to the rocket, oil, water), and an old friend writes.
 - Presents are eight odd finds, two or three of a morning, or a crop. Each neighbor loves two finds. What they were given stands on a shelf in their house.
+- Whoever drops by looks at a decoration or two, of the set they like best, tries it and sits on it. Crumb likes the farmyard, Burr the cavern, Dash the fairground, Gasket the tinworks and Blip the stars. Good friends each send a piece by post, and somebody who only ever flies over writes about the lights.
+- Two favors ask for a seat and for a lamp at the farm. The first box has both.
 - They speak of what you did for three days after, each in their own way, and of each other. Over two weeks of talking to everybody daily, about one line in ten comes twice.
 - On the second planet Dash and Blip are at home, one of the others comes for the day, and all of them for the evening. Burr brings his secret along.
 

@@ -22,7 +22,8 @@ v0.3, dated today, and commits nothing. -->
 - There is a town past the long row: Auntie Crumb bakes, Burr mends and sells, Dash brings the mail, Gasket is retired, and Blip lives in a melon.
 - They ask for favors, sixteen in all on two planets, and pay in cogs. Burr's shelf has springy boots, good grease, strong rods, crate boards and a blue ribbon.
 - The town has days now, a little over three minutes each, and they stand still while you're away. Everybody has rounds of their own: they open shop, call on each other, sit in the sun, and drop by your farm once they know you.
-- Seven kinds of evening, and a place kept for you at each: a story on Bunday, the band on Tunesday, Burr's secret on Weldsday, a picnic on Thirstday, one long supper on Fryday and falling stars on Starday. Snoozeday is for nothing.
+- Seven kinds of evening, and a place kept for you at each: a story on Bunday, the band on Tunesday, Burr's secret on Weldsday, a picnic on Thirstday, one long supper on Fryday and falling stars on Starday. Snoozeday is for nothing, until your farm has a place to sit: then they all come over to yours.
+- Birthdays, with cake and paper hats. A present counts twice.
 - It gets dark: windows and lamps light up, and lanterns hang over the square.
 - Your neighbors remember. They talk about what you did, what you gave them and what you said, and they talk to each other when you're near enough to hear.
 - Grow from a neighbor to an old friend, one talk at a time. Good friends lend a hand when they drop by the farm. No friendship ever fades.
@@ -37,6 +38,7 @@ v0.3, dated today, and commits nothing. -->
 - Clear the cave and set up extractors on its ore. What they dig up makes the robots faster and the fields stay wet longer.
 - The second planet has a cave of its own.
 - Decorate your farm: press E and set down fences, paths, lamps, seats, a fountain, a carousel and more, 46 kinds in six sets, turned and painted as you like. A first box comes once your farm gets going, more can be had for cogs or for ore from the caves, and six keepsakes come only for things you have done.
+- Neighbors come to look at what you set down. They try it, sit on it and have something to say about it, and two of them ask for something of their own.
 - Touch what you set down: ring the gong, play a tune, light the lamps, or sit down and swing your legs.
 - Your farm is saved as you go, in three slots.
 - Everything moves like an old cartoon: the farmer winds up for each chore, robots jump for an order and droop when they need oil, crops leap as they ripen, and the tractor coughs until it is welded.

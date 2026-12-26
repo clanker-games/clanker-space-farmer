@@ -551,3 +551,27 @@ fn only_a_lit_lamp_lights_the_ground_under_it() {
     }
     assert_eq!(lamps, 3);
 }
+
+#[test]
+fn letters_and_evenings_have_room() {
+    for planet in ["town", "moss"] {
+        let mut world = at(planet);
+        rich(&mut world);
+        for day in 0..7 {
+            world.town.life.day = 7 + day;
+            let middle = world.evening_middle();
+            // half tiles all about the middle, across the seam too
+            for (x, y) in [(0.0, 0.0), (-100.0, 0.0), (100.0, 0.0), (0.0, 30.0)] {
+                let at = world.tuning.wrap.norm(middle + vec2(x, y));
+                let cell = ((at.x / 24.0) as u8 % 64, (at.y / 24.0) as u8 % 56);
+                assert!(
+                    world.fits(Piece::Stool, 0, cell).is_err(),
+                    "{planet}, day {day}: a stool stands in the evening at {x} {y}"
+                );
+            }
+        }
+        let front = world.tuning.wrap.norm(MAILBOX + vec2(0.0, 14.0));
+        let cell = ((front.x / 24.0) as u8, (front.y / 24.0) as u8);
+        assert!(world.fits(Piece::Stool, 0, cell).is_err());
+    }
+}

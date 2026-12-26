@@ -77,6 +77,12 @@ impl World {
 
     /// Whose birthday it is: most Thirstdays are somebody's, once the first has gone by.
     pub fn birthday(&self) -> Option<Who> {
+        self.birthday_this_week()
+            .filter(|_| self.weekday() == Weekday::Thirstday)
+    }
+
+    /// Who has theirs on this week's Thirstday.
+    pub fn birthday_this_week(&self) -> Option<Who> {
         const TURNS: [Option<Who>; 6] = [
             None,
             Some(Who::Blip),
@@ -85,10 +91,7 @@ impl World {
             Some(Who::Dash),
             Some(Who::Burr),
         ];
-        let life = &self.town.life;
-        (life.weekday() == Weekday::Thirstday)
-            .then(|| TURNS[life.day as usize / 7 % TURNS.len()])
-            .flatten()
+        TURNS[self.town.life.day as usize / 7 % TURNS.len()]
     }
 
     /// Whoever has a birthday wears a paper hat all day, and everybody does at the party.
@@ -359,7 +362,7 @@ impl World {
     /// What the morning says of a day.
     pub fn plan_of(&self, day: Weekday) -> &'static str {
         if day == Weekday::Thirstday
-            && let Some(who) = self.birthday()
+            && let Some(who) = self.birthday_this_week()
         {
             return match who {
                 Who::Crumb => "It's Auntie Crumb's birthday! Cake at the pond this evening.",

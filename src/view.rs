@@ -475,11 +475,16 @@ fn laid(look: &Look, p: &mut Pen) {
         .map(|i| (i, joins(w, i)))
         .collect();
     let sun = p.sun;
+    let lamps = if sun == Color::WHITE {
+        Vec::new()
+    } else {
+        lamps(w)
+    };
     for pass in 0..3 {
         for (i, joins) in &flat {
             let it = &w.decor.placed[*i];
-            p.sun = by_itself(it.piece, sun);
             look.each(it.at(w.tuning.wrap), 60.0, |q| {
+                p.sun = by_itself(it.piece, near_a_lamp(look, sun, &lamps, q));
                 p.tag("path", *i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
                     if pass < 2 {
                         decor_art::flat_under(p, it, joins, pass);
@@ -1378,12 +1383,16 @@ fn lamps(w: &World) -> Vec<(Vec2, f32)> {
         .filter(|(what, _)| *what == town_art::Prop::Lamp)
         .map(|&(_, at)| (at + vec2(30.0, 4.0), 116.0))
         .collect();
-    // those of the farmer's own that are lit
-    for (it, at) in w.pieces() {
-        if it.on && it.piece.card().touch == Some(crate::Use::Light) {
-            out.push((at, 104.0));
-        }
-    }
+    // the farmer's own, as far as they are in sight
+    let wrap = w.tuning.wrap;
+    out.extend(
+        (w.decor.placed.iter())
+            .filter_map(|it| it.light(wrap))
+            .filter(|&(at, r)| {
+                let e = wrap.delta(w.cam, at);
+                e.x.abs() < VIEW.x * 0.5 + r && e.y.abs() < VIEW.y * 0.5 + r + 60.0
+            }),
+    );
     if w.gathering().is_some() {
         out.push((w.evening_middle() + vec2(0.0, 10.0), 225.0));
     }

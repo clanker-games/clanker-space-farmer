@@ -1067,6 +1067,13 @@ impl World {
         {
             return Err(No::Lost);
         }
+        if self
+            .lying()
+            .iter()
+            .any(|&(_, find)| meets(wrap.delta(at, find), r, vec2(20.0, 20.0)))
+        {
+            return Err(No::Lost);
+        }
         Ok(())
     }
 
@@ -1099,7 +1106,20 @@ impl World {
             out.push((crate::STALL, vec2(60.0, 24.0)));
             out.push((crate::BOARD, vec2(46.0, 24.0)));
         }
+        // the letters, and where everybody comes together of an evening
+        out.push((crate::MAILBOX + vec2(0.0, 14.0), vec2(30.0, 22.0)));
+        out.push((self.square() + vec2(0.0, 6.0), vec2(150.0, 62.0)));
+        let (pond, r) = map.ponds[0];
+        out.push((pond + vec2(0.0, r.y + 40.0), vec2(150.0, 32.0)));
+        let secret = crate::SECRET[self.planet as usize % 2];
+        out.push((secret + vec2(-46.0, 26.0), vec2(134.0, 54.0)));
         out
+    }
+
+    /// Whether a piece hides what lies at a place.
+    pub(crate) fn stands_on(&self, at: Vec2) -> bool {
+        self.piece_at(at)
+            .is_some_and(|i| !self.decor.placed[i].piece.flat())
     }
 
     /// The piece at a place, by its number: one that stands before one that lies.
