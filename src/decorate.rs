@@ -275,7 +275,9 @@ impl World {
             return;
         }
         if h.held.is_none_or(|held| held.piece != piece) {
+            // it comes as it is on its card
             h.turn = 0;
+            h.paint = 0;
         }
         h.held = Some(Held {
             piece,

@@ -148,6 +148,7 @@ pub fn build(world: &mut World, name: &str) {
         // a farm somebody has made their own, and the hand over it
         "decorated" => decorated(world),
         "garden" => garden(world),
+        "boxes" => boxes(world),
         "crowded" => crowded(world),
         "decorate" => {
             decorated(world);
@@ -385,6 +386,7 @@ fn garden(world: &mut World) {
     robots(world);
     world.decor.begun = true;
     world.town.met[0] = 1;
+    world.town.told[Ask::MailRound as usize].stage = Stage::Done;
     world.town.cogs = 140;
     world.farmer.pos = vec2(20.2 * T, 15.6 * T);
     let mut plan: Plan = vec![
@@ -462,5 +464,25 @@ fn crowded(world: &mut World) {
                 .put(piece, turn, paint, cell, &mut Vec::new())
                 .expect("it fits");
         }
+    }
+}
+
+/// Nothing set out yet, and some of everything in the box: a farm to try things on.
+fn boxes(world: &mut World) {
+    use crate::Piece;
+    robots(world);
+    world.decor.begun = true;
+    world.town.met[0] = 1;
+    world.town.told[Ask::MailRound as usize].stage = Stage::Done;
+    world.town.cogs = 200;
+    world.farmer.pos = vec2(23.4 * T, 15.2 * T);
+    for piece in Piece::ALL {
+        let pack = piece.card().pack;
+        let n = match pack {
+            6 => 18,
+            1 if matches!(piece.card().cost, crate::Cost::Earned(_)) => 1,
+            _ => 2,
+        };
+        world.decor.add(piece, n);
     }
 }

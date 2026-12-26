@@ -1238,7 +1238,7 @@ impl World {
                 let far = vec2((e.x.abs() - r.x).max(0.0), (e.y.abs() - r.y).max(0.0));
                 (far.length(), i)
             })
-            .filter(|(far, _)| *far < 26.0)
+            .filter(|(far, _)| *far < 32.0)
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .map(|(_, i)| i)
     }

@@ -249,6 +249,8 @@ fn does(w: &World, p: &mut Pen) {
     let crate_name = |c: u32| if c == 0 { "red" } else { "blue" };
     let words = if w.farmer.driving {
         "Arrows drive    {a} climb off".to_string()
+    } else if w.sits() {
+        "{a} Get up".to_string()
     } else {
         match w.chore() {
             Ok(Chore::Pick(_)) => "{a} Pick".into(),

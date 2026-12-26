@@ -327,6 +327,9 @@ fn soil(look: &Look, p: &mut Pen) {
 /// The corners round the tile the farmer's hands are on.
 fn mark(look: &Look, p: &mut Pen) {
     let w = look.w;
+    if w.sits() {
+        return;
+    }
     let Ok(chore) = w.chore() else { return };
     let (Chore::Pick(i) | Chore::Plant(i) | Chore::Water(i)) = chore else {
         return;
@@ -359,7 +362,7 @@ fn joins(w: &World, i: usize) -> Joins {
         }
         let e = wrap.delta(at, other.at(wrap));
         // to a gate it goes only as far as its post
-        let far = if gate { 28.0 } else { T };
+        let far = if gate { 20.0 } else { T };
         if e.y.abs() < 1.0 && (e.x.abs() - T).abs() < 1.0 && !(gate && other.turn == 1) {
             if e.x > 0.0 {
                 out.right = far;
