@@ -903,7 +903,7 @@ impl World {
     /// Crops drink and grow, and a ripe one left alone drops a seed beside it.
     pub fn grow(&mut self, events: &mut Vec<Event>) {
         for i in 0..TILES {
-            let (dries, grows) = self.pace_of(&self.tiles[i]);
+            let (dries, lit) = self.pace_of(&self.tiles[i]);
             let lasts = self.tiles[i]
                 .crop
                 .map_or(0.0, |crop| self.stage_for(crop, self.tiles[i].quirks));
@@ -912,8 +912,8 @@ impl World {
             tile.sang = (tile.sang + DT).min(LONG);
             let Some(crop) = tile.crop else { continue };
             if tile.stage < RIPE {
-                if grows > 0.0 {
-                    tile.grown += DT * grows;
+                if tile.wet > 0.0 || !crop.drinks() || lit {
+                    tile.grown += DT;
                     if tile.grown >= lasts {
                         tile.grown = 0.0;
                         tile.stage += 1;

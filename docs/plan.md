@@ -118,6 +118,29 @@ A careful bot is through with the small ones in about twenty seconds, and beats 
 
 Robots do not come along yet, and the extractors take no orders and no hauler: both are a next step.
 
+## The biology table
+
+The owner asked for a "biology" table to modify crops, and that some quests could have it as an option. Everything else here is a proposal; the numbers are at the end of `tuning.toml`.
+
+- A box stands by the rocket and opens once 60 crops are in it: by then the player knows what a plain crop does. The table comes along to the second planet.
+- A crop can have two quirks at a time out of six. Changing them is free, nothing planted is lost by it, and no crop is ever worse off. What grows keeps the quirks it was planted with, and so does what it seeds.
+
+| Quirk | What it does in the field | What it does in a pie | Where it comes from |
+|---|---|---|---|
+| Big | a pick counts for two, each stage takes 1.4 times as long | lasts longer | there from the start |
+| Hasty | grows 1.7 times as fast | quicker gloves still | there from the start |
+| Thrifty | one watering lasts three times as long | the can does not run dry | a stone or a button |
+| Glowing | a lamp at night, and grows dry then | the farmer glows | a crumb or a feather |
+| Singing | robots within earshot work 1.35 times as fast | all robots do | a shell or a spring |
+| Strolling | climbs out and walks to the nearest crate | a quicker step | a sock or a ticket |
+
+- By hand: the first time a crop gets a quirk, a drop goes under the lens and three of the right germs have to be sucked up with a dropper. A wrong one is spat out, and it cannot fail. After that it is a press on the table's page. The four that are not there from the start are found by trying odd things from the pocket, two finds for each.
+- The seed in hand goes plain melon, quirky melon, plain berry, quirky berry. A planter's order can name quirky seed, a picker's and a hauler's "only what is plain", so the quirky ones can be kept for whoever wants them.
+- The rocket takes quirky crops as any other. The market stall has a row for three of the quirk everybody talks of, for 6 cogs.
+- Another way through seven favors, never the only one: four big droopberries for the jam, six glowing crops for the street's pie, a strolling droopberry for Blip's friend, strolled crops count three for Gasket's feet, a glowing crop for the light Blip wants; on the second planet three big pinkroots for the soup and two singing bellvines for the bells. They stand in `INSTEAD` in `src/asks.rs`. One new favor, "Something weird", wants a single crop with any quirk.
+
+Four robots alone, in eight minutes: 117 plain melons, 168 big ones, 171 hasty, 262 both. A farm that never opens the table plays exactly as it did.
+
 ## Decorations
 
 The owner asked for decorations. What they are, how they are earned and what they cost was left open: all of this is a proposal, and the numbers are on the cards in `src/decor.rs`.

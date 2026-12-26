@@ -465,7 +465,7 @@ static INSTEAD: [(Ask, Instead); 7] = [
             todo: "One that strolls is even better.",
             hint: "Does your table do LEGS? A friend with eyes AND LEGS?",
             thanks: &[
-                "It's got LEGS! We can go for WALKS! I'm calling it Professor Plum,",
+                "It's got LEGS! We can go for WALKS! I'm calling it Sir Strolls-a-Lot,",
                 "and it lives in my pot, but it can go out whenever it likes.",
             ],
         },

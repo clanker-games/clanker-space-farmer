@@ -20,7 +20,7 @@ v0.3, dated today, and commits nothing. -->
 - The rocket flies on to a second, mossy planet, laid out its own way. Bellvines there grow back after a picking, pinkroots never need water, and your robots want new orders for both.
 - A big basket is waiting on the second planet.
 - There is a town past the long row: Auntie Crumb bakes, Burr mends and sells, Dash brings the mail, Gasket is retired, and Blip lives in a melon.
-- They ask for favors, sixteen in all on two planets, and pay in cogs. Burr's shelf has springy boots, good grease, strong rods, crate boards and a blue ribbon.
+- They ask for favors, seventeen in all on two planets, and pay in cogs. Burr's shelf has springy boots, good grease, strong rods, crate boards and a blue ribbon.
 - The town has days now, a little over three minutes each, and they stand still while you're away. Everybody has rounds of their own: they open shop, call on each other, sit in the sun, and drop by your farm once they know you.
 - Seven kinds of evening, and a place kept for you at each: a story on Bunday, the band on Tunesday, Burr's secret on Weldsday, a picnic on Thirstday, one long supper on Fryday and falling stars on Starday. Snoozeday is for nothing, until your farm has a place to sit: then they all come over to yours.
 - Birthdays, with cake and paper hats. A present counts twice.
@@ -37,6 +37,10 @@ v0.3, dated today, and commits nothing. -->
 - A cave: once the tractor is welded you keep the wrench, and the sleeping rock north of the rocket opens its mouth. Somebody with big claws sleeps in there, and small ones live in the walls: crabs that run at you and bats that swoop.
 - Clear the cave and set up extractors on its ore. What they dig up makes the robots faster and the fields stay wet longer.
 - The second planet has a cave of its own.
+- A biology table for your crops. Its box opens once 60 crops are in the rocket. Look at a drop under the microscope, catch three of the right germs, and that kind of crop has a new quirk for good.
+- Six quirks, two at a time: big crops count for two, hasty ones shoot up, thrifty ones hardly drink, glowing ones light up the night, singing ones hurry your robots along, and strolling ones walk to the crate by themselves. Four of the six are hidden in the odd things in your pocket.
+- Quirky seed goes in your hand, or in a robot's orders. Pies take after their filling, the market stall pays for the quirk everybody talks about, and a row of singing crops plays whatever tune you plant.
+- Seven favors can be done another way with a quirky crop, and Blip has a new one to ask: something weird.
 - Decorate your farm: press E and set down fences, paths, lamps, seats, a fountain, a carousel and more, 46 kinds in six sets, turned and painted as you like. A first box comes once your farm gets going, more can be had for cogs or for ore from the caves, and six keepsakes come only for things you have done.
 - Neighbors come to look at what you set down. They try it, sit on it and have something to say about it, and two of them ask for something of their own.
 - Touch what you set down: ring the gong, play a tune, light the lamps, or sit down and swing your legs.

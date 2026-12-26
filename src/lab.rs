@@ -403,16 +403,16 @@ impl World {
         lasts
     }
 
-    /// How much a growing tile dries and grows in this step, in steps.
-    pub(crate) fn pace_of(&self, tile: &Tile) -> (f32, f32) {
+    /// How much a tile dries in this step, in steps, and whether it has light of its own to
+    /// grow by with no water.
+    pub(crate) fn pace_of(&self, tile: &Tile) -> (f32, bool) {
         let dries = if tile.quirks.has(Quirk::Thrifty) && tile.crop.is_some() {
             1.0 / self.tuning.thrifty
         } else {
             1.0
         };
-        let by_its_own_light = tile.quirks.has(Quirk::Glowing) && self.part() == Part::Night;
-        let wet = tile.wet > 0.0 || tile.crop.is_some_and(|c| !c.drinks());
-        (dries, f32::from(u8::from(wet || by_its_own_light)))
+        let lit = tile.quirks.has(Quirk::Glowing) && self.part() == Part::Night;
+        (dries, lit)
     }
 
     /// Whether a place is within earshot of a crop that sings.
