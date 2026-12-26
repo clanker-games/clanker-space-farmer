@@ -694,9 +694,9 @@ fn hour(w: &World, p: &mut Pen, c: Vec2, r: f32) {
 /// The planet as a ball, turned so the farmer is in its middle: the map, and in the launch the
 /// view. Half the way round fits on the side that shows.
 pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
-    let wrap = w.tuning.wrap;
+    let wrap = w.globe();
     let land = crate::view::land(w);
-    let reach = W * 0.5;
+    let reach = wrap.w * 0.5;
     let big = r > 100.0;
     let from = if title { HOME } else { w.farmer.pos };
     // where a place shows on the ball, unless it is on the far side
@@ -749,7 +749,7 @@ pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
         return;
     }
     let k = r / reach * PI / 2.0;
-    for (at, size) in w.map().ponds {
+    for &(at, size) in w.map().ponds {
         if let Some(q) = on(at) {
             p.fill(NIGHT_2, &ell(q.x, q.y, size.x * k, size.y * k));
         }
@@ -764,14 +764,14 @@ pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
             );
         }
     }
-    for i in 0..RING {
+    for i in 0..w.map().ring() {
         if w.tiles[PLOT * 2 + i].tilled
             && let Some(q) = on(w.map().tile_at(PLOT * 2 + i))
         {
             p.fill(SOIL, &ell(q.x, q.y, r * 0.05, r * 0.034));
         }
     }
-    for tile in 0..TILES {
+    for tile in 0..w.tiles.len() {
         if let Some(crop) = w.tiles[tile].ripe()
             && let Some(q) = on(w.map().tile_at(tile))
         {

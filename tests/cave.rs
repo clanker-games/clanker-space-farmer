@@ -126,9 +126,7 @@ fn the_way_in_is_the_way_out() {
     }
     assert_eq!(world.scene, Scene::Farm);
     assert!(world.den.is_none());
-    let far = world
-        .tuning
-        .wrap
+    let far = world.globe()
         .distance(world.farmer.pos, world.mouth().unwrap());
     assert!(far < 160.0, "{far} from the mouth");
     // the brute never woke, and he is still there
@@ -276,7 +274,7 @@ fn thrown_out_the_farmer_loses_nothing() {
     assert_eq!(count(&events, |e| matches!(e, Event::Hurt { .. })), 5);
     assert_eq!(count(&events, |e| *e == Event::ThrownOut), 1);
     assert_eq!(world.farmer.basket, [3, 2]);
-    assert!(world.tuning.wrap.distance(world.farmer.pos, mouth) < 80.0);
+    assert!(world.globe().distance(world.farmer.pos, mouth) < 80.0);
     assert!(!world.mine.cleared);
     // he has all his breath back, and so has the farmer
     world.farmer.pos = mouth;

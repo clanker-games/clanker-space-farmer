@@ -7,7 +7,7 @@
 use crate::farm::{Chore, Facing, Stuck};
 use crate::folk_art::Who;
 use crate::looks::LONG;
-use crate::planet::{Wrap, walk};
+use crate::planet::{Globe, Wrap, walk};
 use crate::town::{HOUSE, Villager};
 use crate::town_art::House;
 use crate::weld::Weld;
@@ -21,6 +21,8 @@ pub const ROOM: Vec2 = vec2(634.0, 400.0);
 pub const FLOOR: f32 = 262.0;
 /// Where the farmer comes in, on the mat, and where the mat is.
 pub const MAT: Vec2 = vec2(317.0, 388.0);
+/// A room is far smaller than any planet, so no wrap ever shows in it.
+const NO_EDGE: Globe = Globe::new(Wrap::Square, (32, 28));
 /// A room is small, and nobody hurries in it.
 const INDOORS: f32 = 0.8;
 
@@ -190,8 +192,7 @@ fn before((piece, at): (Piece, Vec2), from: Vec2) -> f32 {
 
 /// A step inside four walls.
 fn pace(room: &Room, at: Vec2, step: Vec2) -> Vec2 {
-    // a room is far smaller than the planet, so its wrap never shows
-    let to = walk(Wrap::Square, &blocks(room), at, step);
+    let to = walk(NO_EDGE, &blocks(room), at, step);
     vec2(
         to.x.clamp(room.sides.0, room.sides.1),
         to.y.clamp(FLOOR + 14.0, ROOM.y - 8.0),
@@ -204,7 +205,7 @@ impl World {
         if self.farmer.facing != Facing::Up {
             return None;
         }
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         self.map()
             .houses
             .iter()

@@ -15,8 +15,8 @@ fn planted(w: &World) -> usize {
 
 /// The tile nearest the farmer that passes.
 fn nearest(w: &World, pass: impl Fn(usize) -> bool) -> Option<Marker> {
-    let far = |i: usize| w.tuning.wrap.distance(w.farmer.pos, w.map().tile_at(i));
-    let tile = (0..TILES)
+    let far = |i: usize| w.globe().distance(w.farmer.pos, w.map().tile_at(i));
+    let tile = (0..w.tiles.len())
         .filter(|&i| pass(i))
         .min_by(|&a, &b| far(a).total_cmp(&far(b)))?;
     Some(Marker::Over(w.map().tile_at(tile) + vec2(0.0, -34.0)))
@@ -31,7 +31,7 @@ fn got(w: &World, any: impl Fn(&Farmer) -> bool) -> bool {
 }
 
 fn pond(w: &World) -> Option<Marker> {
-    let far = |i: &usize| w.tuning.wrap.distance(w.farmer.pos, w.map().ponds[*i].0);
+    let far = |i: &usize| w.globe().distance(w.farmer.pos, w.map().ponds[*i].0);
     let i = (0..2).min_by(|a, b| far(a).total_cmp(&far(b)))?;
     Some(Marker::Over(w.map().ponds[i].0 + vec2(0.0, -10.0)))
 }
@@ -168,7 +168,7 @@ const MAIL: Lesson<World> = Lesson::new(
             |w| w.progress(Ask::MailRound).0 > 0 || past_mail(w),
         )
         .marker(|w| {
-            let far = |v: &&crate::Villager| w.tuning.wrap.distance(v.pos, w.farmer.pos);
+            let far = |v: &&crate::Villager| w.globe().distance(v.pos, w.farmer.pos);
             let v = w
                 .town
                 .folk

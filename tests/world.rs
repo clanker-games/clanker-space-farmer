@@ -412,7 +412,7 @@ fn with_the_wind_it_goes_round_the_planet() {
     for _ in 0..60 * 60 {
         let was = world.robots[0].pos;
         hold(&mut world, Input::NONE, 1);
-        let step = world.tuning.wrap.delta(was, world.robots[0].pos).x;
+        let step = world.globe().delta(was, world.robots[0].pos).x;
         assert!(step > -3.0, "it flew west");
         east += step;
     }
@@ -611,7 +611,7 @@ fn a_worn_robot_is_slow_and_oil_mends_it() {
         world.robots[0].can = 0;
         let from = world.robots[0].pos;
         hold(&mut world, Input::NONE, 60);
-        world.tuning.wrap.distance(from, world.robots[0].pos)
+        world.globe().distance(from, world.robots[0].pos)
     };
     assert!(
         far(1.0) > 20.0 && far(1.0) < far(0.0) * 0.7,
@@ -644,7 +644,7 @@ fn the_furrow_runs_round_and_meets_its_start() {
             .iter()
             .filter(|e| matches!(e, Event::Plowed { .. }))
             .count(),
-        RING
+        world.map().ring()
     );
     assert_eq!(events.iter().filter(|e| **e == Event::Round).count(), 1);
 }

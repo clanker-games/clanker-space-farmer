@@ -249,7 +249,7 @@ impl World {
             && self.has_joined()
             && self
                 .kept_seat()
-                .is_some_and(|at| self.tuning.wrap.distance(at, self.farmer.pos) < 46.0)
+                .is_some_and(|at| self.globe().distance(at, self.farmer.pos) < 46.0)
     }
 
     /// The farmer joins in, once an evening.
@@ -366,7 +366,7 @@ impl World {
                 .filter(|there| !self.stands_on(*there))
                 .collect();
             let middle = self.evening_middle();
-            let far = |a: &Vec2| self.tuning.wrap.distance(*a, middle);
+            let far = |a: &Vec2| self.globe().distance(*a, middle);
             near.sort_by(|a, b| far(a).total_cmp(&far(b)));
             // never twice in one place
             let i = (hash(day, 60) * 3.0) as usize + k as usize * 2;
@@ -434,7 +434,7 @@ impl World {
         self.town.hush = (self.town.hush - DT).max(0.0);
         if let Some(mut now) = self.town.hearing {
             let who: Vec<Who> = now.script().who();
-            let wrap = self.tuning.wrap;
+            let wrap = self.globe();
             let there = |w: Who| self.about().any(|v| v.who == w && v.is_still());
             let near = who.iter().any(|&w| {
                 self.town
@@ -461,7 +461,7 @@ impl World {
             return;
         };
         let who = SCRIPTS[script].who();
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         let first = self.town.find(who[0]).map(|v| v.pos);
         let second = who.get(1).and_then(|&w| self.town.find(w)).map(|v| v.pos);
         for v in &mut self.town.folk {
@@ -494,7 +494,7 @@ impl World {
 
     /// Something for those who stand together near the farmer, what was never said first.
     fn pick_script(&self) -> Option<usize> {
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         let near: Vec<&Villager> = self
             .about()
             .filter(|v| v.is_still() && v.act != Act::Nap)

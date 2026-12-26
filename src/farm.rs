@@ -74,8 +74,8 @@ impl Tile {
     }
 }
 
-pub fn field(tilled_ring: bool) -> Vec<Tile> {
-    (0..TILES)
+pub fn field(map: &Places, tilled_ring: bool) -> Vec<Tile> {
+    (0..map.tiles())
         .map(|i| Tile {
             tilled: i < PLOT * 2 || tilled_ring,
             crop: None,
@@ -329,7 +329,7 @@ impl World {
         };
         let from = f.pos + lean * 14.0;
         // the place kept for you of an evening goes before all else
-        let far = |at: Vec2| self.tuning.wrap.distance(f.pos, at);
+        let far = |at: Vec2| self.globe().distance(f.pos, at);
         if !self.has_joined() && self.kept_seat().is_some_and(|at| far(at) < 34.0) {
             return Ok(Chore::Join);
         }
@@ -346,7 +346,7 @@ impl World {
     /// The chore at hand with somebody standing by.
     fn chore_beside(&self, from: Vec2, folk: Option<(f32, Who)>) -> Result<Chore, Option<Stuck>> {
         let f = &self.farmer;
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         let far = |at: Vec2| wrap.distance(from, at);
         if self.full() && far(DOOR) < 62.0 {
             return Ok(Chore::Launch);
@@ -378,7 +378,7 @@ impl World {
         let e = wrap.delta(from, self.tractor.pos);
         let tractor = vec2((e.x.abs() - 46.0).max(0.0), e.y).length();
         let mut best: Option<(f32, Result<Chore, Option<Stuck>>)> = None;
-        for i in 0..TILES {
+        for i in 0..self.tiles.len() {
             let d = far(self.map().tile_at(i));
             if d > 60.0 || !self.tiles[i].tilled {
                 continue;
@@ -576,7 +576,7 @@ impl World {
 
     pub fn step_farmer(&mut self, input: &Input, blocks: &[(Vec2, Vec2)], events: &mut Vec<Event>) {
         let pressed = input.newly_pressed(&self.prev);
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         self.farmer.busy = (self.farmer.busy - DT).max(0.0);
         self.farmer.wave = (self.farmer.wave - DT).max(0.0);
         if self.farmer.driving {
@@ -845,7 +845,7 @@ impl World {
 
     fn drive(&mut self, input: &Input, blocks: &[(Vec2, Vec2)], events: &mut Vec<Event>) {
         let pressed = input.newly_pressed(&self.prev);
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         if (pressed.a || pressed.b) && self.farmer.busy <= 0.0 {
             self.get_off();
             return;
@@ -876,7 +876,7 @@ impl World {
         self.farmer.pos = wrap.norm(k.pos + vec2(0.0, 2.0));
         if k.down {
             let share = wrap.norm(k.pos + vec2(-k.face * 86.0, 0.0));
-            let i = PLOT * 2 + ((share.x / T) as usize).min(RING - 1);
+            let i = PLOT * 2 + ((share.x / T) as usize).min(self.map().ring() - 1);
             if !self.tiles[i].tilled {
                 self.tiles[i].tilled = true;
                 self.tractor.strength = self.tractor.strength.saturating_sub(1);
@@ -900,23 +900,17 @@ impl World {
         self.farmer.busy = 0.25;
         self.tractor.moving = false;
         self.tractor.down = false;
-        self.farmer.pos = self
-            .tuning
-            .wrap
+        self.farmer.pos = self.globe()
             .norm(self.tractor.pos + vec2(-8.0 * self.tractor.face, 26.0));
         self.farmer.facing = Facing::Down;
     }
 
     /// Left on the long row, the tractor rolls off it, so it stands on no tile.
     pub fn park(&mut self) {
-        let e = self
-            .tuning
-            .wrap
+        let e = self.globe()
             .delta(self.tractor.pos, vec2(self.tractor.pos.x, RING_Y));
         if !self.farmer.driving && e.y.abs() < 45.0 {
-            self.tractor.pos = self
-                .tuning
-                .wrap
+            self.tractor.pos = self.globe()
                 .norm(self.tractor.pos - vec2(0.0, 70.0 * DT));
             self.tractor.roll += 1.4 * DT;
         }
@@ -924,7 +918,7 @@ impl World {
 
     /// Crops drink and grow, and a ripe one left alone drops a seed beside it.
     pub fn grow(&mut self, events: &mut Vec<Event>) {
-        for i in 0..TILES {
+        for i in 0..self.tiles.len() {
             let (dries, lit) = self.pace_of(&self.tiles[i]);
             let lasts = self.tiles[i]
                 .crop
@@ -962,7 +956,7 @@ impl World {
             }
             tile.grown = 0.0;
             tile.since = 0.0;
-            for j in beside(i) {
+            for j in beside(self.map(), i) {
                 if self.tiles[j].tilled && self.tiles[j].crop.is_none() {
                     let quirks = self.tiles[i].quirks;
                     self.tiles[j].plant_quirky(crop, quirks);
@@ -998,10 +992,10 @@ impl crate::Tuning {
 }
 
 /// The tiles left and right of a tile in its row; the long row meets itself.
-fn beside(i: usize) -> Vec<usize> {
+fn beside(map: &Places, i: usize) -> Vec<usize> {
     if i >= PLOT * 2 {
         let k = i - PLOT * 2;
-        return vec![PLOT * 2 + (k + 1) % RING, PLOT * 2 + (k + RING - 1) % RING];
+        return map.along(k).to_vec();
     }
     let mut out = Vec::new();
     if i % COLS + 1 < COLS {

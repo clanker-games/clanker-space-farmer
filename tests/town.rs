@@ -39,7 +39,7 @@ fn greet(world: &mut World, who: Who) -> Vec<Event> {
     let v = world.town.find_mut(who).unwrap();
     v.place = Where::Out;
     let pos = v.pos;
-    world.farmer.pos = world.tuning.wrap.norm(pos + vec2(-30.0, 8.0));
+    world.farmer.pos = world.globe().norm(pos + vec2(-30.0, 8.0));
     world.farmer.facing = Facing::Right;
     world.farmer.busy = 0.0;
     hold(world, Input::NONE, 1);
@@ -148,7 +148,7 @@ fn dash_brings_the_mail_and_the_letters_go_round() {
     let came = events.iter().filter(|e| **e == Event::MailOut).count();
     assert_eq!(came, 1, "the mail came {came} times");
     let dash = world.town.find(Who::Dash).unwrap().pos;
-    assert!(world.tuning.wrap.distance(dash, DOORSTEP) < 8.0);
+    assert!(world.globe().distance(dash, DOORSTEP) < 8.0);
     greet(&mut world, Who::Dash);
     hear_out(&mut world, A);
     for who in [Who::Crumb, Who::Burr, Who::Gasket, Who::Blip] {
@@ -243,7 +243,7 @@ fn what_burr_sells_does_what_it_says() {
             },
             60,
         );
-        world.tuning.wrap.distance(from, world.farmer.pos)
+        world.globe().distance(from, world.farmer.pos)
     };
     let plain = walked(&mut at("robots"));
     let quick = walked(&mut buy(Good::Boots));
@@ -356,8 +356,8 @@ fn nobody_walks_through_a_house() {
                 continue;
             }
             for v in world.about() {
-                for &(middle, r) in &blocks {
-                    let e = world.tuning.wrap.delta(middle, v.pos);
+                for &(middle, r) in blocks {
+                    let e = world.globe().delta(middle, v.pos);
                     let q = vec2(e.x / r.x, e.y / r.y).length();
                     assert!(q > 0.98, "{:?} stands in {middle:?}", v.who);
                 }
@@ -376,7 +376,7 @@ fn a_stroll_steps_as_far_as_it_goes() {
     for _ in 0..60 * 40 {
         let was: Vec<Vec2> = world.town.folk.iter().map(|v| v.pos).collect();
         hold(&mut world, Input::NONE, 1);
-        far += world.tuning.wrap.distance(was[0], world.town.folk[0].pos);
+        far += world.globe().distance(was[0], world.town.folk[0].pos);
     }
     let turned = (world.town.folk[0].phase - first[0].phase) * STRIDE;
     assert!(
@@ -404,18 +404,18 @@ fn the_pump_fills_a_can() {
 /// What is lost can be walked to, and lies on no field.
 #[test]
 fn what_is_lost_lies_in_the_open() {
-    for planet in 0..2 {
+    for planet in 0..PLANETS as u32 {
         let blocks = map(planet).blocks();
-        let wrap = Wrap::Hexagon;
+        let wrap = map(planet).globe(Wrap::Hexagon);
         for &at in lost(planet) {
-            for &(middle, r) in &blocks {
+            for &(middle, r) in blocks {
                 let e = wrap.delta(middle, at);
                 assert!(
                     vec2(e.x / (r.x + 12.0), e.y / (r.y + 12.0)).length() > 1.0,
                     "{at:?} is in {middle:?}"
                 );
             }
-            for tile in 0..TILES {
+            for tile in 0..map(planet).tiles() {
                 assert!(
                     wrap.distance(at, map(planet).tile_at(tile)) > 60.0,
                     "{at:?} is on tile {tile}"
@@ -474,7 +474,7 @@ fn a_good_neighbor_does_every_favor() {
         }
         if events.contains(&Event::FirstBox) {
             // the bot has no eye for it: a seat and a lamp are set out for it
-            let wrap = world.tuning.wrap;
+            let wrap = world.globe();
             for (piece, x) in [(Piece::Bench, 23.0), (Piece::Lantern, 25.0)] {
                 let cell = cell_for(wrap, piece, 0, vec2(x * T, 15.25 * T));
                 world.put(piece, 0, 0, cell, &mut Vec::new()).unwrap();

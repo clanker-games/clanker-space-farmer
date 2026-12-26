@@ -170,7 +170,7 @@ pub fn build(world: &mut World, name: &str) {
             world.town.life.time = (part.begins() + 0.05) * world.tuning.day;
             world.settle_there();
             let at = world.evening_middle() + vec2(150.0, 70.0);
-            world.farmer.pos = world.tuning.wrap.norm(at);
+            world.farmer.pos = world.globe().norm(at);
         }
         // a morning, with a visit at the rocket and letters in the box
         "visit" | "letter" | "letterbox" => {
@@ -218,7 +218,7 @@ pub fn build(world: &mut World, name: &str) {
             town(world);
             friends(world);
             world.town.life.secret = crate::UNVEILED;
-            world.farmer.pos = world.tuning.wrap.norm(crate::SECRET[0] + vec2(60.0, 40.0));
+            world.farmer.pos = world.globe().norm(crate::SECRET[0] + vec2(60.0, 40.0));
         }
         // a farm somebody has made their own, and the hand over it
         "decorated" => decorated(world),
@@ -253,7 +253,7 @@ pub fn build(world: &mut World, name: &str) {
             world.town.life.time = (Part::Evening.begins() + 0.02) * world.tuning.day;
             world.settle_there();
             if let Some(yard) = &world.town.yard {
-                world.farmer.pos = world.tuning.wrap.norm(yard.kept + vec2(60.0, 70.0));
+                world.farmer.pos = world.globe().norm(yard.kept + vec2(60.0, 70.0));
             }
         }
         "boxes" => boxes(world),
@@ -479,7 +479,7 @@ fn quirky(world: &mut World) {
         [Strolling, Hasty],
         [Thrifty, Big],
     ];
-    for i in 0..TILES {
+    for i in 0..world.tiles.len() {
         let row = if i < PLOT * 2 {
             i / COLS
         } else {
@@ -507,10 +507,10 @@ fn quirky(world: &mut World) {
 
 /// All four robots at work, and the long row plowed.
 pub fn robots(world: &mut World) {
-    world.tiles = farm::field(true);
+    world.tiles = farm::field(world.map(), true);
     growing(world);
     let [one, two] = world.crops();
-    for i in PLOT * 2..TILES {
+    for i in PLOT * 2..world.tiles.len() {
         world.tiles[i].plant(if i % 4 < 2 { one } else { two });
         world.tiles[i].stage = (i % 5) as u8;
         world.tiles[i].since = LONG;
@@ -581,7 +581,7 @@ fn crew(world: &mut World) {
             clean: [0.96, 0.9, 0.62, 1.0, 0.88, 0.93, 0.97, 0.7][i],
         };
         let id = world.ids.next_id();
-        let mut r = crate::Robot::built(id, kind, make, world.tuning.wrap.norm(at));
+        let mut r = crate::Robot::built(id, kind, make, world.globe().norm(at));
         r.ordered = true;
         r.nap = None;
         r.age = 1000;
@@ -659,7 +659,7 @@ fn friends(world: &mut World) {
 /// The farmer beside somebody, who begins to speak.
 fn speak(world: &mut World, who: Who) {
     let at = world.town.find(who).map_or(world.farmer.pos, |v| v.pos);
-    world.farmer.pos = world.tuning.wrap.norm(at + vec2(-40.0, 14.0));
+    world.farmer.pos = world.globe().norm(at + vec2(-40.0, 14.0));
     world.farmer.facing = crate::Facing::Right;
     world.cam = world.farmer.pos + vec2(0.0, -30.0);
     world.begin_talk(who, &mut Vec::new());
@@ -708,7 +708,7 @@ fn set_out(world: &mut World, plan: Plan) {
     for (piece, x, y, turn, paint) in plan {
         world.decor.add(piece, 1);
         let at = vec2(x * T, y * T);
-        let cell = crate::cell_for(world.tuning.wrap, piece, turn, at);
+        let cell = crate::cell_for(world.globe(), piece, turn, at);
         if let Err(no) = world.put(piece, turn, paint, cell, &mut Vec::new()) {
             eprintln!("{piece:?} at {x}, {y}: {no:?}");
             continue;

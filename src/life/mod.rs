@@ -130,7 +130,8 @@ impl Life {
         }
         for (i, lying) in self.lying.iter().enumerate() {
             for (find, at) in lying {
-                if !(0.0..crate::W).contains(&at.x) || !(0.0..crate::H).contains(&at.y) {
+                let globe = crate::map(i as u32).globe(crate::Wrap::Hexagon);
+                if !globe.holds(*at) {
                     return Err(format!("{find:?} lies off planet {i} at {at:?}"));
                 }
             }

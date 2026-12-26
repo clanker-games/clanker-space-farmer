@@ -23,7 +23,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
     let hole = if den.outside() {
         crate::view::farm(w, d);
         let at = w.farmer.pos + vec2(0.0, -44.0);
-        w.tuning.wrap.delta(w.cam, at) + VIEW * 0.5
+        w.globe().delta(w.cam, at) + VIEW * 0.5
     } else {
         // the ground jumps under a blow or a heavy foot
         let jolt = vec2(

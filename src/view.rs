@@ -39,7 +39,7 @@ struct Look<'w> {
 
 impl Look<'_> {
     fn each(&self, at: Vec2, margin: f32, mut f: impl FnMut(Vec2)) {
-        for q in self.w.tuning.wrap.copies(at, self.cam, VIEW, margin) {
+        for q in self.w.globe().copies(at, self.cam, VIEW, margin) {
             f(q);
         }
     }
@@ -145,7 +145,7 @@ fn ground(look: &Look, p: &mut Pen) {
     for i in 100..117 {
         let at = vec2(hash(i, 1) * W, hash(i, 2) * H);
         let s = 14.0 + hash(i, 3) * 30.0;
-        if in_field(look.w, at, s * 1.4) || look.w.map().built(look.w.tuning.wrap, at, s * 1.4) {
+        if in_field(look.w, at, s * 1.4) || look.w.map().built(look.w.globe(), at, s * 1.4) {
             continue;
         }
         look.each(at, s * 1.5, |q| {
@@ -206,7 +206,7 @@ fn ground(look: &Look, p: &mut Pen) {
         }
         p.sun = was;
     }
-    for (i, (at, r)) in look.w.map().ponds.into_iter().enumerate() {
+    for (i, &(at, r)) in look.w.map().ponds.iter().enumerate() {
         look.each(at, r.x + 30.0, |q| pond(p, q, r, i == 0, land.bank));
     }
 }
@@ -294,14 +294,11 @@ fn soil(look: &Look, p: &mut Pen) {
         }
     }
     // where the plow is to go, until it has been
-    for k in 0..RING {
+    for k in 0..w.map().ring() {
         let i = PLOT * 2 + k;
         let at = w.map().tile_at(i);
         let tilled = w.tiles[i].tilled;
-        let (left, right) = (
-            w.tiles[PLOT * 2 + (k + RING - 1) % RING].tilled,
-            w.tiles[PLOT * 2 + (k + 1) % RING].tilled,
-        );
+        let [right, left] = w.map().along(k).map(|i| w.tiles[i].tilled);
         look.each(at, 60.0, |q| {
             p.tag("furrow", i as u32);
             if !tilled {
@@ -370,7 +367,7 @@ fn mark(look: &Look, p: &mut Pen) {
 
 /// Where a fence or a path goes on to the next of its kind.
 fn joins(w: &World, i: usize) -> Joins {
-    let wrap = w.tuning.wrap;
+    let wrap = w.globe();
     let it = &w.decor.placed[i];
     if !it.piece.card().joins {
         return Joins::NONE;
@@ -408,7 +405,7 @@ fn joins(w: &World, i: usize) -> Joins {
 
 /// Who is about a decoration: whether the farmer is near, and how far it leans aside.
 fn about(w: &World, i: usize) -> About {
-    let wrap = w.tuning.wrap;
+    let wrap = w.globe();
     let it = &w.decor.placed[i];
     let (at, r) = (it.at(wrap), it.half());
     let e = wrap.delta(at, w.farmer.pos + vec2(0.0, -20.0));
@@ -483,7 +480,7 @@ fn laid(look: &Look, p: &mut Pen) {
     for pass in 0..3 {
         for (i, joins) in &flat {
             let it = &w.decor.placed[*i];
-            look.each(it.at(w.tuning.wrap), 60.0, |q| {
+            look.each(it.at(w.globe()), 60.0, |q| {
                 p.sun = by_itself(it.piece, near_a_lamp(look, sun, &lamps, q));
                 p.tag("path", *i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
                     if pass < 2 {
@@ -543,7 +540,7 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
     for (i, s) in w.strollers.iter().enumerate() {
         add(s.pos, 70.0, 0.0, &|| Thing::Stroller(i));
     }
-    for (i, (at, _, _)) in w.map().rocks.into_iter().enumerate() {
+    for (i, &(at, _, _)) in w.map().rocks.iter().enumerate() {
         add(at, 90.0, 0.0, &|| Thing::Rock(i));
     }
     for (i, at) in w.map().trees().enumerate() {
@@ -556,12 +553,12 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
         });
         // it makes room for a piece that is set on it
         let under = |(it, middle): (&crate::Placed, Vec2)| {
-            let (e, r) = (w.tuning.wrap.delta(middle, at), it.half());
+            let (e, r) = (w.globe().delta(middle, at), it.half());
             e.x.abs() < r.x + 12.0 && e.y.abs() < r.y + 12.0
         };
         if !in_field(look.w, at, 26.0)
             && !wet
-            && !w.map().built(w.tuning.wrap, at, 26.0)
+            && !w.map().built(w.globe(), at, 26.0)
             && !w.pieces().any(under)
         {
             add(at, 30.0, 0.0, &|| Thing::Flower(i));
@@ -605,7 +602,7 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
         if !it.piece.flat() {
             let card = it.piece.card();
             add(
-                it.at(w.tuning.wrap),
+                it.at(w.globe()),
                 card.tall.max(it.half().x) + 30.0,
                 0.0,
                 &|| Thing::Decor(i),
@@ -755,8 +752,7 @@ fn above(r: &crate::Robot) -> f32 {
 }
 
 fn near_crate(w: &World, r: &crate::Robot) -> bool {
-    w.tuning
-        .wrap
+    w.globe()
         .distance(r.pos, w.map().crates[r.order.crate_ as usize])
         < 60.0
 }
@@ -771,7 +767,7 @@ pub fn gust(t: f32, x: f32) -> f32 {
 /// How far a crop leans from who walks past it.
 fn brushed(w: &World, at: Vec2) -> f32 {
     let push = |from: Vec2, k: f32| {
-        let e = w.tuning.wrap.delta(from, at);
+        let e = w.globe().delta(from, at);
         let near = 1.0 - vec2(e.x / 34.0, e.y / 24.0).length();
         if near > 0.0 {
             e.x.signum() * near.min(0.7) * k
@@ -796,7 +792,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
     match *thing {
         Thing::Cave => {
             let Some(at) = w.map().cave else { return };
-            let e = w.tuning.wrap.delta(at, w.farmer.pos).normalized();
+            let e = w.globe().delta(at, w.farmer.pos).normalized();
             let gulp = w.den.as_ref().map_or(0.0, |den| den.gulp());
             p.tag("cave", 0)
                 .at(q.x, q.y, 0.0, cave_art::WAY_IN, cave_art::WAY_IN, |p| {
@@ -815,7 +811,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
             let Some(kind) = tile.crop else { return };
             let at = w.map().tile_at(i);
             let ripe = tile.stage >= RIPE;
-            let e = w.tuning.wrap.delta(at, w.farmer.pos);
+            let e = w.globe().delta(at, w.farmer.pos);
             let look = if ripe && e.length() < 150.0 {
                 // it watches the farmer come
                 let way = e.normalized();
@@ -1093,7 +1089,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
             let speaks = w.talk.as_ref().is_some_and(|t| t.who == v.who)
                 || w.town.hearing.is_some_and(|h| h.now().0 == v.who)
                 || w.town.hearing.is_none() && chatters(w, i);
-            let near = w.tuning.wrap.delta(v.pos, w.farmer.pos);
+            let near = w.globe().delta(v.pos, w.farmer.pos);
             // down the picture they come toward you
             let toward = v.heading.y > 0.78 && v.who != Who::Dash;
             let side = v.moving > 0.3 && !toward;
@@ -1208,7 +1204,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
         Thing::Farmer => {
             // what they sit on among everybody else is brought along
             if let Some(r) = w.rest.filter(|r| r.high == crate::CUSHION) {
-                let e = w.tuning.wrap.delta(w.farmer.pos, r.at);
+                let e = w.globe().delta(w.farmer.pos, r.at);
                 let at = if r.down > SEATED { q } else { q + e };
                 p.tag("cushion", 0)
                     .at(at.x, at.y, 0.0, 1.0, 1.0, life_art::cushion);
@@ -1224,7 +1220,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 // `things` puts them at the seat once they are nearly down: from there on, the
                 // way back is to where they stood
                 let on = r.down > SEATED;
-                let e = w.tuning.wrap.delta(w.farmer.pos, r.at);
+                let e = w.globe().delta(w.farmer.pos, r.at);
                 let (stood, seat) = if on { (feet - e, q) } else { (feet, q + e) };
                 let seat = seat - vec2(0.0, r.high - crate::farmer_art::SEAT);
                 // a little spring onto it
@@ -1259,7 +1255,7 @@ fn chatters(w: &World, i: usize) -> bool {
     else {
         return false;
     };
-    let near = w.tuning.wrap.distance(v.pos, other.pos) < 120.0;
+    let near = w.globe().distance(v.pos, other.pos) < 120.0;
     // turn about, a while each
     let turn = (w.clock / 100) % 4;
     v.is_still() && near && turn == if v.who < other.who { 0 } else { 2 }
@@ -1448,7 +1444,7 @@ fn lamps(w: &World) -> Vec<(Vec2, f32)> {
         .map(|&(_, at)| (at + vec2(30.0, 4.0), 116.0))
         .collect();
     // the farmer's own, as far as they are in sight
-    let wrap = w.tuning.wrap;
+    let wrap = w.globe();
     out.extend(
         (w.decor.placed.iter())
             .filter_map(|it| it.light(wrap))
@@ -1460,7 +1456,7 @@ fn lamps(w: &World) -> Vec<(Vec2, f32)> {
     // crops that glow
     let shines = |t: &crate::Tile| t.quirks.has(crate::Quirk::Glowing) && t.stage + 1 >= RIPE;
     out.extend(
-        (0..TILES)
+        (0..w.tiles.len())
             .filter(|&i| shines(&w.tiles[i]))
             .map(|i| (w.map().tile_at(i), 62.0))
             .filter(|&(at, r)| {
@@ -1493,7 +1489,7 @@ fn near_a_lamp(look: &Look, sun: Color, lamps: &[(Vec2, f32)], q: Vec2) -> Color
     const WARM: Color = Color::hex(0xfff0d4);
     let at = look.cam + q - VIEW * 0.5;
     let k = lamps.iter().fold(0.0f32, |k, &(lamp, r)| {
-        let e = look.w.tuning.wrap.delta(lamp, at);
+        let e = look.w.globe().delta(lamp, at);
         let far = vec2(e.x, e.y / 0.5).length() / r;
         k.max((1.15 - far) * 1.6)
     });
@@ -1555,7 +1551,7 @@ fn flags(look: &Look, p: &mut Pen) {
 /// Strings of flags from pole to pole, wherever two stand near and no third between them.
 fn strings(look: &Look, p: &mut Pen) {
     let w = look.w;
-    let wrap = w.tuning.wrap;
+    let wrap = w.globe();
     let poles: Vec<Vec2> = w
         .pieces()
         .filter(|(it, _)| it.piece == crate::Piece::FlagPole)
@@ -1586,7 +1582,7 @@ fn strings(look: &Look, p: &mut Pen) {
 
 fn motes(look: &Look, p: &mut Pen) {
     let w = look.w;
-    let wrap = w.tuning.wrap;
+    let wrap = w.globe();
     p.tag("mote", 0);
     for fx in &w.fx {
         if fx.age < 0.0 {
@@ -1724,7 +1720,7 @@ fn pointing(look: &Look, p: &mut Pen) {
     if now.age < 20 {
         return;
     }
-    let e = w.tuning.wrap.delta(look.cam, at) + VIEW * 0.5;
+    let e = w.globe().delta(look.cam, at) + VIEW * 0.5;
     let (lo, hi) = (vec2(60.0, 150.0), VIEW - vec2(60.0, 120.0));
     let q = vec2(e.x.clamp(lo.x, hi.x), e.y.clamp(lo.y, hi.y));
     let off = e - q;
@@ -1758,7 +1754,7 @@ pub fn backdrop(w: &World, d: &mut DrawList) {
     } else {
         farm(w, d);
         if w.iris < IRIS {
-            let e = w.tuning.wrap.delta(w.cam, w.farmer.pos) + VIEW * 0.5;
+            let e = w.globe().delta(w.cam, w.farmer.pos) + VIEW * 0.5;
             let mut p = Pen::new(d, 0.0);
             opening(&mut p, e + vec2(0.0, -50.0), w.iris);
         }
@@ -1792,9 +1788,9 @@ fn lit(w: &World, d: &mut DrawList, gloom: f32) {
     let climb = w.height();
     // the camera leaves with the rocket
     let cam = if w.lifting() {
-        let e = w.tuning.wrap.delta(w.cam, HOME + vec2(0.0, -90.0));
+        let e = w.globe().delta(w.cam, HOME + vec2(0.0, -90.0));
         let k = (w.scene_age as f32 / 60.0).min(1.0);
-        w.tuning.wrap.norm(w.cam + e * k + vec2(0.0, -climb * 0.45))
+        w.globe().norm(w.cam + e * k + vec2(0.0, -climb * 0.45))
     } else {
         // whole pixels, so the ground does not swim
         vec2(w.cam.x.round(), w.cam.y.round())
@@ -1834,7 +1830,7 @@ fn lit(w: &World, d: &mut DrawList, gloom: f32) {
         let mut asked = false;
         for r in &w.robots {
             let Some(nap) = r.nap else { continue };
-            let near = w.tuning.wrap.distance(r.pos, w.farmer.pos) < 130.0;
+            let near = w.globe().distance(r.pos, w.farmer.pos) < 130.0;
             // of those near enough, one asks for all of them
             if near && !(nap == crate::Nap::NoOrder && std::mem::replace(&mut asked, true)) {
                 let up = above(r) + 7.0;

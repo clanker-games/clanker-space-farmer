@@ -1492,7 +1492,7 @@ fn seats(world: &World, d: &mut DrawList) {
                 since: 9.0,
                 touched: since,
             };
-            let wrap = world.tuning.wrap;
+            let wrap = world.globe();
             let Some((_, facing, high)) = it.seat(wrap, it.at(wrap)) else {
                 continue;
             };

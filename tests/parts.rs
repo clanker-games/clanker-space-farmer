@@ -703,7 +703,7 @@ fn an_old_garden_makes_room_for_the_bench() {
     let mut old: Fields = world.save().unwrap().read().unwrap();
     let mut decor: Fields = old["decor"].read().unwrap();
     let mut pieces: Vec<Fields> = decor["placed"].read().unwrap();
-    let cell = cell_for(world.tuning.wrap, Piece::Bench, 0, world.forge_at());
+    let cell = cell_for(world.globe(), Piece::Bench, 0, world.forge_at());
     let i = world
         .decor
         .placed

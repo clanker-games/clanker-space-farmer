@@ -84,7 +84,7 @@ impl Bot {
         } else {
             w.farmer.pos
         };
-        let e = w.tuning.wrap.delta(from, to);
+        let e = w.globe().delta(from, to);
         if e.length() <= near {
             return None;
         }
@@ -268,7 +268,7 @@ impl Bot {
     /// What the town wants next: a word with somebody, crops for them, something lost, a robot
     /// told or oiled, or a thing to buy.
     fn errand(&self, w: &World, tap: bool) -> Option<Input> {
-        let wrap = w.tuning.wrap;
+        let wrap = w.globe();
         let press = Input {
             a: tap,
             ..Input::NONE
@@ -327,7 +327,7 @@ impl Bot {
 
     /// Who has not been talked to today, and what the day brings besides.
     fn call_round(&self, w: &World, tap: bool) -> Option<Input> {
-        let wrap = w.tuning.wrap;
+        let wrap = w.globe();
         let press = Input {
             a: tap,
             ..Input::NONE
@@ -370,7 +370,7 @@ impl Bot {
             a: true,
             ..Input::NONE
         };
-        let wrap = w.tuning.wrap;
+        let wrap = w.globe();
         if w.farmer.driving {
             if w.round > 0 {
                 return press;
@@ -502,7 +502,7 @@ impl Bot {
 
 fn bank_of(w: &World, i: usize) -> Vec2 {
     let (at, r) = w.map().ponds[i];
-    let e = w.tuning.wrap.delta(at, w.farmer.pos);
+    let e = w.globe().delta(at, w.farmer.pos);
     let q = vec2(e.x / r.x, e.y / r.y).normalized();
     at + vec2(q.x * (r.x + 24.0), q.y * (r.y + 24.0))
 }

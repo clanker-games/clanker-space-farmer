@@ -5,37 +5,56 @@ use crate::planet::*;
 use engine::prelude::*;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
+use std::sync::OnceLock;
 
 const CELL: f32 = T / 2.0;
-const GW: usize = (W / CELL) as usize;
-const GH: usize = (H / CELL) as usize;
 /// How far they keep from what stands about.
 const ROOM: f32 = 9.0;
 
-pub struct Grid<'a> {
-    wrap: Wrap,
-    blocks: &'a [(Vec2, Vec2)],
+pub struct Grid {
+    wrap: Globe,
+    /// Cells across and down.
+    size: (usize, usize),
+    blocks: &'static [(Vec2, Vec2)],
     /// What a step into each cell costs: 0 where nobody goes.
     cost: Vec<u32>,
+    /// The blocks that reach into each cell, or near it.
+    near: Vec<Vec<u16>>,
 }
 
-fn middle(cell: usize) -> Vec2 {
-    vec2(
-        ((cell % GW) as f32 + 0.5) * CELL,
-        ((cell / GW) as f32 + 0.5) * CELL,
-    )
-}
+impl Grid {
+    /// The grid of a planet, worked out once: nothing that blocks a way ever moves.
+    pub fn of(map: &'static Places, wrap: Wrap) -> &'static Grid {
+        static GRIDS: [[OnceLock<Grid>; 2]; PLANETS] =
+            [const { [const { OnceLock::new() }; 2] }; PLANETS];
+        GRIDS[map.planet as usize][wrap as usize].get_or_init(|| Grid::new(map, wrap))
+    }
 
-impl<'a> Grid<'a> {
-    /// `fields` are walked round where that is not much longer.
-    pub fn new(wrap: Wrap, blocks: &'a [(Vec2, Vec2)], map: &Places) -> Grid<'a> {
+    /// Fields are walked round where that is not much longer.
+    fn new(map: &'static Places, wrap: Wrap) -> Grid {
+        let wrap = map.globe(wrap);
+        let size = ((wrap.w / CELL) as usize, (wrap.h / CELL) as usize);
+        let cells = size.0 * size.1;
         let mut grid = Grid {
             wrap,
-            blocks,
-            cost: vec![2; GW * GH],
+            size,
+            blocks: map.blocks(),
+            cost: vec![2; cells],
+            near: vec![Vec::new(); cells],
         };
-        for cell in 0..GW * GH {
-            let at = middle(cell);
+        for cell in 0..cells {
+            let at = grid.middle(cell);
+            grid.near[cell] = (0..grid.blocks.len() as u16)
+                .filter(|&i| {
+                    let (middle, r) = grid.blocks[i as usize];
+                    let e = wrap.delta(middle, at);
+                    let more = ROOM + CELL;
+                    e.x.abs() < r.x + more && e.y.abs() < r.y + more
+                })
+                .collect();
+        }
+        for cell in 0..cells {
+            let at = grid.middle(cell);
             if !grid.free(at, ROOM) {
                 grid.cost[cell] = 0;
             } else if soil(map, at) {
@@ -45,20 +64,25 @@ impl<'a> Grid<'a> {
         grid
     }
 
+    fn middle(&self, cell: usize) -> Vec2 {
+        vec2(
+            ((cell % self.size.0) as f32 + 0.5) * CELL,
+            ((cell / self.size.0) as f32 + 0.5) * CELL,
+        )
+    }
+
     fn free(&self, at: Vec2, room: f32) -> bool {
-        self.blocks.iter().all(|&(middle, r)| {
+        self.near[self.cell(at)].iter().all(|&i| {
+            let (middle, r) = self.blocks[i as usize];
             let e = self.wrap.delta(middle, at);
-            // most are far off
-            e.x.abs() > r.x + room
-                || e.y.abs() > r.y + room
-                || vec2(e.x / (r.x + room), e.y / (r.y + room)).length() > 1.0
+            vec2(e.x / (r.x + room), e.y / (r.y + room)).length() > 1.0
         })
     }
 
     fn cell(&self, at: Vec2) -> usize {
         let at = self.wrap.norm(at);
         let (x, y) = ((at.x / CELL) as usize, (at.y / CELL) as usize);
-        y.min(GH - 1) * GW + x.min(GW - 1)
+        y.min(self.size.1 - 1) * self.size.0 + x.min(self.size.0 - 1)
     }
 
     /// The nearest cell to a place that can be stood in.
@@ -67,10 +91,10 @@ impl<'a> Grid<'a> {
         if self.cost[here] > 0 {
             return here;
         }
-        (0..GW * GH)
+        (0..self.cost.len())
             .filter(|&c| self.cost[c] > 0)
             .min_by(|&a, &b| {
-                let far = |c| self.wrap.distance(at, middle(c));
+                let far = |c| self.wrap.distance(at, self.middle(c));
                 far(a).total_cmp(&far(b))
             })
             .unwrap_or(here)
@@ -92,8 +116,8 @@ impl<'a> Grid<'a> {
             return vec![to];
         }
         let (start, goal) = (self.near(from), self.near(to));
-        let mut far = vec![u32::MAX; GW * GH];
-        let mut back = vec![usize::MAX; GW * GH];
+        let mut far = vec![u32::MAX; self.cost.len()];
+        let mut back = vec![usize::MAX; self.cost.len()];
         let mut open = BinaryHeap::new();
         far[start] = 0;
         open.push(Reverse((0, start)));
@@ -104,7 +128,7 @@ impl<'a> Grid<'a> {
             if d > far[cell] {
                 continue;
             }
-            let at = middle(cell);
+            let at = self.middle(cell);
             for (dx, dy, long) in [
                 (1.0, 0.0, 5),
                 (-1.0, 0.0, 5),
@@ -143,10 +167,10 @@ impl<'a> Grid<'a> {
         let mut i = 0;
         while i < cells.len() {
             let mut j = cells.len() - 1;
-            while j > i && !self.sees(at, middle(cells[j])) {
+            while j > i && !self.sees(at, self.middle(cells[j])) {
                 j -= 1;
             }
-            at = middle(cells[j]);
+            at = self.middle(cells[j]);
             out.push(at);
             i = j + 1;
         }
@@ -182,14 +206,13 @@ mod tests {
     /// From everywhere to everywhere there is a way, and it goes through nothing.
     #[test]
     fn there_is_a_way_to_everywhere() {
-        let wrap = Wrap::Hexagon;
-        for planet in 0..2 {
+        for planet in 0..PLANETS as u32 {
             let map = map(planet);
-            let blocks = map.blocks();
-            let grid = Grid::new(wrap, &blocks, map);
+            let wrap = map.globe(Wrap::Hexagon);
+            let grid = Grid::of(map, Wrap::Hexagon);
             let places: Vec<Vec2> = (0..12)
-                .map(|i| vec2((i * 5 % 32) as f32 * T, (i * 11 % 28) as f32 * T))
-                .map(|at| middle(grid.near(at)))
+                .map(|i| vec2((i * 5 % 32) as f32 / 32.0 * wrap.w, (i * 11 % 28) as f32 / 28.0 * wrap.h))
+                .map(|at| grid.middle(grid.near(at)))
                 .collect();
             for &a in &places {
                 for &b in &places {

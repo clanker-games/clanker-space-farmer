@@ -418,7 +418,7 @@ impl World {
     /// Whether a place is within earshot of a crop that sings.
     pub fn is_sung_to(&self, at: Vec2) -> bool {
         self.tiles.iter().enumerate().any(|(i, t)| {
-            sings(t) && self.tuning.wrap.distance(at, self.map().tile_at(i)) < EARSHOT
+            sings(t) && self.globe().distance(at, self.map().tile_at(i)) < EARSHOT
         })
     }
 
@@ -450,14 +450,14 @@ impl World {
             let there: u32 = self.crates[c].iter().sum::<u32>() + coming.map(|s| s.n).sum::<u32>();
             there + n <= self.crate_room()
         };
-        let far = |c: &usize| self.tuning.wrap.distance(at, self.map().crates[*c]);
+        let far = |c: &usize| self.globe().distance(at, self.map().crates[*c]);
         (0..2)
             .filter(|&c| free(c))
             .min_by(|a, b| far(a).total_cmp(&far(b)))
     }
 
     fn set_off(&mut self, events: &mut Vec<Event>) {
-        for i in 0..TILES {
+        for i in 0..self.tiles.len() {
             let tile = &self.tiles[i];
             if !tile.quirks.has(Quirk::Strolling)
                 || tile.ripe().is_none()
@@ -473,7 +473,7 @@ impl World {
             let Some((crop, n, quirks)) = self.reap(i) else {
                 continue;
             };
-            let way = self.tuning.wrap.delta(at, self.map().crates[to]);
+            let way = self.globe().delta(at, self.map().crates[to]);
             self.strollers.push(Stroller {
                 pos: at,
                 crop,
@@ -495,7 +495,7 @@ impl World {
     }
 
     fn stroll(&mut self, blocks: &[(Vec2, Vec2)], events: &mut Vec<Event>) {
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         let mut walkers = std::mem::take(&mut self.strollers);
         walkers.retain_mut(|s| {
             s.age += DT;
@@ -560,14 +560,14 @@ impl World {
             return;
         }
         let mut sung = 0;
-        for i in 0..TILES {
+        for i in 0..self.tiles.len() {
             let Some(note) = self.note_of(i) else {
                 continue;
             };
             let at = self.map().tile_at(i);
             if sung == 3
                 || self.beat(note.1) != note.2
-                || self.tuning.wrap.distance(self.farmer.pos, at) > EARSHOT * 1.8
+                || self.globe().distance(self.farmer.pos, at) > EARSHOT * 1.8
             {
                 continue;
             }
@@ -779,7 +779,7 @@ impl World {
             return Err("more quirky crops than crops".to_string());
         }
         for s in &self.strollers {
-            let on = (0.0..W).contains(&s.pos.x) && (0.0..H).contains(&s.pos.y);
+            let on = self.globe().holds(s.pos);
             if !on || s.to > 1 || s.crop.planet() != self.planet as usize || s.n > 2 {
                 return Err(format!("{s:?} strolls"));
             }

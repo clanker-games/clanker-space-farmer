@@ -455,7 +455,7 @@ impl World {
         if self.inside.is_some() || self.farmer.driving {
             return;
         }
-        let (wrap, at) = (self.tuning.wrap, self.farmer.pos);
+        let (wrap, at) = (self.globe(), self.farmer.pos);
         let planet = self.planet as usize % 2;
         let near = |place: Vec2| wrap.distance(place, at) < 32.0;
         let lying = &mut self.town.life.lying[planet];
@@ -504,12 +504,12 @@ impl World {
             .iter()
             .fold([0; 2], |sum, stock| [sum[0] + stock[0], sum[1] + stock[1]]);
         let map = self.map();
-        let dry: Vec<usize> = (0..TILES)
+        let dry: Vec<usize> = (0..self.tiles.len())
             .filter(|&i| {
                 let tile = &self.tiles[i];
                 tile.thirsty()
                     && tile.wet < self.tuning.wet * 0.5
-                    && self.tuning.wrap.distance(map.tile_at(i), at) < 340.0
+                    && self.globe().distance(map.tile_at(i), at) < 340.0
             })
             .collect();
         // with nothing to do they are only visiting, and say nothing of helping
@@ -577,14 +577,14 @@ mod tests {
     fn finds_lie_in_the_open() {
         for planet in 0..2 {
             let blocks = map(planet).blocks();
-            let wrap = Wrap::Hexagon;
+            let wrap = map(planet).globe(Wrap::Hexagon);
             for &at in nooks(planet) {
-                for &(middle, r) in &blocks {
+                for &(middle, r) in blocks {
                     let e = wrap.delta(middle, at);
                     let q = vec2(e.x / (r.x + 14.0), e.y / (r.y + 14.0)).length();
                     assert!(q > 1.0, "{at:?} on {planet} is in {middle:?}");
                 }
-                for tile in 0..TILES {
+                for tile in 0..map(planet).tiles() {
                     let far = wrap.distance(at, map(planet).tile_at(tile));
                     assert!(far > 54.0, "{at:?} on {planet} is on tile {tile}");
                 }

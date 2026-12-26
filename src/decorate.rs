@@ -91,7 +91,7 @@ impl World {
     }
 
     pub fn begin_decorating(&mut self, events: &mut Vec<Event>) {
-        let at = self.tuning.wrap.norm(self.farmer.pos + vec2(0.0, 40.0));
+        let at = self.globe().norm(self.farmer.pos + vec2(0.0, 40.0));
         self.hands = Some(Hands {
             at,
             held: None,
@@ -291,7 +291,7 @@ impl World {
     }
 
     fn move_hand(&mut self, h: &mut Hands, input: &Input, pointer: Option<Vec2>, arrows: Vec2) {
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         if h.by_mouse {
             let Some(at) = pointer else { return };
             // the arrows and the window's edges move what is seen
@@ -361,7 +361,7 @@ impl World {
             });
             h.turn = placed.turn;
             h.paint = placed.paint;
-            h.at = placed.at(self.tuning.wrap);
+            h.at = placed.at(self.globe());
             h.seen = h.at;
             h.since = 0.0;
         } else if pressed.mouse_right
@@ -378,7 +378,7 @@ impl World {
         if !piece.card().joins {
             return false;
         }
-        let e = self.tuning.wrap.delta(was, self.lands(h, piece));
+        let e = self.globe().delta(was, self.lands(h, piece));
         let whole = |x: f32| {
             let n = x / T;
             (n - n.round()).abs() < 0.05
@@ -388,14 +388,14 @@ impl World {
 
     /// The middle of where a piece in the hand would stand.
     fn lands(&self, h: &Hands, piece: Piece) -> Vec2 {
-        self.would(h, piece).at(self.tuning.wrap)
+        self.would(h, piece).at(self.globe())
     }
 
     fn would(&self, h: &Hands, piece: Piece) -> Placed {
         let turn = h.turn % piece.card().turns;
         Placed {
             piece,
-            cell: cell_for(self.tuning.wrap, piece, turn, h.at),
+            cell: cell_for(self.globe(), piece, turn, h.at),
             turn,
             paint: if piece.card().paints { h.paint } else { 0 },
             on: true,
@@ -408,7 +408,7 @@ impl World {
         let new = self.would(h, held.piece);
         match self.put(new.piece, new.turn, new.paint, new.cell, events) {
             Ok(()) => {
-                let at = new.at(self.tuning.wrap);
+                let at = new.at(self.globe());
                 self.dust(at + vec2(0.0, 2.0));
                 h.laid = Some(at);
                 h.no = None;
@@ -443,7 +443,7 @@ impl World {
             // the next way that has room, about the same middle
             for k in 1..turns {
                 let turn = (p.turn + k) % turns;
-                let cell = cell_for(self.tuning.wrap, p.piece, turn, p.at(self.tuning.wrap));
+                let cell = cell_for(self.globe(), p.piece, turn, p.at(self.globe()));
                 if self.fits(p.piece, turn, cell).is_ok() {
                     (p.turn, p.cell, p.since) = (turn, cell, 0.0);
                     events.push(Event::Turned);
@@ -476,8 +476,8 @@ impl World {
             Some(held) => self.lands(h, held.piece),
             None => h.at,
         };
-        let step = self.tuning.wrap.delta(h.seen, to) * 0.34;
-        h.seen = self.tuning.wrap.norm(h.seen + step);
+        let step = self.globe().delta(h.seen, to) * 0.34;
+        h.seen = self.globe().norm(h.seen + step);
         h.swung += (-step.x * 1.1 - h.swing * 160.0 - h.swung * 9.0) * DT;
         h.swing = (h.swing + h.swung * DT).clamp(-0.6, 0.6);
     }
@@ -487,7 +487,7 @@ impl World {
         if h.by_mouse {
             return;
         }
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         // the tray hides the lower part of the farm
         let e = wrap.delta(self.cam + vec2(0.0, -70.0), h.at);
         let past = |x: f32, room: f32| x - x.clamp(-room, room);
@@ -545,7 +545,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
     let t = (w.clock / 5) as f32 / 12.0;
     let mut p = Pen::new(d, t);
     let cam = vec2(w.cam.x.round(), w.cam.y.round());
-    let on = |at: Vec2| w.tuning.wrap.delta(cam, at) + VIEW * 0.5;
+    let on = |at: Vec2| w.globe().delta(cam, at) + VIEW * 0.5;
     if !(h.tray && !h.by_mouse) {
         hand(w, h, &mut p, &on);
     }
@@ -611,7 +611,7 @@ fn hand(w: &World, h: &Hands, p: &mut Pen, on: &dyn Fn(Vec2) -> Vec2) {
         let q = on(h.at);
         if let Some(i) = w.piece_at(h.at) {
             let it = &w.decor.placed[i];
-            let at = on(it.at(w.tuning.wrap));
+            let at = on(it.at(w.globe()));
             p.tag("mark", 1);
             corners(p, at, it.half(), GLOVE, 2.0 + beat * 1.5);
         }
@@ -623,7 +623,7 @@ fn hand(w: &World, h: &Hands, p: &mut Pen, on: &dyn Fn(Vec2) -> Vec2) {
     };
     let new = w.would(h, held.piece);
     let fits = w.fits(new.piece, new.turn, new.cell);
-    let at = on(new.at(w.tuning.wrap));
+    let at = on(new.at(w.globe()));
     p.tag("mark", 1);
     let color = if fits.is_ok() { LEAF } else { RED };
     p.fill_a(

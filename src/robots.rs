@@ -248,7 +248,7 @@ impl World {
 
     /// The crate a place is nearest to.
     pub(crate) fn crate_at(&self, pos: Vec2) -> usize {
-        let far = |c: usize| self.tuning.wrap.distance(pos, self.map().crates[c]);
+        let far = |c: usize| self.globe().distance(pos, self.map().crates[c]);
         usize::from(far(1) < far(0))
     }
 
@@ -283,7 +283,7 @@ fn least(
 ) -> Option<u32> {
     let mut best = None;
     let mut low = f32::MAX;
-    for tile in 0..TILES {
+    for tile in 0..world.tiles.len() {
         if !(field == EVERY || field as usize == field_of(tile)) || !pass(tile) {
             continue;
         }
@@ -324,16 +324,14 @@ fn find(
 }
 
 fn far(world: &World, robot: usize, tile: usize) -> f32 {
-    world
-        .tuning
-        .wrap
+    world.globe()
         .distance(world.robots[robot].pos, world.map().tile_at(tile))
 }
 
 /// The bank of a pond nearest to a place.
 pub fn bank(world: &World, pond: usize, from: Vec2) -> Vec2 {
     let (at, r) = world.map().ponds[pond];
-    let e = world.tuning.wrap.delta(at, from);
+    let e = world.globe().delta(at, from);
     let q = vec2(e.x / r.x, e.y / r.y);
     let q = if q.length() < 0.01 {
         vec2(0.0, 1.0)
@@ -349,7 +347,7 @@ pub fn left_for_seed(tile: usize) -> bool {
 }
 
 fn plan(world: &mut World, i: usize) -> Do {
-    let wrap = world.tuning.wrap;
+    let wrap = world.globe();
     let r = &world.robots[i];
     if !r.ordered {
         return Do::Nap(Nap::NoOrder);
@@ -516,7 +514,7 @@ fn squeaky(world: &World, i: usize) -> Option<usize> {
     let cost = |j: usize| {
         let r = &world.robots[j];
         if me.order.own {
-            world.tuning.wrap.distance(me.pos, r.pos)
+            world.globe().distance(me.pos, r.pos)
         } else {
             -r.wear
         }
@@ -533,7 +531,7 @@ fn squeaky(world: &World, i: usize) -> Option<usize> {
 
 /// Sets out for a tile, to stand `aside` of it and `behind`, so the crop stays in front.
 fn take(world: &mut World, i: usize, job: Option<u32>, aside: f32, behind: f32) -> Option<Do> {
-    let wrap = world.tuning.wrap;
+    let wrap = world.globe();
     let map = world.map();
     let r = &mut world.robots[i];
     let Some(tile) = job else {
@@ -589,6 +587,7 @@ pub fn step(world: &mut World, blocks: &[(Vec2, Vec2)], events: &mut Vec<Event>)
         }
         match plan(world, i) {
             Do::Nap(nap) => {
+                let globe = world.globe();
                 let r = &mut world.robots[i];
                 r.nap = Some(nap);
                 r.moving = 0.0;
@@ -597,7 +596,7 @@ pub fn step(world: &mut World, blocks: &[(Vec2, Vec2)], events: &mut Vec<Event>)
                 if nap == Nap::NoOrder && r.age < 70 {
                     let k = if r.made.is_some() { r.id % 3 } else { i as u32 } as f32;
                     let step = vec2(-0.55 - 0.42 * k, 0.62) * (pace * 60.0 * DT);
-                    r.pos = world.tuning.wrap.norm(r.pos + step);
+                    r.pos = globe.norm(r.pos + step);
                     let turns = match r.made {
                         Some(make) => beat(make, step.length() / DT, 1.0),
                         None if r.kind == Kind::Planter => 1.6,
@@ -621,7 +620,7 @@ const WAITS: f32 = 84.0;
 fn is_waited_on(world: &World, i: usize) -> bool {
     let r = &world.robots[i];
     world.robots.iter().any(|o| {
-        o.mate == Some(r.id) && o.can > 0 && world.tuning.wrap.distance(o.pos, r.pos) < WAITS
+        o.mate == Some(r.id) && o.can > 0 && world.globe().distance(o.pos, r.pos) < WAITS
     })
 }
 
@@ -644,7 +643,7 @@ pub(crate) fn beat(make: Make, speed: f32, pace: f32) -> f32 {
 }
 
 fn go(world: &mut World, i: usize, blocks: &[(Vec2, Vec2)], to: Vec2, pace: f32) {
-    let wrap = world.tuning.wrap;
+    let wrap = world.globe();
     let life = world.lasts(&world.robots[i]);
     // a fire of embers in their boilers
     let pace = pace
@@ -683,7 +682,7 @@ fn go(world: &mut World, i: usize, blocks: &[(Vec2, Vec2)], to: Vec2, pace: f32)
     if flies {
         // with the wind: always east, unless the way is up and down or nearly there
         if r.order.wind && way.x < -40.0 {
-            way.x += W;
+            way.x += wrap.w;
         }
         speed *= 1.0 + wind * (way.x / way.length());
     }
@@ -711,7 +710,7 @@ fn go(world: &mut World, i: usize, blocks: &[(Vec2, Vec2)], to: Vec2, pace: f32)
 
 /// Two robots never stand in one place.
 fn apart(world: &mut World) {
-    let wrap = world.tuning.wrap;
+    let wrap = world.globe();
     for i in 0..world.robots.len() {
         for j in 0..i {
             let (a, b) = (&world.robots[i], &world.robots[j]);
@@ -755,7 +754,7 @@ fn sown_with(world: &World, i: usize, tile: usize) -> Vec<usize> {
         world.robots.iter().any(after)
     };
     let more = world.tuning.body_room(make.body, r.kind).max(1) - 1;
-    beside_in_row(tile)
+    beside_in_row(world.map(), tile)
         .filter(|&t| world.tiles[t].tilled && world.tiles[t].crop.is_none())
         .filter(|&t| ours(t) && !taken(t))
         .take(more as usize)
@@ -763,13 +762,10 @@ fn sown_with(world: &World, i: usize, tile: usize) -> Vec<usize> {
 }
 
 /// The tiles next to one in its row, first the one after it.
-fn beside_in_row(tile: usize) -> impl Iterator<Item = usize> {
+fn beside_in_row(map: &Places, tile: usize) -> impl Iterator<Item = usize> {
     let (after, before) = if field_of(tile) == 2 {
-        let k = tile - PLOT * 2;
-        (
-            Some(PLOT * 2 + (k + 1) % RING),
-            Some(PLOT * 2 + (k + RING - 1) % RING),
-        )
+        let [after, before] = map.along(tile - PLOT * 2);
+        (Some(after), Some(before))
     } else {
         let c = tile % COLS;
         (
@@ -884,7 +880,7 @@ fn finish(world: &mut World, i: usize, events: &mut Vec<Event>) {
         Kind::Picker => {
             // at the crate; a pick was done half way
             let c = order.crate_ as usize;
-            let near = world.tuning.wrap.distance(pos, world.map().crates[c]) < 60.0;
+            let near = world.globe().distance(pos, world.map().crates[c]) < 60.0;
             if near && r.job.is_none() && r.loaded() > 0 {
                 let mut room = world
                     .crate_room()

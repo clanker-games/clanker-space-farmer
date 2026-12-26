@@ -18,7 +18,9 @@ use crate::{RIPE, tractor_art};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
 
-const WRAP: Wrap = Wrap::Hexagon;
+const WRAP: Globe = Globe::new(Wrap::Hexagon, SIZE);
+/// As large as the first planet, for now.
+const SIZE: (usize, usize) = (32, 28);
 /// The farmer's way round, clear of everything on both planets.
 const LANE: f32 = 14.95 * T;
 
@@ -315,7 +317,7 @@ fn planted(plan: &Plan) -> Vec<(Vec2, Later, u8, u32)> {
             out.push((at, plan.crops[(row + f) % 3], stage(n), n));
         }
     }
-    for k in 0..RING {
+    for k in 0..SIZE.0 {
         let n = (PLOT * 2 + k) as u32;
         let at = vec2((k as f32 + 0.5) * T, RING_Y);
         out.push((at, plan.crops[k / 4 % 3], stage(n), n));

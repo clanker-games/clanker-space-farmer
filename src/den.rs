@@ -555,8 +555,8 @@ impl World {
                 if den.age >= LIES {
                     den.turn(Way::Thrown);
                     if let Some(at) = self.mouth() {
-                        self.farmer.pos = self.tuning.wrap.norm(at + vec2(-30.0, 26.0));
-                        self.cam = self.tuning.wrap.norm(self.farmer.pos + vec2(0.0, -30.0));
+                        self.farmer.pos = self.globe().norm(at + vec2(-30.0, 26.0));
+                        self.cam = self.globe().norm(self.farmer.pos + vec2(0.0, -30.0));
                     }
                     self.farmer.facing = Facing::Down;
                     events.push(Event::ThrownOut);
@@ -597,7 +597,7 @@ impl World {
         let into = den.way == Way::In;
         if den.outside() {
             let Some(mouth) = self.mouth() else { return };
-            let wrap = self.tuning.wrap;
+            let wrap = self.globe();
             if !into && den.age == HALF {
                 self.farmer.pos = mouth + vec2(0.0, -16.0);
                 self.cam = wrap.norm(self.farmer.pos + vec2(0.0, -30.0));

@@ -15,8 +15,6 @@ use serde::{Deserialize, Serialize};
 
 /// Pieces stand on cells of half a tile, which meet over every edge as the tiles do.
 pub const CELL: f32 = T / 2.0;
-const ACROSS: i32 = (W / CELL) as i32;
-const DOWN: i32 = (H / CELL) as i32;
 
 /// Add a new one at the end, and never take one away: saves hold them by name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -802,7 +800,7 @@ pub struct Rest {
 impl Placed {
     /// Where whoever comes from `from` sits on it: the ground under the seat, the way they look
     /// and how high it is. None if it is no seat.
-    pub fn seat(&self, wrap: Wrap, from: Vec2) -> Option<(Vec2, Facing, f32)> {
+    pub fn seat(&self, wrap: Globe, from: Vec2) -> Option<(Vec2, Facing, f32)> {
         if self.piece.card().touch != Some(Use::Seat) {
             return None;
         }
@@ -831,7 +829,7 @@ impl Placed {
     }
 
     /// Where on the ground the light of a lit lamp falls, and how far. None from anything dark.
-    pub fn light(&self, wrap: Wrap) -> Option<(Vec2, f32)> {
+    pub fn light(&self, wrap: Globe) -> Option<(Vec2, f32)> {
         if !self.on {
             return None;
         }
@@ -846,7 +844,7 @@ impl Placed {
     }
 
     /// The middle of its foot.
-    pub fn at(&self, wrap: Wrap) -> Vec2 {
+    pub fn at(&self, wrap: Globe) -> Vec2 {
         wrap.norm(middle(self.piece, self.turn, self.cell))
     }
 
@@ -866,18 +864,29 @@ fn middle(piece: Piece, turn: u8, cell: (u8, u8)) -> Vec2 {
 }
 
 /// The cell a piece begins at when its middle is as near as can be to a place.
-pub fn cell_for(wrap: Wrap, piece: Piece, turn: u8, at: Vec2) -> (u8, u8) {
+pub fn cell_for(wrap: Globe, piece: Piece, turn: u8, at: Vec2) -> (u8, u8) {
     let corner = (at - half(piece, turn)) * (1.0 / CELL);
     cell_at(wrap, corner.x.round() as i32, corner.y.round() as i32)
 }
 
+/// How many cells a planet has across and down. A save tells one in two bytes, so no planet
+/// is wider than 128 tiles.
+fn cells(wrap: Globe) -> (i32, i32) {
+    ((wrap.w / CELL) as i32, (wrap.h / CELL) as i32)
+}
+
 /// The same cell on the one real map.
-pub fn cell_at(wrap: Wrap, across: i32, down: i32) -> (u8, u8) {
-    let turns = down.div_euclid(DOWN);
-    let shift = if wrap == Wrap::Hexagon { ACROSS / 2 } else { 0 };
+pub fn cell_at(wrap: Globe, across: i32, down: i32) -> (u8, u8) {
+    let (wide, high) = cells(wrap);
+    let turns = down.div_euclid(high);
+    let shift = if wrap.wrap == Wrap::Hexagon {
+        wide / 2
+    } else {
+        0
+    };
     (
-        (across - turns * shift).rem_euclid(ACROSS) as u8,
-        down.rem_euclid(DOWN) as u8,
+        (across - turns * shift).rem_euclid(wide) as u8,
+        down.rem_euclid(high) as u8,
     )
 }
 
@@ -995,7 +1004,7 @@ fn meets(e: Vec2, half: Vec2, r: Vec2) -> bool {
 impl World {
     /// Whether a piece may stand with its first cell here.
     pub(crate) fn has_room(&self, piece: Piece, turn: u8, cell: (u8, u8)) -> Result<(), No> {
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         let at = wrap.norm(middle(piece, turn, cell));
         let r = half(piece, turn);
         let flat = piece.flat();
@@ -1035,12 +1044,12 @@ impl World {
         if row.x.abs() < 1.0 && row.y.abs() < r.y + 25.0 {
             return Err(No::Soil);
         }
-        for (pond, size) in map.ponds {
+        for &(pond, size) in map.ponds {
             if meets(wrap.delta(at, pond), r, size + vec2(14.0, 14.0)) {
                 return Err(No::Water);
             }
         }
-        for (block, size) in map.blocks() {
+        for &(block, size) in map.blocks() {
             if meets(wrap.delta(at, block), r, size) {
                 return Err(No::Built);
             }
@@ -1066,7 +1075,7 @@ impl World {
         if piece.flat() {
             return Ok(());
         }
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         let at = wrap.norm(middle(piece, turn, cell));
         let r = half(piece, turn);
         if meets(wrap.delta(at, self.tractor.pos), r, vec2(52.0, 16.0)) {
@@ -1135,7 +1144,7 @@ impl World {
 
     /// Whether a piece stands where something is to lie, or too near to see it by.
     pub(crate) fn stands_on(&self, at: Vec2) -> bool {
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         self.decor.placed.iter().any(|p| {
             !p.piece.flat() && meets(wrap.delta(p.at(wrap), at), p.half(), vec2(20.0, 20.0))
         })
@@ -1143,7 +1152,7 @@ impl World {
 
     /// The piece at a place, by its number: one that stands before one that lies.
     pub fn piece_at(&self, at: Vec2) -> Option<usize> {
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         let covers = |p: &Placed| {
             let (e, r) = (wrap.delta(p.at(wrap), at), p.half());
             e.x.abs() <= r.x && e.y.abs() <= r.y
@@ -1179,7 +1188,7 @@ impl World {
             touched: LONG,
         };
         self.decor.placed.push(placed);
-        let at = placed.at(self.tuning.wrap);
+        let at = placed.at(self.globe());
         events.push(Event::SetDown {
             piece,
             x: at.x,
@@ -1192,7 +1201,7 @@ impl World {
     pub fn take_up(&mut self, i: usize, events: &mut Vec<Event>) -> Placed {
         let placed = self.decor.placed.remove(i);
         self.decor.store[placed.piece as usize] += 1;
-        let at = placed.at(self.tuning.wrap);
+        let at = placed.at(self.globe());
         events.push(Event::TakenUp {
             piece: placed.piece,
             x: at.x,
@@ -1283,7 +1292,7 @@ impl World {
 
     /// The nearest piece in reach that does something when it is touched.
     pub(crate) fn to_touch(&self, from: Vec2) -> Option<usize> {
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         self.decor
             .placed
             .iter()
@@ -1303,7 +1312,7 @@ impl World {
     }
 
     pub(crate) fn touch(&mut self, i: usize, events: &mut Vec<Event>) {
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         let Some(p) = self.decor.placed.get_mut(i) else {
             return;
         };
@@ -1323,7 +1332,7 @@ impl World {
 
     /// Where the farmer would sit on a piece, beside whoever sits there already.
     fn free_seat(&self, it: &Placed, from: Vec2) -> Option<(Vec2, Facing, f32)> {
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         [Vec2::ZERO, vec2(-200.0, 0.0), vec2(200.0, 0.0)]
             .into_iter()
             .filter_map(|off| it.seat(wrap, from + off))
@@ -1370,7 +1379,7 @@ impl World {
 
     /// How high whoever walks at a place is over the ground: up and over the low pieces.
     pub fn hop(&self, at: Vec2) -> f32 {
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         let mut high: f32 = 0.0;
         for p in &self.decor.placed {
             let Body::Low(tall) = p.piece.card().body else {
@@ -1392,13 +1401,13 @@ impl World {
     /// Every piece that stands about, and the middle of its foot: what a neighbor may look at,
     /// sit on or talk of. A piece's `card()` has its name, its set and what it does.
     pub fn pieces(&self) -> impl Iterator<Item = (&Placed, Vec2)> + '_ {
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         self.decor.placed.iter().map(move |p| (p, p.at(wrap)))
     }
 
     /// Those within reach of a place, the nearest first.
     pub fn pieces_near(&self, at: Vec2, reach: f32) -> Vec<(&Placed, Vec2)> {
-        let far = |p: Vec2| self.tuning.wrap.distance(at, p);
+        let far = |p: Vec2| self.globe().distance(at, p);
         let mut out: Vec<_> = self.pieces().filter(|(_, p)| far(*p) < reach).collect();
         out.sort_by(|a, b| far(a.1).total_cmp(&far(b.1)));
         out
@@ -1418,9 +1427,10 @@ impl World {
                 ));
             }
         }
+        let (wide, high) = cells(self.globe());
         for p in &d.placed {
             let (x, y) = (p.cell.0 as i32, p.cell.1 as i32);
-            if x >= ACROSS || y >= DOWN || p.turn >= p.piece.card().turns || p.paint >= PAINTS {
+            if x >= wide || y >= high || p.turn >= p.piece.card().turns || p.paint >= PAINTS {
                 return Err(format!("{p:?} stands nowhere"));
             }
         }
@@ -1437,7 +1447,7 @@ mod tests {
 
     #[test]
     fn cells_meet_over_every_edge() {
-        for wrap in [Wrap::Hexagon, Wrap::Square] {
+        for wrap in [Wrap::Hexagon, Wrap::Square].map(|w| Globe::new(w, (32, 28))) {
             for (x, y) in [(0, -1), (-1, 5), (64, 0), (3, 56), (70, -57), (20, 57)] {
                 let cell = cell_at(wrap, x, y);
                 let there = wrap.norm(vec2(x as f32 + 0.5, y as f32 + 0.5) * CELL);

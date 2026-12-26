@@ -32,7 +32,7 @@ fn put_out(world: &mut World, events: &mut Vec<Event>) {
             break;
         }
     }
-    let wrap = world.tuning.wrap;
+    let wrap = world.globe();
     for piece in Piece::ALL {
         for k in 0..400 {
             if world.decor.stored(piece) == 0 {
@@ -153,7 +153,7 @@ fn go_to(world: &mut World, day: u32, part: Part) {
 }
 
 fn stand_before(world: &mut World, at: Vec2) {
-    world.farmer.pos = world.tuning.wrap.norm(at);
+    world.farmer.pos = world.globe().norm(at);
     world.farmer.busy = 0.0;
     world.farmer.facing = Facing::Down;
 }
@@ -586,7 +586,7 @@ fn they_come_over_to_a_place_of_your_own() {
         .map(|v| v.pos)
         .collect();
     assert_eq!(there.len(), 5, "not all of them came");
-    let wrap = world.tuning.wrap;
+    let wrap = world.globe();
     for (i, &a) in there.iter().enumerate() {
         for &b in &there[i + 1..] {
             assert!(wrap.distance(a, b) > 28.0, "{a:?} and {b:?}");
@@ -739,7 +739,7 @@ fn a_decorated_farm_is_loaded_as_it_was() {
         for _ in 0..7 {
             days(&mut world, 1.0);
             let lantern = world.decor.placed[world.town.life.day as usize % 9];
-            world.tractor.pos = lantern.at(world.tuning.wrap);
+            world.tractor.pos = lantern.at(world.globe());
             let save = world.save().unwrap();
             let back = World::load(1, Tuning::default(), &save).unwrap();
             assert_eq!(back.decor.placed.len(), world.decor.placed.len(), "{start}");
@@ -804,7 +804,7 @@ fn nobody_sits_on_anybody() {
             .collect();
         if let [a, b] = on[..] {
             together += 1;
-            assert!(world.tuning.wrap.distance(a, b) > 25.0, "{a:?} {b:?}");
+            assert!(world.globe().distance(a, b) > 25.0, "{a:?} {b:?}");
         }
     }
     assert!(together > 60, "{together}");

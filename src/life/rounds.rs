@@ -349,7 +349,7 @@ impl World {
         // where the other one sits, or is about to
         let at = other.path.first().copied().unwrap_or(other.pos);
         let middle = BENCH[self.planet as usize % 2];
-        if self.tuning.wrap.delta(middle, at).x < 0.0 {
+        if self.globe().delta(middle, at).x < 0.0 {
             19.0
         } else {
             -19.0
@@ -505,7 +505,7 @@ impl World {
         self.settle();
         for who in Who::ALL {
             let stop = self.plan(who);
-            let at = self.tuning.wrap.norm(stop.at);
+            let at = self.globe().norm(stop.at);
             if let Some(v) = self.town.find_mut(who)
                 && v.place == Where::Out
             {
@@ -522,7 +522,7 @@ impl World {
 
     /// One step of everybody on their rounds.
     pub(crate) fn step_folk(&mut self, blocks: &[(Vec2, Vec2)], events: &mut Vec<Event>) {
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         let farmer = self.farmer.pos;
         let now = self.now();
         // nobody dawdles when there is something on
@@ -553,7 +553,7 @@ impl World {
             if v.place != Where::Out {
                 v.stay -= DT;
                 if v.stay <= 0.0 {
-                    self.set_out(i, blocks);
+                    self.set_out(i);
                 }
                 continue;
             }
@@ -581,7 +581,7 @@ impl World {
                     continue;
                 }
                 if v.stay <= 0.0 && !(errand && v.spot == Spot::Doorstep) {
-                    self.set_out(i, blocks);
+                    self.set_out(i);
                 }
                 continue;
             }
@@ -604,7 +604,7 @@ impl World {
 
     /// Somebody's next step along their way.
     fn go_on(&mut self, i: usize, blocks: &[(Vec2, Vec2)], events: &mut Vec<Event>) {
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         let speed = self.tuning.folk_speed * self.town.folk[i].pace;
         let v = &mut self.town.folk[i];
         let Some(&next) = v.path.last() else { return };
@@ -637,7 +637,7 @@ impl World {
             // up against something that was not there before
             v.stuck = 0.0;
             let to = v.path[0];
-            let path = Grid::new(wrap, blocks, self.map()).way(was, to);
+            let path = Grid::of(self.map(), self.tuning.wrap).way(was, to);
             let v = &mut self.town.folk[i];
             v.path = path;
             v.tries += 1;
@@ -649,10 +649,10 @@ impl World {
     }
 
     /// Off to the next place.
-    fn set_out(&mut self, i: usize, blocks: &[(Vec2, Vec2)]) {
+    fn set_out(&mut self, i: usize) {
         let who = self.town.folk[i].who;
         let stop = self.plan(who);
-        let (wrap, door) = (self.tuning.wrap, self.door_of(who));
+        let (wrap, door) = (self.globe(), self.door_of(who));
         let was = self.town.folk[i].place;
         let v = &mut self.town.folk[i];
         v.leg += 1;
@@ -683,7 +683,7 @@ impl World {
             _ => 2.5,
         };
         let from = v.pos;
-        let mut path = Grid::new(wrap, blocks, self.map()).way(from, wrap.norm(stop.at));
+        let mut path = Grid::of(self.map(), self.tuning.wrap).way(from, wrap.norm(stop.at));
         if path.is_empty() {
             path.push(from);
         }
@@ -696,7 +696,7 @@ impl World {
             Spot::By(friend) => self.town.find(friend).map(|v| v.pos),
             _ => None,
         };
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         let at = self.town.folk[i].pos;
         // whatever it meant to sit on may be gone by now, or taken
         let there = self.town.folk[i].spot == Spot::Bench || self.is_free_seat(at);
@@ -724,7 +724,7 @@ impl World {
     /// Whoever lives in a house the farmer goes into comes in after them, unless they are off
     /// somewhere: is there anybody at home?
     pub(crate) fn hosts(&mut self, who: Who) -> bool {
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         let Some(room) = room_of(house_of(who)) else {
             return false;
         };

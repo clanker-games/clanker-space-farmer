@@ -123,7 +123,7 @@ impl World {
     }
 
     pub(crate) fn add(&mut self, mote: Mote, at: Vec2, late: f32) {
-        let at = self.tuning.wrap.norm(at);
+        let at = self.globe().norm(at);
         self.fx.push(Fx {
             mote,
             at,

@@ -69,7 +69,7 @@ fn scatter(world: &mut World, seed: u64, tries: u32) {
         let piece = Piece::ALL[rng.index(Piece::ALL.len())];
         let turn = rng.range_i32(0, i32::from(piece.card().turns)) as u8;
         let cell = cell_at(
-            world.tuning.wrap,
+            world.globe(),
             rng.range_i32(0, 64),
             rng.range_i32(0, 56),
         );
@@ -142,7 +142,7 @@ fn a_run_of_fence_is_laid_with_the_button_held() {
         .collect();
     assert!(laid.len() >= 4, "{} laid", laid.len());
     for pair in laid.windows(2) {
-        let e = w.tuning.wrap.delta(pair[0].1, pair[1].1);
+        let e = w.globe().delta(pair[0].1, pair[1].1);
         assert!((e.x.rem_euclid(T)).min(T - e.x.rem_euclid(T)) < 0.1 && e.y.abs() < 0.1);
     }
 }
@@ -178,8 +178,8 @@ fn the_mouse_sets_down_takes_up_and_buys() {
     );
     // the pointer is where it stands
     let at = w.pieces().next().unwrap().1;
-    let there = w.tuning.wrap.norm(w.cam + vec2(0.0, 330.0 - 360.0));
-    assert!(w.tuning.wrap.distance(at, there) < CELL * 1.5);
+    let there = w.globe().norm(w.cam + vec2(0.0, 330.0 - 360.0));
+    assert!(w.globe().distance(at, there) < CELL * 1.5);
     // none left of a kind: a press on its card buys more
     w.decor.got[Piece::Gate as usize] -= w.decor.store[Piece::Gate as usize];
     w.decor.store[Piece::Gate as usize] = 0;
@@ -246,7 +246,7 @@ fn doors_the_rocket_the_cave_and_the_crops_stay_clear() {
         for seed in 0..6 {
             let mut w = at(start);
             scatter(&mut w, seed, 1500);
-            let wrap = w.tuning.wrap;
+            let wrap = w.globe();
             let clear = |at: Vec2, what: &str| {
                 for (p, middle) in w.pieces().filter(|(p, _)| !p.piece.flat()) {
                     let (e, r) = (wrap.delta(middle, at), p.half());
@@ -257,7 +257,7 @@ fn doors_the_rocket_the_cave_and_the_crops_stay_clear() {
                     );
                 }
             };
-            for tile in 0..TILES {
+            for tile in 0..w.map().tiles() {
                 clear(w.map().tile_at(tile), "a tile");
             }
             clear(DOOR + vec2(0.0, 24.0), "the rocket's door");
@@ -403,7 +403,7 @@ fn the_farmer_sits_down_and_gets_up_where_they_stood() {
         (Piece::GeodeSeat, 0),
     ] {
         let spot = vec2(26.0 * 48.0, 16.5 * 48.0);
-        let cell = cell_for(w.tuning.wrap, piece, turn, spot);
+        let cell = cell_for(w.globe(), piece, turn, spot);
         w.give_pieces(piece, 1, &mut none);
         w.put(piece, turn, 0, cell, &mut none).unwrap();
         w.farmer.pos = spot + vec2(0.0, 30.0);
@@ -456,7 +456,7 @@ fn the_farmer_sits_down_and_gets_up_where_they_stood() {
 fn no_screen_holds_more_than_can_be_drawn() {
     let mut w = at("robots");
     scatter(&mut w, 11, 9000);
-    let wrap = w.tuning.wrap;
+    let wrap = w.globe();
     for (_, at) in w.pieces() {
         let mut shapes = 0;
         for (it, there) in w.pieces() {
@@ -512,7 +512,7 @@ fn a_gate_fits_in_a_fence_either_way_round() {
     w.give_pieces(Piece::Picket, 4, &mut none);
     w.give_pieces(Piece::Gate, 2, &mut none);
     let mut put = |piece, turn, off: Vec2| {
-        let cell = cell_for(w.tuning.wrap, piece, turn, at + off);
+        let cell = cell_for(w.globe(), piece, turn, at + off);
         w.put(piece, turn, 0, cell, &mut none).unwrap();
         w.pieces().last().unwrap().1
     };
@@ -535,7 +535,7 @@ fn a_gate_fits_in_a_fence_either_way_round() {
 #[test]
 fn only_a_lit_lamp_lights_the_ground_under_it() {
     let mut world = at("garden");
-    let wrap = world.tuning.wrap;
+    let wrap = world.globe();
     let mut lamps = 0;
     for i in 0..world.decor.placed.len() {
         let it = world.decor.placed[i];
@@ -562,7 +562,7 @@ fn letters_and_evenings_have_room() {
             let middle = world.evening_middle();
             // half tiles all about the middle, across the seam too
             for (x, y) in [(0.0, 0.0), (-100.0, 0.0), (100.0, 0.0), (0.0, 30.0)] {
-                let at = world.tuning.wrap.norm(middle + vec2(x, y));
+                let at = world.globe().norm(middle + vec2(x, y));
                 let cell = ((at.x / 24.0) as u8 % 64, (at.y / 24.0) as u8 % 56);
                 assert!(
                     world.fits(Piece::Stool, 0, cell).is_err(),
@@ -570,7 +570,7 @@ fn letters_and_evenings_have_room() {
                 );
             }
         }
-        let front = world.tuning.wrap.norm(MAILBOX + vec2(0.0, 14.0));
+        let front = world.globe().norm(MAILBOX + vec2(0.0, 14.0));
         let cell = ((front.x / 24.0) as u8, (front.y / 24.0) as u8);
         assert!(world.fits(Piece::Stool, 0, cell).is_err());
     }

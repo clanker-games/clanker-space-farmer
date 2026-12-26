@@ -11,7 +11,6 @@ use crate::life::Life;
 use crate::looks::LONG;
 use crate::orders::{EVERY, Order};
 use crate::parts::{Make, Part};
-use crate::planet::*;
 use crate::robot_art::Kind;
 use crate::robots::Robot;
 use crate::town::{Good, Told, Town};
@@ -303,7 +302,7 @@ impl World {
         w.farmer.basket = f.basket;
         w.farmer.quirky = f.quirky;
         w.farmer.odds = f.odds;
-        w.cam = w.tuning.wrap.norm(f.pos + vec2(0.0, -30.0));
+        w.cam = w.globe().norm(f.pos + vec2(0.0, -30.0));
         w.tiles = kept
             .tiles
             .into_iter()
@@ -370,7 +369,7 @@ impl World {
         for p in kept.decor.placed {
             // where something else has been built by now, it waits in the box
             w.decor.add(p.piece, 1);
-            let cell = crate::cell_at(w.tuning.wrap, p.cell.0.into(), p.cell.1.into());
+            let cell = crate::cell_at(w.globe(), p.cell.0.into(), p.cell.1.into());
             let (turn, paint) = (p.turn % p.piece.card().turns, p.paint % crate::PAINTS);
             if w.has_room(p.piece, turn, cell).is_ok() {
                 w.decor.store[p.piece as usize] -= 1;
@@ -446,8 +445,9 @@ impl World {
     /// What must hold of a farm, whatever the tuning.
     pub(crate) fn check_farm(&self) -> Result<(), String> {
         self.lessons.check(&crate::lessons::every())?;
-        if self.tiles.len() != TILES {
-            return Err(format!("{} tiles, not {TILES}", self.tiles.len()));
+        let tiles = self.map().tiles();
+        if self.tiles.len() != tiles {
+            return Err(format!("{} tiles, not {tiles}", self.tiles.len()));
         }
         if self.planet as usize >= Crop::PAIRS.len()
             || self.farmer.seed.planet() != self.planet as usize
@@ -464,7 +464,8 @@ impl World {
                 return Err(format!("tile {i} is {tile:?}"));
             }
         }
-        let on = |at: Vec2| (0.0..W).contains(&at.x) && (0.0..H).contains(&at.y);
+        let globe = self.globe();
+        let on = |at: Vec2| globe.holds(at);
         if !on(self.farmer.pos) || !on(self.tractor.pos) || !on(self.cam) {
             return Err(format!(
                 "off the map: farmer {:?}, tractor {:?}",

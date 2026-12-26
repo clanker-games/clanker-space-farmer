@@ -5,14 +5,16 @@ use crate::town::{HOUSE, HOUSES, PROPS};
 use crate::town_art::{House, Prop};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
+use std::sync::OnceLock;
 
 /// A tile's side.
 pub const T: f32 = 48.0;
-/// The map is 32 by 28 tiles: close to the shape of a wide hexagon's cell.
+/// The first planet is 32 by 28 tiles: close to the shape of a wide hexagon's cell. The others
+/// are larger, and as wide for their height: `Places::size`.
 pub const W: f32 = 32.0 * T;
 pub const H: f32 = 28.0 * T;
 
-/// How the map meets itself.
+/// How a map meets itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Wrap {
@@ -23,9 +25,31 @@ pub enum Wrap {
     Square,
 }
 
-impl Wrap {
+/// One planet's ground: how large it is and how its edges meet. Ask `World::globe()`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Globe {
+    pub wrap: Wrap,
+    /// In pixels.
+    pub w: f32,
+    pub h: f32,
+}
+
+impl Globe {
+    /// `size` is in tiles.
+    pub const fn new(wrap: Wrap, size: (usize, usize)) -> Globe {
+        Globe {
+            wrap,
+            w: size.0 as f32 * T,
+            h: size.1 as f32 * T,
+        }
+    }
+
     fn shift(self) -> f32 {
-        if self == Wrap::Hexagon { W / 2.0 } else { 0.0 }
+        if self.wrap == Wrap::Hexagon {
+            self.w / 2.0
+        } else {
+            0.0
+        }
     }
 
     /// The shortest way from `a` to `b`, over any edge.
@@ -34,7 +58,7 @@ impl Wrap {
         let mut least = f32::MAX;
         for j in [0.0, -1.0, 1.0] {
             let dx = b.x - a.x + j * self.shift();
-            let way = vec2(dx - (dx / W).round() * W, b.y - a.y + j * H);
+            let way = vec2(dx - (dx / self.w).round() * self.w, b.y - a.y + j * self.h);
             if way.dot(way) < least {
                 least = way.dot(way);
                 best = way;
@@ -49,24 +73,34 @@ impl Wrap {
 
     /// The same place, on the one real map.
     pub fn norm(self, p: Vec2) -> Vec2 {
-        let turns = (p.y / H).floor();
-        let y = (p.y - turns * H).clamp(0.0, H - 0.001);
-        vec2((p.x - turns * self.shift()).rem_euclid(W).min(W - 0.001), y)
+        let turns = (p.y / self.h).floor();
+        let y = (p.y - turns * self.h).clamp(0.0, self.h - 0.001);
+        vec2(
+            (p.x - turns * self.shift())
+                .rem_euclid(self.w)
+                .min(self.w - 0.001),
+            y,
+        )
+    }
+
+    /// Whether a place is on the one real map.
+    pub fn holds(self, p: Vec2) -> bool {
+        (0.0..self.w).contains(&p.x) && (0.0..self.h).contains(&p.y)
     }
 
     /// Every place in a view of `size` about `cam` where `p` shows, given a margin.
     pub fn copies(self, p: Vec2, cam: Vec2, size: Vec2, margin: f32) -> Vec<Vec2> {
         let mut out = Vec::new();
         for j in -2..=2 {
-            let y = p.y + j as f32 * H - cam.y + size.y / 2.0;
+            let y = p.y + j as f32 * self.h - cam.y + size.y / 2.0;
             if y < -margin || y > size.y + margin {
                 continue;
             }
             let x = p.x + j as f32 * self.shift() - cam.x + size.x / 2.0;
-            let mut x = (x + margin).rem_euclid(W) - margin;
+            let mut x = (x + margin).rem_euclid(self.w) - margin;
             while x < size.x + margin {
                 out.push(vec2(x, y));
-                x += W;
+                x += self.w;
             }
         }
         out
@@ -80,12 +114,11 @@ pub const HOPPER: Vec2 = vec2(HOME.x + 68.0, HOME.y + 8.0);
 pub const DOOR: Vec2 = vec2(HOME.x, HOME.y + 20.0);
 pub const TRACTOR: Vec2 = vec2(21.6 * T, 13.4 * T);
 
-/// The fields: two hand sized ones, and the long row that runs round the planet.
+/// The fields: two hand sized ones, and the long row that runs round the planet. How long that
+/// is, and how many tiles there are, a planet's map says.
 pub const COLS: usize = 6;
 pub const ROWS: usize = 3;
 pub const PLOT: usize = COLS * ROWS;
-pub const RING: usize = 32;
-pub const TILES: usize = PLOT * 2 + RING;
 pub const RING_Y: f32 = 20.6 * T;
 /// Rows stand apart, so a robot behind one row does not hide the next.
 pub const ROW_PITCH: f32 = 72.0;
@@ -107,16 +140,21 @@ pub fn row_of(tile: usize) -> usize {
 /// What stands where on one planet. The rocket, the tractor and the long row are where they are
 /// on every one.
 pub struct Places {
-    /// The star pond and the little one, each a middle and how far it reaches.
-    pub ponds: [(Vec2, Vec2); 2],
+    /// Which planet it is, from 0.
+    pub planet: u32,
+    /// In tiles.
+    pub size: (usize, usize),
+    /// Each a middle and how far it reaches. The first two are the star pond and the little
+    /// one, which the robots know.
+    pub ponds: &'static [(Vec2, Vec2)],
     /// The red crate and the blue one.
     pub crates: [Vec2; 2],
     /// The first tile of the north field and of the south one.
     pub fields: [Vec2; 2],
     /// Rocks: where, how large, and which.
-    pub rocks: [(Vec2, f32, u32); 9],
+    pub rocks: &'static [(Vec2, f32, u32)],
     /// In tiles.
-    trees: [(f32, f32); 15],
+    trees: &'static [(f32, f32)],
     /// The ways worn between the door, the fields and the tractor.
     pub ways: &'static [&'static [Vec2]],
     /// The street's houses, and what stands about in it.
@@ -126,6 +164,8 @@ pub struct Places {
     pub cave: Option<Vec2>,
     /// The foot of the robot bench.
     pub forge: Vec2,
+    /// `Places::blocks`, worked out once.
+    solid: OnceLock<Vec<(Vec2, Vec2)>>,
 }
 
 /// How far the robot bench reaches.
@@ -141,15 +181,20 @@ const CAVE: &[Vec2] = &[
     vec2(28.5 * T, 8.0 * T),
 ];
 
-pub static MAPS: [Places; 2] = [
+/// How many planets there are to land on.
+pub const PLANETS: usize = 2;
+
+pub static MAPS: [Places; PLANETS] = [
     Places {
-        ponds: [
+        planet: 0,
+        size: (32, 28),
+        ponds: &[
             (vec2(18.4 * T, 6.6 * T), vec2(3.3 * T, 1.7 * T)),
             (vec2(15.4 * T, 17.0 * T), vec2(1.7 * T, 0.95 * T)),
         ],
         crates: [vec2(13.0 * T, 12.6 * T), vec2(27.4 * T, 19.2 * T)],
         fields: [vec2(6.5 * T, 8.0 * T), vec2(6.5 * T, 14.6 * T)],
-        rocks: [
+        rocks: &[
             (vec2(0.4 * T, 11.6 * T), 1.25, 1),
             (vec2(31.2 * T, 13.1 * T), 1.1, 2),
             (vec2(1.1 * T, 14.6 * T), 1.2, 3),
@@ -160,7 +205,7 @@ pub static MAPS: [Places; 2] = [
             (vec2(24.9 * T, 9.8 * T), 0.7, 8),
             (vec2(3.6 * T, 7.4 * T), 0.75, 9),
         ],
-        trees: [
+        trees: &[
             (3.6, 10.4),
             (13.7, 9.0),
             (28.7, 13.4),
@@ -217,16 +262,19 @@ pub static MAPS: [Places; 2] = [
         props: PROPS[0],
         cave: Some(vec2(28.6 * T, 7.2 * T)),
         forge: FORGE[0],
+        solid: OnceLock::new(),
     },
     // the fields lie apart, one each side of the rocket, and each has its own crate
     Places {
-        ponds: [
+        planet: 1,
+        size: (32, 28),
+        ponds: &[
             (vec2(8.4 * T, 7.4 * T), vec2(3.3 * T, 1.7 * T)),
             (vec2(24.8 * T, 17.0 * T), vec2(1.7 * T, 0.95 * T)),
         ],
         crates: [vec2(17.3 * T, 9.8 * T), vec2(12.2 * T, 15.4 * T)],
         fields: [vec2(18.6 * T, 6.2 * T), vec2(4.8 * T, 14.2 * T)],
-        rocks: [
+        rocks: &[
             (vec2(2.6 * T, 11.8 * T), 1.25, 1),
             (vec2(30.9 * T, 14.2 * T), 1.1, 2),
             (vec2(0.8 * T, 15.6 * T), 1.2, 3),
@@ -237,7 +285,7 @@ pub static MAPS: [Places; 2] = [
             (vec2(14.6 * T, 8.8 * T), 0.7, 8),
             (vec2(2.2 * T, 6.2 * T), 0.75, 9),
         ],
-        trees: [
+        trees: &[
             (3.4, 9.4),
             (13.6, 5.0),
             (28.4, 12.0),
@@ -292,6 +340,7 @@ pub static MAPS: [Places; 2] = [
         props: PROPS[1],
         cave: Some(vec2(28.4 * T, 8.0 * T)),
         forge: FORGE[1],
+        solid: OnceLock::new(),
     },
 ];
 
@@ -300,6 +349,27 @@ pub fn map(planet: u32) -> &'static Places {
 }
 
 impl Places {
+    /// The planet's ground, with its edges meeting so.
+    pub fn globe(&self, wrap: Wrap) -> Globe {
+        Globe::new(wrap, self.size)
+    }
+
+    /// How many tiles long the long row is: once round.
+    pub fn ring(&self) -> usize {
+        self.size.0
+    }
+
+    /// All the tiles there are: both fields, and the long row after them.
+    pub fn tiles(&self) -> usize {
+        PLOT * 2 + self.ring()
+    }
+
+    /// The tiles left and right of the `k`th of the long row, which meets itself.
+    pub fn along(&self, k: usize) -> [usize; 2] {
+        let ring = self.ring();
+        [PLOT * 2 + (k + 1) % ring, PLOT * 2 + (k + ring - 1) % ring]
+    }
+
     pub fn tile_at(&self, tile: usize) -> Vec2 {
         if tile < PLOT * 2 {
             let in_field = tile % PLOT;
@@ -318,7 +388,7 @@ impl Places {
     }
 
     /// Whether a place is under a house, or within `margin` of one, or on the street before it.
-    pub fn built(&self, wrap: Wrap, at: Vec2, margin: f32) -> bool {
+    pub fn built(&self, wrap: Globe, at: Vec2, margin: f32) -> bool {
         self.houses.iter().any(|&(house, middle)| {
             let e = wrap.delta(middle, at);
             let r = house.foot() * HOUSE + vec2(margin, margin);
@@ -352,7 +422,11 @@ impl Places {
     }
 
     /// What nobody walks through: a middle and how far it reaches.
-    pub fn blocks(&self) -> Vec<(Vec2, Vec2)> {
+    pub fn blocks(&self) -> &[(Vec2, Vec2)] {
+        self.solid.get_or_init(|| self.work_out())
+    }
+
+    fn work_out(&self) -> Vec<(Vec2, Vec2)> {
         let mut out: Vec<(Vec2, Vec2)> = self
             .ponds
             .iter()
@@ -390,7 +464,7 @@ impl Places {
 }
 
 /// A walk of `step` from `at`, sliding round what is in the way.
-pub fn walk(wrap: Wrap, blocks: &[(Vec2, Vec2)], at: Vec2, step: Vec2) -> Vec2 {
+pub fn walk(wrap: Globe, blocks: &[(Vec2, Vec2)], at: Vec2, step: Vec2) -> Vec2 {
     let mut to = at + step;
     for &(middle, r) in blocks {
         let e = wrap.delta(middle, to);
@@ -419,14 +493,14 @@ mod tests {
 
     #[test]
     fn over_the_top_is_half_the_planet_to_the_side() {
-        let up = Wrap::Hexagon.norm(vec2(100.0, -10.0));
+        let up = Globe::new(Wrap::Hexagon, (32, 28)).norm(vec2(100.0, -10.0));
         assert_eq!(up, vec2(100.0 + W / 2.0, H - 10.0));
-        assert_eq!(Wrap::Square.norm(vec2(100.0, -10.0)), vec2(100.0, H - 10.0));
+        assert_eq!(Globe::new(Wrap::Square, (32, 28)).norm(vec2(100.0, -10.0)), vec2(100.0, H - 10.0));
     }
 
     #[test]
     fn the_shortest_way_leads_there_and_no_place_is_far() {
-        for wrap in [Wrap::Hexagon, Wrap::Square] {
+        for wrap in [Wrap::Hexagon, Wrap::Square].map(|w| Globe::new(w, (32, 28))) {
             let a = vec2(37.0, 90.0);
             let mut far: f32 = 0.0;
             for i in 0..32 {
@@ -441,7 +515,7 @@ mod tests {
             }
             // a hexagon has no far corner: the farthest place is nearer than a square's
             assert!(
-                if wrap == Wrap::Hexagon {
+                if wrap.wrap == Wrap::Hexagon {
                     far < 900.0
                 } else {
                     far > 980.0
@@ -453,11 +527,11 @@ mod tests {
 
     #[test]
     fn nothing_stands_in_the_way() {
-        let wrap = Wrap::Hexagon;
         for map in &MAPS {
+            let wrap = map.globe(Wrap::Hexagon);
             let blocks = map.blocks();
             let clear = |at: Vec2, who: &str| {
-                for &(middle, r) in &blocks {
+                for &(middle, r) in blocks {
                     let e = wrap.delta(middle, at);
                     assert!(
                         vec2(e.x / r.x, e.y / r.y).length() > 1.2,
@@ -465,7 +539,7 @@ mod tests {
                     );
                 }
             };
-            for tile in 0..TILES {
+            for tile in 0..map.tiles() {
                 clear(map.tile_at(tile), "a tile");
                 let far = wrap.distance(map.tile_at(tile), TRACTOR);
                 assert!(far > 110.0, "the tractor stands on tile {tile}");

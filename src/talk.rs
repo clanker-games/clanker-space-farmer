@@ -245,7 +245,7 @@ impl World {
             }
         }
         let farmer = self.farmer.pos;
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         if let Some(v) = self.town.find_mut(who) {
             let x = wrap.delta(v.pos, farmer).x;
             v.face = if x < 0.0 { -1.0 } else { 1.0 };

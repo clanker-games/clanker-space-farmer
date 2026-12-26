@@ -906,7 +906,7 @@ impl World {
             clock: 0,
             cam: farmer.pos + vec2(0.0, -30.0),
             farmer,
-            tiles: farm::field(false),
+            tiles: farm::field(planet::map(0), false),
             crates: [[0; 2]; 2],
             crate_odds: Default::default(),
             cargo: [0; 2],
@@ -978,6 +978,11 @@ impl World {
     /// What stands where here.
     pub fn map(&self) -> &'static Places {
         planet::map(self.planet)
+    }
+
+    /// How large it is here, and how the edges meet: ask this for every way and distance.
+    pub fn globe(&self) -> Globe {
+        self.map().globe(self.tuning.wrap)
     }
 
     /// The two crops that grow here.
@@ -1177,11 +1182,9 @@ impl World {
 
     /// The camera goes after the farmer.
     pub(crate) fn follow(&mut self) {
-        let e = self
-            .tuning
-            .wrap
+        let e = self.globe()
             .delta(self.cam, self.farmer.pos + vec2(0.0, -30.0));
-        self.cam = self.tuning.wrap.norm(self.cam + e * 0.11);
+        self.cam = self.globe().norm(self.cam + e * 0.11);
     }
 
     pub(crate) fn tick_news(&mut self) {
@@ -1199,7 +1202,7 @@ impl World {
         let at = vec2(x as f32, y as f32) + self.cam - view::VIEW * 0.5;
         self.robots.iter().position(|r| {
             let lift = if r.flies() { 70.0 } else { 26.0 };
-            self.tuning.wrap.distance(at, r.pos + vec2(0.0, -lift)) < 34.0
+            self.globe().distance(at, r.pos + vec2(0.0, -lift)) < 34.0
         })
     }
 
@@ -1361,7 +1364,7 @@ impl Game for World {
         for event in &mut events[from..] {
             // told from where the camera is, so what is over an edge is heard as near as it is
             if let Some((x, y)) = event.place() {
-                let near = self.cam + self.tuning.wrap.delta(self.cam, vec2(*x, *y));
+                let near = self.cam + self.globe().delta(self.cam, vec2(*x, *y));
                 (*x, *y) = (near.x, near.y);
             }
             let news = match *event {

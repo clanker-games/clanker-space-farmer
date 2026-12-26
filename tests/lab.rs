@@ -393,11 +393,11 @@ fn a_strolling_one_faces_the_way_it_goes() {
             // the ones that were there a step ago are known by their age
             let Some(before) = was.iter().find(|w| {
                 (w.2 + 1.0 / 60.0 - s.age).abs() < 1e-3
-                    && world.tuning.wrap.distance(w.0, s.pos) < 3.0
+                    && world.globe().distance(w.0, s.pos) < 3.0
             }) else {
                 continue;
             };
-            let moved = world.tuning.wrap.delta(before.0, s.pos);
+            let moved = world.globe().delta(before.0, s.pos);
             if moved.length() < 0.2 {
                 continue;
             }
@@ -418,7 +418,7 @@ fn singing_hurries_the_robots_and_makes_a_tune() {
         let mut world = at("robots");
         world.robots.truncate(1);
         world.robots[0].wear = 0.0;
-        for i in 0..TILES {
+        for i in 0..world.tiles.len() {
             world.tiles[i] = tilled(&world.tiles[i]);
             grow(&mut world, i, Crop::Melon, quirks, 3);
             world.tiles[i].wet = 0.0;
@@ -501,8 +501,8 @@ fn robots_know_quirky_seed_and_leave_the_quirky_ones_be() {
         let ripe = world.tiles.iter().skip(odd).step_by(2);
         ripe.filter(|t| t.ripe().is_some()).count()
     };
-    assert_eq!(left(0), TILES / 2);
-    assert!(left(1) < TILES / 2 - 4, "{}", left(1));
+    assert_eq!(left(0), world.tiles.len() / 2);
+    assert!(left(1) < world.tiles.len() / 2 - 4, "{}", left(1));
     assert_eq!(world.crate_odds.iter().map(|o| o.all()).sum::<u32>(), 0);
 }
 
@@ -548,7 +548,7 @@ fn a_pie_takes_after_its_filling() {
 /// Speaks with somebody until they are done.
 fn talk(world: &mut World, who: Who) -> Vec<Event> {
     let at = world.town.find(who).expect("not in town").pos;
-    world.farmer.pos = world.tuning.wrap.norm(at + vec2(-34.0, 12.0));
+    world.farmer.pos = world.globe().norm(at + vec2(-34.0, 12.0));
     world.farmer.facing = Facing::Right;
     world.farmer.busy = 0.0;
     hold(world, Input::NONE, 1);

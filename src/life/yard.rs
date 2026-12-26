@@ -70,14 +70,14 @@ impl World {
     /// Whether a place belongs to the farm, and not to the street.
     fn is_farm(&self, at: Vec2) -> bool {
         let street = at.y > 23.4 * T || at.y < 1.6 * T;
-        !street && self.tuning.wrap.distance(HOME, at) < FARM
+        !street && self.globe().distance(HOME, at) < FARM
     }
 
     /// Whether somebody can stand there and be in nobody's way.
     fn is_clear(&self, at: Vec2, taken: &[Place]) -> bool {
-        let (wrap, map) = (self.tuning.wrap, self.map());
+        let (wrap, map) = (self.globe(), self.map());
         // ponds, rocks and trees, and whatever else nobody walks through
-        let is_blocked = map.blocks().into_iter().any(|(middle, r)| {
+        let is_blocked = map.blocks().iter().any(|&(middle, r)| {
             let e = wrap.delta(middle, at);
             vec2(e.x / (r.x + 20.0), e.y / (r.y + 15.0)).length() < 1.0
         });
@@ -104,7 +104,7 @@ impl World {
 
     /// A free place on a seat or beside a piece.
     fn place_at(&self, who: Who, it: &Placed, taken: &[Place]) -> Option<Place> {
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         let (at, half) = (it.at(wrap), it.half());
         let night = self.part() >= Part::Evening;
         if it.piece.card().touch == Some(Use::Seat) {
@@ -187,7 +187,7 @@ impl World {
     }
 
     fn yard(&self) -> Option<Yard> {
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         let sights: Vec<(&Placed, Vec2)> = self
             .pieces()
             .filter(|(it, at)| is_a_sight(it.piece) && self.is_farm(*at))
@@ -290,7 +290,7 @@ impl World {
 
     /// Places in rings round another, the nearest first.
     fn spots(&self, middle: Vec2) -> impl Iterator<Item = Vec2> {
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         (0..72).map(move |k| {
             let (ring, turn) = ((k / 12 + 1) as f32, (k % 12) as f32);
             let way = turn * std::f32::consts::TAU / 12.0 + ring * 0.3 + 1.57;
@@ -301,7 +301,7 @@ impl World {
 
     /// Somebody tries what they have come to look at.
     pub(crate) fn try_out(&mut self, at: Vec2, events: &mut Vec<Event>) {
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         let near = |p: &Placed| wrap.distance(p.at(wrap), at);
         let Some(i) = (0..self.decor.placed.len())
             .filter(|&i| {
@@ -344,7 +344,7 @@ impl World {
 
     /// Whether there is a seat here, and the farmer is not on it.
     pub(crate) fn is_free_seat(&self, at: Vec2) -> bool {
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         let seat = |(it, middle): (&Placed, Vec2)| {
             it.piece.card().touch == Some(Use::Seat) && wrap.distance(middle, at) < 40.0
         };
@@ -363,7 +363,7 @@ impl World {
 
     /// Whether a seat has somebody on it there.
     pub(crate) fn is_sat_on(&self, seat: Vec2) -> bool {
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         self.about()
             .any(|v| v.is_still() && v.seat > 0.0 && wrap.distance(v.pos, seat) < 30.0)
     }

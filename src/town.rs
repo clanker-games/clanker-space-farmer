@@ -421,7 +421,7 @@ impl World {
     /// The nearest of the townsfolk in reach of a place: whoever has something new to say goes
     /// before the others.
     pub(crate) fn at_hand(&self, from: Vec2) -> Option<(f32, Who)> {
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         self.town
             .folk
             .iter()
@@ -475,7 +475,7 @@ impl World {
         };
         for (i, &at) in places.iter().enumerate() {
             let there = self.town.told(ask).got & (1 << i) == 0;
-            if there && self.tuning.wrap.distance(at, self.farmer.pos) < 34.0 {
+            if there && self.globe().distance(at, self.farmer.pos) < 34.0 {
                 self.town.told[ask as usize].got |= 1 << i;
                 self.stars(at + vec2(0.0, -14.0), 5, 0.0);
                 let (n, of) = self.progress(ask);
@@ -646,7 +646,7 @@ impl World {
         }
         for v in &town.folk {
             let p = v.pos;
-            if !((0.0..W).contains(&p.x) && (0.0..H).contains(&p.y)) {
+            if !self.globe().holds(p) {
                 return Err(format!("{:?} is off the map at {p:?}", v.who));
             }
         }
