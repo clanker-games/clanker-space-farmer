@@ -428,7 +428,7 @@ fn about(w: &World, i: usize) -> About {
             push(w.farmer.pos, 16.0);
         }
         for robot in &w.robots {
-            if !robot.flies() {
+            if !robot.flies() && robot.here() {
                 push(robot.pos, 14.0);
             }
         }
@@ -441,7 +441,7 @@ fn about(w: &World, i: usize) -> About {
         let open = |from: Vec2| ((70.0 - wrap.distance(from, at)) / 26.0).clamp(0.0, 1.0);
         near = open(w.farmer.pos);
         for robot in &w.robots {
-            if !robot.flies() {
+            if !robot.flies() && robot.here() {
                 near = near.max(open(robot.pos));
             }
         }
@@ -523,6 +523,7 @@ enum Thing {
     Seat,
     Cave,
     Forge,
+    Bell,
     Farmer,
 }
 
@@ -622,8 +623,9 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
     for (i, at) in w.map().crates.into_iter().enumerate() {
         add(at, 60.0, 0.0, &|| Thing::Crate(i));
     }
+    add(w.map().bell, 90.0, 0.0, &|| Thing::Bell);
     add(w.tractor.pos, 170.0, 6.0, &|| Thing::Tractor);
-    for (i, r) in w.robots.iter().enumerate() {
+    for (i, r) in w.robots.iter().enumerate().filter(|(_, r)| r.here()) {
         add(
             r.pos,
             130.0,
@@ -727,10 +729,11 @@ fn robot_pose(w: &World, r: &crate::Robot) -> Pose {
         seed: r.id,
         away: r.away,
         asleep: r.nap.is_some_and(|nap| nap != Nap::NoOrder),
-        asks: r.nap == Some(Nap::NoOrder) && r.age > 70,
+        asks: r.nap == Some(Nap::NoOrder) && r.age > 70 && r.trip.is_none(),
         wear: r.wear,
         glad: through(r.glad, 0.95),
         oiled: if oiled < 0.0 { 1.0 } else { oiled },
+        brawl: crate::fight_art::Brawl::NONE,
     }
 }
 
@@ -780,7 +783,7 @@ fn brushed(w: &World, at: Vec2) -> f32 {
         lean += push(w.farmer.pos, 0.2 + w.farmer.moving * 0.35);
     }
     for r in &w.robots {
-        if !r.flies() {
+        if !r.flies() && r.here() {
             lean += push(r.pos, r.run * 0.45);
         }
     }
@@ -805,6 +808,19 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                         },
                     )
                 });
+        }
+        Thing::Bell => {
+            let rang = w.crew.out.as_ref().map_or(9.0, |t| t.age as f32 / 60.0);
+            p.tag("bell", 0).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
+                crate::deep_art::bell(
+                    p,
+                    if w.crew.out.as_ref().is_some_and(|t| t.rests) {
+                        9.0
+                    } else {
+                        rang
+                    },
+                )
+            });
         }
         Thing::Crop(i) => {
             let tile = &w.tiles[i];
@@ -1022,7 +1038,9 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 |p| figure(p, r, &pose),
             );
             let top = q.y - above(r);
-            if r.nap == Some(Nap::NoOrder) {
+            if r.trip.is_some() {
+                // on its way, with no time for a word
+            } else if r.nap == Some(Nap::NoOrder) {
                 bubble(p, q.x, top - 6.0, "?");
             } else if r.nap.is_some() {
                 snores(p, vec2(q.x + 10.0, top + 14.0));
@@ -1829,7 +1847,9 @@ fn lit(w: &World, d: &mut DrawList, gloom: f32) {
         // a robot that naps says why, when you are near
         let mut asked = false;
         for r in &w.robots {
-            let Some(nap) = r.nap else { continue };
+            let Some(nap) = r.nap.filter(|_| r.trip.is_none()) else {
+                continue;
+            };
             let near = w.globe().distance(r.pos, w.farmer.pos) < 130.0;
             // of those near enough, one asks for all of them
             if near && !(nap == crate::Nap::NoOrder && std::mem::replace(&mut asked, true)) {

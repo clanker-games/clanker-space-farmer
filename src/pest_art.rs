@@ -12,6 +12,8 @@ pub enum Vermin {
     Nipper,
     /// A bat, all mouth. It swoops, and is dizzy after.
     Flapper,
+    /// A pill bug in a shell. It rolls up and at you, and lies there kicking if it misses.
+    Roller,
 }
 
 /// What one of them is at.
@@ -62,6 +64,7 @@ pub fn critter(p: &mut Pen, o: &Critter) {
     match o.kind {
         Vermin::Nipper => nipper(p, o),
         Vermin::Flapper => flapper(p, o),
+        Vermin::Roller => roller(p, o),
     }
 }
 
@@ -266,6 +269,180 @@ fn nipper(p: &mut Pen, o: &Critter) {
     });
 }
 
+const SHELL: Color = Color::hex(0xe08a4f);
+const SHELL_S: Color = Color::hex(0xb05f33);
+const SHELL_L: Color = Color::hex(0xf5b983);
+
+fn roller(p: &mut Pen, o: &Critter) {
+    let t = p.t + o.seed as f32 * 0.31;
+    // it looks the way it walks
+    let ahead = if o.act == Antic::Roam && o.stride.x.abs() > 5.0 {
+        o.stride.x
+    } else {
+        o.way.x
+    };
+    let side = if ahead < 0.0 { -1.0 } else { 1.0 };
+    // rolled up from 0 to 1
+    let ball = match o.act {
+        Antic::Crouch => ease(o.u * 2.4),
+        Antic::Dash | Antic::Off => 1.0,
+        _ => 0.0,
+    };
+    if ball > 0.6 {
+        let turn = match o.act {
+            // it winds itself up on the spot
+            Antic::Crouch => (o.u - 0.25).max(0.0) * 9.0 * side,
+            Antic::Dash => o.u * 15.0 * side,
+            _ => o.u * 13.0 * side,
+        };
+        let shake = if o.act == Antic::Crouch {
+            trig::sin(t * 48.0) * 1.8 * o.u
+        } else {
+            0.0
+        };
+        if o.act == Antic::Dash {
+            for (i, y) in [-34.0, -22.0, -10.0].into_iter().enumerate() {
+                let x = -side * (32.0 + i as f32 * 5.0);
+                p.path(&[vec2(x, y), vec2(x - side * 20.0, y)], 2.6, GLOVE);
+            }
+        }
+        p.at(shake, -o.high - 22.0, turn, 1.0, 1.0, |p| {
+            let out = p.sh1(SHELL, 2.6, ell(0.0, 0.0, 23.5, 22.5));
+            p.shade(SHELL_S, &out, &ell_r(11.0, 11.0, 24.0, 9.0, -0.8));
+            // its plates, all from one side of it
+            for i in 0..5 {
+                let a = i as f32 * 0.62 + 0.3;
+                let from = vec2(-9.0, 8.0);
+                let to = Vec2::from_angle(a - PI * 0.62) * 22.0;
+                let mid = (from + to) * 0.5 + Vec2::from_angle(a + 0.4) * 5.0;
+                p.path(&spline(&[from, mid, to]), 2.4, INK);
+            }
+            p.sh1(CREAM, 1.8, ell(-9.0, 8.0, 5.0, 4.4));
+            p.fill(SHELL_L, &ell_r(-10.0, -13.0, 5.0, 2.8, -0.7));
+        });
+        return;
+    }
+    let upset = o.act == Antic::Flat;
+    let (step, _) = trig::sin_cos(o.walked * TAU);
+    let turn = if upset {
+        let over = ease(o.u * 9.0) - ease((o.u - 0.86) / 0.14);
+        PI * over + trig::sin(t * 7.0) * 0.2 * over
+    } else {
+        0.0
+    };
+    let squat = ball * 6.0;
+    p.at(0.0, -o.high - 17.0, turn * side, side, 1.0, |p| {
+        // about the middle of its shell, facing right: the ground is 17 under it
+        for i in 0..4 {
+            let q = (o.walked * 1.3 + i as f32 * 0.31).rem_euclid(1.0);
+            let hip = -14.0 + i as f32 * 9.0;
+            let foot = if upset {
+                let kick = trig::sin(t * 16.0 + i as f32 * 1.7);
+                vec2(hip + kick * 5.0, 19.0 + kick * 3.0)
+            } else if o.act == Antic::Roam {
+                let ahead = if q < 0.5 {
+                    ease(q * 2.0) - 0.5
+                } else {
+                    0.5 - (q - 0.5) * 2.0
+                };
+                let up = if q < 0.5 {
+                    trig::sin(q * TAU) * 5.0
+                } else {
+                    0.0
+                };
+                vec2(hip + ahead * o.stride.x.abs().min(11.0), 17.0 - up)
+            } else {
+                vec2(hip, 17.0)
+            };
+            let leg = [vec2(hip, 3.0), foot];
+            p.path(&leg, 6.4, INK);
+            p.path(&leg, 3.0, CREAM);
+            p.sh1(BROWN, 1.3, ell(foot.x + 1.4, foot.y - 1.6, 4.2, 2.8));
+        }
+        // the head, out from under the front
+        let nod = if upset { 3.0 } else { step * 1.4 };
+        let head = p.sh1(CREAM, 2.2, ell(25.0 - squat, 1.0 + nod, 13.0, 11.4));
+        p.shade(GLOVE_S, &head, &ell(28.0 - squat, 11.0 + nod, 13.0, 5.4));
+        for f in [-1.0, 1.0] {
+            let x = 26.0 - squat + f * 4.4;
+            let feeler = [
+                vec2(x, -8.0 + nod),
+                vec2(x + 3.0 + f, -16.0 + nod),
+                vec2(
+                    x + 8.0 + f * 2.0,
+                    -17.0 + nod + trig::sin(t * 6.0 + f) * 2.0,
+                ),
+            ];
+            p.path(&spline(&feeler), 2.2, INK);
+            p.fill(INK, &ell(feeler[2].x, feeler[2].y, 2.0, 2.0));
+        }
+        if upset {
+            crosses(p, 23.0, -1.0 + nod, 2.6);
+            crosses(p, 32.0, -1.0 + nod, 2.6);
+        } else {
+            for x in [22.6, 31.4] {
+                p.eye_ink(
+                    x - squat,
+                    nod - 1.0,
+                    4.2,
+                    5.6,
+                    (0.7, 0.2 + o.way.y * 0.4),
+                    blink(t, o.seed + 5),
+                    1.4,
+                );
+            }
+            p.path(
+                &[
+                    vec2(16.0 - squat, -10.0 + nod),
+                    vec2(25.0 - squat, -6.6 + nod),
+                ],
+                2.6,
+                INK,
+            );
+            p.path(
+                &[
+                    vec2(37.0 - squat, -10.0 + nod),
+                    vec2(29.0 - squat, -6.6 + nod),
+                ],
+                2.6,
+                INK,
+            );
+            p.smile(27.0 - squat, 8.6 + nod, 4.6, -1.0);
+        }
+        let shell = p.sh1(
+            SHELL,
+            2.6,
+            blob(
+                &[
+                    (-27.0, 7.0),
+                    (-25.0, -8.0),
+                    (-13.0, -21.0),
+                    (3.0, -23.0),
+                    (15.0, -14.0),
+                    (18.0, -1.0),
+                    (14.0, 7.0),
+                    (-10.0, 9.0),
+                ],
+                0.15,
+            ),
+        );
+        p.shade(SHELL_S, &shell, &ell_r(-8.0, 9.0, 24.0, 8.0, 0.05));
+        for (i, x) in [-17.0, -7.0, 3.0, 11.0].into_iter().enumerate() {
+            let h = [15.0, 21.0, 22.0, 17.0][i];
+            p.path(
+                &spline(&[
+                    vec2(x - 1.0, -h),
+                    vec2(x + 4.0, -h * 0.4),
+                    vec2(x + 1.0, 7.4),
+                ]),
+                2.2,
+                INK,
+            );
+        }
+        p.fill(SHELL_L, &ell_r(-11.0, -15.0, 4.6, 2.4, -0.7));
+    });
+}
+
 fn flapper(p: &mut Pen, o: &Critter) {
     let t = p.t + o.seed as f32 * 0.29;
     let dizzy = o.act == Antic::Flat;
@@ -410,6 +587,7 @@ pub fn face(p: &mut Pen, kind: Vermin, gone: bool) {
         _ if gone => (GLOVE_S, GLOVE_S),
         Vermin::Nipper => (MOSS, MOSS_S),
         Vermin::Flapper => (FUR, FUR_S),
+        Vermin::Roller => (SHELL, SHELL_S),
     };
     if kind == Vermin::Flapper {
         for f in [-1.0, 1.0] {

@@ -261,6 +261,8 @@ pub enum Chore {
     Lab,
     /// The robot bench.
     Forge,
+    /// The bell for the crew.
+    Ring,
 }
 
 /// What stops the nearest tile's chore, for the line that says so.
@@ -285,6 +287,8 @@ pub enum Stuck {
     Shut(u32),
     /// The robot bench, before so many crops.
     Nailed(u32),
+    /// Nobody was built yet who would come at the bell.
+    NoCrew,
 }
 
 impl World {
@@ -411,7 +415,7 @@ impl World {
             && !self
                 .robots
                 .iter()
-                .any(|r| r.wear > 0.4 && far(r.pos) < 46.0)
+                .any(|r| r.wear > 0.4 && r.here() && far(r.pos) < 46.0)
         {
             return if self.lab.open {
                 Ok(Chore::Lab)
@@ -423,12 +427,22 @@ impl World {
             && !self
                 .robots
                 .iter()
-                .any(|r| r.wear > 0.4 && far(r.pos) < 46.0)
+                .any(|r| r.wear > 0.4 && r.here() && far(r.pos) < 46.0)
         {
             return if self.forge.open {
                 Ok(Chore::Forge)
             } else {
                 Err(Some(Stuck::Nailed(self.tuning.bench_at)))
+            };
+        }
+        if first(far(self.bell_front()), 50.0) {
+            // the wrench goes in before anybody else does
+            return if self.crew().next().is_none() {
+                Err(Some(Stuck::NoCrew))
+            } else if !self.wrench() {
+                Err(Some(Stuck::NoWrench))
+            } else {
+                Ok(Chore::Ring)
             };
         }
         if self.has_letters() && first(far(crate::life::rounds::MAILBOX + vec2(0.0, 8.0)), 46.0) {
@@ -450,7 +464,7 @@ impl World {
             return Ok(Chore::Talk(who));
         }
         for r in &self.robots {
-            if r.wear > 0.4 && far(r.pos) < 46.0 {
+            if r.wear > 0.4 && r.here() && far(r.pos) < 46.0 {
                 return Ok(Chore::Oil(r.id));
             }
         }
@@ -677,7 +691,8 @@ impl World {
             | Chore::Join
             | Chore::Enter
             | Chore::Lab
-            | Chore::Forge => Act::None,
+            | Chore::Forge
+            | Chore::Ring => Act::None,
         });
         self.farmer.tipped = self.farmer.basket;
         let flying = self.fx.len();
@@ -823,6 +838,7 @@ impl World {
             Chore::Join => self.join_in(events),
             Chore::Lab => self.open_bench(events),
             Chore::Forge => self.open_forge_page(events),
+            Chore::Ring => self.open_crew_page(events),
             // only in a room
             Chore::Use(_) => {}
             Chore::Enter => {
@@ -830,6 +846,7 @@ impl World {
                 events.push(Event::Entered);
             }
             Chore::Launch => {
+                self.crew_at_once();
                 self.scene = Scene::Launch;
                 self.scene_age = 0;
                 events.push(Event::Launched);

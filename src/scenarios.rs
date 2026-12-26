@@ -360,6 +360,67 @@ pub fn build(world: &mut World, name: &str) {
                 _ => {}
             }
         }
+        // the crew: at the bell with four robots ready, before the cave is cleared and after; its
+        // page; and in a floor with them
+        "bell" | "bell_deep" | "bell_bed" | "bell_page" | "moss_bell" | "moss_deep"
+        | "moss_bed" | "cellar" | "bedroom" | "raid" | "raid_bed" | "moss_raid" | "fetch" => {
+            build(
+                world,
+                if name.starts_with("moss") {
+                    "moss_crew"
+                } else {
+                    "crew"
+                },
+            );
+            let first = world.robots.len() - 8;
+            let ids: Vec<u32> = world.robots[first..].iter().map(|r| r.id).collect();
+            for r in &mut world.robots {
+                r.wear = 0.0;
+            }
+            for (seat, i) in world.crew.who.iter_mut().zip([2, 5, 1, 6]) {
+                *seat = Some(ids[i]);
+            }
+            for name in ["ring", "deep", "cave_fight", "cave_works"] {
+                world.lessons.skip(name);
+            }
+            let deep = match name {
+                "bell_deep" | "cellar" | "raid" | "moss_raid" | "moss_deep" => 1,
+                "bedroom" | "raid_bed" | "bell_bed" | "moss_bed" => 2,
+                "fetch" => 3,
+                _ => 0,
+            };
+            for floor in 0..deep {
+                world.mine.set_clear(floor);
+                for (i, work) in world.mine.rigs_mut(floor).iter_mut().enumerate() {
+                    *work = Work {
+                        bolts: BOLTS,
+                        glass: 3.0 + (i as f32 * 2.7) % 7.0,
+                        since: LONG,
+                    };
+                }
+            }
+            world.farmer.pos = world.bell_front() + vec2(-30.0, 14.0);
+            world.cam = world.farmer.pos + vec2(0.0, -60.0);
+            match name {
+                "bell_page" => {
+                    world.open_crew_page(&mut Vec::new());
+                    return;
+                }
+                "cellar" | "bedroom" | "raid" | "raid_bed" | "moss_raid" => {
+                    if name.contains("raid") {
+                        world.send_crew(&mut Vec::new());
+                        world.crew_at_the_door();
+                    }
+                    world.farmer.pos = world.mouth().expect("a cave");
+                    let door = crate::cave::door(crate::cave::floor(world.planet, deep));
+                    world.enter(deep, Way::Here, 0, door + vec2(0.0, -126.0));
+                    world.go(Scene::Cave);
+                    world.farmer.facing = crate::Facing::Up;
+                    return;
+                }
+                _ => {}
+            }
+        }
         // a farm of quirky crops by day and by night, and on the second planet
         "quirks" | "quirks_night" | "moss_quirks" => {
             if name == "moss_quirks" {

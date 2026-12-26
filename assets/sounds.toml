@@ -126,6 +126,17 @@ swipe = { preset = "drag", energy = -26, pitch = 1.2 }
 hurt = { preset = "body_hit", energy = -26, pitch = 1.3 }
 # somebody sits down hard
 flop = { preset = "thud", energy = -23, pitch = 0.5, stretch = 1.5 }
+# a blow on a shell, and nothing comes of it
+clang = { preset = "hand_bell", energy = -29, vary = 1.0, pitch = 1.1 }
+# a squirt from a spout
+squirt = { preset = "splat", energy = -30, vary = 1.0, pitch = 1.7 }
+# a seed drill where no seed goes
+drill = { preset = "drag", energy = -29, vary = 1.0, pitch = 1.8 }
+# a blow on a tin, and one too many
+dent = { preset = "hand_bell", energy = -27, vary = 1.0, pitch = 0.7 }
+conk = { preset = "pipe", energy = -25, pitch = 0.5 }
+# the bell that calls the crew
+crew_bell = { preset = "bell", energy = -24, pitch = 1.1 }
 # a new day: two notes of somebody's kettle
 cockcrow = { preset = "bar", energy = -32, pitch = 0.9 }
 # a friend made, or a present that is just right

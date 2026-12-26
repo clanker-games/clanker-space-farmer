@@ -166,7 +166,12 @@ pub struct Places {
     pub forge: Vec2,
     /// `Places::blocks`, worked out once.
     solid: OnceLock<Vec<(Vec2, Vec2)>>,
+    /// The bell that calls a crew to the cave.
+    pub bell: Vec2,
 }
+
+/// How far the bell's posts reach.
+pub const BELL_FOOT: Vec2 = vec2(26.0, 10.0);
 
 /// How far the robot bench reaches.
 pub const FORGE_FOOT: Vec2 = vec2(62.0, 18.0);
@@ -263,6 +268,7 @@ pub static MAPS: [Places; PLANETS] = [
         cave: Some(vec2(28.6 * T, 7.2 * T)),
         forge: FORGE[0],
         solid: OnceLock::new(),
+        bell: vec2(25.6 * T, 8.4 * T),
     },
     // the fields lie apart, one each side of the rocket, and each has its own crate
     Places {
@@ -341,6 +347,7 @@ pub static MAPS: [Places; PLANETS] = [
         cave: Some(vec2(28.4 * T, 8.0 * T)),
         forge: FORGE[1],
         solid: OnceLock::new(),
+        bell: vec2(25.5 * T, 9.4 * T),
     },
 ];
 
@@ -401,6 +408,10 @@ impl Places {
             let e = wrap.delta(self.forge, at);
             let r = FORGE_FOOT + vec2(margin, margin) * 0.6;
             vec2(e.x / r.x, e.y / r.y).length() < 1.0
+        } || {
+            let e = wrap.delta(self.bell, at);
+            let r = BELL_FOOT + vec2(margin, margin) * 0.6;
+            vec2(e.x / r.x, e.y / r.y).length() < 1.0
         } || self.cave.is_some_and(|foot| {
             let e = wrap.delta(foot, at);
             e.x.abs() < 176.0 + margin && (-150.0..50.0 + margin).contains(&e.y)
@@ -455,6 +466,7 @@ impl Places {
                 .map(|&(prop, at)| (at + vec2(0.0, -3.0), prop.foot())),
         );
         out.push((self.forge + vec2(0.0, -4.0), FORGE_FOOT));
+        out.push((self.bell + vec2(0.0, -3.0), BELL_FOOT));
         out.extend(
             self.cave
                 .map(|at| (at + vec2(4.0, -22.0), vec2(178.0, 34.0))),

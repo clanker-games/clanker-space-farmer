@@ -66,6 +66,8 @@ pub struct Pose {
     pub glad: f32,
     /// How far through being oiled it is, the same way.
     pub oiled: f32,
+    /// How it does down in the cave.
+    pub brawl: crate::fight_art::Brawl,
 }
 
 impl Pose {
@@ -84,6 +86,7 @@ impl Pose {
         wear: 0.0,
         glad: 1.0,
         oiled: 1.0,
+        brawl: crate::fight_art::Brawl::NONE,
     };
 
     pub(crate) fn open(&self, t: f32) -> f32 {

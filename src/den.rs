@@ -3,13 +3,15 @@
 //! this is what happens in it. Nothing here draws from `World::rng`, so a farm grows the same
 //! whether or not anybody goes in.
 
-use crate::cave::{self, DEN, HALL};
+use crate::cave;
+use crate::cave::FLOORS;
 use crate::cave_art::Ore;
 use crate::farm::{Facing, STEPS};
 use crate::farmer_art::Act;
+use crate::hands::Hand;
 use crate::later_art::Brutal;
 use crate::looks::LONG;
-use crate::pests::{Pest, WAVES};
+use crate::pests::{Pest, waves};
 use crate::{Event, Fx, Mote, Scene, World};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -36,6 +38,14 @@ impl Work {
     }
 }
 
+/// What stays of a floor below the cave when nobody is there.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Floor {
+    pub cleared: bool,
+    pub pests: u32,
+    pub works: Vec<Work>,
+}
+
 /// What stays of a planet's cave when nobody is in it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Mine {
@@ -49,14 +59,79 @@ pub struct Mine {
     pub works: Vec<Work>,
     /// All the ore ever carried out, of each kind. It comes along to the next planet.
     pub ore: [u32; 3],
+    /// The floors below it, the first of them right under the cave. An old save has none yet.
+    #[serde(default)]
+    pub deep: Vec<Floor>,
 }
 
 impl Mine {
     pub fn new(planet: u32) -> Mine {
         Mine {
             works: vec![Work::default(); ores(plan(planet)).len()],
+            deep: Mine::floors(planet),
             ..Mine::default()
         }
+    }
+
+    /// The lower floors as nobody has been there yet.
+    pub(crate) fn floors(planet: u32) -> Vec<Floor> {
+        let bare = |floor| Floor {
+            works: vec![Work::default(); ores(cave::floor(planet, floor)).len()],
+            ..Floor::default()
+        };
+        (1..FLOORS).map(bare).collect()
+    }
+
+    fn below(&self, floor: u32) -> Option<&Floor> {
+        self.deep.get((floor as usize).checked_sub(1)?)
+    }
+
+    /// Whether a floor is cleared, 0 for the cave itself.
+    pub fn clear(&self, floor: u32) -> bool {
+        self.below(floor).map_or(self.cleared, |f| f.cleared)
+    }
+
+    /// How many lots of the small ones are gone from a floor.
+    pub fn gone(&self, floor: u32) -> u32 {
+        self.below(floor).map_or(self.pests, |f| f.pests)
+    }
+
+    /// A floor's extractors, in its plan's order.
+    pub fn rigs(&self, floor: u32) -> &[Work] {
+        self.below(floor).map_or(&self.works, |f| &f.works)
+    }
+
+    pub(crate) fn rigs_mut(&mut self, floor: u32) -> &mut Vec<Work> {
+        match floor {
+            0 => &mut self.works,
+            _ => &mut self.deep[floor as usize - 1].works,
+        }
+    }
+
+    pub(crate) fn set_clear(&mut self, floor: u32) {
+        match floor {
+            0 => self.cleared = true,
+            _ => self.deep[floor as usize - 1].cleared = true,
+        }
+    }
+
+    pub(crate) fn beat_lot(&mut self, floor: u32) -> u32 {
+        let gone = match floor {
+            0 => &mut self.pests,
+            _ => &mut self.deep[floor as usize - 1].pests,
+        };
+        *gone += 1;
+        *gone
+    }
+
+    /// Whether a floor can be got to: the one over it is cleared.
+    pub fn reached(&self, floor: u32) -> bool {
+        floor == 0 || floor < FLOORS && self.clear(floor - 1)
+    }
+
+    /// The first floor somebody still has to clear.
+    pub fn next(&self) -> Option<u32> {
+        (0..FLOORS).find(|&f| !self.clear(f))
     }
 }
 
@@ -73,6 +148,10 @@ pub enum Way {
     Down,
     /// Outside again, getting up.
     Thrown,
+    /// Into the hole, to the floor below.
+    Sink,
+    /// The farmer is somewhere else, and only their robots are here.
+    Away,
 }
 
 /// Steps of `In` and `Out` on the first side of the mouth, and in all.
@@ -105,6 +184,8 @@ pub struct Foe {
     pub took: u32,
     /// Beaten, he has got up and is on his way out.
     pub leaves: bool,
+    /// Seconds a robot's hook still holds his claws where they stick.
+    pub held: f32,
     /// Steps he has got nowhere, and the way he goes round what is in his way until it is 0.
     stuck: u32,
     round: i32,
@@ -116,6 +197,12 @@ pub struct Den {
     pub way: Way,
     /// Steps into it.
     pub age: u32,
+    /// 0 the cave itself, and then the floors below it.
+    pub floor: u32,
+    /// The farmer came up out of the hole, not in by the passage.
+    pub rises: bool,
+    /// The robots who are here.
+    pub crew: Vec<Hand>,
     /// Where the farmer stands in the cave.
     pub pos: Vec2,
     pub hearts: u32,
@@ -153,16 +240,14 @@ pub enum Job {
     Empty(u32),
     /// It runs, and there is nothing in its glass yet.
     Wait,
+    /// Down the hole to the next floor.
+    Climb,
     Nothing,
 }
 
 /// The plan of a planet's cave.
 pub fn plan(planet: u32) -> &'static [&'static str] {
-    if planet.is_multiple_of(2) {
-        &DEN
-    } else {
-        &HALL
-    }
+    cave::floor(planet, 0)
 }
 
 /// The places with ore, in the plan's order.
@@ -209,7 +294,7 @@ pub(crate) fn within(at: Vec2, middle: Vec2, r: Vec2) -> bool {
 }
 
 impl Foe {
-    fn new(pos: Vec2, left: u32) -> Foe {
+    pub(crate) fn new(pos: Vec2, left: u32) -> Foe {
         Foe {
             pos,
             act: Brutal::Doze,
@@ -225,6 +310,7 @@ impl Foe {
             leaves: false,
             stuck: 0,
             round: 0,
+            held: 0.0,
         }
     }
 
@@ -279,8 +365,8 @@ impl Den {
         match self.way {
             Way::In => self.age < HALF,
             Way::Out => self.age >= HALF,
-            Way::Thrown => true,
-            Way::Here | Way::Down => false,
+            Way::Thrown | Way::Away => true,
+            Way::Here | Way::Down | Way::Sink => false,
         }
     }
 
@@ -291,10 +377,10 @@ impl Den {
             Way::In if self.outside() => 1.0 - part(HALF - 18, 17.0),
             Way::In => part(HALF, 20.0),
             Way::Out if self.outside() => part(HALF, 20.0),
-            Way::Out => 1.0 - part(HALF - 18, 17.0),
+            Way::Out | Way::Sink => 1.0 - part(HALF - 18, 17.0),
             Way::Down => 1.0 - part(LIES - 20, 19.0),
             Way::Thrown => part(0, 20.0),
-            Way::Here => 1.0,
+            Way::Here | Way::Away => 1.0,
         }
         .clamp(0.0, 1.0)
     }
@@ -308,7 +394,7 @@ impl Den {
         }
     }
 
-    fn turn(&mut self, way: Way) {
+    pub(crate) fn turn(&mut self, way: Way) {
         self.way = way;
         self.age = 0;
     }
@@ -330,7 +416,7 @@ impl Den {
         }
     }
 
-    fn add(&mut self, mote: Mote, at: Vec2, late: f32) {
+    pub(crate) fn add(&mut self, mote: Mote, at: Vec2, late: f32) {
         self.fx.push(Fx {
             mote,
             at,
@@ -410,19 +496,62 @@ impl World {
         self.tractor.welds > 0 || self.planet > 0 || self.mine.visits > 0
     }
 
+    /// How many hits the brute of a floor can take.
+    pub fn brute_hits(&self, floor: u32) -> u32 {
+        let k = &self.tuning;
+        let hits = if floor == 0 { k.brute_hits } else { k.bed_hits };
+        hits[self.planet as usize % 2]
+    }
+
+    /// The floor the farmer is on, 0 outside too.
+    pub fn floor(&self) -> u32 {
+        self.den.as_ref().map_or(0, |den| den.floor)
+    }
+
     /// Enough of this ore has been carried out for what it does.
     pub fn boon(&self, ore: Ore) -> bool {
         self.mine.ore[ore as usize] >= self.tuning.boons[ore as usize]
     }
 
+    /// How much an ore does by now: nothing, what enough of it does, or what the deep makes of
+    /// a great deal more.
+    pub fn boon_step(&self, ore: Ore) -> u32 {
+        u32::from(self.boon(ore))
+            + u32::from(self.mine.ore[ore as usize] >= self.tuning.deep_boons[ore as usize])
+    }
+
+    /// How many times as much a thing is by an ore.
+    pub(crate) fn boon_of(&self, ore: Ore) -> f32 {
+        let k = &self.tuning;
+        let (once, twice) = match ore {
+            Ore::Shard => (k.shard_wet, k.deep_wet),
+            Ore::Ember => (k.ember_pace, k.deep_pace),
+            Ore::Curl => (k.curl_pace, k.deep_hands),
+        };
+        [1.0, once, twice][self.boon_step(ore) as usize]
+    }
+
     /// Seconds a watering lasts.
     pub fn stays_wet(&self) -> f32 {
-        self.tuning.wet
-            * if self.boon(Ore::Shard) {
-                self.tuning.shard_wet
-            } else {
-                1.0
+        self.tuning.wet * self.boon_of(Ore::Shard)
+    }
+
+    /// Ore into the farmer's stores, and what enough of it does begins.
+    pub(crate) fn bank(&mut self, ore: Ore, n: u32, events: &mut Vec<Event>) {
+        let had = self.boon_step(ore);
+        // ore there is nothing left to make of goes for cogs
+        let over = |all: u32| {
+            all.saturating_sub(self.tuning.deep_boons[ore as usize]) / self.tuning.ore_a_cog
+        };
+        let was = self.mine.ore[ore as usize];
+        self.town.cogs += over(was + n) - over(was);
+        self.mine.ore[ore as usize] += n;
+        if self.boon_step(ore) > had {
+            for r in &mut self.robots {
+                r.glad = 0.0;
             }
+            events.push(Event::Boon { ore });
+        }
     }
 
     /// An extractor's glass is full to the brim, and nobody has come for it.
@@ -431,10 +560,17 @@ impl World {
         self.mine.works.iter().any(|w| w.runs() && w.glass >= room)
     }
 
+    /// Whole bits of ore that wait in the glasses of a floor.
+    pub fn waits(&self, floor: u32) -> u32 {
+        let rigs = self.mine.rigs(floor).iter();
+        rigs.map(|w| w.glass.floor() as u32).sum()
+    }
+
     /// The extractors work, wherever the farmer is.
     pub(crate) fn extract(&mut self) {
         let room = self.tuning.glass as f32;
-        for w in &mut self.mine.works {
+        let deep = self.mine.deep.iter_mut().flat_map(|f| &mut f.works);
+        for w in self.mine.works.iter_mut().chain(deep) {
             w.since = (w.since + DT).min(LONG);
             if w.runs() {
                 w.glass = (w.glass + DT / self.tuning.pull).min(room);
@@ -442,17 +578,18 @@ impl World {
         }
     }
 
-    /// In at the mouth.
-    pub(crate) fn go_in(&mut self) {
-        let plan = plan(self.planet);
-        let cleared = self.mine.cleared;
-        self.mine.visits += 1;
-        let at = cave::door(plan) + vec2(0.0, 34.0);
-        let left = self.tuning.brute_hits[self.planet as usize % 2];
-        let mut den = Den {
-            way: Way::In,
+    /// A floor with nobody on it yet.
+    pub(crate) fn fresh_den(&self, floor: u32) -> Den {
+        let plan = cave::floor(self.planet, floor);
+        let cleared = self.mine.clear(floor);
+        let left = self.brute_hits(floor);
+        Den {
+            way: Way::Away,
             age: 0,
-            pos: at,
+            floor,
+            rises: false,
+            crew: Vec::new(),
+            pos: cave::door(plan) + vec2(0.0, 34.0),
             hearts: self.tuning.hearts,
             safe: 0.0,
             push: Vec2::ZERO,
@@ -471,9 +608,41 @@ impl World {
             fx: Vec::new(),
             shake: 0.0,
             hush: 0,
-        };
-        den.cam = den.aim_cam(plan, Vec2::ZERO);
+        }
+    }
+
+    /// The farmer comes to a floor: the one their robots are on, or one with nobody there.
+    pub(crate) fn enter(&mut self, floor: u32, way: Way, age: u32, pos: Vec2) {
+        let crewed = self.below.take_if(|den| den.floor == floor);
+        let mut den = crewed.unwrap_or_else(|| self.fresh_den(floor));
+        den.way = way;
+        den.age = age;
+        den.rises = false;
+        den.pos = pos;
+        den.hearts = self.tuning.hearts;
+        den.safe = 0.0;
+        den.push = Vec2::ZERO;
+        den.swings = false;
+        den.hush = 0;
+        den.cam = den.aim_cam(cave::floor(self.planet, floor), Vec2::ZERO);
         self.den = Some(den);
+    }
+
+    /// The farmer leaves a floor. Whoever else is there goes on without them.
+    fn leave_den(&mut self, mut den: Den) {
+        if !den.crew.is_empty() {
+            den.way = Way::Away;
+            den.swings = false;
+            den.hush = 0;
+            self.below = Some(den);
+        }
+    }
+
+    /// In at the mouth.
+    pub(crate) fn go_in(&mut self) {
+        self.mine.visits += 1;
+        let at = cave::door(plan(self.planet)) + vec2(0.0, 34.0);
+        self.enter(0, Way::In, 0, at);
         self.farmer.moving = 0.0;
         self.farmer.wave = 0.0;
         self.go(Scene::Cave);
@@ -493,6 +662,7 @@ impl World {
         crate::robots::step(self, &blocks, &mut told);
         self.step_town(&blocks, &mut told);
         self.extract();
+        self.step_crew(&mut told);
         events.extend(told.into_iter().filter(|event| {
             matches!(
                 event,
@@ -503,7 +673,7 @@ impl World {
                     | Event::Learned
                     | Event::Full
                     | Event::MailOut
-            )
+            ) || event.is_the_crews()
         }));
         self.follow();
         if !self.brawls() {
@@ -511,11 +681,13 @@ impl World {
         }
     }
 
-    /// The brute is there: whatever is new on the farm waits until he is done with.
+    /// The brute is there, or somebody else to fight: whatever is new on the farm waits until
+    /// that is done with.
     pub(crate) fn brawls(&self) -> bool {
-        self.den
-            .as_ref()
-            .is_some_and(|den| den.foe.as_ref().is_some_and(crate::den::Foe::fights))
+        self.den.as_ref().is_some_and(|den| {
+            den.foe.as_ref().is_some_and(crate::den::Foe::fights)
+                || den.floor > 0 && den.pests.iter().any(crate::pests::Pest::about)
+        })
     }
 
     pub(crate) fn step_cave(&mut self, input: &Input, events: &mut Vec<Event>) {
@@ -530,15 +702,28 @@ impl World {
         }
         den.fx.retain(|fx| fx.age < fx.life());
         den.shake = (den.shake - DT * 26.0).max(0.0);
-        let plan = plan(self.planet);
+        let plan = cave::floor(self.planet, den.floor);
+        let crewed = !den.crew.is_empty();
+        if crewed && !matches!(den.way, Way::Here) {
+            // they go on whatever the farmer is at
+            self.live(&mut den, plan, events);
+        }
         match den.way {
-            Way::In | Way::Out => self.pass(&mut den, events),
+            Way::Away => {
+                self.leave_den(den);
+                self.go(Scene::Farm);
+                return;
+            }
+            Way::In | Way::Out | Way::Sink => self.pass(&mut den, events),
             Way::Here => self.step_den(&mut den, input, events),
             Way::Down => {
                 self.farmer.moving = 0.0;
                 self.carry(&mut den, plan);
-                World::gloat(&mut den);
-                if let Some(foe) = &mut den.foe
+                if !crewed {
+                    World::gloat(&mut den);
+                }
+                if !crewed
+                    && let Some(foe) = &mut den.foe
                     && foe.awake()
                 {
                     // he ends his blow, and has something to roar about
@@ -566,14 +751,36 @@ impl World {
                 if den.age >= GETS_UP {
                     self.farmer.act = Act::None;
                     self.farmer.busy = 0.2;
+                    self.leave_den(den);
                     self.go(Scene::Farm);
                     return;
                 }
             }
         }
+        if den.way == Way::Out && den.age >= HALF && den.floor > 0 {
+            // up through the hole of the floor above
+            let floor = den.floor - 1;
+            let hole = cave::hole(cave::floor(self.planet, floor), floor);
+            self.leave_den(den);
+            self.enter(floor, Way::In, HALF, hole.unwrap_or(Vec2::ZERO));
+            if let Some(den) = &mut self.den {
+                den.rises = true;
+            }
+            return;
+        }
+        if den.way == Way::Sink && den.age >= HALF {
+            let floor = den.floor + 1;
+            let door = cave::door(cave::floor(self.planet, floor));
+            self.leave_den(den);
+            self.enter(floor, Way::In, HALF, door + vec2(0.0, 34.0));
+            self.farmer.act = Act::None;
+            self.farmer.facing = Facing::Up;
+            return;
+        }
         if den.way == Way::Out && den.age >= WHOLE {
             // the press that walked out does no chore
             self.farmer.busy = 0.2;
+            self.leave_den(den);
             self.go(Scene::Farm);
             return;
         }
@@ -593,7 +800,15 @@ impl World {
     /// The walk through the mouth, which nobody steers.
     fn pass(&mut self, den: &mut Den, events: &mut Vec<Event>) {
         let speed = self.tuning.walk_speed;
-        let plan = plan(self.planet);
+        let plan = cave::floor(self.planet, den.floor);
+        if den.way == Way::Sink {
+            // to the edge of the hole, and in with a hop
+            let hole = cave::hole(plan, den.floor).unwrap_or(den.pos);
+            let way = hole + vec2(0.0, 2.0) - den.pos;
+            den.pos += way.normalized() * (speed * DT).min(way.length());
+            self.farmer.moving = (self.farmer.moving - DT * 9.0).max(0.0);
+            return;
+        }
         let into = den.way == Way::In;
         if den.outside() {
             let Some(mouth) = self.mouth() else { return };
@@ -622,13 +837,13 @@ impl World {
             }
             return;
         }
-        let y = if into { -1.0 } else { 1.0 };
+        let y = if into && !den.rises { -1.0 } else { 1.0 };
         let door = cave::door(plan);
         let x = (door.x - den.pos.x).clamp(-1.0, 1.0) * if into { 0.0 } else { 1.0 };
         let step = vec2(x, y * speed * DT);
         den.pos += step;
         self.stride_on(step, events);
-        if into && den.age >= WHOLE {
+        if into && den.age >= if den.rises { HALF + 26 } else { WHOLE } {
             den.turn(Way::Here);
         }
     }
@@ -654,13 +869,22 @@ impl World {
 
     /// What stands in the farmer's way, or in his.
     pub(crate) fn in_the_way(&self, den: &Den, his: bool) -> Vec<Block> {
-        let plan = plan(self.planet);
+        let plan = cave::floor(self.planet, den.floor);
         let more = if his { 1.25 } else { 1.0 };
         let mut out: Vec<Block> = ores(plan)
             .into_iter()
             .map(|(_, at)| (at + vec2(0.0, -4.0), vec2(44.0, 19.0) * more))
             .collect();
-        let stands = if self.mine.cleared { "sl" } else { "s" };
+        out.extend(
+            cave::spots(plan, "b")
+                .into_iter()
+                .map(|(_, at)| (at + BED.0, BED.1 * more)),
+        );
+        let stands = if self.mine.clear(den.floor) {
+            "sl"
+        } else {
+            "s"
+        };
         out.extend(
             cave::spots(plan, stands)
                 .into_iter()
@@ -696,19 +920,27 @@ impl World {
         if den.foe.as_ref().is_some_and(Foe::fights) {
             return Job::Swing;
         }
-        if !self.mine.cleared {
-            return Job::Nothing;
+        let plan = cave::floor(self.planet, den.floor);
+        if !self.mine.clear(den.floor) {
+            // below there is somebody else to swing at
+            return if den.floor > 0 {
+                Job::Swing
+            } else {
+                Job::Nothing
+            };
         }
-        let near = ores(plan(self.planet))
+        let near = ores(plan)
             .into_iter()
             .enumerate()
             .map(|(i, (_, at))| (apart(den.pos, at), i))
             .filter(|(far, _)| *far < 84.0)
             .min_by(|a, b| a.0.total_cmp(&b.0));
         let Some((_, i)) = near else {
-            return Job::Nothing;
+            let hole = cave::hole(plan, den.floor);
+            let there = den.foe.is_none() && hole.is_some_and(|at| apart(den.pos, at) < 78.0);
+            return if there { Job::Climb } else { Job::Nothing };
         };
-        let work = &self.mine.works[i];
+        let work = &self.mine.rigs(den.floor)[i];
         if !work.runs() {
             Job::Bolt(i as u32)
         } else if work.glass >= 1.0 {
@@ -724,13 +956,10 @@ impl World {
             den.hush -= 1;
             return;
         }
-        let plan = plan(self.planet);
+        let plan = cave::floor(self.planet, den.floor);
         let pressed = input.newly_pressed(&self.prev);
         den.safe = (den.safe - DT).max(0.0);
         self.farmer.busy = (self.farmer.busy - DT).max(0.0);
-        if den.foe.is_none() && self.mine.cleared || den.lit > 0.0 {
-            den.lit = (den.lit + DT).min(LONG);
-        }
         // the walk
         let way = vec2(input.axis_x(), input.axis_y());
         let reels = self.farmer.act == Act::Hurt && self.farmer.spent < 0.34;
@@ -773,8 +1002,7 @@ impl World {
             den.swings = false;
             self.land(den, job, events);
         }
-        self.step_pests(den, plan, events);
-        self.step_foe(den, plan, events);
+        self.live(den, plan, events);
         if den.hearts == 0 && den.way == Way::Here {
             den.turn(Way::Down);
             den.swings = false;
@@ -787,7 +1015,23 @@ impl World {
         }
     }
 
+    /// Everybody on a floor but the farmer: the robots, the small ones and the brute.
+    pub(crate) fn live(
+        &mut self,
+        den: &mut Den,
+        plan: &'static [&'static str],
+        events: &mut Vec<Event>,
+    ) {
+        if den.foe.is_none() && self.mine.clear(den.floor) || den.lit > 0.0 {
+            den.lit = (den.lit + DT).min(LONG);
+        }
+        self.step_hands(den, plan, events);
+        self.step_pests(den, plan, events);
+        self.step_foe(den, plan, events);
+    }
+
     fn begin_job(&mut self, den: &mut Den, job: Job, events: &mut Vec<Event>) {
+        let plan = cave::floor(self.planet, den.floor);
         let look = |f: &mut crate::Farmer, at: Vec2| {
             let e = at - den.pos;
             f.facing = faced(vec2(e.x, e.y * 0.7), f.facing);
@@ -802,14 +1046,16 @@ impl World {
                     .min_by(|a, b| a.0.total_cmp(&b.0));
                 match (job, &den.foe) {
                     (Job::Bolt(i), _) => {
-                        let at = ores(plan(self.planet))[i as usize].1;
+                        let at = ores(plan)[i as usize].1;
                         look(&mut self.farmer, at);
                     }
                     _ if near.is_some_and(|(far, _)| far < 150.0) => {
                         look(&mut self.farmer, near.map_or(den.pos, |n| n.1));
                     }
                     // near him the farmer turns to him, so a swing is never at the air behind
-                    (_, Some(foe)) if self.quiet() && apart(den.pos, foe.pos) < 150.0 => {
+                    (_, Some(foe))
+                        if self.quiet_on(den.floor) && apart(den.pos, foe.pos) < 150.0 =>
+                    {
                         look(&mut self.farmer, foe.pos);
                     }
                     _ => {}
@@ -823,16 +1069,14 @@ impl World {
                 });
             }
             Job::Empty(i) => {
-                let (ore, at) = ores(plan(self.planet))[i as usize];
+                let (ore, at) = ores(plan)[i as usize];
                 look(&mut self.farmer, at);
                 self.farmer.begin(Act::Load);
                 self.farmer.busy = 0.4;
-                let work = &mut self.mine.works[i as usize];
+                let work = &mut self.mine.rigs_mut(den.floor)[i as usize];
                 let n = work.glass.floor() as u32;
                 work.glass -= n as f32;
                 work.since = 0.0;
-                let had = self.boon(ore);
-                self.mine.ore[ore as usize] += n;
                 den.add(Mote::Plus { n }, at + vec2(-26.0, -30.0), 0.0);
                 den.stars(at + vec2(0.0, -60.0), 6, 0.8);
                 events.push(Event::Emptied {
@@ -841,12 +1085,13 @@ impl World {
                     x: at.x,
                     y: at.y,
                 });
-                if !had && self.boon(ore) {
-                    for r in &mut self.robots {
-                        r.glad = 0.0;
-                    }
-                    events.push(Event::Boon { ore });
-                }
+                self.bank(ore, n, events);
+            }
+            Job::Climb => {
+                den.turn(Way::Sink);
+                den.push = Vec2::ZERO;
+                self.farmer.facing = Facing::Down;
+                events.push(Event::ClimbedDown);
             }
             Job::Wait | Job::Nothing => {}
         }
@@ -855,21 +1100,7 @@ impl World {
     /// The wrench comes down.
     fn land(&mut self, den: &mut Den, job: Job, events: &mut Vec<Event>) {
         if let Job::Bolt(i) = job {
-            let (_, at) = ores(plan(self.planet))[i as usize];
-            let work = &mut self.mine.works[i as usize];
-            work.bolts += 1;
-            work.since = 0.0;
-            den.stars(at + vec2(0.0, -34.0), 5, 0.6);
-            den.dust(at + vec2(0.0, 2.0), 4, 0.7);
-            let (x, y) = (at.x, at.y);
-            events.push(Event::Bolted { x, y });
-            if self.mine.works[i as usize].runs() {
-                let works = &self.mine.works;
-                events.push(Event::SetUp {
-                    n: works.iter().filter(|w| w.runs()).count() as u32,
-                    of: works.len() as u32,
-                });
-            }
+            self.bolt(den, i as usize, events);
             return;
         }
         let lean = match self.farmer.facing {
@@ -882,29 +1113,67 @@ impl World {
         if self.swat(den, from, events) {
             return;
         }
-        // in his sleep he feels nothing
-        let sound = !self.quiet() || den.rouse > 0.0;
-        let Some(foe) = &mut den.foe else { return };
-        if sound || !foe.fights() || !within(foe.pos, from, vec2(98.0, 58.0)) {
+        let Some(foe) = &den.foe else { return };
+        if !within(foe.pos, from, vec2(98.0, 58.0)) {
             return;
         }
+        let from = den.pos;
         // with his claws in the ground he feels it twice as much
+        if let Some(open) = self.beat_brute(den, from, [1, 2], events) {
+            den.hush = if open { 5 } else { 3 };
+        }
+    }
+
+    /// A turn of the wrench on the extractor at the ore of this number, whoever does it.
+    pub(crate) fn bolt(&mut self, den: &mut Den, i: usize, events: &mut Vec<Event>) {
+        let (_, at) = ores(cave::floor(self.planet, den.floor))[i];
+        let work = &mut self.mine.rigs_mut(den.floor)[i];
+        if work.runs() {
+            return;
+        }
+        work.bolts += 1;
+        work.since = 0.0;
+        den.stars(at + vec2(0.0, -34.0), 5, 0.6);
+        den.dust(at + vec2(0.0, 2.0), 4, 0.7);
+        let (x, y) = (at.x, at.y);
+        events.push(Event::Bolted { x, y });
+        let works = self.mine.rigs(den.floor);
+        if works[i].runs() {
+            events.push(Event::SetUp {
+                n: works.iter().filter(|w| w.runs()).count() as u32,
+                of: works.len() as u32,
+            });
+        }
+    }
+
+    /// The brute takes a hit from somebody at `from`: so many while he is up, and so many while
+    /// his claws stick. Whether they did, unless he felt nothing.
+    pub(crate) fn beat_brute(
+        &mut self,
+        den: &mut Den,
+        from: Vec2,
+        hits: [u32; 2],
+        events: &mut Vec<Event>,
+    ) -> Option<bool> {
+        // in his sleep he feels nothing
+        let sound = !self.quiet_on(den.floor) || den.rouse > 0.0;
+        let half = self.brute_hits(den.floor) / 2;
+        let foe = den.foe.as_mut()?;
+        if sound || !foe.fights() {
+            return None;
+        }
         let open = foe.open();
-        let n = if open { 2 } else { 1 };
-        foe.left = foe.left.saturating_sub(n);
+        foe.left = foe.left.saturating_sub(hits[usize::from(open)]);
         foe.stung = 0.0;
-        let half = self.tuning.brute_hits[self.planet as usize % 2] / 2;
-        let at = foe.pos + vec2((den.pos.x - foe.pos.x) * 0.45, -56.0);
+        let at = foe.pos + vec2((from.x - foe.pos.x) * 0.45, -56.0);
         let (x, y) = (foe.pos.x, foe.pos.y);
         if foe.left == 0 {
             foe.begin(Brutal::Beaten);
-            self.mine.cleared = true;
-            den.lit = DT;
-            den.shake = 9.0;
             events.push(Event::Beaten { x, y });
-            events.push(Event::Cleared);
+            self.clear_floor(den, events);
         } else if !foe.mad && foe.left <= half {
             foe.mad = true;
+            foe.held = 0.0;
             foe.begin(Brutal::Roar);
             events.push(Event::Roared { x, y });
         } else if foe.act == Brutal::Doze {
@@ -912,14 +1181,35 @@ impl World {
             events.push(Event::Roared { x, y });
         } else if open {
             foe.took += 1;
-            if foe.took == 3 {
+            if foe.took == 3 && foe.held <= 0.0 {
                 foe.begin(Brutal::Reel);
             }
         }
         events.push(Event::Bonked { hard: open, x, y });
-        den.hush = if open { 5 } else { 3 };
         den.shake = den.shake.max(if open { 5.0 } else { 2.5 });
         den.stars(at, if open { 9 } else { 5 }, if open { 1.0 } else { 0.7 });
+        Some(open)
+    }
+
+    /// Nobody is left on a floor who minds: the lamps come on.
+    pub(crate) fn clear_floor(&mut self, den: &mut Den, events: &mut Vec<Event>) {
+        self.mine.set_clear(den.floor);
+        for h in den.crew.iter_mut().filter(|h| h.up()) {
+            h.begin(crate::hands::Doing::Cheer, 1.5);
+        }
+        den.lit = DT;
+        den.shake = 9.0;
+        if den.floor == 0 {
+            events.push(Event::Cleared);
+        } else {
+            // what somebody lost down there, or kept under a bed
+            let cogs = self.tuning.deep_cogs[den.floor as usize - 1];
+            self.town.cogs += cogs;
+            events.push(Event::FloorCleared {
+                floor: den.floor,
+                cogs,
+            });
+        }
     }
 
     /// The brute: he waits, he comes, he swings, and his claws stick.
@@ -927,17 +1217,29 @@ impl World {
         let Some(mut foe) = den.foe.take() else {
             return;
         };
-        foe.spent += DT;
+        if foe.held > 0.0 && foe.act == Brutal::Winded {
+            // somebody has him by the claws
+            foe.held -= DT;
+        } else {
+            foe.spent += DT;
+        }
         foe.stung = (foe.stung + DT).min(LONG);
         let over = foe.spent >= foe.lasts();
-        let e = den.pos - foe.pos;
+        let marks = den.marks();
+        // whoever is nearest, or stands there to be hit
+        let near = marks.iter().min_by(|a, b| {
+            let far = |m: &Mark| apart(m.at, foe.pos) * m.pull;
+            far(a).total_cmp(&far(b))
+        });
+        let near = near.map(|m| m.at);
+        let e = near.map_or(vec2(0.0, 200.0), |at| at - foe.pos);
         let (x, y) = (foe.pos.x, foe.pos.y);
         match foe.act {
             Brutal::Idle | Brutal::Doze => {
                 // through the small ones he sleeps, and a little longer
-                if self.quiet()
+                if self.quiet_on(den.floor)
                     && den.rouse <= 0.0
-                    && apart(den.pos, foe.pos) < self.tuning.brute_hears
+                    && near.is_some_and(|at| apart(at, foe.pos) < self.tuning.brute_hears)
                 {
                     foe.begin(Brutal::Roar);
                     events.push(Event::Roared { x, y });
@@ -948,9 +1250,12 @@ impl World {
                 if (0.36..0.85).contains(&u) {
                     den.shake = den.shake.max(4.0);
                     // it blows you off your feet, and hurts nobody
-                    if apart(den.pos, foe.pos) < 170.0 {
-                        let way = if e.length() < 1.0 { vec2(0.0, 1.0) } else { e };
-                        den.push = way.normalized() * 260.0;
+                    for m in &marks {
+                        let e = m.at - foe.pos;
+                        if apart(m.at, foe.pos) < 170.0 {
+                            let way = if e.length() < 1.0 { vec2(0.0, 1.0) } else { e };
+                            den.shove(m.who, way.normalized() * 260.0);
+                        }
                     }
                 }
                 if over {
@@ -964,7 +1269,12 @@ impl World {
                 }
             }
             Brutal::Stomp => {
-                if within(den.pos, foe.pos, vec2(116.0, 62.0)) {
+                if near.is_none() {
+                    // nobody left to go for
+                    if foe.spent > 1.0 {
+                        foe.begin(Brutal::Idle);
+                    }
+                } else if within(foe.pos + e, foe.pos, vec2(116.0, 62.0)) {
                     foe.side = if e.x > 0.0 { -1.0 } else { 1.0 };
                     foe.begin(Brutal::Swipe);
                     foe.took = 0;
@@ -983,8 +1293,10 @@ impl World {
                     den.dust(foe.pos + vec2(-foe.side * 60.0, 12.0), 5, 0.9);
                     events.push(Event::Swiped { x, y });
                     let middle = foe.pos + vec2(-foe.side * 30.0, 12.0);
-                    if den.safe <= 0.0 && within(den.pos, middle, vec2(118.0, 66.0)) {
-                        self.hurt(den, foe.pos, 460.0, events);
+                    for m in &marks {
+                        if within(m.at, middle, vec2(118.0, 66.0)) {
+                            self.strike(den, m.who, foe.pos, 460.0, events);
+                        }
                     }
                 }
                 if over {
@@ -1025,6 +1337,23 @@ impl World {
             x: den.pos.x,
             y: den.pos.y,
         });
+    }
+
+    /// A blow lands on somebody, unless they were hit only just now. Whether it did.
+    pub(crate) fn strike(
+        &mut self,
+        den: &mut Den,
+        who: Option<usize>,
+        from: Vec2,
+        push: f32,
+        events: &mut Vec<Event>,
+    ) -> bool {
+        match who {
+            None if den.safe > 0.0 => return false,
+            None => self.hurt(den, from, push, events),
+            Some(i) => return self.dent(den, i, from, push, events),
+        }
+        true
     }
 
     /// Beaten, he goes out the way the farmer came in: round to the passage, then down it.
@@ -1106,21 +1435,72 @@ fn his_steps(den: &mut Den, foe: &mut Foe, went: Vec2, events: &mut Vec<Event>) 
     }
 }
 
+/// Somebody in the cave whom one could go for.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Mark {
+    pub at: Vec2,
+    /// A robot by its place in the crew, or the farmer.
+    pub who: Option<usize>,
+    /// Off the ground, where what runs along it does not get.
+    pub flies: bool,
+    /// How far off it seems: who stands in front is gone for before the rest.
+    pub pull: f32,
+}
+
+impl Den {
+    /// Everybody on their feet.
+    pub(crate) fn marks(&self) -> Vec<Mark> {
+        let farmer = (self.way == Way::Here && self.hearts > 0).then_some(Mark {
+            at: self.pos,
+            who: None,
+            flies: false,
+            pull: 1.0,
+        });
+        let crew = self.crew.iter().enumerate();
+        farmer
+            .into_iter()
+            .chain(crew.filter_map(|(i, h)| h.mark(i)))
+            .collect()
+    }
+
+    pub(crate) fn shove(&mut self, who: Option<usize>, push: Vec2) {
+        match who {
+            None => self.push = push,
+            Some(i) => self.crew[i].shove(push),
+        }
+    }
+}
+
+/// The brute's bed: where it stands from its letter, and how far it reaches.
+const BED: (Vec2, Vec2) = (vec2(0.0, -6.0), vec2(96.0, 34.0));
+
 impl World {
     pub(crate) fn check_mine(&self) -> Result<(), String> {
-        let want = ores(plan(self.planet)).len();
-        if self.mine.works.len() != want {
-            return Err(format!("{} works, not {want}", self.mine.works.len()));
+        if self.mine.deep.len() as u32 + 1 != FLOORS {
+            return Err(format!("{} lower floors", self.mine.deep.len()));
         }
-        if self.mine.pests > WAVES {
-            return Err(format!("{} lots of small ones gone", self.mine.pests));
-        }
-        for w in &self.mine.works {
-            if w.bolts > BOLTS || !(0.0..=1000.0).contains(&w.glass) {
-                return Err(format!("an extractor is {w:?}"));
+        for floor in 0..FLOORS {
+            let (rigs, cleared) = (self.mine.rigs(floor), self.mine.clear(floor));
+            let want = ores(cave::floor(self.planet, floor)).len();
+            if rigs.len() != want {
+                return Err(format!("{} works on floor {floor}, not {want}", rigs.len()));
             }
-            if w.bolts > 0 && !self.mine.cleared {
-                return Err("an extractor stands in his cave".into());
+            if self.mine.gone(floor) > waves(floor) {
+                return Err(format!(
+                    "{} lots of small ones gone from floor {floor}",
+                    self.mine.gone(floor)
+                ));
+            }
+            for w in rigs {
+                if w.bolts > BOLTS || !(0.0..=1000.0).contains(&w.glass) {
+                    return Err(format!("an extractor is {w:?}"));
+                }
+                if w.bolts > 0 && !cleared {
+                    return Err(format!("an extractor stands on floor {floor}, not cleared"));
+                }
+            }
+            if cleared && !self.mine.reached(floor) {
+                return Err(format!("floor {floor} is cleared before the one over it"));
             }
         }
         if (self.scene == Scene::Cave) != self.den.is_some() {
@@ -1130,20 +1510,19 @@ impl World {
                 self.den.is_some()
             ));
         }
-        if let Some(den) = &self.den
-            && den.way == Way::Here
-            && !cave::inside(plan(self.planet), den.pos)
-        {
-            return Err(format!("the farmer is in the rock at {:?}", den.pos));
-        }
-        if let Some(den) = &self.den
-            && let Some(p) = den
+        for den in self.den.iter().chain(&self.below) {
+            let plan = cave::floor(self.planet, den.floor);
+            if den.way == Way::Here && !cave::inside(plan, den.pos) {
+                return Err(format!("the farmer is in the rock at {:?}", den.pos));
+            }
+            if let Some(p) = den
                 .pests
                 .iter()
-                .find(|p| p.act != crate::Antic::Out && !cave::inside(plan(self.planet), p.pos))
-        {
-            return Err(format!("in the rock: {p:?}"));
+                .find(|p| p.act != crate::Antic::Out && !cave::inside(plan, p.pos))
+            {
+                return Err(format!("in the rock: {p:?}"));
+            }
         }
-        Ok(())
+        self.check_crew()
     }
 }

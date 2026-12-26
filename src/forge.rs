@@ -79,6 +79,8 @@ pub enum Told {
     MillsUp,
     Sure,
     Apart,
+    /// It is in the cave just now.
+    Below,
 }
 
 /// The places on the page after the parts: to weld, to raise a windmill, and then each robot.
@@ -287,7 +289,10 @@ impl World {
         } else if self.pick == MILL {
             self.raise_mill(events);
         } else if let Some(id) = self.chosen_robot() {
-            if self.forge.draft.sure == Some(id) {
+            if self.robot(id).is_some_and(|r| r.trip.is_some()) {
+                self.say_forge(Some(Told::Below));
+                events.push(Event::Refused);
+            } else if self.forge.draft.sure == Some(id) {
                 self.take_apart(id, events);
             } else {
                 self.say_forge(Some(Told::Sure));

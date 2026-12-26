@@ -48,12 +48,23 @@ impl Ore {
             Ore::Curl => "Robots work faster",
         }
     }
-    /// What it becomes, for the news of it.
-    pub fn does_to(self) -> &'static str {
+    /// And what a great deal more of it does.
+    pub fn does_more(self) -> &'static str {
         match self {
-            Ore::Shard => "Glass beads",
-            Ore::Ember => "Hot boilers",
-            Ore::Curl => "New springs",
+            Ore::Shard => "Crops stay wet much longer",
+            Ore::Ember => "Robots walk much faster",
+            Ore::Curl => "Robots work much faster",
+        }
+    }
+    /// What it becomes, for the news of it, and what it becomes after that.
+    pub fn does_to(self, step: u32) -> &'static str {
+        match (self, step) {
+            (Ore::Shard, ..2) => "Glass beads",
+            (Ore::Ember, ..2) => "Hot boilers",
+            (Ore::Curl, ..2) => "New springs",
+            (Ore::Shard, _) => "Bigger beads",
+            (Ore::Ember, _) => "Hotter boilers",
+            (Ore::Curl, _) => "Twin springs",
         }
     }
     /// How many of it are told: "1 shard", "7 shards".

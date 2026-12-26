@@ -7,19 +7,24 @@ mod board;
 mod build_art;
 mod cave;
 mod cave_art;
+mod crew;
+mod crew_page;
 mod crop_art;
 mod decor;
 mod decor_art;
 mod decor_sets;
 mod decorate;
+mod deep_art;
 mod den;
 mod den_view;
 mod farm;
 mod farmer_art;
+mod fight_art;
 mod folk_art;
 mod forge;
 mod forge_art;
 mod glyphs;
+mod hands;
 mod hud;
 mod kept;
 mod lab;
@@ -60,18 +65,21 @@ mod weld_art;
 
 pub use asks::Ask;
 pub use board::{BOARD, Board, OddJob};
+pub use cave::{FLOORS, floor as floor_plan, hole, lairs, toward};
 pub use cave_art::Ore;
+pub use crew::{Crew, CrewPlan, EVERYWHERE, Errand, Leg, Refusal, Report, SEATS, Trip, Until};
 pub use crop_art::{Crop, RIPE};
 pub use decor::{
     Body, CARDS, CELL, CROWD, Card, Cost, Decor, HEFT, MOST, No, PAINTS, Piece, Placed, Set, Use,
     cell_at, cell_for,
 };
 pub use decorate::{Hands, Held};
-pub use den::{BOLTS, Den, Foe, Job, Mine, Way, Work, ores, plan};
+pub use den::{BOLTS, Den, Floor, Foe, Job, Mine, Way, Work, ores, plan};
 pub use farm::{Chore, Facing, Farmer, Stuck, Tile, Tractor};
 pub use folk_art::Who;
 pub use forge::{CREW, Draft, Forge, MILL, MOST as MOST_BUILT, Told as BenchSays, WELD as WELD_IT};
 pub use forge_art::place as forge_place;
+pub use hands::{Doing, Hand, Pick, Stand, Ways};
 pub use lab::{
     Bench, EARSHOT, FINDS, JARS, Lab, Odd, Odds, PLACES, Quirk, Quirks, Said, Stroller, germ_in,
 };
@@ -86,7 +94,7 @@ pub use life::{
 pub use orders::{Blank, Order, Then, Trade, What};
 pub use parts::{Body as RobotBody, COATS, Make, Mover, PARTS, Part as RobotPart};
 pub use pest_art::{Antic, Vermin};
-pub use pests::{Pest, WAVES};
+pub use pests::{Pest, WAVES, lot, waves};
 pub use planet::*;
 pub use robot_art::Kind;
 pub use robots::{Nap, Robot};
@@ -163,6 +171,7 @@ pub struct Tuning {
     pub hearts: u32,
     pub nipper_hits: u32,
     pub flapper_hits: u32,
+    pub roller_hits: u32,
     pub pest_speed: f32,
     pub pest_rest: [f32; 2],
     pub brute_hits: [u32; 2],
@@ -174,6 +183,18 @@ pub struct Tuning {
     pub shard_wet: f32,
     pub ember_pace: f32,
     pub curl_pace: f32,
+    pub bed_hits: [u32; 2],
+    pub deep_cogs: [u32; 2],
+    pub deep_boons: [u32; 3],
+    pub deep_wet: f32,
+    pub deep_pace: f32,
+    pub deep_hands: f32,
+    pub ore_a_cog: u32,
+    pub body_hearts: [u32; 3],
+    pub cave_pace: [f32; 4],
+    pub cave_hands: [f32; 4],
+    pub hook_holds: f32,
+    pub pockets: u32,
     pub bench_at: u32,
     pub power: u32,
     pub mills: Vec<u32>,
@@ -487,6 +508,63 @@ pub enum Event {
     Boon {
         ore: Ore,
     },
+    /// Down the hole where the brute slept.
+    ClimbedDown,
+    /// The last of them on a floor below the cave is gone, and what lay about there is yours.
+    FloorCleared {
+        floor: u32,
+        cogs: u32,
+    },
+    /// The wrench or a glove on a shell.
+    Clanged {
+        x: f32,
+        y: f32,
+    },
+    /// A robot's tool: water, the drill, a hook round a claw, and the oil on one of its own.
+    Squirted {
+        x: f32,
+        y: f32,
+    },
+    Drilled {
+        x: f32,
+        y: f32,
+    },
+    Hooked {
+        x: f32,
+        y: f32,
+    },
+    Patched {
+        x: f32,
+        y: f32,
+    },
+    /// A robot takes a blow, and one too many.
+    Dented {
+        x: f32,
+        y: f32,
+    },
+    Conked {
+        x: f32,
+        y: f32,
+    },
+    /// A robot takes the ore out of a glass.
+    Scooped {
+        x: f32,
+        y: f32,
+    },
+    /// The bell rang, and so many robots set off.
+    CrewSent {
+        n: u32,
+    },
+    CrewCalled,
+    /// They have had enough, and turn round.
+    CrewTurns,
+    /// All of them are home again.
+    CrewHome {
+        floor: u32,
+        cleared: bool,
+        ore: u32,
+        downs: u32,
+    },
     /// A day of the town's begins, the `day`th from 0.
     NewDay {
         day: u32,
@@ -603,6 +681,20 @@ pub enum Event {
 }
 
 impl Event {
+    /// What is told on the farm of a crew that is below by itself.
+    fn is_the_crews(&self) -> bool {
+        matches!(
+            self,
+            Event::Cleared
+                | Event::FloorCleared { .. }
+                | Event::SetUp { .. }
+                | Event::CrewSent { .. }
+                | Event::CrewTurns
+                | Event::CrewHome { .. }
+                | Event::Boon { .. }
+        )
+    }
+
     /// Where in the cave it happened.
     fn below(&self) -> Option<(f32, f32)> {
         match *self {
@@ -621,6 +713,14 @@ impl Event {
             | Event::Fell { x, y }
             | Event::Beaten { x, y }
             | Event::Bolted { x, y }
+            | Event::Clanged { x, y }
+            | Event::Squirted { x, y }
+            | Event::Drilled { x, y }
+            | Event::Hooked { x, y }
+            | Event::Patched { x, y }
+            | Event::Dented { x, y }
+            | Event::Conked { x, y }
+            | Event::Scooped { x, y }
             | Event::Emptied { x, y, .. } => Some((x, y)),
             _ => None,
         }
@@ -693,6 +793,8 @@ pub enum Scene {
     Lens,
     /// The robot bench's page.
     Forge,
+    /// The page a crew is sent from.
+    Crew,
     /// A model sheet, for whoever draws the game.
     Sheet,
 }
@@ -831,6 +933,9 @@ pub struct World {
     pub mine: Mine,
     /// Whoever is in the cave.
     pub den: Option<Den>,
+    /// The floor the crew is on without the farmer.
+    pub below: Option<Den>,
+    pub crew: Crew,
     /// The biology table, its page, and the drop under its lens.
     pub lab: Lab,
     pub bench: Bench,
@@ -881,6 +986,8 @@ pub enum News {
     LabOpened,
     ForgeOpened,
     Built(u8),
+    FloorCleared { floor: u32, cogs: u32 },
+    CrewHome(Report),
 }
 
 impl News {
@@ -889,7 +996,7 @@ impl News {
         matches!(
             self,
             News::Day(_) | News::Post(_) | News::LentAHand(_) | News::Kept(_)
-        )
+        ) || matches!(self, News::CrewHome(report) if !report.cleared)
     }
 }
 
@@ -951,6 +1058,8 @@ impl World {
             rest: None,
             mine: Mine::new(0),
             den: None,
+            below: None,
+            crew: Crew::default(),
             lab: Lab::default(),
             bench: Bench::default(),
             lens: None,
@@ -1024,13 +1133,25 @@ impl World {
         if was.farmer.big_can {
             self.give_big_can();
         }
+        let place = |id: &u32| was.robots.iter().position(|r| r.id == *id);
+        let seats = was.crew.who.map(|id| id.as_ref().and_then(place));
         for r in was.robots {
             self.wake(r.kind);
             if let Some(new) = self.robots.last_mut() {
                 new.made = r.made;
                 // it keeps its order, and asks if that still holds
                 new.order = r.order;
+                new.ways = r.ways;
             }
+        }
+        // and the crew keeps its seats
+        self.crew = Crew {
+            plan: was.crew.plan,
+            trips: was.crew.trips,
+            ..Crew::default()
+        };
+        for (seat, i) in self.crew.who.iter_mut().zip(seats) {
+            *seat = i.and_then(|i| Some(self.robots.get(i)?.id));
         }
         if was.knows_then {
             self.learn_then();
@@ -1151,6 +1272,7 @@ impl World {
         self.step_decor(events);
         self.step_rest();
         self.extract();
+        self.step_crew(events);
         self.follow();
         self.tick_news();
         let pressed = input.newly_pressed(&self.prev);
@@ -1201,6 +1323,9 @@ impl World {
         let (x, y) = pointer?;
         let at = vec2(x as f32, y as f32) + self.cam - view::VIEW * 0.5;
         self.robots.iter().position(|r| {
+            if !r.here() {
+                return false;
+            }
             let lift = if r.flies() { 70.0 } else { 26.0 };
             self.globe().distance(at, r.pos + vec2(0.0, -lift)) < 34.0
         })
@@ -1345,6 +1470,7 @@ impl Game for World {
             Scene::Lab => self.step_bench(input, events),
             Scene::Lens => self.step_lens(input, events),
             Scene::Forge => self.step_forge(input, events),
+            Scene::Crew => self.step_crew_page(input, events),
             Scene::Sheet => {}
             Scene::End => {
                 let on = self.planet == 0 && !pressed.b;
@@ -1401,6 +1527,9 @@ impl Game for World {
                 Event::LabOpened => News::LabOpened,
                 Event::ForgeOpened => News::ForgeOpened,
                 Event::Built { name } => News::Built(name),
+                Event::FloorCleared { floor, cogs } => News::FloorCleared { floor, cogs },
+                // the report itself says how it went
+                Event::CrewHome { .. } => News::CrewHome(self.crew.last.unwrap_or_default()),
                 _ => continue,
             };
             // the day's small news waits for whatever is being told
@@ -1463,6 +1592,10 @@ impl Game for World {
                 view::dim_farm(self, d);
                 forge_art::draw(self, d);
             }
+            Scene::Crew => {
+                view::dim_farm(self, d);
+                crew_page::draw(self, d);
+            }
             Scene::Decorate => decorate::draw(self, d),
             Scene::Sheet => sheet::draw(self, d),
             Scene::Launch | Scene::End => launch::draw(self, d),
@@ -1514,6 +1647,9 @@ impl Game for World {
                 | Event::Closer { .. }
                 | Event::LetterRead { new: true }
                 | Event::Cleared
+                | Event::FloorCleared { .. }
+                | Event::CrewSent { .. }
+                | Event::CrewHome { .. }
                 | Event::SetUp { .. }
                 | Event::Emptied { .. }
                 | Event::LabOpened
@@ -1674,7 +1810,18 @@ impl Game for World {
             Event::Swiped { .. } => "swipe",
             Event::Hurt { .. } => "hurt",
             Event::Fell { .. } | Event::Beaten { .. } => "flop",
-            Event::ThrownOut => "gulp",
+            Event::ThrownOut | Event::ClimbedDown => "gulp",
+            Event::FloorCleared { .. } | Event::CrewHome { .. } => "news",
+            Event::Clanged { .. } => "clang",
+            Event::Squirted { .. } => "squirt",
+            Event::Drilled { .. } => "drill",
+            Event::Hooked { .. } => "set_down",
+            Event::Patched { .. } => "oil",
+            Event::Dented { .. } => "dent",
+            Event::Conked { .. } => "conk",
+            Event::Scooped { .. } => "found",
+            Event::CrewSent { .. } | Event::CrewCalled => "crew_bell",
+            Event::CrewTurns => "refused",
             Event::Bolted { .. } => "clank",
             Event::SetUp { .. } => "work",
             Event::Emptied { .. } => "found",
@@ -1764,6 +1911,9 @@ impl Game for World {
     fn goals(&self, goals: &mut Goals) {
         self.lessons.goals(&lessons::every(), goals);
         goals.reach("cave_cleared", self.mine.cleared);
+        goals.reach("cellar_cleared", self.mine.clear(1));
+        goals.reach("bedroom_cleared", self.mine.clear(2));
+        goals.reach("crew_sent", self.crew.trips > 0);
         goals.reach("cave_works_all", self.mine.works.iter().all(Work::runs));
         goals.reach("rocket_full", self.full());
         goals.reach("lab_open", self.lab.open);
