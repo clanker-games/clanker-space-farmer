@@ -17,11 +17,11 @@ use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::TAU;
 
-pub const SHEETS: [&str; 33] = [
+pub const SHEETS: [&str; 34] = [
     "dry", "drylap", "drycrop", "dryfar", "dark", "darklap", "darkcrop", "darkfar", "lands",
-    "decor", "sit", "plays", "wrench", "stomp", "folk", "folk2", "town", "hall", "cave", "cleared",
-    "caves", "mine", "walk", "later", "mines", "ahead", "farmer", "farmer2", "robots", "robots2",
-    "crops", "machines", "cast",
+    "decor", "every", "sit", "plays", "wrench", "stomp", "folk", "folk2", "town", "hall", "cave",
+    "cleared", "caves", "mine", "walk", "later", "mines", "ahead", "farmer", "farmer2", "robots",
+    "robots2", "crops", "machines", "cast",
 ];
 
 /// A row of frames: its name, how long it lasts, and how a frame of it is drawn at a moment.
@@ -140,6 +140,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
     };
     match SHEETS[world.choice.0 as usize] {
         "decor" => pieces(world, d),
+        "every" => every(world, d),
         "sit" => seats(world, d),
         "plays" => plays(world, d),
         "wrench" => rows(
@@ -1379,6 +1380,51 @@ fn plays(world: &World, d: &mut DrawList) {
             p.at(at.x, at.y, 0.0, 1.0, 1.0, |p| {
                 piece(p, &it, &About::default())
             });
+        }
+    }
+}
+
+/// Every decoration once, by its name, a row for each set.
+fn every(world: &World, d: &mut DrawList) {
+    use crate::decor_art::{About, flat_top, flat_under, piece};
+    use crate::{CELL, Placed, Set};
+    let mut p = Pen::new(d, 2.0 + (world.clock / 5) as f32 / 12.0);
+    for (r, set) in Set::ALL.into_iter().enumerate() {
+        for (k, kind) in set.pieces().enumerate() {
+            let card = kind.card();
+            let at = vec2(84.0 + k as f32 * 158.0, 98.0 + r as f32 * 118.0);
+            let it = Placed {
+                piece: kind,
+                cell: (0, 0),
+                turn: 0,
+                paint: 0,
+                on: true,
+                since: 9.0,
+                touched: 9.0,
+            };
+            let about = About {
+                seed: k as u32,
+                on_card: true,
+                ..About::default()
+            };
+            let size = (84.0 / card.tall.max(1.0)).min(120.0 / (card.foot.0 as f32 * CELL + 14.0));
+            let size = size.min(1.1);
+            p.tag("decor", (r * 8 + k) as u32);
+            if kind.flat() {
+                p.at(at.x, at.y - 26.0, 0.0, size, size, |p| {
+                    for pass in 0..2 {
+                        flat_under(p, &it, &about.joins, pass);
+                    }
+                    flat_top(p, &it, &about.joins);
+                });
+            } else {
+                // a deep one comes down past its middle
+                let deep = (card.foot.1 as f32 - 1.0) * CELL / 2.0 * size;
+                p.at(at.x, at.y - 6.0 - deep, 0.0, size, size, |p| {
+                    piece(p, &it, &about)
+                });
+            }
+            letters::centered(p.d, Face::Plain, at.x, at.y + 16.0, 15.0, INK, card.name);
         }
     }
 }
