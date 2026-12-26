@@ -521,11 +521,8 @@ impl World {
         let farmer = self.farmer.pos;
         let now = self.now();
         // nobody dawdles when there is something on
-        let stagger = if self.gathering().is_some() {
-            STAGGER * 0.4
-        } else {
-            STAGGER
-        };
+        let on = self.gathering().is_some();
+        let stagger = if on { STAGGER * 0.4 } else { STAGGER };
         let inside = self.inside.as_ref().map(|i| i.room().host);
         for i in 0..self.town.folk.len() {
             let who = self.town.folk[i].who;
@@ -566,8 +563,9 @@ impl World {
                 if near < 105.0 && x.abs() > 12.0 {
                     v.face = x.signum();
                 }
-                // who has somebody to look at stays a little longer
-                if near > 105.0 || v.lingers > 12.0 {
+                // who has somebody to look at stays a little longer, but for an evening
+                let late = on && v.spot != Spot::Evening;
+                if near > 105.0 || v.lingers > 12.0 || late {
                     v.stay -= DT;
                 } else {
                     v.lingers += DT;

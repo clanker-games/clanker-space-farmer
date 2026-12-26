@@ -76,15 +76,16 @@ impl World {
     /// Whether somebody can stand there and be in nobody's way.
     fn is_clear(&self, at: Vec2, taken: &[Place]) -> bool {
         let (wrap, map) = (self.tuning.wrap, self.map());
-        let on_wet = map.ponds.iter().any(|&(pond, r)| {
-            let e = wrap.delta(pond, at);
-            vec2(e.x / (r.x + 26.0), e.y / (r.y + 22.0)).length() < 1.0
+        // ponds, rocks and trees, and whatever else nobody walks through
+        let is_blocked = map.blocks().into_iter().any(|(middle, r)| {
+            let e = wrap.delta(middle, at);
+            vec2(e.x / (r.x + 20.0), e.y / (r.y + 15.0)).length() < 1.0
         });
         let on_piece = |(it, middle): (&Placed, Vec2)| {
             let (e, r) = (wrap.delta(middle, at), it.half());
             !it.piece.flat() && e.x.abs() < r.x + 14.0 && e.y.abs() < r.y + 10.0
         };
-        !on_wet
+        !is_blocked
             && !soil(map, wrap.norm(at))
             && !map.built(wrap, at, 24.0)
             && wrap.distance(HOME, at) > 90.0
