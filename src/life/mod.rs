@@ -4,7 +4,7 @@
 //!
 //! `clock.rs` is the day, `paths.rs` the way round what stands about, `rounds.rs` who goes
 //! where, `bonds.rs` friendship, presents and memory, `evenings.rs` what a whole evening is
-//! for, `post.rs` the letters, and `words/` everything that is said.
+//! for, `yard.rs` what they make of decorations, `post.rs` the letters, and `words/` everything that is said.
 
 pub mod bonds;
 pub mod clock;
@@ -13,12 +13,14 @@ pub mod paths;
 pub mod post;
 pub mod rounds;
 pub mod words;
+pub mod yard;
 
 pub use bonds::{Bond, Deed, Find, LEVELS, Memo, Taste, Thing};
 pub use clock::{Part, Weekday, daylight};
 pub use evenings::Hearing;
 pub use post::{Letter, Post};
 pub use rounds::{Spot, Where};
+pub use yard::Yard;
 
 use crate::folk_art::Who;
 use crate::{Event, World};
@@ -160,7 +162,10 @@ impl World {
             self.dawn(events);
         } else if self.part() != was && self.town_is_known() {
             let part = self.part();
-            if part == Part::Evening && self.weekday().call().is_some() {
+            if part == Part::Evening {
+                self.find_yard();
+            }
+            if part == Part::Evening && self.gathering().is_some() {
                 events.push(Event::Evening {
                     day: self.weekday(),
                 });
@@ -180,6 +185,7 @@ impl World {
     /// What a new day brings: things to find, letters, and the news of it.
     fn dawn(&mut self, events: &mut Vec<Event>) {
         self.town.life.picked = 0;
+        self.find_yard();
         self.scatter();
         self.work_on_secret(events);
         self.write_letters();

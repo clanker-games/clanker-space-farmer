@@ -471,9 +471,11 @@ fn laid(look: &Look, p: &mut Pen) {
         .filter(|&i| w.decor.placed[i].piece.flat())
         .map(|i| (i, joins(w, i)))
         .collect();
+    let sun = p.sun;
     for pass in 0..3 {
         for (i, joins) in &flat {
             let it = &w.decor.placed[*i];
+            p.sun = by_itself(it.piece, sun);
             look.each(it.at(w.tuning.wrap), 60.0, |q| {
                 p.tag("path", *i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
                     if pass < 2 {
@@ -485,6 +487,7 @@ fn laid(look: &Look, p: &mut Pen) {
             });
         }
     }
+    p.sun = sun;
 }
 
 /// How far down onto a seat the farmer is when they are drawn with it.
@@ -561,7 +564,11 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
     for (i, v) in w.town.folk.iter().enumerate() {
         if v.place == Where::Out {
             // on the bench, not behind it
-            let lift = if v.is_at(Spot::Bench) { 4.0 } else { 0.0 };
+            let lift = if v.seat > 0.0 && v.is_still() {
+                14.0
+            } else {
+                0.0
+            };
             add(v.pos, 140.0, lift, &|| Thing::Folk(i));
         }
     }
@@ -1049,13 +1056,12 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 spent: (v.spent * 24.0).floor() / 24.0,
                 talks: speaks,
                 act,
-                seat: if v.is_at(Spot::Bench) { 18.0 } else { 0.0 },
+                seat: if v.is_still() { v.seat } else { 0.0 },
                 look,
             };
+            let hop = if pose.seat > 0.0 { 0.0 } else { w.hop(v.pos) };
             p.tag("folk", v.who as u32)
-                .at(q.x, q.y - w.hop(v.pos), 0.0, width(face), 1.0, |p| {
-                    folk(p, &pose)
-                });
+                .at(q.x, q.y - hop, 0.0, width(face), 1.0, |p| folk(p, &pose));
             if act == Doing::Nap {
                 snores(p, q + vec2(10.0, 12.0 - v.who.tall()));
             } else if act == Doing::Splash {
@@ -1082,6 +1088,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
         }
         Thing::Decor(i) => {
             let it = &w.decor.placed[i];
+            p.sun = by_itself(it.piece, p.sun);
             p.tag("decor", i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
                 decor_art::piece(p, it, &about(w, i))
             });
@@ -1362,10 +1369,27 @@ fn lamps(w: &World) -> Vec<(Vec2, f32)> {
         .filter(|(what, _)| *what == town_art::Prop::Lamp)
         .map(|&(_, at)| (at + vec2(30.0, 4.0), 116.0))
         .collect();
+    // those of the farmer's own that are lit
+    for (it, at) in w.pieces() {
+        if it.on && it.piece.card().touch == Some(crate::Use::Light) {
+            out.push((at, 104.0));
+        }
+    }
     if w.gathering().is_some() {
         out.push((w.evening_middle() + vec2(0.0, 10.0), 225.0));
     }
     out
+}
+
+/// Some of the farmer's pieces are clear by night with no lamp near.
+fn by_itself(piece: crate::Piece, sun: Color) -> Color {
+    use crate::Piece::*;
+    match piece {
+        GlowPath | GlowCaps | StarPath | StarBowl | MoonSeat | GeodeSeat | Orrery => {
+            mix(sun, Color::WHITE, 0.6)
+        }
+        _ => sun,
+    }
 }
 
 /// The light that falls on what stands at `q` of the picture: warmer the nearer a lamp is.

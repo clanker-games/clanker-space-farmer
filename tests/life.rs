@@ -18,6 +18,35 @@ fn at(start: &str) -> World {
 }
 
 /// Everything a player hears, reads and sees announced over some days, written down.
+/// What a player with an eye for it does of a morning: buys a pack, and sets out what is in the
+/// box, wherever it fits near the rocket.
+fn put_out(world: &mut World, events: &mut Vec<Event>) {
+    if !world.decor.begun {
+        return;
+    }
+    let day = world.town.life.day as usize;
+    for k in 0..12 {
+        let piece = Piece::ALL[(day * 17 + k * 5) % Piece::ALL.len()];
+        if world.town.cogs > 25 && world.can_buy(piece) && !piece.card().joins {
+            world.buy_pack(piece, events);
+            break;
+        }
+    }
+    let wrap = world.tuning.wrap;
+    for piece in Piece::ALL {
+        for k in 0..400 {
+            if world.decor.stored(piece) == 0 {
+                break;
+            }
+            let (ring, turn) = ((k / 16) as f32, (k % 16) as f32);
+            let way = turn * std::f32::consts::TAU / 16.0;
+            let off = vec2(trig::cos(way), trig::sin(way)) * (ring * 40.0);
+            let cell = cell_for(wrap, piece, 0, HOME + vec2(260.0, 220.0) + off);
+            let _ = world.put(piece, 0, 0, cell, events);
+        }
+    }
+}
+
 fn diary(world: &mut World, bot: &mut Bot, days: u32) -> String {
     let mut out = String::new();
     let mut events = Vec::new();
@@ -40,6 +69,9 @@ fn diary(world: &mut World, bot: &mut Bot, days: u32) -> String {
         for event in events.drain(..) {
             match event {
                 Event::NewDay { day } => {
+                    let mut put = Vec::new();
+                    put_out(world, &mut put);
+                    world.notice(&put);
                     let day = Weekday::of(day).name();
                     writeln!(out, "\n===== {day} {clock} =====").unwrap();
                 }
@@ -496,11 +528,12 @@ fn write_a_diary() {
     }
     writeln!(
         out,
-        "heard {}, letters {}, evenings {}, secret {}",
+        "heard {}, letters {}, evenings {}, secret {}, pieces {}",
         life.heard.len(),
         life.post.kept.len(),
         life.evenings,
-        life.secret
+        life.secret,
+        world.decor.placed.len()
     )
     .unwrap();
     std::fs::create_dir_all("out").unwrap();
@@ -524,4 +557,77 @@ fn write_a_script() {
     }
     std::fs::create_dir_all("out").unwrap();
     std::fs::write("out/day.txt", script(&inputs)).unwrap();
+}
+
+/// Once there is a place for it they come over on a Snoozeday evening, each somewhere of their
+/// own, and leave something for it.
+#[test]
+fn they_come_over_to_a_place_of_your_own() {
+    let mut world = at("garden");
+    for bond in &mut world.town.life.bonds {
+        (bond.points, bond.level) = (12, 2);
+    }
+    world.town.met = [31, 31];
+    world.town.life.day = 6;
+    world.town.life.time = 0.49 * world.tuning.day;
+    assert_eq!(world.weekday(), Weekday::Snoozeday);
+    let mut events = Vec::new();
+    while world.part() < Part::Evening {
+        world.step(&Input::NONE, &mut events);
+    }
+    assert!(world.comes_over());
+    assert_eq!(world.gathering(), Some(Weekday::Snoozeday));
+    for _ in 0..60 * 26 {
+        world.step(&Input::NONE, &mut events);
+    }
+    let there: Vec<Vec2> = world
+        .about()
+        .filter(|v| v.is_at(Spot::Evening))
+        .map(|v| v.pos)
+        .collect();
+    assert_eq!(there.len(), 5, "not all of them came");
+    let wrap = world.tuning.wrap;
+    for (i, &a) in there.iter().enumerate() {
+        for &b in &there[i + 1..] {
+            assert!(wrap.distance(a, b) > 28.0, "{a:?} and {b:?}");
+        }
+    }
+    assert!(world.about().any(|v| v.seat > 0.0), "nobody sits on a seat");
+    let all: u32 = world.decor.got.iter().sum();
+    world.farmer.pos = world.kept_seat().expect("a place for the farmer");
+    let events = hold(&mut world, A, 1);
+    assert!(events.contains(&Event::Joined {
+        day: Weekday::Snoozeday
+    }));
+    assert!(world.decor.got.iter().sum::<u32>() > all);
+}
+
+/// A visitor goes to see what stands about, tries it, and has something to say of it.
+#[test]
+fn visitors_look_at_what_you_put_out() {
+    let mut world = at("garden");
+    for bond in &mut world.town.life.bonds {
+        (bond.points, bond.level) = (4, 1);
+    }
+    let mut seen = Vec::new();
+    let mut tried = 0;
+    for day in 0..5 {
+        world.town.life.day = day;
+        world.town.life.time = 1.0;
+        for _ in 0..(0.5 * world.tuning.day * 60.0) as u32 {
+            let mut events = Vec::new();
+            world.step(&Input::NONE, &mut events);
+            tried += events
+                .iter()
+                .filter(|e| matches!(e, Event::Touched { .. }))
+                .count();
+            for v in world.about().filter(|v| v.is_at(Spot::Yard)) {
+                if !seen.contains(&v.who) {
+                    seen.push(v.who);
+                }
+            }
+        }
+    }
+    assert!(seen.len() >= 4, "only {seen:?} came to look");
+    assert!(tried > 3, "{tried}");
 }

@@ -477,6 +477,151 @@ pub static VOICE: Voice = Voice {
                 "You said a big snail, so I asked Dash if Dash is our pet. Dash cried! The happy kind!",
             ],
         ),
+        Say(
+            On::Did(Deed::Decorated),
+            0,
+            &["You got a NEW THING! I saw it! I touched it! I touched it again to make SURE!"],
+        ),
+        Say(
+            On::Did(Deed::Decorated),
+            1,
+            &[
+                "I told the pump about your new thing! And the bench! They're coming to see it! They're SLOW!",
+            ],
+        ),
+        Say(
+            On::Sees(Set::Stargazer),
+            0,
+            &[
+                "That's what it looks like where I'm FROM! Only there it's BIGGER! And you can't SIT on it!",
+            ],
+        ),
+        Say(
+            On::Sees(Set::Stargazer),
+            1,
+            &["I'm going to live here now! Between the moon and the other moon! Bring my melon!"],
+        ),
+        Say(
+            On::Sees(Set::Farmyard),
+            0,
+            &["It's a farm FOR the farm! So the farm has somewhere to GO!"],
+        ),
+        Say(
+            On::Sees(Set::Tinworks),
+            0,
+            &["If you put all of this together, does it make a GASKET? Can we TRY?"],
+        ),
+        Say(
+            On::Sees(Set::Cavern),
+            0,
+            &["It's glowing at me! I'm glowing BACK! Can you see it? I'm doing it REALLY HARD!"],
+        ),
+        Say(
+            On::Sees(Set::Fairground),
+            0,
+            &["It's my BIRTHDAY! It isn't! But LOOK at it! It is NOW!"],
+        ),
+        Say(
+            On::Sees(Set::Keepsakes),
+            0,
+            &[
+                "I want one of those! What did you have to do? ... Oh! That's a LOT! I'll just look at yours!",
+            ],
+        ),
+        Say(
+            On::By(Piece::Fountain),
+            0,
+            &["It's a pond that JUMPS! I've been in it four times! That was four! THAT was five!"],
+        ),
+        Say(
+            On::By(Piece::Orrery),
+            0,
+            &["That one's US! We're on that! WAVE! ... We waved back! Did you see?"],
+        ),
+        Say(
+            On::By(Piece::Telescope),
+            0,
+            &["I looked in it and there was an EYE! It was MINE! I have such a good eye!"],
+        ),
+        Say(
+            On::By(Piece::MoonSeat),
+            0,
+            &[
+                "I'm on the MOON! Look at me! I can see your HOUSE! You don't have a house! I can see your ROCKET!",
+            ],
+        ),
+        Say(
+            On::By(Piece::Kite),
+            0,
+            &["You kept my KITE! It's still UP! I said hold on to it, and you DID!"],
+        ),
+        Say(
+            On::By(Piece::Balloons),
+            0,
+            &[
+                "If I have ONE balloon I go up a bit! If I have ALL the balloons, tell my melon I love it!",
+            ],
+        ),
+        Say(
+            On::By(Piece::CurlSpring),
+            0,
+            &["BOING! It's the best word, and the best THING! BOING!"],
+        ),
+        Say(
+            On::By(Piece::GlowCaps),
+            0,
+            &["I tickled one, and it LAUGHED! So I tickled ALL of them, and now we can't STOP!"],
+        ),
+        Say(
+            On::By(Piece::StrawFriend),
+            0,
+            &["He won the staring game! I did my BEST! I've got ONE EYE, and he's got BUTTONS!"],
+        ),
+        Say(
+            On::By(Piece::Gate),
+            0,
+            &["I went in! I went out! I went in! It lets you do it as MUCH AS YOU WANT!"],
+        ),
+        Say(
+            On::Yard(12),
+            0,
+            &["Your farm is a PLACE now! Before, it was just a WHERE!"],
+        ),
+        Say(
+            On::Yard(12),
+            2,
+            &[
+                "I drew your farm! I ran out of paper! I did the rest on the MELON! Come and see your lamp, it's by my bed!",
+            ],
+        ),
+        Say(
+            On::Yard(30),
+            0,
+            &[
+                "I played hide and seek at yours! There was so much to hide behind! I'm still hiding! This is a DIFFERENT Blip!",
+            ],
+        ),
+        Say(
+            On::Evening(Weekday::Snoozeday),
+            0,
+            &[
+                "EVERYBODY is at YOUR PLACE! And I know where EVERYTHING is! I'm showing them ROUND!",
+            ],
+        ),
+        Say(
+            On::Evening(Weekday::Snoozeday),
+            1,
+            &[
+                "Can we do this EVERY day? Every WEEK? Okay! Every week is okay! I can COUNT to that!",
+            ],
+        ),
+        Say(
+            On::Evening(Weekday::Snoozeday),
+            2,
+            &[
+                "When it's all quiet, I listen to everybody just SITTING. It's my second best sound!",
+            ],
+        ),
     ],
     closer: [
         &[

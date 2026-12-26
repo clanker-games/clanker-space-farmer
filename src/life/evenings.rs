@@ -71,7 +71,8 @@ impl World {
     pub fn gathering(&self) -> Option<Weekday> {
         let day = self.weekday();
         // the first evening there is nobody to come yet
-        (day.gathers(self.part()) && !self.mail_is_out()).then_some(day)
+        let is_on = day.gathers(self.part()) || self.part() == Part::Evening && self.comes_over();
+        (is_on && !self.mail_is_out()).then_some(day)
     }
 
     /// The middle of the evening.
@@ -82,13 +83,19 @@ impl World {
                 at + vec2(0.0, r.y + 34.0)
             }
             Weekday::Weldsday => SECRET[self.planet as usize % 2] + vec2(-26.0, 20.0),
+            Weekday::Snoozeday => self.town.yard.as_ref().map_or(self.square(), |y| y.at),
             _ => self.square(),
         }
     }
 
-    /// Where somebody is of an evening, and what they do there.
-    pub(crate) fn evening_place(&self, who: Who) -> (Vec2, Act) {
+    /// Where somebody is of an evening, what they do there, and how high they sit.
+    pub(crate) fn evening_place(&self, who: Who) -> (Vec2, Act, f32) {
         let i = who as usize;
+        if self.weekday() == Weekday::Snoozeday
+            && let Some(place) = self.town.yard.as_ref().and_then(|y| y.places.get(i))
+        {
+            return (place.at, place.act, place.seat);
+        }
         let row = [-124.0, -62.0, 0.0, 64.0, 122.0][i];
         let (off, act) = match self.weekday() {
             Weekday::Bunday => (
@@ -147,7 +154,7 @@ impl World {
                 Act::Gaze,
             ),
         };
-        (self.evening_middle() + off, act)
+        (self.evening_middle() + off, act, 0.0)
     }
 
     /// The place kept for the farmer, once somebody has come.
@@ -156,6 +163,9 @@ impl World {
         let here = self.about().filter(|v| v.is_at(Spot::Evening)).count();
         if here < 2 {
             return None;
+        }
+        if self.weekday() == Weekday::Snoozeday {
+            return self.town.yard.as_ref().map(|y| y.kept);
         }
         let off = match self.weekday() {
             Weekday::Bunday => vec2(-8.0, 46.0),
@@ -196,6 +206,10 @@ impl World {
             Weekday::Bunday => self.town.warm = self.town.warm.max(k.pie_lasts * 0.5),
             Weekday::Fryday => self.town.warm = self.town.warm.max(k.pie_lasts),
             Weekday::Thirstday => self.farmer.can = self.can_room(),
+            Weekday::Snoozeday => {
+                let (piece, n) = self.guests_leave();
+                self.give_pieces(piece, n, events);
+            }
             _ => {}
         }
         self.stars(self.farmer.pos + vec2(0.0, -70.0), 7, 0.0);
@@ -241,6 +255,7 @@ impl World {
                 }
             }
             Weekday::Starday if self.part() == Part::Night => self.star_falls(events),
+            Weekday::Snoozeday => self.step_yard(events),
             _ => {}
         }
     }
@@ -289,7 +304,9 @@ impl World {
 
     /// What the morning says of a day.
     pub fn plan_of(&self, day: Weekday) -> &'static str {
-        if day == Weekday::Weldsday && self.is_unveiled() {
+        if day == Weekday::Snoozeday && self.town.yard.is_some() {
+            "No work today. Everybody comes over to yours this evening."
+        } else if day == Weekday::Weldsday && self.is_unveiled() {
             "Burr polishes his statue this evening."
         } else {
             day.plan()
@@ -384,13 +401,24 @@ impl World {
             .filter(|v| v.is_still() && v.act != Act::Nap)
             .filter(|v| wrap.distance(v.pos, self.farmer.pos) < EARSHOT)
             .collect();
-        if near.len() < 2 {
-            return None;
-        }
         let life: &Life = &self.town.life;
         let fits = |script: &Script| {
             let who = script.who();
             let of: Vec<&&Villager> = near.iter().filter(|v| who.contains(&v.who)).collect();
+            // to themselves, or to whatever they stand by
+            match script.when {
+                When::At(spot) => {
+                    return of.first().is_some_and(|v| {
+                        std::mem::discriminant(&v.spot) == std::mem::discriminant(&spot)
+                    });
+                }
+                When::Beside(piece) => {
+                    return of
+                        .first()
+                        .is_some_and(|v| self.piece_by(v.who) == Some(piece));
+                }
+                _ => {}
+            }
             of.len() == who.len()
                 && of
                     .iter()
@@ -416,14 +444,16 @@ impl World {
             })
             .filter(|&i| {
                 // the same again not before a good many others
+                let alone = matches!(SCRIPTS[i].when, When::At(_) | When::Beside(_));
                 life.since(mark(SCRIPTS[i].lines[0].1))
-                    .is_none_or(|n| n > 24)
+                    .is_none_or(|n| n > if alone { 60 } else { 24 })
             })
     }
 
     fn is_time_for(&self, when: When) -> bool {
         match when {
             When::Any => self.gathering().is_none(),
+            When::At(_) | When::Beside(_) => true,
             When::Evening(day) => {
                 self.gathering() == Some(day) && !(self.is_unveiled() && day == Weekday::Weldsday)
             }

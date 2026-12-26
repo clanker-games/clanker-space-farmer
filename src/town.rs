@@ -92,6 +92,9 @@ pub struct Villager {
     pub spot: Spot,
     pub act: Act,
     pub(crate) next: Act,
+    /// How high what it sits on is, 0 for the ground, and will be where it is off to.
+    pub seat: f32,
+    pub(crate) next_seat: f32,
     /// The way there, the last of it first, and how fast it goes.
     pub(crate) path: Vec<Vec2>,
     pub(crate) pace: f32,
@@ -151,6 +154,8 @@ pub struct Town {
     /// What some of them are saying to each other, and seconds until anybody may begin.
     pub hearing: Option<Hearing>,
     pub hush: f32,
+    /// Where they come together at the farmer's own place, if there is one.
+    pub yard: Option<crate::life::Yard>,
     /// For the eye alone: seconds since the till last rang, and a star that comes down.
     pub rang: f32,
     pub fell: Option<(Vec2, f32)>,
@@ -166,6 +171,8 @@ impl Villager {
             spot: Spot::Door,
             act: Act::Own,
             next: Act::Own,
+            seat: 0.0,
+            next_seat: 0.0,
             path: Vec::new(),
             pace: 1.0,
             stay: 14.0 + who as u32 as f32 * 5.0,
@@ -294,6 +301,7 @@ impl Town {
             life: Life::default(),
             hearing: None,
             hush: 6.0,
+            yard: None,
             rang: LONG,
             fell: None,
         }

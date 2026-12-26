@@ -474,6 +474,150 @@ pub static VOICE: Voice = Voice {
             0,
             &["Filling first, you said. I've thought about it. I've decided to like you anyway."],
         ),
+        Say(
+            On::Did(Deed::Decorated),
+            0,
+            &[
+                "You've been putting things out at the farm! I saw it from the oven. I burned a tray, looking.",
+            ],
+        ),
+        Say(
+            On::Did(Deed::Decorated),
+            1,
+            &[
+                "A farm with things on it that don't do anything useful. That's a home, dear. That's what that is.",
+            ],
+        ),
+        Say(
+            On::Sees(Set::Farmyard),
+            0,
+            &["Now THIS is a proper farmyard. I could cry. I won't, I've an apron on."],
+        ),
+        Say(
+            On::Sees(Set::Farmyard),
+            1,
+            &[
+                "My mother had a corner just like this. Hers had more flour in it, but everything did.",
+            ],
+        ),
+        Say(
+            On::Sees(Set::Stargazer),
+            0,
+            &["It's like having the night sky in for tea. Does it want anything? Does it eat?"],
+        ),
+        Say(
+            On::Sees(Set::Tinworks),
+            0,
+            &["I do like a thing with a bolt in it. You always know where you are with a bolt."],
+        ),
+        Say(
+            On::Sees(Set::Cavern),
+            0,
+            &["From the cave, is it? It's lovely, dear. It can stay outside."],
+        ),
+        Say(
+            On::Sees(Set::Fairground),
+            0,
+            &["I met Mr. Crumb at a fair. He won me a fish. We had it for supper. Happy days."],
+        ),
+        Say(
+            On::Sees(Set::Keepsakes),
+            0,
+            &[
+                "You earned that one. I tell everyone who comes in. I tell them twice, and then the price of pie.",
+            ],
+        ),
+        Say(
+            On::By(Piece::Stove),
+            0,
+            &[
+                "A stove! Out of doors! I've been in here twenty minutes, dear, and I'm never leaving.",
+            ],
+        ),
+        Say(
+            On::By(Piece::Stove),
+            1,
+            &[
+                "She draws a bit to the left, your stove. They all do. You lean, that's all. You both lean.",
+            ],
+        ),
+        Say(
+            On::By(Piece::PieStand),
+            0,
+            &["That's my pie. In tin. For ever. It's the only one that ever lasted past noon."],
+        ),
+        Say(
+            On::By(Piece::FlowerBox),
+            0,
+            &["You planted something you can't sell. Good. I was starting to worry about you."],
+        ),
+        Say(
+            On::By(Piece::Bench),
+            0,
+            &["Budge up, dear. There's room for two and a bun."],
+        ),
+        Say(
+            On::By(Piece::Parasol),
+            0,
+            &[
+                "A table, a cloth, a bit of shade. All it wants is a pie. I'll see to it. I always do.",
+            ],
+        ),
+        Say(
+            On::By(Piece::Popcorn),
+            0,
+            &["It's just corn, giving up all at once. I've had mornings like that."],
+        ),
+        Say(
+            On::By(Piece::StrawFriend),
+            0,
+            &[
+                "I've been telling your straw friend about my knees. Lovely manners. Never once looked at his watch.",
+            ],
+        ),
+        Say(
+            On::By(Piece::Barrow),
+            0,
+            &["Flowers in a barrow! Now they can go and see other flowers."],
+        ),
+        Say(
+            On::Yard(12),
+            0,
+            &["People say to me, have you seen the farm lately? And I say, seen it? I sat on it."],
+        ),
+        Say(
+            On::Yard(12),
+            2,
+            &[
+                "I moved my shelf to the other wall. I saw your place, and I thought, well, why not me too?",
+            ],
+        ),
+        Say(
+            On::Yard(30),
+            0,
+            &[
+                "It takes me an hour to walk past your farm now. I stop at everything. I bring a sandwich.",
+            ],
+        ),
+        Say(
+            On::Evening(Weekday::Snoozeday),
+            0,
+            &[
+                "Your own place, and all of us on it! I brought cushions. I brought too many. Sit on two.",
+            ],
+        ),
+        Say(
+            On::Evening(Weekday::Snoozeday),
+            1,
+            &["I haven't been a guest in years. I keep wanting to wash something. Stop me, dear."],
+        ),
+        Say(
+            On::Evening(Weekday::Snoozeday),
+            2,
+            &[
+                "Look at them all, sitting on your things. You did that. You put a chair out, and people came.",
+            ],
+        ),
     ],
     closer: [
         &[

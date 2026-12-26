@@ -498,6 +498,156 @@ pub static VOICE: Voice = Voice {
             0,
             &["You like the short way. That's all right! I'll wave as you go by. Twice, probably."],
         ),
+        Say(
+            On::Did(Deed::Decorated),
+            0,
+            &[
+                "There's something NEW at your place! I came round the corner and I had to come round it AGAIN!",
+            ],
+        ),
+        Say(
+            On::Did(Deed::Decorated),
+            1,
+            &[
+                "I nearly delivered a letter to your new thing! It looked so much like somebody lived there!",
+            ],
+        ),
+        Say(
+            On::Sees(Set::Fairground),
+            0,
+            &["A FAIR! On a FARM! I could stay all day! I'm a snail! I probably WILL!"],
+        ),
+        Say(
+            On::Sees(Set::Fairground),
+            1,
+            &[
+                "I delivered to a fair once! It had moved on by the time I got there! And now it's HERE!",
+            ],
+        ),
+        Say(
+            On::Sees(Set::Farmyard),
+            0,
+            &["This is so cozy! I'd slow down to look at it, but, well! You know!"],
+        ),
+        Say(
+            On::Sees(Set::Stargazer),
+            0,
+            &["I've been past most of the stars, on my route! These are the friendliest!"],
+        ),
+        Say(
+            On::Sees(Set::Tinworks),
+            0,
+            &["It's so SHINY! I saw a very fast snail in it! It was ME!"],
+        ),
+        Say(
+            On::Sees(Set::Cavern),
+            0,
+            &[
+                "Ooh, it GLOWS! I wish my parcels did that! I'd never lose one again! I've never lost one! Much!",
+            ],
+        ),
+        Say(
+            On::Sees(Set::Keepsakes),
+            0,
+            &["You WON that! By DOING something! I'd put it on the letterhead!"],
+        ),
+        Say(
+            On::By(Piece::Carousel),
+            0,
+            &[
+                "I went round eleven times! It's the fastest I've ever BEEN! And I didn't have to do ANYTHING!",
+            ],
+        ),
+        Say(
+            On::By(Piece::Balloons),
+            0,
+            &[
+                "I tied one to my shell! Just for a minute! My feet left the ground! My FOOT left the ground!",
+            ],
+        ),
+        Say(
+            On::By(Piece::FlagPole),
+            0,
+            &["Flags! I always feel like I've won when I go under them! I go under them a LOT!"],
+        ),
+        Say(
+            On::By(Piece::Popcorn),
+            0,
+            &["I've had six bags! It's mostly air! I'm mostly air! We get on!"],
+        ),
+        Say(
+            On::By(Piece::Gramophone),
+            0,
+            &["It's a record of a slow song! Finally! Somebody who understands me!"],
+        ),
+        Say(
+            On::By(Piece::LittleRocket),
+            0,
+            &[
+                "A rocket MY size! Imagine the post! Imagine it! Whoosh! \"Letter for you!\" Whoosh!",
+            ],
+        ),
+        Say(
+            On::By(Piece::Kite),
+            0,
+            &[
+                "It goes up, and it stays on its string, and it's HAPPY about it! I think about that a lot!",
+            ],
+        ),
+        Say(
+            On::By(Piece::Fountain),
+            0,
+            &[
+                "A fountain! For looking at! It just goes up and comes down, and nobody minds! Lovely!",
+            ],
+        ),
+        Say(
+            On::By(Piece::Checkers),
+            0,
+            &[
+                "A dance floor! I can do the slow one! And the very slow one! Watch! ... That was both!",
+            ],
+        ),
+        Say(
+            On::Yard(12),
+            0,
+            &[
+                "\"Turn left at the thing with the lights.\" That's how I tell people where you live now! It's a LANDMARK!",
+            ],
+        ),
+        Say(
+            On::Yard(12),
+            2,
+            &[
+                "I've put your farm on my postcards! The far-off stops all want to know who lives there! I say, MY FRIEND!",
+            ],
+        ),
+        Say(
+            On::Yard(30),
+            0,
+            &[
+                "It takes me two mornings to look at everything at yours! I plan my whole WEEK around it!",
+            ],
+        ),
+        Say(
+            On::Evening(Weekday::Snoozeday),
+            0,
+            &["I got here FIRST! I set off yesterday! It was worth every INCH!"],
+        ),
+        Say(
+            On::Evening(Weekday::Snoozeday),
+            1,
+            &[
+                "I'm always AT people's doors, and then I go! And tonight I get to STAY! I don't know where to put my BAG!",
+            ],
+        ),
+        Say(
+            On::Evening(Weekday::Snoozeday),
+            2,
+            &[
+                "I brought you a letter! It says \"Thank you for having me!\" I haven't written it yet! It's in progress!",
+            ],
+        ),
     ],
     closer: [
         &[

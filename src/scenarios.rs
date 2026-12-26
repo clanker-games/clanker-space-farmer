@@ -222,6 +222,28 @@ pub fn build(world: &mut World, name: &str) {
         // a farm somebody has made their own, and the hand over it
         "decorated" => decorated(world),
         "garden" => garden(world),
+        // two of them looking at what stands about
+        "guests" => {
+            garden(world);
+            friends(world);
+            world.town.life.day = 7;
+            world.town.life.time = 0.12 * world.tuning.day;
+            for v in &mut world.town.folk {
+                v.leg = 2;
+            }
+            world.settle_there();
+        }
+        // everybody over at yours
+        "yours" => {
+            garden(world);
+            friends(world);
+            world.town.life.day = 13;
+            world.town.life.time = (Part::Evening.begins() + 0.02) * world.tuning.day;
+            world.settle_there();
+            if let Some(yard) = &world.town.yard {
+                world.farmer.pos = world.tuning.wrap.norm(yard.kept + vec2(60.0, 70.0));
+            }
+        }
         "boxes" => boxes(world),
         "crowded" => crowded(world),
         "decorate" => {

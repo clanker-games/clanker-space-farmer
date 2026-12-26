@@ -891,6 +891,15 @@ pub fn draw_letter(w: &World, d: &mut DrawList) {
                 find.name(),
             );
         }
+        With::Pieces(piece, n) => {
+            let name = piece.card().name;
+            let words = if n > 1 {
+                format!("{name} x{n}, in your box")
+            } else {
+                format!("{name}, in your box")
+            };
+            letters::text(p.d, Face::Plain, x, foot - 2.0, 23.0, BROWN_S, &words);
+        }
     }
     let more = !w.town.life.post.waiting.is_empty();
     let words = if more {
@@ -1108,7 +1117,9 @@ fn whereabouts(w: &World, who: Who) -> &'static str {
         Spot::Robots => "With your robots",
         Spot::Pond(_) => "By the pond",
         Spot::Cave => "By the cave",
+        Spot::Evening if w.comes_over() => "Over at your place",
         Spot::Evening => "Out for the evening",
+        Spot::Yard => "At your farm, looking about",
         Spot::By(_) => "Seeing a friend",
         Spot::Bench => "On the bench",
         Spot::Stall => "At the stall",

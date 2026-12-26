@@ -1143,6 +1143,7 @@ impl World {
             x: at.x,
             y: at.y,
         });
+        self.stand_up();
         placed
     }
 
@@ -1232,7 +1233,10 @@ impl World {
             .placed
             .iter()
             .enumerate()
-            .filter(|(_, p)| p.piece.card().touch.is_some())
+            .filter(|(_, p)| match p.piece.card().touch {
+                Some(Use::Seat) => self.free_seat(p, from).is_some(),
+                touch => touch.is_some(),
+            })
             .map(|(i, p)| {
                 let (e, r) = (wrap.delta(p.at(wrap), from), p.half());
                 let far = vec2((e.x.abs() - r.x).max(0.0), (e.y.abs() - r.y).max(0.0));
@@ -1262,13 +1266,21 @@ impl World {
         });
     }
 
+    /// Where the farmer would sit on a piece, beside whoever sits there already.
+    fn free_seat(&self, it: &Placed, from: Vec2) -> Option<(Vec2, Facing, f32)> {
+        let wrap = self.tuning.wrap;
+        [Vec2::ZERO, vec2(-200.0, 0.0), vec2(200.0, 0.0)]
+            .into_iter()
+            .filter_map(|off| it.seat(wrap, from + off))
+            .find(|&(at, ..)| !self.is_sat_on(at))
+    }
+
     /// Down on a seat, or up again.
     pub(crate) fn sit(&mut self, i: usize) {
-        let wrap = self.tuning.wrap;
         let Some(it) = self.decor.placed.get(i) else {
             return;
         };
-        if let Some((at, facing, high)) = it.seat(wrap, self.farmer.pos) {
+        if let Some((at, facing, high)) = self.free_seat(it, self.farmer.pos) {
             self.farmer.facing = facing;
             self.farmer.begin(crate::farmer_art::Act::Sit);
             self.rest = Some(Rest {

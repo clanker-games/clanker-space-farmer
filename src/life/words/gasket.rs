@@ -520,6 +520,154 @@ pub static VOICE: Voice = Voice {
             0,
             &["You'd rather be up and about. I was like that. Then I was like this. No rush."],
         ),
+        Say(
+            On::Did(Deed::Decorated),
+            0,
+            &[
+                "You've put something nice out, I hear. Good. A farm shouldn't look like it's about to leave.",
+            ],
+        ),
+        Say(
+            On::Did(Deed::Decorated),
+            1,
+            &["I came to see the new thing. It's been standing very well. I told it so."],
+        ),
+        Say(
+            On::Sees(Set::Tinworks),
+            0,
+            &[
+                "Cogs and pipes! You've made a garden out of my relations. I'm touched. They're touched.",
+            ],
+        ),
+        Say(
+            On::Sees(Set::Tinworks),
+            1,
+            &["They don't make them like this now. They don't make me like this now, either."],
+        ),
+        Say(
+            On::Sees(Set::Farmyard),
+            0,
+            &[
+                "Look at that. I used to paint a fence like that every spring. I miss the fence. Not the painting.",
+            ],
+        ),
+        Say(
+            On::Sees(Set::Stargazer),
+            0,
+            &["The stars used to be further off, you know. Or I used to be shorter. One of those."],
+        ),
+        Say(
+            On::Sees(Set::Cavern),
+            0,
+            &["Handsome stuff, that. Older than me. It's nice to be the young one, for once."],
+        ),
+        Say(
+            On::Sees(Set::Fairground),
+            0,
+            &[
+                "I ran a ferris wheel, one summer. Everybody was glad to go up, and gladder to come down. Good work.",
+            ],
+        ),
+        Say(
+            On::Sees(Set::Keepsakes),
+            0,
+            &["That's a thing you can point at when you're old. I recommend it. I've got a hat."],
+        ),
+        Say(
+            On::By(Piece::Gramophone),
+            0,
+            &[
+                "That's my tune! That's OUR tune, from the works! Wind it again. I've something in my eye. It's oil.",
+            ],
+        ),
+        Say(
+            On::By(Piece::Gramophone),
+            1,
+            &["Go on, then. One dance. Mind my left knee. It's from a different robot."],
+        ),
+        Say(
+            On::By(Piece::GardenBot),
+            0,
+            &[
+                "This little fellow and I have been chatting. He asked what I did all day. I said, this. He was thrilled.",
+            ],
+        ),
+        Say(
+            On::By(Piece::Bench),
+            0,
+            &["You bought a bench. I've tested it for an hour. I'd like to test it further."],
+        ),
+        Say(
+            On::By(Piece::TinLamp),
+            0,
+            &["I knew a fellow with a head like that. Very bright. Terrible to share a tent with."],
+        ),
+        Say(
+            On::By(Piece::Spinner),
+            0,
+            &[
+                "It goes round when there's wind, and it stops when there isn't. That's the whole of wisdom, that is.",
+            ],
+        ),
+        Say(
+            On::By(Piece::Stool),
+            0,
+            &[
+                "A spring stool! Sat down, came up, sat down again. Best exercise I've had since the war on rust.",
+            ],
+        ),
+        Say(
+            On::By(Piece::Telescope),
+            0,
+            &[
+                "I had a look through that. Saw a planet with a robot asleep on a bench. Very wise. Then I turned it round.",
+            ],
+        ),
+        Say(
+            On::By(Piece::Weathervane),
+            0,
+            &["It points where the wind's off to. I always like to see somebody off."],
+        ),
+        Say(
+            On::Yard(12),
+            0,
+            &[
+                "There's somewhere to sit at yours, now, and something to look at. That's all a town ever was.",
+            ],
+        ),
+        Say(
+            On::Yard(12),
+            2,
+            &[
+                "I told my old crew about your place. By letter. They want to know if there's a bench. I said, IS there a bench.",
+            ],
+        ),
+        Say(
+            On::Yard(30),
+            0,
+            &[
+                "I set out to see all of your farm on Bunday. I've got as far as the second lamp. No hurry.",
+            ],
+        ),
+        Say(
+            On::Evening(Weekday::Snoozeday),
+            0,
+            &["An evening off, on somebody else's chairs. I trained my whole life for this."],
+        ),
+        Say(
+            On::Evening(Weekday::Snoozeday),
+            1,
+            &[
+                "We used to sit out like this at the works, when the whistle went. Same quiet. Better seats.",
+            ],
+        ),
+        Say(
+            On::Evening(Weekday::Snoozeday),
+            2,
+            &[
+                "You could've put a wall there, you know. You put a chair. I've been thinking about it all evening.",
+            ],
+        ),
     ],
     closer: [
         &[

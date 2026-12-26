@@ -233,6 +233,8 @@ pub enum Deed {
     SetUp,
     /// A present to somebody: the others hear of it.
     Gave(Who),
+    /// Something set down on the farm to look at.
+    Decorated,
     /// An evening with everybody.
     Joined(super::Weekday),
 }
@@ -302,7 +304,7 @@ impl World {
     }
 
     /// What of a step's events the town will talk about.
-    pub(crate) fn notice(&mut self, events: &[Event]) {
+    pub fn notice(&mut self, events: &[Event]) {
         for event in events {
             let deed = match event {
                 Event::Woke { .. } => Deed::Woke,
@@ -320,6 +322,7 @@ impl World {
                 Event::JobDone { .. } => Deed::OddJob,
                 Event::Sent { .. } => Deed::Mailed,
                 Event::Oiled { .. } | Event::OiledAll => Deed::Oiled,
+                Event::SetDown { .. } => Deed::Decorated,
                 Event::Cleared => Deed::Cleared,
                 Event::ThrownOut => Deed::ThrownOut,
                 Event::SetUp { .. } => Deed::SetUp,

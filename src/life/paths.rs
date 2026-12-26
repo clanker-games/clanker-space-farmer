@@ -163,7 +163,7 @@ impl<'a> Grid<'a> {
 }
 
 /// Whether a place is on a field's soil.
-fn soil(map: &Places, at: Vec2) -> bool {
+pub(crate) fn soil(map: &Places, at: Vec2) -> bool {
     if (at.y - RING_Y).abs() < 28.0 {
         return true;
     }

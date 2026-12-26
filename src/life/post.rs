@@ -4,6 +4,7 @@
 use super::Life;
 use super::bonds::Find;
 use super::words::{LETTERS, Note};
+use crate::decor::Piece;
 use crate::folk_art::Who;
 use crate::{Ask, Event, Scene, Stage, World};
 use engine::prelude::*;
@@ -23,6 +24,7 @@ pub enum With {
     Nothing,
     Cogs(u32),
     A(Find),
+    Pieces(Piece, u32),
 }
 
 /// Letters by their names, so that a letter reworded breaks no save.
@@ -135,6 +137,7 @@ impl World {
                     self.town.life.pocket[find as usize] += 1;
                     self.town.life.known |= 1 << find as u32;
                 }
+                Some(With::Pieces(piece, n)) => self.give_pieces(piece, n, events),
                 _ => {}
             }
         }

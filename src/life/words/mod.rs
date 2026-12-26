@@ -18,6 +18,8 @@ use super::bonds::{Deed, FRESH, Taste};
 use super::clock::{Part, Weekday};
 use super::mark;
 use super::rounds::Where;
+use super::yard::is_a_sight;
+use crate::decor::{Piece, Set};
 use crate::folk_art::Who;
 use crate::town::Good;
 use crate::view::hash;
@@ -60,6 +62,11 @@ pub enum On {
     Letters,
     /// On the second planet.
     Moss,
+    /// At the farmer's place, by a piece of this set, or this very one.
+    Sees(Set),
+    By(Piece),
+    /// So many pieces stand about on the farm.
+    Yard(usize),
     /// What was answered to a question of theirs.
     Said(Quiz, bool),
 }
@@ -319,6 +326,12 @@ impl World {
             ),
             On::Letters => yes(!life.post.waiting.is_empty(), 600),
             On::Moss => yes(self.planet > 0, 330),
+            On::Sees(set) => yes(self.piece_by(who).is_some_and(|p| p.card().set == set), 720),
+            On::By(piece) => yes(self.piece_by(who) == Some(piece), 860),
+            On::Yard(n) => {
+                let sights = self.pieces().filter(|(it, _)| is_a_sight(it.piece));
+                yes(!evening && sights.count() >= n, 380)
+            }
             On::Said(quiz, answer) => yes(life.answers.contains(&(quiz, answer)), 280),
         }
     }

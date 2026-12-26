@@ -2,6 +2,8 @@
 
 use super::super::bonds::Deed;
 use super::super::clock::{Part, Weekday};
+use super::super::rounds::Spot;
+use crate::decor::Piece;
 use crate::folk_art::Who::{self, Blip, Burr, Crumb, Dash, Gasket};
 use When::*;
 
@@ -13,6 +15,9 @@ pub enum When {
     On(Weekday),
     /// While everybody is together.
     Evening(Weekday),
+    /// Somebody alone, at one of these.
+    At(Spot),
+    Beside(Piece),
     /// On the second planet.
     Moss,
     /// Burr's secret is this far along.
@@ -808,6 +813,476 @@ pub static SCRIPTS: &[Script] = &[
             (Gasket, "So this is the frontier."),
             (Blip, "It's Moss Planet!"),
             (Gasket, "We'd have called it Site Two."),
+        ],
+    ),
+    // about the farmer's own things, and at them
+    say(
+        Did(Deed::Decorated),
+        &[
+            (Crumb, "Have you seen what's out at the farm?"),
+            (Burr, "Measured it."),
+            (Crumb, "And?"),
+            (Burr, "It's nice."),
+        ],
+    ),
+    say(
+        Did(Deed::Decorated),
+        &[
+            (Dash, "There's a new thing at the farm!"),
+            (Gasket, "What does it do?"),
+            (Dash, "It stands there!"),
+            (Gasket, "Ah. The best kind."),
+        ],
+    ),
+    say(
+        Did(Deed::Decorated),
+        &[
+            (Blip, "I want a lamp like the Farmer's!"),
+            (Crumb, "What would you do with a lamp, dear?"),
+            (Blip, "TURN IT ON!"),
+        ],
+    ),
+    say(
+        Did(Deed::Decorated),
+        &[
+            (Burr, "Farmer's got an eye."),
+            (Blip, "ONE? Like ME?"),
+            (Burr, "For where things go."),
+            (Blip, "Mine's for LOOKING!"),
+        ],
+    ),
+    say(
+        Evening(Weekday::Snoozeday),
+        &[
+            (Crumb, "I've brought a little something."),
+            (Burr, "That's four pies."),
+            (Crumb, "It was going to be five."),
+        ],
+    ),
+    say(
+        Evening(Weekday::Snoozeday),
+        &[
+            (Gasket, "Lovely place, this."),
+            (Dash, "I could stay for ever!"),
+            (Gasket, "You'd have to leave now to be home by then."),
+        ],
+    ),
+    say(
+        Evening(Weekday::Snoozeday),
+        &[
+            (Blip, "Can I touch it?"),
+            (Crumb, "Ask the Farmer, dear."),
+            (Blip, "I already touched it!"),
+        ],
+    ),
+    say(
+        Evening(Weekday::Snoozeday),
+        &[
+            (Burr, "Good chairs."),
+            (Gasket, "Very good chairs."),
+            (Burr, "Hm."),
+            (Gasket, "Best talk I've had all week."),
+        ],
+    ),
+    say(
+        Evening(Weekday::Snoozeday),
+        &[
+            (Dash, "Whose turn is it to host next week?"),
+            (Crumb, "Not mine, I've the oven."),
+            (Burr, "Not mine. I've the walls."),
+            (Dash, "HERE, then!"),
+        ],
+    ),
+    say(
+        Evening(Weekday::Snoozeday),
+        &[
+            (Gasket, "In my day we had one lamp."),
+            (Blip, "For ALL of you?"),
+            (Gasket, "It was Harold. He got very tired."),
+        ],
+    ),
+    say(
+        Evening(Weekday::Snoozeday),
+        &[(Crumb, "Isn't it quiet."), (Burr, "It was.")],
+    ),
+    say(
+        Evening(Weekday::Snoozeday),
+        &[
+            (Blip, "Let's all sleep HERE!"),
+            (Dash, "I brought my house!"),
+            (Blip, "You ALWAYS bring your house!"),
+        ],
+    ),
+    // to themselves, or to whatever they stand by
+    say(
+        At(Spot::Tractor),
+        &[
+            (Burr, "Who did this to you."),
+            (Burr, "... It was a rock. I see. I see."),
+        ],
+    ),
+    say(
+        At(Spot::Tractor),
+        &[
+            (Burr, "You're all right."),
+            (Burr, "You're all right. Good tractor."),
+        ],
+    ),
+    say(
+        At(Spot::Cave),
+        &[
+            (Burr, "Good hole."),
+            (Burr, "Somebody took their time with that."),
+        ],
+    ),
+    say(
+        At(Spot::Rocket),
+        &[
+            (Burr, "Hm. Rivets."),
+            (Burr, "One, two, three... all there."),
+        ],
+    ),
+    say(
+        At(Spot::Field(0)),
+        &[
+            (Crumb, "Look at you, all grown!"),
+            (Crumb, "Don't tell the pies I said so."),
+        ],
+    ),
+    say(
+        At(Spot::Field(0)),
+        &[
+            (Crumb, "Straight backs, everybody!"),
+            (Crumb, "Somebody important may want to eat you."),
+        ],
+    ),
+    say(
+        At(Spot::Crates),
+        &[
+            (Crumb, "Is that dust on this crate?"),
+            (Crumb, "There. Now it's dust on my apron."),
+        ],
+    ),
+    say(
+        At(Spot::Rocket),
+        &[
+            (Crumb, "I hope it's warm enough up there."),
+            (Crumb, "I'll knit it something."),
+        ],
+    ),
+    say(
+        At(Spot::Mailbox),
+        &[
+            (Dash, "One for you! And one for you!"),
+            (Dash, "It's all for the SAME person! Efficient!"),
+        ],
+    ),
+    say(
+        At(Spot::Crates),
+        &[
+            (Dash, "These haven't got ADDRESSES on!"),
+            (Dash, "Where do they think they're GOING?"),
+        ],
+    ),
+    say(
+        At(Spot::Field(0)),
+        &[
+            (Dash, "Good morning! Good morning!"),
+            (Dash, "There are so MANY of them!"),
+        ],
+    ),
+    say(
+        At(Spot::Robots),
+        &[
+            (Gasket, "Stand up straight, lads."),
+            (Gasket, "... Oh, you are. Well done."),
+        ],
+    ),
+    say(
+        At(Spot::Robots),
+        &[
+            (Gasket, "When I was your size, I was this size."),
+            (Gasket, "It was all one size then."),
+        ],
+    ),
+    say(
+        At(Spot::Field(0)),
+        &[
+            (Gasket, "I'll just rest my eyes on this row."),
+            (Gasket, "Lovely row."),
+        ],
+    ),
+    say(
+        At(Spot::Crates),
+        &[
+            (Gasket, "Mind if I sit on you?"),
+            (Gasket, "He doesn't mind."),
+        ],
+    ),
+    say(
+        At(Spot::Pond(0)),
+        &[
+            (Blip, "SPLISH! That was a small one."),
+            (Blip, "SPLASH! That was ME!"),
+        ],
+    ),
+    say(
+        At(Spot::Rocket),
+        &[(Blip, "Ten! Nine! Six! Six! Six!"), (Blip, "I like six.")],
+    ),
+    say(
+        At(Spot::Field(0)),
+        &[
+            (Blip, "Grow! ... Grow! ... GROW!"),
+            (Blip, "I think that one did!"),
+        ],
+    ),
+    say(
+        At(Spot::Field(0)),
+        &[
+            (Blip, "You're my favorite. No, YOU are."),
+            (Blip, "I can't pick! I'm not ALLOWED to pick!"),
+        ],
+    ),
+    say(
+        At(Spot::Bench),
+        &[
+            (Gasket, "Hm hm hmm, hm hm..."),
+            (Gasket, "... How did the rest of it go?"),
+        ],
+    ),
+    say(
+        At(Spot::Secret),
+        &[
+            (Burr, "A bit more here."),
+            (Burr, "A bit less there. Hm. Ha."),
+        ],
+    ),
+    say(
+        At(Spot::Pump),
+        &[
+            (Blip, "Hello, pump! It's me!"),
+            (Blip, "It said DRIP! That's my NAME in pump!"),
+        ],
+    ),
+    say(
+        Beside(Piece::Gramophone),
+        &[
+            (Gasket, "Ah! Now this is a tune."),
+            (Gasket, "One, two, and mind the knee..."),
+        ],
+    ),
+    say(
+        Beside(Piece::Gramophone),
+        &[
+            (Crumb, "Ooh, I know this one!"),
+            (Crumb, "It's the one Mr. Crumb couldn't dance to."),
+        ],
+    ),
+    say(
+        Beside(Piece::Gong),
+        &[(Burr, "Just the once."), (Burr, "... Twice.")],
+    ),
+    say(
+        Beside(Piece::Stove),
+        &[
+            (Crumb, "Hello, handsome."),
+            (Crumb, "What do they feed you?"),
+        ],
+    ),
+    say(
+        Beside(Piece::Carousel),
+        &[(Dash, "FASTER!"), (Dash, "That was TOO fast! AGAIN!")],
+    ),
+    say(
+        Beside(Piece::Balloons),
+        &[
+            (Blip, "Up! Up! Up! ... Up!"),
+            (Blip, "My feet are STILL HERE!"),
+        ],
+    ),
+    say(
+        Beside(Piece::StrawFriend),
+        &[
+            (Gasket, "Nice weather for standing."),
+            (Gasket, "He agrees."),
+        ],
+    ),
+    say(
+        Beside(Piece::StrawFriend),
+        &[
+            (Dash, "Does the mail come for you too?"),
+            (Dash, "No? I'll write you something!"),
+        ],
+    ),
+    say(
+        Beside(Piece::GardenBot),
+        &[(Burr, "Beep, you say."), (Burr, "Hm. Beep.")],
+    ),
+    say(
+        Beside(Piece::GardenBot),
+        &[(Blip, "BEEP!"), (Blip, "He started it!")],
+    ),
+    say(
+        Beside(Piece::Fountain),
+        &[
+            (Blip, "I'm WASHING! It's an EMERGENCY!"),
+            (Blip, "I'm only washing the one bit!"),
+        ],
+    ),
+    say(
+        Beside(Piece::Telescope),
+        &[
+            (Blip, "I can see MORE Blips up there!"),
+            (Blip, "Wait. It's a mirror. No! It's MORE BLIPS!"),
+        ],
+    ),
+    say(
+        Beside(Piece::Telescope),
+        &[
+            (Gasket, "There's the old factory."),
+            (Gasket, "Somebody's left a light on. Good."),
+        ],
+    ),
+    say(
+        Beside(Piece::Popcorn),
+        &[
+            (Dash, "Just the one bag!"),
+            (Dash, "And one for the shell!"),
+        ],
+    ),
+    say(
+        Beside(Piece::Orrery),
+        &[
+            (Gasket, "Round and round."),
+            (Gasket, "I had a job like that."),
+        ],
+    ),
+    say(
+        Beside(Piece::FlowerBox),
+        &[
+            (Crumb, "Don't get up, dears."),
+            (Crumb, "I'm only passing."),
+        ],
+    ),
+    say(
+        Beside(Piece::Striker),
+        &[(Burr, "Light tap."), (Burr, "... Fixed the bell.")],
+    ),
+    say(
+        Beside(Piece::Kite),
+        &[
+            (Blip, "Hi, kite! Is it cold up there?"),
+            (Blip, "It says it can see my HOUSE!"),
+        ],
+    ),
+    say(
+        Beside(Piece::Bench),
+        &[
+            (Gasket, "Ahhh."),
+            (Gasket, "That's the noise you make. It's free."),
+        ],
+    ),
+    say(
+        Beside(Piece::StoneGrump),
+        &[
+            (Crumb, "Would it hurt you to smile?"),
+            (Crumb, "There. I'm sure that was one."),
+        ],
+    ),
+    say(
+        Beside(Piece::CurlSpring),
+        &[(Blip, "Boing."), (Blip, "BOING! ... boing.")],
+    ),
+    say(
+        Beside(Piece::LittleRocket),
+        &[
+            (Dash, "All aboard! Oh, it's just me!"),
+            (Dash, "All aboard! That's EVERYBODY!"),
+        ],
+    ),
+    say(
+        Beside(Piece::Parasol),
+        &[
+            (Crumb, "Well, I can't stop long."),
+            (Crumb, "I'll just sit till it's dark."),
+        ],
+    ),
+    say(
+        At(Spot::Mailbox),
+        &[
+            (Dash, "In you go! Mind the step!"),
+            (Dash, "There's no step! I just like saying it!"),
+        ],
+    ),
+    say(
+        At(Spot::Mailbox),
+        &[
+            (Dash, "Knock knock! It's the mail!"),
+            (Dash, "Come in, mail! ... Thank you!"),
+        ],
+    ),
+    say(
+        At(Spot::Mailbox),
+        &[
+            (Dash, "Is it dark in there?"),
+            (Dash, "I'll leave the flag up, so you know somebody came!"),
+        ],
+    ),
+    say(
+        At(Spot::Tractor),
+        &[
+            (Burr, "Sounds a bit tight."),
+            (Burr, "No. That's me. That's my knee."),
+        ],
+    ),
+    say(
+        At(Spot::Tractor),
+        &[
+            (Burr, "Morning."),
+            (Burr, "You don't have to answer. I like that about you."),
+        ],
+    ),
+    say(
+        At(Spot::Rocket),
+        &[
+            (Crumb, "All that way, and not a kitchen in it."),
+            (Crumb, "I'll have a word with somebody."),
+        ],
+    ),
+    say(
+        At(Spot::Rocket),
+        &[
+            (Crumb, "You'll want a cushion in there."),
+            (Crumb, "And a second cushion, for visitors."),
+        ],
+    ),
+    say(
+        At(Spot::Crates),
+        &[
+            (Dash, "Up you go! ... Up you GO!"),
+            (Dash, "I'll come back with a RAMP!"),
+        ],
+    ),
+    say(
+        At(Spot::Robots),
+        &[
+            (Gasket, "Four of them. And they all know what they're for."),
+            (Gasket, "It took me ninety years."),
+        ],
+    ),
+    say(
+        At(Spot::Pond(0)),
+        &[
+            (Blip, "There's a Blip in the pond!"),
+            (Blip, "He does EVERYTHING I do! He's so NICE!"),
+        ],
+    ),
+    say(
+        At(Spot::Rocket),
+        &[
+            (Blip, "Knock knock! Is anybody SPACE?"),
+            (Blip, "It says not YET!"),
         ],
     ),
 ];

@@ -476,6 +476,148 @@ pub static VOICE: Voice = Voice {
                 "You'd say glue. I've been thinking about that. Glue's patient. All right. Glue has its day.",
             ],
         ),
+        Say(
+            On::Did(Deed::Decorated),
+            0,
+            &["You've set things out. At yours. I walked round it. Level. Mostly level. Good."],
+        ),
+        Say(
+            On::Did(Deed::Decorated),
+            1,
+            &[
+                "Saw the new piece. You put it a bit off the middle. Don't move it. That's the right place.",
+            ],
+        ),
+        Say(
+            On::Sees(Set::Cavern),
+            0,
+            &["Stone. Real stone. Out here in the air, like it's nothing. Hm. Good of you."],
+        ),
+        Say(
+            On::Sees(Set::Cavern),
+            1,
+            &["Smells of home. I'll just stand here. You carry on. I'll be quiet at it."],
+        ),
+        Say(
+            On::Sees(Set::Farmyard),
+            0,
+            &["Pegged joints. No nails. Somebody cared about that. Might stand longer than we do."],
+        ),
+        Say(
+            On::Sees(Set::Stargazer),
+            0,
+            &[
+                "Never had much use for the sky. Too far off to fix. This bit's near enough, though.",
+            ],
+        ),
+        Say(
+            On::Sees(Set::Tinworks),
+            0,
+            &["I know that rivet. That's one of mine. Hello, rivet."],
+        ),
+        Say(
+            On::Sees(Set::Fairground),
+            0,
+            &[
+                "It's loud. It's bright. It does nothing at all. I've been here a while. Don't tell Dash.",
+            ],
+        ),
+        Say(
+            On::Sees(Set::Keepsakes),
+            0,
+            &[
+                "Can't buy that one. I'd not sell it, either. You did the thing. Now it stands there and says so.",
+            ],
+        ),
+        Say(
+            On::By(Piece::Gong),
+            0,
+            &["You hit it, and it tells you about the mountain. All of it. Hit it again."],
+        ),
+        Say(
+            On::By(Piece::Brazier),
+            0,
+            &["Fire in a bowl. That's a forge with nothing to do. I envy it."],
+        ),
+        Say(
+            On::By(Piece::ShardLamp),
+            0,
+            &[
+                "We hung those down the long stair. You'd count them, going home. Forty-one. This is forty-two.",
+            ],
+        ),
+        Say(
+            On::By(Piece::GeodeSeat),
+            0,
+            &["Best chair there is. Looks like a rock. Is a rock. No surprises."],
+        ),
+        Say(
+            On::By(Piece::Striker),
+            0,
+            &["I rang the bell on that. First go. Then I fixed it, so other people could."],
+        ),
+        Say(
+            On::By(Piece::Stove),
+            0,
+            &[
+                "Good stove. I'd move the pipe a finger to the right. I have moved it. You're welcome.",
+            ],
+        ),
+        Say(
+            On::By(Piece::StoneGrump),
+            0,
+            &[
+                "That's him. That's the look. Somebody got the claws right. It was me. I got the claws right.",
+            ],
+        ),
+        Say(
+            On::By(Piece::GardenBot),
+            0,
+            &[
+                "Asked the little bot how it runs. It said beep. Honest answer. More than most give.",
+            ],
+        ),
+        Say(
+            On::By(Piece::Stool),
+            0,
+            &[
+                "A stool on a spring. Shouldn't work. Sat on it. Works. I'm annoyed, and I'm staying.",
+            ],
+        ),
+        Say(
+            On::Yard(12),
+            0,
+            &["Your farm's got corners now. Before, it just stopped. Corners are better."],
+        ),
+        Say(
+            On::Yard(12),
+            2,
+            &["I go round by yours on the way home. It isn't on the way home. I've measured."],
+        ),
+        Say(
+            On::Yard(30),
+            0,
+            &[
+                "That's a lot of things, out at yours. I counted. Then I sat down. Then I counted the seat.",
+            ],
+        ),
+        Say(
+            On::Evening(Weekday::Snoozeday),
+            0,
+            &[
+                "I don't go to people's houses. This is outside. So it's fine. I like it. Don't make a thing of it.",
+            ],
+        ),
+        Say(
+            On::Evening(Weekday::Snoozeday),
+            1,
+            &["Brought my own cup. Force of habit. You had a cup out for me already. ... Hm."],
+        ),
+        Say(
+            On::Evening(Weekday::Snoozeday),
+            2,
+            &["I checked your bolts. All of them. That's how I say thank you for having me."],
+        ),
     ],
     closer: [
         &[

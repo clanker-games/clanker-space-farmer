@@ -4,7 +4,9 @@
 use super::super::bonds::{Deed, Find};
 use super::super::clock::Weekday;
 use super::super::post::{From, With};
+use super::super::yard::is_a_sight;
 use super::Quiz;
+use crate::decor::{Piece, Set, Use};
 use crate::folk_art::Who;
 use crate::{Ask, Stage, World};
 
@@ -27,6 +29,11 @@ fn day(w: &World, at: u32) -> bool {
 
 fn did(w: &World, deed: Deed) -> bool {
     w.town.life.memos.iter().any(|m| m.deed == deed)
+}
+
+/// How many pieces worth a look stand about.
+fn sights(w: &World) -> usize {
+    w.pieces().filter(|(it, _)| is_a_sight(it.piece)).count()
 }
 
 fn done(w: &World, ask: Ask) -> bool {
@@ -81,6 +88,112 @@ pub static LETTERS: &[Note] = &[
             "Farmer.",
             "Cave's quiet. Slept through for the first time in years. Woke up and didn't know what to do with it.",
             "Enclosed: what a night's sleep is worth. I worked it out.",
+        ],
+    ),
+    // parcels, and who they are from
+    note(
+        "parcel_burr",
+        BURR,
+        With::Pieces(Piece::GardenBot, 1),
+        |w| w.decor.begun && level(w, Who::Burr, 3),
+        &[
+            "Farmer.",
+            "Made a small robot out of what was left over. It doesn't work. I mean it doesn't do any work. It says hello.",
+            "Thought of your place. It's too cheerful for mine.",
+        ],
+    ),
+    note(
+        "parcel_crumb",
+        CRUMB,
+        With::Pieces(Piece::Parasol, 1),
+        |w| w.decor.begun && level(w, Who::Crumb, 3),
+        &[
+            "Dear Farmer,",
+            "I've sent you a table. A person who works that hard ought to have somewhere to put a cup down.",
+            "The cloth is my second best. The best one has gravy on it, and a long story.",
+        ],
+    ),
+    note(
+        "parcel_dash",
+        DASH,
+        With::Pieces(Piece::Balloons, 1),
+        |w| w.decor.begun && level(w, Who::Dash, 3),
+        &[
+            "Dear Friend,",
+            "I'm sending you some balloons! They weigh LESS than nothing, so the stamp was FREE! They owed ME a stamp!",
+            "Tie them to something. I tied them to the letter, and I had to chase it.",
+        ],
+    ),
+    note(
+        "parcel_gasket",
+        GASKET,
+        With::Pieces(Piece::Gramophone, 1),
+        |w| w.decor.begun && level(w, Who::Gasket, 3),
+        &[
+            "Dear friend,",
+            "This stood in the canteen at the works. When they shut the gates I carried it home, and I've never dared play it.",
+            "You play it. I'll hear it from here.",
+        ],
+    ),
+    note(
+        "parcel_blip",
+        BLIP,
+        With::Pieces(Piece::GlowCaps, 2),
+        |w| w.decor.begun && level(w, Who::Blip, 3),
+        &[
+            "HI!",
+            "THESE GREW IN MY SHOE. I DON'T HAVE SHOES. SO I DON'T KNOW WHOSE SHOE. BUT THEY LAUGH IF YOU POKE THEM.",
+            "NOW THEY'RE YOURS. SAY HI TO THEM FROM ME. I ALREADY MISS THEM. IT'S FINE.",
+        ],
+    ),
+    // somebody who only ever sees the farm from above
+    note(
+        "passer_1",
+        From::Far("somebody passing over"),
+        With::Pieces(Piece::Lantern, 2),
+        |w| {
+            w.pieces()
+                .filter(|(it, _)| it.piece.card().touch == Some(Use::Light))
+                .count()
+                >= 2
+        },
+        &[
+            "To whoever lives on the small green planet:",
+            "I fly by your side of the sky on the night run. It has always been dark there. Last night there was a light on.",
+            "You don't know me. I just wanted to say that I saw it. Here are two more, if you have the room.",
+        ],
+    ),
+    note(
+        "passer_2",
+        From::Far("somebody passing over"),
+        With::Pieces(Piece::StarPath, 8),
+        |w| w.town.life.post.kept.iter().any(|n| n == "passer_1") && sights(w) >= 16,
+        &[
+            "To the small green planet, again:",
+            "I set my watch by you now. Left at the big rock, on past the comet, and then there you are, all lit up.",
+            "My relief pilot asked what I was smiling at. I said, neighbors.",
+        ],
+    ),
+    note(
+        "passer_3",
+        From::Far("somebody passing over"),
+        With::Pieces(Piece::StarBowl, 1),
+        |w| w.town.life.post.kept.iter().any(|n| n == "passer_2") && sights(w) >= 30,
+        &[
+            "Dear green planet,",
+            "They've changed my route. It's quicker, they say. It goes round the other side, and there's nothing there.",
+            "I asked for the old one back. I said there was somebody I had to wave to. They looked at my face, and they said yes.",
+        ],
+    ),
+    note(
+        "cave_garden",
+        From::Far("the cave"),
+        With::Pieces(Piece::ToothFence, 6),
+        |w| w.mine.cleared && w.pieces().any(|(it, _)| it.piece.card().set == Set::Cavern),
+        &[
+            "TO WRENCH PERSON.",
+            "I HEAR YOU PUT CAVE THINGS IN YOUR GARDEN. GOOD TASTE. I HAVE THE SAME LAMP.",
+            "HERE ARE SOME TEETH. THEY ARE NOT MINE. DO NOT ASK WHOSE. NEVER ASK A CAVE THAT.",
         ],
     ),
     note(

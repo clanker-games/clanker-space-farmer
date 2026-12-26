@@ -53,6 +53,8 @@ pub enum Spot {
     Pond(u8),
     /// Before the way into the cave.
     Cave,
+    /// At one of the farmer's decorations.
+    Yard,
     /// Wherever the evening is.
     Evening,
     /// At the rocket's door, with the first mail.
@@ -74,6 +76,7 @@ impl Spot {
                 | Spot::Robots
                 | Spot::Pond(_)
                 | Spot::Cave
+                | Spot::Yard
                 | Spot::Doorstep
         )
     }
@@ -85,6 +88,8 @@ pub(crate) struct Stop {
     pub spot: Spot,
     pub at: Vec2,
     pub act: Act,
+    /// How high it sits, or 0 for the ground.
+    pub seat: f32,
     /// Seconds.
     pub stay: f32,
 }
@@ -329,6 +334,8 @@ impl World {
             }
             Spot::Cave => map.cave.unwrap_or(HOME) + vec2(own * 12.0 - 70.0, 52.0),
             Spot::Evening => self.evening_place(who).0,
+            // each time another: `plan` says which
+            Spot::Yard => HOME,
             Spot::Doorstep => DOORSTEP,
         }
     }
@@ -371,6 +378,7 @@ impl World {
             spot,
             at: self.stand(who, spot),
             act,
+            seat: if spot == Spot::Bench { 18.0 } else { 0.0 },
             stay,
         };
         if who == Who::Dash && self.mail_is_out() {
@@ -383,7 +391,14 @@ impl World {
             return to(Spot::Rocket, Act::Look, 5.0);
         }
         if self.gathering().is_some() {
-            return to(Spot::Evening, self.evening_place(who).1, left + k(1) * 3.0);
+            let (at, act, seat) = self.evening_place(who);
+            return Stop {
+                spot: Spot::Evening,
+                at,
+                act,
+                seat,
+                stay: left + k(1) * 3.0,
+            };
         }
         if part == Part::Night || part == Part::Evening && leg > 1 {
             return to(Spot::Indoors, Act::Own, left + k(2) * STAGGER);
@@ -401,8 +416,24 @@ impl World {
         let stay = 15.0 + k(4) * 11.0;
         let slot = usize::from(part == Part::Noon);
         let first = u32::from(part == Part::Morning);
-        if part < Part::Evening && self.visitors()[slot] == Some(who) && leg < first + 3 {
-            let (spot, act) = farm_round(who, day)[(leg - leg.min(first)) as usize % 3];
+        if part < Part::Evening && self.visitors()[slot] == Some(who) && leg < first + 4 {
+            let n = leg - leg.min(first);
+            // what stands about to be looked at, once there is something
+            let many = self.decor.placed.len() >= super::yard::YARD / 2;
+            // whoever comes to help does that first
+            let helps = life.bond(who).level > 2 || day.is_multiple_of(3);
+            if (n >= 2 || many && (n == 1 || !helps))
+                && let Some(place) = self.sight_for(who, n)
+            {
+                return Stop {
+                    spot: Spot::Yard,
+                    at: place.at,
+                    act: place.act,
+                    seat: place.seat,
+                    stay,
+                };
+            }
+            let (spot, act) = farm_round(who, day)[n as usize % 3];
             return to(spot, act, stay);
         }
         let habits = habits(who, self.planet);
@@ -442,6 +473,7 @@ impl World {
 
     /// Everybody where they would be at this time of the day, for a farm taken up again.
     pub(crate) fn settle(&mut self) {
+        self.find_yard();
         for who in Who::ALL {
             let stop = self.plan(who);
             let night = self.part() == Part::Night;
@@ -474,6 +506,7 @@ impl World {
             {
                 v.leg += 1;
                 (v.pos, v.spot, v.act, v.stay) = (at, stop.spot, stop.act, stop.stay);
+                v.seat = stop.seat;
             }
         }
     }
@@ -616,6 +649,7 @@ impl World {
         v.leg += 1;
         v.stay = stop.stay;
         v.next = stop.act;
+        (v.seat, v.next_seat) = (0.0, stop.seat);
         (v.tries, v.stuck, v.lingers, v.helped) = (0, 0.0, 0.0, false);
         v.patience = PATIENCE;
         let stays_in = match stop.spot {
@@ -650,8 +684,15 @@ impl World {
             _ => None,
         };
         let wrap = self.tuning.wrap;
+        let at = self.town.folk[i].pos;
+        // whatever it meant to sit on may be gone by now, or taken
+        let there = self.town.folk[i].spot == Spot::Bench || self.is_free_seat(at);
+        if self.town.folk[i].spot == Spot::Yard {
+            self.try_out(at, events);
+        }
         let v = &mut self.town.folk[i];
         v.act = v.next;
+        v.seat = if there { v.next_seat } else { 0.0 };
         match v.spot {
             Spot::Indoors => v.place = Where::Home,
             Spot::Gone => v.place = Where::Away,

@@ -416,6 +416,10 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
         }
         News::Evening(day) => {
             let (big, small) = match day.call() {
+                _ if day == Weekday::Snoozeday => (
+                    "Knock, knock!",
+                    "Everybody is over at yours, sitting on things.",
+                ),
                 Some(_) if day == Weekday::Weldsday && w.is_unveiled() => {
                     ("Rub, rub, rub!", "Burr is out with the polish.")
                 }
@@ -439,9 +443,11 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
                     "What a supper!",
                     "Warm pie for afters. Your gloves go quicker.",
                 ),
-                Weekday::Starday | Weekday::Snoozeday => {
-                    ("There goes one!", "Whatever falls is yours to keep.")
-                }
+                Weekday::Starday => ("There goes one!", "Whatever falls is yours to keep."),
+                Weekday::Snoozeday => (
+                    "What a nice place!",
+                    "And they brought you something for it.",
+                ),
             };
             (big.to_string(), small)
         }
