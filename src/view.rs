@@ -2,6 +2,8 @@
 
 use crate::asks::Need;
 use crate::crop_art::{self, Crop, Plant};
+use crate::decor::Body;
+use crate::decor_art::{self, About, Joins};
 use crate::farm::{Chore, Facing};
 use crate::farmer_art::{Act, Farmer, View, farmer};
 use crate::folk_art::{Folk, Who, folk};
@@ -340,6 +342,124 @@ fn mark(look: &Look, p: &mut Pen) {
     });
 }
 
+/// Where a fence or a path goes on to the next of its kind.
+fn joins(w: &World, i: usize) -> Joins {
+    let wrap = w.tuning.wrap;
+    let it = &w.decor.placed[i];
+    if !it.piece.card().joins {
+        return Joins::NONE;
+    }
+    let at = it.at(wrap);
+    let mut out = Joins::NONE;
+    for other in &w.decor.placed {
+        let gate = other.piece == crate::Piece::Gate && !it.piece.flat();
+        if other.piece != it.piece && !gate {
+            continue;
+        }
+        let e = wrap.delta(at, other.at(wrap));
+        // to a gate it goes only as far as its post
+        let far = if gate { 28.0 } else { T };
+        if e.y.abs() < 1.0 && (e.x.abs() - T).abs() < 1.0 && !(gate && other.turn == 1) {
+            if e.x > 0.0 {
+                out.right = far;
+            } else {
+                out.left = far;
+            }
+        }
+        if e.x.abs() < 1.0 && (e.y.abs() - T).abs() < 1.0 && !(gate && other.turn == 0) {
+            if e.y > 0.0 {
+                out.down = far;
+            } else {
+                out.up = far;
+            }
+        }
+    }
+    out
+}
+
+/// Who is about a decoration: whether the farmer is near, and how far it leans aside.
+fn about(w: &World, i: usize) -> About {
+    let wrap = w.tuning.wrap;
+    let it = &w.decor.placed[i];
+    let (at, r) = (it.at(wrap), it.half());
+    let e = wrap.delta(at, w.farmer.pos + vec2(0.0, -20.0));
+    let far = e.length();
+    let mut near = ((130.0 - far) / 60.0).clamp(0.0, 1.0);
+    let mut lean = 0.0;
+    if it.piece.card().body == Body::Tall {
+        let mut push = |from: Vec2, wide: f32| {
+            let e = wrap.delta(from, at);
+            let k = 1.0 - vec2(e.x / (r.x + wide), e.y / (r.y + 14.0)).length();
+            if k > 0.0 {
+                // whoever comes straight at it goes by on the left
+                let way = if e.x < -0.5 { -1.0 } else { 1.0 };
+                lean += way * ease(k * 1.8) * 0.42;
+            }
+        };
+        if w.farmer.driving {
+            push(w.tractor.pos, 60.0);
+        } else {
+            push(w.farmer.pos, 16.0);
+        }
+        for robot in &w.robots {
+            if robot.kind != Kind::Hauler {
+                push(robot.pos, 14.0);
+            }
+        }
+        for v in &w.town.folk {
+            push(v.pos, 18.0);
+        }
+    }
+    if it.piece == crate::Piece::Gate {
+        // it swings for anybody, and leans for nobody
+        let open = |from: Vec2| ((70.0 - wrap.distance(from, at)) / 26.0).clamp(0.0, 1.0);
+        near = open(w.farmer.pos);
+        for robot in &w.robots {
+            if robot.kind != Kind::Hauler {
+                near = near.max(open(robot.pos));
+            }
+        }
+        for v in &w.town.folk {
+            near = near.max(open(v.pos));
+        }
+        lean = 0.0;
+    }
+    About {
+        joins: joins(w, i),
+        lean: lean.clamp(-0.5, 0.5),
+        near,
+        look: if far > 1.0 {
+            (e.x / far * 0.9, e.y / far * 0.9)
+        } else {
+            (0.0, 0.0)
+        },
+        seed: i as u32,
+    }
+}
+
+/// The paths and rugs, which run into each other.
+fn laid(look: &Look, p: &mut Pen) {
+    let w = look.w;
+    let flat: Vec<(usize, Joins)> = (0..w.decor.placed.len())
+        .filter(|&i| w.decor.placed[i].piece.flat())
+        .map(|i| (i, joins(w, i)))
+        .collect();
+    for pass in 0..3 {
+        for (i, joins) in &flat {
+            let it = &w.decor.placed[*i];
+            look.each(it.at(w.tuning.wrap), 60.0, |q| {
+                p.tag("path", *i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
+                    if pass < 2 {
+                        decor_art::flat_under(p, it, joins, pass);
+                    } else {
+                        decor_art::flat_top(p, it, joins);
+                    }
+                });
+            });
+        }
+    }
+}
+
 enum Thing {
     Crop(usize),
     Rock(usize),
@@ -352,6 +472,8 @@ enum Thing {
     House(usize),
     Prop(usize),
     Folk(usize),
+    /// A decoration that stands.
+    Decor(usize),
     Lost(usize),
     Farmer,
 }
@@ -391,6 +513,17 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
     }
     for (i, v) in w.town.folk.iter().enumerate() {
         add(v.pos, 140.0, 0.0, &|| Thing::Folk(i));
+    }
+    for (i, it) in w.decor.placed.iter().enumerate() {
+        if !it.piece.flat() {
+            let card = it.piece.card();
+            add(
+                it.at(w.tuning.wrap),
+                card.tall.max(it.half().x) + 30.0,
+                0.0,
+                &|| Thing::Decor(i),
+            );
+        }
     }
     if let Some((ask, places)) = w.finds() {
         for (i, &at) in places.iter().enumerate() {
@@ -678,7 +811,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 down: k.down,
             };
             p.tag("tractor", 0)
-                .at(q.x, q.y, 0.0, width(k.turn), 1.0, |p| {
+                .at(q.x, q.y - w.hop(k.pos) * 0.5, 0.0, width(k.turn), 1.0, |p| {
                     if k.welds > 0 {
                         p.at(-92.0, 0.0, 0.0, 1.0, 1.0, |p| {
                             tractor_art::plow(p, k.down, k.roll, k.run)
@@ -710,9 +843,14 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
             } else {
                 (1.0, 0.0)
             };
+            let hop = if r.kind == Kind::Hauler {
+                0.0
+            } else {
+                w.hop(r.pos)
+            };
             p.tag("robot", r.id).at(
                 q.x,
-                q.y - arc,
+                q.y - arc - hop,
                 0.0,
                 width(r.turn) * SMALL * big,
                 SMALL * big,
@@ -805,7 +943,9 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 look,
             };
             p.tag("folk", v.who as u32)
-                .at(q.x, q.y, 0.0, width(face), 1.0, |p| folk(p, &pose));
+                .at(q.x, q.y - w.hop(v.pos), 0.0, width(face), 1.0, |p| {
+                    folk(p, &pose)
+                });
             if let Some(call) = calls(w, v.who)
                 && w.scene != crate::Scene::Talk
                 && !w.lifting()
@@ -818,6 +958,12 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                     call,
                 );
             }
+        }
+        Thing::Decor(i) => {
+            let it = &w.decor.placed[i];
+            p.tag("decor", i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
+                decor_art::piece(p, it, &about(w, i))
+            });
         }
         Thing::Lost(i) => {
             let hop = (p.t * 0.6 + i as f32 * 0.37).fract();
@@ -862,7 +1008,9 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 1.0
             };
             p.tag("farmer", 0)
-                .at(q.x, q.y, 0.0, flip, 1.0, |p| farmer(p, &pose));
+                .at(q.x, q.y - w.hop(w.farmer.pos), 0.0, flip, 1.0, |p| {
+                    farmer(p, &pose)
+                });
         }
     }
 }
@@ -1193,6 +1341,7 @@ fn lit(w: &World, d: &mut DrawList, gloom: f32) {
     p.gloom = (INK, gloom);
     ground(&look, &mut p);
     soil(&look, &mut p);
+    laid(&look, &mut p);
     if !w.lifting() {
         mark(&look, &mut p);
     }

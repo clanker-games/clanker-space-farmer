@@ -42,6 +42,9 @@ wind = 0.4                 # how much faster the hauler flies east, and slower w
 robot_life = 260.0         # seconds of walking until a robot is worn out
 wear_slows = 0.45          # how much slower a worn out robot is; it never stops
 
+# Decorations.
+box_at = 34                # how many crops in the rocket bring the first box of them
+
 # The tractor.
 drive_speed = 210.0
 weld_tiles = 40.0          # tiles a perfect weld plows before it cracks again: once round is 32

@@ -17,8 +17,9 @@ use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::TAU;
 
-pub const SHEETS: [&str; 19] = [
-    "folk", "folk2", "town", "hall", "cave", "cleared", "caves", "mine", "walk", "later", "mines",
+pub const SHEETS: [&str; 20] = [
+    "decor",
+        "folk", "folk2", "town", "hall", "cave", "cleared", "caves", "mine", "walk", "later", "mines",
     "ahead", "farmer", "farmer2", "robots", "robots2", "crops", "machines", "cast",
 ];
 
@@ -137,6 +138,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
         }
     };
     match SHEETS[world.choice.0 as usize] {
+        "decor" => pieces(world, d),
         "folk" => townsfolk(world, d),
         "folk2" => frames(d),
         "town" => buildings(world, d),
@@ -1192,5 +1194,54 @@ fn buildings(world: &World, d: &mut DrawList) {
         p.at(x + 120.0, 690.0, 0.0, 1.0, 1.0, |p| {
             folk(p, &Folk::still(who))
         });
+    }
+}
+
+/// Every decoration of a set, `goal` in tuning.toml choosing which, as it stands and turned,
+/// painted, dark or near.
+fn pieces(world: &World, d: &mut DrawList) {
+    use crate::decor_art::{About, Joins, piece};
+    use crate::{Placed, Set};
+    let t = (world.clock / 5) as f32 / 12.0;
+    let set = Set::ALL[world.tuning.goal as usize % Set::ALL.len()];
+    let mut p = Pen::new(d, t);
+    for (i, kind) in set.pieces().enumerate() {
+        let card = kind.card();
+        let (x, y) = (
+            84.0 + (i % 4) as f32 * 318.0,
+            190.0 + (i / 4) as f32 * 350.0,
+        );
+        letters::text(p.d, Face::Plain, x - 60.0, y - 160.0, 20.0, INK, card.name);
+        for k in 0..6u8 {
+            let at = vec2(
+                x + (k % 3) as f32 * 100.0,
+                y + (k / 3) as f32 * 130.0,
+            );
+            let it = Placed {
+                piece: kind,
+                cell: (k, 0),
+                turn: k % card.turns,
+                paint: if card.paints { k } else { 0 },
+                on: k != 1,
+                since: 9.0,
+                touched: if k == 2 { t % 2.0 } else { 9.0 },
+            };
+            let about = About {
+                joins: if card.joins && k == 3 {
+                    Joins {
+                        right: 48.0,
+                        ..Joins::NONE
+                    }
+                } else {
+                    Joins::NONE
+                },
+                near: if k == 4 { 1.0 } else { 0.0 },
+                look: (0.6, 0.2),
+                seed: u32::from(k),
+                ..About::default()
+            };
+            p.tag("decor", u32::from(k))
+                .at(at.x, at.y, 0.0, 1.25, 1.25, |p| piece(p, &it, &about));
+        }
     }
 }

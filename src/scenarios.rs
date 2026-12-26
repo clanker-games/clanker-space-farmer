@@ -143,6 +143,14 @@ pub fn build(world: &mut World, name: &str) {
             world.town.told[Ask::Friend as usize].stage = Stage::Done;
             world.town.owns.push(Good::Ribbon);
         }
+        // a farm somebody has made their own, and the hand over it
+        "decorated" => decorated(world),
+        "decorate" => {
+            decorated(world);
+            world.cam = world.farmer.pos + vec2(0.0, -30.0);
+            world.begin_decorating(&mut Vec::new());
+            return;
+        }
         "full" => {
             robots(world);
             fill(world);
@@ -284,4 +292,42 @@ fn fill(world: &mut World) {
     world.told_full = true;
     world.give_big_can();
     world.learn_then();
+}
+
+/// The farm with a garden before the rocket: what the first set can do.
+fn decorated(world: &mut World) {
+    use crate::Piece::*;
+    robots(world);
+    world.decor.begun = true;
+    world.town.met[0] = 1;
+    world.town.cogs = 64;
+    world.farmer.pos = vec2(17.6 * T, 15.3 * T);
+    // a piece, where the middle of its foot is in tiles, its turn and its paint
+    let mut plan: Vec<(crate::Piece, f32, f32, u8, u8)> = vec![
+        (Gate, 20.5, 16.75, 0, 0),
+        (Lantern, 19.25, 15.75, 0, 0),
+        (Lantern, 21.75, 15.75, 1, 0),
+        (Bench, 23.0, 15.25, 0, 0),
+        (FlowerBox, 24.5, 15.25, 0, 0),
+        (Barrow, 18.75, 12.0, 0, 0),
+        (StrawFriend, 12.25, 14.25, 0, 0),
+    ];
+    for k in 0..4 {
+        plan.push((Picket, 21.5 + k as f32, 16.75, 0, 0));
+        plan.push((Pavers, 20.5, 14.5 + k as f32, 0, 0));
+    }
+    for (piece, x, y, turn, paint) in plan {
+        world.decor.add(piece, 1);
+        let at = vec2(x * T, y * T);
+        let cell = crate::cell_for(world.tuning.wrap, piece, turn, at);
+        if let Err(no) = world.put(piece, turn, paint, cell, &mut Vec::new()) {
+            panic!("{piece:?} at {x}, {y}: {no:?}");
+        }
+        if let Some(p) = world.decor.placed.last_mut() {
+            p.since = LONG;
+        }
+    }
+    for (piece, n) in [(Picket, 5), (Pavers, 8), (FlowerBox, 1), (Lantern, 2)] {
+        world.decor.add(piece, n);
+    }
 }

@@ -24,7 +24,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
     }
     warm(w, &mut p);
     if let Some((news, age)) = w.news {
-        banner(w, &mut p, news, age);
+        banner(&mut p, news, age);
     } else {
         lesson(w, &mut p);
     }
@@ -280,6 +280,10 @@ fn does(w: &World, p: &mut Pen) {
                     format!("{{a}} Talk to {}", who.name())
                 }
             }
+            Ok(Chore::Touch(i)) => format!(
+                "{{a}} {}",
+                crate::decorate::touches(&w.decor.placed[i as usize])
+            ),
             Ok(Chore::Shop) => {
                 if w.planet == 0 {
                     "{a} Look at Burr's shelf".into()
@@ -311,10 +315,12 @@ fn does(w: &World, p: &mut Pen) {
             Err(Some(Stuck::CrateFull)) => "This crate is full".into(),
             Err(Some(Stuck::Growing)) => "Growing".into(),
             Err(None) => {
-                if w.robots.is_empty() {
-                    return;
+                match (w.robots.is_empty(), w.can_decorate()) {
+                    (true, false) => return,
+                    (true, true) => "{decorate} Decorate".into(),
+                    (false, false) => "{start} Orders".into(),
+                    (false, true) => "{start} Orders    {decorate} Decorate".into(),
                 }
-                "{start} Orders".into()
             }
         }
     };
@@ -358,7 +364,7 @@ fn lesson(w: &World, p: &mut Pen) {
     letters::text(p.d, Face::Plain, x + 26.0, y + 35.0, 26.0, INK, words);
 }
 
-fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
+pub fn banner(p: &mut Pen, news: News, age: u32) {
     let k = (age as f32 / 12.0)
         .min(1.0)
         .min((210 - age.min(210)) as f32 / 12.0);
@@ -372,6 +378,18 @@ fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
                 Kind::Planter => "It plants every empty tile.",
                 Kind::Hauler => "It flies crates to the rocket.",
             },
+        ),
+        News::FirstBox => (
+            "Make it yours!".into(),
+            "A box of things for your farm. Press {decorate} to decorate.",
+        ),
+        News::GotPiece { piece, n } => (
+            if n > 1 {
+                format!("{} x{n}!", piece.card().name)
+            } else {
+                format!("{}!", piece.card().name)
+            },
+            "It's in your box. Press {decorate} to place it.",
         ),
         News::BigCan => (
             "A bigger watering can!".into(),
@@ -418,7 +436,6 @@ fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
     p.tag("news", 0);
     letters::inked(p.d, Face::Loud, 777.0, y, 52.0, GOLD, 6.0, &big);
     letters::inked(p.d, Face::Plain, 777.0, y + 42.0, 28.0, CREAM, 4.0, small);
-    let _ = w;
 }
 
 pub fn cursor(d: &mut DrawList, x: f32, y: f32) {

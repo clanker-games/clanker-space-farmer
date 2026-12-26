@@ -62,6 +62,14 @@ tube = { preset = "whoosh", energy = -27, pitch = 0.8, stretch = 1.5 }
 # the stall's till rings
 till = { preset = "hand_bell", energy = -28, pitch = 1.7 }
 
+# decorating: a piece set down, taken up, put away and painted, and a light on and off
+set_down = { preset = "knock", energy = -29, vary = 1.0, pitch = 0.9 }
+take_up = { preset = "pluck", energy = -33, vary = 1.0, pitch = 1.2 }
+put_away = { preset = "knock", energy = -35, pitch = 1.3 }
+dab = { preset = "pluck", energy = -34, vary = 1.0, pitch = 0.8 }
+light_on = { preset = "bar", energy = -31, pitch = 1.5 }
+light_off = { preset = "bar", energy = -34, pitch = 0.9 }
+
 # the tractor's engine, a low hum
 [engine]
 loop = 2.0

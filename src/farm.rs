@@ -219,6 +219,8 @@ pub enum Chore {
     Oil(u32),
     Launch,
     Talk(Who),
+    /// A decoration, by its number.
+    Touch(u32),
     Shop,
     /// Through a door.
     Enter(House),
@@ -367,6 +369,10 @@ impl World {
                     return Ok(Chore::Fill(p as u32));
                 }
             }
+        }
+        // last of all, so no decoration ever keeps the hands from the farm
+        if let Some(i) = self.to_touch(f.pos) {
+            return Ok(Chore::Touch(i as u32));
         }
         match best {
             Some((_, stuck)) => stuck,
@@ -535,6 +541,7 @@ impl World {
             | Chore::Drive
             | Chore::Launch
             | Chore::Talk(_)
+            | Chore::Touch(_)
             | Chore::Shop
             | Chore::Enter(_)
             | Chore::Use(_)
@@ -663,6 +670,7 @@ impl World {
                 }
             }
             Chore::Talk(who) => self.begin_talk(who, events),
+            Chore::Touch(i) => self.touch(i as usize, events),
             Chore::Shop => self.open_shop(events),
             Chore::Enter(house) => self.go_in(house, events),
             Chore::Stall => self.open_stall(events),
