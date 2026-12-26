@@ -197,6 +197,7 @@ fn bellvine(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
             );
             if i == 2 {
                 eyes(p, o, 0.0, 2.6, 3.3, 2.9);
+                crate::lab_art::face(p, o, &crate::lab_art::Face::at(0.0, 2.0, 8.4));
             }
         });
     }
@@ -429,6 +430,7 @@ fn pinkroot(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
     );
     p.line(&[(-r * 0.7, 0.6), (-r * 0.2, 1.8)], 1.3, INK);
     eyes(p, o, -1.0, -up * 0.5 - 1.5, 4.0, 3.5);
+    crate::lab_art::face(p, o, &crate::lab_art::Face::at(-1.0, -up * 0.5, r * 0.94));
     // the earth it stands in
     p.fill(SOIL_WET, &ell(0.0, 5.4, r + 3.0, 3.2));
 }

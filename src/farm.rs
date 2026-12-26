@@ -3,6 +3,7 @@
 use crate::crop_art::{Crop, RIPE};
 use crate::farmer_art::{Act, View};
 use crate::folk_art::Who;
+use crate::lab::{Odds, Quirk, Quirks, SILENT};
 use crate::looks::LONG;
 use crate::planet::*;
 use crate::robots::{Nap, bank};
@@ -26,6 +27,10 @@ pub struct Tile {
     pub since: f32,
     /// Times this plant has been picked: one that grows back is spent in the end.
     pub picks: u32,
+    /// What it was given at the biology table.
+    pub quirks: Quirks,
+    /// Seconds since it last sang.
+    pub sang: f32,
 }
 
 impl Tile {
@@ -41,6 +46,8 @@ impl Tile {
         self.stage = 0;
         self.grown = 0.0;
         self.picks = 0;
+        self.quirks = Quirks::NONE;
+        self.sang = SILENT;
     }
     /// Takes the ripe crop: the plant goes with it, unless it grows back.
     pub fn pick(&mut self, vine_picks: u32) -> Option<Crop> {
@@ -61,6 +68,10 @@ impl Tile {
         self.crop = Some(crop);
         self.since = 0.0;
     }
+    pub fn plant_quirky(&mut self, crop: Crop, quirks: Quirks) {
+        self.plant(crop);
+        self.quirks = quirks;
+    }
 }
 
 pub fn field(tilled_ring: bool) -> Vec<Tile> {
@@ -73,6 +84,8 @@ pub fn field(tilled_ring: bool) -> Vec<Tile> {
             wet: 0.0,
             since: LONG,
             picks: 0,
+            quirks: Quirks::NONE,
+            sang: SILENT,
         })
         .collect()
 }
@@ -104,11 +117,15 @@ pub struct Farmer {
     pub moving: f32,
     /// The seed in hand.
     pub seed: Crop,
+    /// It is of the quirky kind, as the biology table has it now.
+    pub quirky: bool,
     pub can: u32,
     /// The can in hand is the big one.
     pub big_can: bool,
     pub big_basket: bool,
     pub basket: [u32; 2],
+    /// Which of them are quirky.
+    pub odds: Odds,
     /// Seconds left of the chore in hand.
     pub busy: f32,
     /// Seconds left of a wave.
@@ -133,10 +150,12 @@ impl Farmer {
             phase: 0.0,
             moving: 0.0,
             seed: Crop::Melon,
+            quirky: false,
             can,
             big_can: false,
             big_basket: false,
             basket: [0, 0],
+            odds: Odds::default(),
             busy: 0.0,
             wave: 0.0,
             driving: false,
@@ -238,6 +257,8 @@ pub enum Chore {
     Join,
     /// In at the mouth of the cave.
     Enter,
+    /// The biology table.
+    Lab,
 }
 
 /// What stops the nearest tile's chore, for the line that says so.
@@ -258,6 +279,8 @@ pub enum Stuck {
     Cogs(u32),
     /// Nobody goes into the cave with empty hands.
     NoWrench,
+    /// The table's box is shut until the rocket holds this many crops.
+    Shut(u32),
 }
 
 impl World {
@@ -379,6 +402,19 @@ impl World {
         }
         // somebody right before you goes before what they stand by
         let first = |at: f32, reach: f32| at < reach && folk.is_none_or(|(near, _)| at < near);
+        if let Some(table) = self.table()
+            && first(far(table + vec2(0.0, 8.0)), 56.0)
+            && !self
+                .robots
+                .iter()
+                .any(|r| r.wear > 0.4 && far(r.pos) < 46.0)
+        {
+            return if self.lab.open {
+                Ok(Chore::Lab)
+            } else {
+                Err(Some(Stuck::Shut(self.tuning.lab_at)))
+            };
+        }
         if self.has_letters() && first(far(crate::life::rounds::MAILBOX + vec2(0.0, 8.0)), 46.0) {
             return Ok(Chore::Mail);
         }
@@ -432,10 +468,10 @@ impl World {
     /// Seconds a chore by hand takes: less with a warm pie inside.
     fn chore_lasts(&self) -> f32 {
         self.tuning.chore
-            / if self.town.warm > 0.0 {
-                self.tuning.pie_quick
-            } else {
-                1.0
+            / match self.taste() {
+                Some(Quirk::Hasty) => self.tuning.pie_quick * 1.4,
+                _ if self.town.warm > 0.0 => self.tuning.pie_quick,
+                _ => 1.0,
             }
     }
 
@@ -487,6 +523,10 @@ impl World {
             self.wake(kind);
             events.push(Event::Woke { kind });
         }
+        if !self.lab.open && self.cargo[0] + self.cargo[1] >= self.tuning.lab_at {
+            self.open_lab();
+            events.push(Event::LabOpened);
+        }
         if !self.farmer.big_can && self.cargo[0] + self.cargo[1] >= self.tuning.big_can_at {
             self.give_big_can();
             self.stars(self.farmer.pos + vec2(0.0, -44.0), 7, 0.0);
@@ -524,7 +564,7 @@ impl World {
             return;
         }
         if pressed.b {
-            self.farmer.seed = self.farmer.seed.other();
+            self.next_seed();
             events.push(Event::Swapped {
                 crop: self.farmer.seed,
             });
@@ -549,6 +589,11 @@ impl World {
             self.tuning.boots
         } else {
             1.0
+        };
+        let quick = if self.taste() == Some(Quirk::Strolling) {
+            quick * 1.2
+        } else {
+            quick
         };
         let speed = self.tuning.walk_speed * quick;
         let steps = STEPS * quick.sqrt();
@@ -610,17 +655,19 @@ impl World {
             | Chore::Board
             | Chore::Mail
             | Chore::Join
-            | Chore::Enter => Act::None,
+            | Chore::Enter
+            | Chore::Lab => Act::None,
         });
         self.farmer.tipped = self.farmer.basket;
         let flying = self.fx.len();
         match chore {
             Chore::Pick(i) => {
-                let picks = self.tuning.vine_picks;
-                if let Some(crop) = self.tiles[i as usize].pick(picks) {
-                    self.farmer.basket[crop.index()] += 1;
+                if let Some((crop, n, quirks)) = self.reap(i as usize) {
+                    let n = n.min(self.basket_room() - self.farmer.carries());
+                    self.farmer.basket[crop.index()] += n;
+                    self.farmer.odds.add(crop.index(), quirks, n);
                     let at = self.map().tile_at(i as usize);
-                    self.pull(crop, at);
+                    self.pull(crop, quirks, at);
                     events.push(Event::Picked {
                         crop,
                         by_hand: true,
@@ -631,7 +678,8 @@ impl World {
             }
             Chore::Plant(i) => {
                 let crop = self.farmer.seed;
-                self.tiles[i as usize].plant(crop);
+                let quirks = self.in_hand();
+                self.tiles[i as usize].plant_quirky(crop, quirks);
                 // the seeds are still in the hand
                 self.tiles[i as usize].since = -0.16;
                 let at = self.map().tile_at(i as usize);
@@ -645,7 +693,9 @@ impl World {
             }
             Chore::Water(i) => {
                 self.tiles[i as usize].wet = self.stays_wet();
-                self.farmer.can -= 1;
+                if self.taste() != Some(Quirk::Thrifty) {
+                    self.farmer.can -= 1;
+                }
                 let at = self.map().tile_at(i as usize);
                 self.splash(at, 0.14);
                 events.push(Event::Watered {
@@ -685,8 +735,11 @@ impl World {
                     .crate_room()
                     .saturating_sub(self.crates[c].iter().sum());
                 for crop in self.crops() {
-                    let n = self.farmer.basket[crop.index()].min(room);
+                    let had = self.farmer.basket[crop.index()];
+                    let n = had.min(room);
                     room -= n;
+                    let odds = self.farmer.odds.shift(crop.index(), n, had);
+                    self.crate_odds[c].join(odds);
                     self.farmer.basket[crop.index()] -= n;
                     self.crates[c][crop.index()] += n;
                     if n > 0 {
@@ -703,8 +756,11 @@ impl World {
                 let c = c as usize;
                 let mut room = self.basket_room();
                 for crop in self.crops() {
-                    let n = self.crates[c][crop.index()].min(room);
+                    let had = self.crates[c][crop.index()];
+                    let n = had.min(room);
                     room -= n;
+                    let odds = self.crate_odds[c].shift(crop.index(), n, had);
+                    self.farmer.odds.join(odds);
                     self.crates[c][crop.index()] -= n;
                     self.farmer.basket[crop.index()] += n;
                     if n > 0 {
@@ -744,6 +800,7 @@ impl World {
             Chore::Board => self.open_board(events),
             Chore::Mail => self.open_letter(events),
             Chore::Join => self.join_in(events),
+            Chore::Lab => self.open_bench(events),
             // only in a room
             Chore::Use(_) => {}
             Chore::Enter => {
@@ -846,13 +903,17 @@ impl World {
     /// Crops drink and grow, and a ripe one left alone drops a seed beside it.
     pub fn grow(&mut self, events: &mut Vec<Event>) {
         for i in 0..TILES {
+            let (dries, grows) = self.pace_of(&self.tiles[i]);
+            let lasts = self.tiles[i]
+                .crop
+                .map_or(0.0, |crop| self.stage_for(crop, self.tiles[i].quirks));
             let tile = &mut self.tiles[i];
-            tile.wet = (tile.wet - DT).max(0.0);
+            tile.wet = (tile.wet - DT * dries).max(0.0);
+            tile.sang = (tile.sang + DT).min(LONG);
             let Some(crop) = tile.crop else { continue };
             if tile.stage < RIPE {
-                if tile.wet > 0.0 || !crop.drinks() {
-                    let lasts = self.tuning.stage_of(crop);
-                    tile.grown += DT;
+                if grows > 0.0 {
+                    tile.grown += DT * grows;
                     if tile.grown >= lasts {
                         tile.grown = 0.0;
                         tile.stage += 1;
@@ -881,7 +942,8 @@ impl World {
             tile.since = 0.0;
             for j in beside(i) {
                 if self.tiles[j].tilled && self.tiles[j].crop.is_none() {
-                    self.tiles[j].plant(crop);
+                    let quirks = self.tiles[i].quirks;
+                    self.tiles[j].plant_quirky(crop, quirks);
                     let at = self.map().tile_at(j);
                     events.push(Event::Reseeded {
                         crop,

@@ -873,13 +873,15 @@ pub enum Prop {
     Secret,
     /// Tall enough to hang lanterns from, over everybody's heads.
     Pole,
+    /// The biology table, at first in its box.
+    Lab,
 }
 
 /// How high a pole's string hangs.
 pub const POLE: f32 = 168.0;
 
 impl Prop {
-    pub const ALL: [Prop; 10] = [
+    pub const ALL: [Prop; 11] = [
         Prop::Signpost,
         Prop::Lamp,
         Prop::Board,
@@ -890,6 +892,7 @@ impl Prop {
         Prop::Mailbox,
         Prop::Secret,
         Prop::Pole,
+        Prop::Lab,
     ];
     pub fn foot(self) -> Vec2 {
         match self {
@@ -897,6 +900,7 @@ impl Prop {
             Prop::Board => vec2(38.0, 9.0),
             Prop::Bench => vec2(36.0, 10.0),
             Prop::Stall => vec2(60.0, 18.0),
+            Prop::Lab => vec2(50.0, 15.0),
             Prop::Barrel => vec2(18.0, 10.0),
             Prop::Pump => vec2(24.0, 11.0),
             Prop::Mailbox | Prop::Pole => vec2(12.0, 8.0),
@@ -909,6 +913,7 @@ impl Prop {
 pub fn prop(p: &mut Pen, what: Prop, seed: u32, planet: u32, state: u32) {
     let t = p.t;
     match what {
+        Prop::Lab => crate::lab_art::table(p, state),
         Prop::Signpost => {
             p.shadow(2.0, 0.0, 18.0, 5.0);
             p.path(&[vec2(0.0, -2.0), vec2(0.0, -76.0)], 13.0, INK);

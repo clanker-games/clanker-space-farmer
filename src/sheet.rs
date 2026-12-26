@@ -17,11 +17,11 @@ use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::TAU;
 
-pub const SHEETS: [&str; 37] = [
-    "dry", "drylap", "drycrop", "dryfar", "dark", "darklap", "darkcrop", "darkfar", "lands",
-    "decor", "every", "sit", "plays", "wrench", "stomp", "folk", "folk2", "town", "hall", "cave",
-    "cleared", "caves", "mine", "walk", "later", "mines", "ahead", "acts", "acts2", "finds",
-    "farmer", "farmer2", "robots", "robots2", "crops", "machines", "cast",
+pub const SHEETS: [&str; 39] = [
+    "quirks", "strolls", "dry", "drylap", "drycrop", "dryfar", "dark", "darklap", "darkcrop",
+    "darkfar", "lands", "decor", "every", "sit", "plays", "wrench", "stomp", "folk", "folk2",
+    "town", "hall", "cave", "cleared", "caves", "mine", "walk", "later", "mines", "ahead", "acts",
+    "acts2", "finds", "farmer", "farmer2", "robots", "robots2", "crops", "machines", "cast",
 ];
 
 /// A row of frames: its name, how long it lasts, and how a frame of it is drawn at a moment.
@@ -139,6 +139,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
         }
     };
     match SHEETS[world.choice.0 as usize] {
+        "quirks" => crate::lab_art::sheet(d, (world.clock / 5) as f32 / 12.0),
+        "strolls" => crate::lab_art::strolls(d),
         "decor" => pieces(world, d),
         "every" => every(world, d),
         "sit" => seats(world, d),
@@ -1276,7 +1278,7 @@ fn buildings(world: &World, d: &mut DrawList) {
     }
     for (i, what) in Prop::ALL.into_iter().enumerate() {
         let x = [
-            70.0, 175.0, 300.0, 440.0, 600.0, 740.0, 850.0, 950.0, 1060.0, 1240.0,
+            70.0, 175.0, 300.0, 440.0, 600.0, 740.0, 850.0, 950.0, 1060.0, 1240.0, 1165.0,
         ][i];
         p.at(x, 440.0, 0.0, 1.2, 1.2, |p| {
             town_art::prop(p, what, 0, 0, 6)

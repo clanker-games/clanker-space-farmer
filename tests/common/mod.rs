@@ -128,6 +128,8 @@ impl Bot {
                 ..Input::NONE
             },
             Scene::Weld => weld(w),
+            Scene::Lab => splice(w, tap),
+            Scene::Lens => chase(w, tap),
             Scene::Cave => self.cave(w, tap),
             Scene::Farm => {
                 let input = self.farm(w, tap);
@@ -252,6 +254,9 @@ impl Bot {
             return to(hatch(w.planet) + vec2(0.0, 8.0), 12.0);
         }
         for ask in w.open_asks() {
+            if ask == Ask::Weird && w.quirky_seeds() == [false; 2] {
+                return to(w.table()? + vec2(0.0, 30.0), 14.0);
+            }
             if ask == Ask::EveryField {
                 return Some(Input {
                     start: tap,
@@ -467,8 +472,47 @@ pub fn weld(w: &World) -> Input {
     }
 }
 
+/// At the biology table it catches the first quirk there is for the crop on it, and goes.
+pub fn splice(w: &World, tap: bool) -> Input {
+    let mixed = !w.lab.mix(w.on_bench()).is_none();
+    Input {
+        a: tap && !mixed,
+        b: tap && mixed,
+        ..Input::NONE
+    }
+}
+
+/// Under the lens it goes after the nearest germ that is wanted, with the arrows.
+pub fn chase(w: &World, tap: bool) -> Input {
+    let Some(lens) = &w.lens else {
+        return Input::NONE;
+    };
+    if lens.done > 0 {
+        return Input {
+            a: tap,
+            ..Input::NONE
+        };
+    }
+    let wanted = lens.germs.iter().filter(|g| g.quirky);
+    let to = wanted
+        .map(|g| g.pos - lens.tip)
+        .min_by(|a, b| a.length().total_cmp(&b.length()))
+        .unwrap_or(Vec2::ZERO);
+    Input {
+        right: to.x > 6.0,
+        left: to.x < -6.0,
+        down: to.y > 6.0,
+        up: to.y < -6.0,
+        a: to.length() < 40.0,
+        ..Input::NONE
+    }
+}
+
 /// How many crops in the basket an ask would take.
 fn wanted(w: &World, ask: Ask) -> u32 {
+    if ask == Ask::Weird {
+        return w.farmer.odds.all().min(1);
+    }
     let Some(want) = ask.wants() else { return 0 };
     let given = w.town.told(ask).given;
     (0..2)

@@ -2,6 +2,7 @@
 //! robots that need them; the last blank is each kind's own choice.
 
 use crate::crop_art::Crop;
+use crate::lab::Quirks;
 use crate::robot_art::Kind;
 use serde::{Deserialize, Serialize};
 
@@ -13,16 +14,40 @@ pub enum What {
     /// The second: droopberries, or pinkroots.
     Berries,
     Either,
+    /// For the planter: the first crop from the seed mixed at the biology table, or the second.
+    QuirkyMelons,
+    QuirkyBerries,
+    /// For who picks or hauls: whatever has no quirk.
+    Plain,
 }
 
 impl What {
-    pub const ALL: [What; 3] = [What::Melons, What::Berries, What::Either];
-    pub fn takes(self, crop: Crop) -> bool {
+    pub fn takes(self, crop: Crop, quirks: Quirks) -> bool {
         match self {
-            What::Melons => crop.index() == 0,
-            What::Berries => crop.index() == 1,
+            What::Melons | What::QuirkyMelons => crop.index() == 0,
+            What::Berries | What::QuirkyBerries => crop.index() == 1,
             What::Either => true,
+            What::Plain => quirks.is_none(),
         }
+    }
+
+    /// What a robot of a kind can be told, where there is quirky seed of these crops.
+    fn all(kind: Kind, quirky: [bool; 2]) -> Vec<What> {
+        use What::*;
+        // a planter plants one thing; the rest may take either
+        let (list, given): (&[What], [bool; 4]) = if kind == Kind::Planter {
+            (
+                &[Melons, QuirkyMelons, Berries, QuirkyBerries],
+                [true, quirky[0], true, quirky[1]],
+            )
+        } else {
+            (
+                &[Melons, Berries, Either, Plain],
+                [true, true, true, quirky[0] || quirky[1]],
+            )
+        };
+        let given = list.iter().zip(given).filter(|(_, given)| *given);
+        given.map(|(&what, _)| what).collect()
     }
 }
 
@@ -146,6 +171,9 @@ impl Order {
             Blank::What => match self.what {
                 What::Melons => crops[0].plural(),
                 What::Berries => crops[1].plural(),
+                What::QuirkyMelons => crops[0].quirky(),
+                What::QuirkyBerries => crops[1].quirky(),
+                What::Plain => "only what is plain",
                 What::Either => {
                     if kind == Kind::Picker {
                         "whatever is ripe"
@@ -249,12 +277,21 @@ impl Order {
 
     /// The next answer for a blank, or the one before.
     pub fn turn(&mut self, kind: Kind, blank: Blank, by: i32) {
+        self.turn_among(kind, blank, by, [false; 2]);
+    }
+
+    /// The same, where there is quirky seed of these of the planet's crops.
+    pub fn turn_among(&mut self, kind: Kind, blank: Blank, by: i32, quirky: [bool; 2]) {
         let next = |now: u8, n: i32| (i32::from(now) + by).rem_euclid(n) as u8;
         match blank {
             Blank::What => {
-                // a planter plants one thing; the rest may take either
-                let n = if kind == Kind::Planter { 2 } else { 3 };
-                self.what = What::ALL[next(self.what as u8, n) as usize];
+                let all = What::all(kind, quirky);
+                let now = all.iter().position(|&what| what == self.what);
+                self.what = match now {
+                    Some(now) => all[next(now as u8, all.len() as i32) as usize],
+                    // seed there is no longer
+                    None => all[0],
+                };
             }
             Blank::Field => self.field = next(self.field, 4),
             Blank::Pond => self.pond = next(self.pond, 2),
@@ -290,12 +327,18 @@ impl Order {
 
     /// The crop a planter puts in a row.
     pub fn plants(&self, row: usize, crops: [Crop; 2]) -> Crop {
-        let main = crops[usize::from(self.what == What::Berries)];
+        let second = matches!(self.what, What::Berries | What::QuirkyBerries);
+        let main = crops[usize::from(second)];
         if self.own && row % 2 == 1 {
             main.other()
         } else {
             main
         }
+    }
+
+    /// Whether it is quirky seed in that row. What goes between the rows is always plain.
+    pub fn plants_quirky(&self, row: usize) -> bool {
+        matches!(self.what, What::QuirkyMelons | What::QuirkyBerries) && !(self.own && row % 2 == 1)
     }
 }
 

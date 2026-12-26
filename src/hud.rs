@@ -181,7 +181,9 @@ fn tools(w: &World, p: &mut Pen) {
     p.tag("tools", 0)
         .sh1(CREAM, 3.0, rr(18.0, 626.0, wide, 76.0, 18.0));
     p.sh1(GOLD_L, 2.0, rr(28.0, 634.0, 88.0, 60.0, 12.0));
-    p.at(60.0, 684.0, 0.0, 0.95, 0.95, |p| picked(p, f.seed));
+    p.at(60.0, 684.0, 0.0, 0.95, 0.95, |p| {
+        crate::lab_art::seed_in_hand(p, f.seed, w.in_hand())
+    });
     // in a room the button leads out, and no seed is wanted
     if w.inside.is_none() {
         letters::text(p.d, Face::Plain, 88.0, 670.0, 17.0, INK, "{b}");
@@ -257,7 +259,11 @@ fn does(w: &World, p: &mut Pen) {
     } else {
         match w.chore() {
             Ok(Chore::Pick(_)) => "{a} Pick".into(),
-            Ok(Chore::Plant(_)) => format!("{{a}} Plant {}", w.farmer.seed.plural()),
+            Ok(Chore::Plant(_)) => format!("{{a}} Plant {}", w.in_hand().name(w.farmer.seed)),
+            Ok(Chore::Lab) => "{a} Use the biology table".into(),
+            Err(Some(Stuck::Shut(n))) => {
+                format!("Something in there blinks. It opens at {n} crops in the rocket")
+            }
             Ok(Chore::Water(_)) => "{a} Water".into(),
             Ok(Chore::Fill(_)) => "{a} Fill your can".into(),
             Ok(Chore::Tip) => "{a} Tip it into the rocket".into(),
@@ -277,6 +283,8 @@ fn does(w: &World, p: &mut Pen) {
                         w.ready(ask)
                             || matches!(ask.card().need, crate::asks::Need::Crops(_))
                                 && w.farmer.carries() > 0
+                            || matches!(ask.card().need, crate::asks::Need::Quirky(_))
+                                && w.farmer.odds.all() > 0
                     });
                 if w.letter_for(who) {
                     format!("{{a}} Give {} the letter", who.name())
@@ -374,10 +382,13 @@ pub fn pill(p: &mut Pen, x: f32, words: &str) {
 fn uses(w: &World, house: House) -> String {
     let k = &w.tuning;
     match house {
-        House::Pies => format!(
-            "Bake a pie: chores go quicker for {:.0} seconds",
-            k.pie_lasts
-        ),
+        House::Pies => match w.filling() {
+            Some(quirk) => format!("Bake a {} pie, and see what it does", quirk.name()),
+            None => format!(
+                "Bake a pie: chores go quicker for {:.0} seconds",
+                k.pie_lasts
+            ),
+        },
         House::Tools => format!("Mend a pan, for up to {} cogs", k.pan_pay),
         House::Post => {
             let n = w.farmer.carries() + w.crates.iter().flatten().sum::<u32>();
@@ -584,7 +595,14 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
             "The flags are up!".into(),
             "There's pie for the whole street.",
         ),
-        News::Baked => ("Warm pie!".into(), "Your gloves go quicker while it lasts."),
+        News::Baked => match w.town.flavor {
+            Some(quirk) => (format!("{} pie!", quirk.label()), quirk.in_a_pie()),
+            None => ("Warm pie!".into(), "Your gloves go quicker while it lasts."),
+        },
+        News::LabOpened => (
+            "The odd box is open!".into(),
+            "A biology table, behind the rocket. It gives crops quirks.",
+        ),
         News::Sent { n } => (format!("{n} by air mail!"), "Straight into the rocket."),
         News::OiledAll => ("Good as new!".into(), "Every robot is oiled."),
         News::JobTaken(job) => (job.notice().title.into(), job.notice().short),

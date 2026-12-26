@@ -293,6 +293,33 @@ const MINES: Lesson<World> = Lesson::new(
     .marker(|w| Some(Marker::Over(w.map().cave? + vec2(5.0, -126.0))))],
 );
 
+const QUIRKS: Lesson<World> = Lesson::new(
+    "quirks",
+    |w| w.lab.open && w.robots.iter().all(|r| r.ordered) && !w.full(),
+    &[
+        Step::new(
+            "quirks_table",
+            "The odd box behind the rocket is open. Press {a} at the biology table",
+            // who wants none of it is not asked for ever
+            |w| w.scene == Scene::Lab || has_mixed(w) || past_quirks(w),
+        )
+        .marker(|w| Some(Marker::Over(w.table()? + vec2(0.0, -120.0)))),
+        Step::new(
+            "quirks_seed",
+            "Your seed has a quirk now. Press {b} to change seeds, and plant some",
+            |w| w.tiles.iter().any(|t| !t.quirks.is_none()) || past_quirks(w),
+        ),
+    ],
+);
+
+fn has_mixed(w: &World) -> bool {
+    w.lab.mix.iter().any(|mix| !mix.is_none())
+}
+
+fn past_quirks(w: &World) -> bool {
+    w.cargo[0] + w.cargo[1] >= w.tuning.lab_at + 60 && !has_mixed(w)
+}
+
 fn foe(w: &World) -> Option<&crate::Foe> {
     w.den.as_ref()?.foe.as_ref()
 }
@@ -381,6 +408,7 @@ pub const LESSONS: &[Lesson<World>] = &[
     TRACTOR_DAY,
     MAIL,
     MINES,
+    QUIRKS,
 ];
 
 #[cfg(test)]

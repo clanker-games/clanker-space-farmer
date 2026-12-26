@@ -19,10 +19,13 @@ mod folk_art;
 mod glyphs;
 mod hud;
 mod kept;
+mod lab;
+mod lab_art;
 mod lands;
 mod lands_art;
 mod later_art;
 mod launch;
+mod lens;
 mod lessons;
 mod letters;
 mod life;
@@ -61,7 +64,11 @@ pub use decorate::{Hands, Held};
 pub use den::{BOLTS, Den, Foe, Job, Mine, Way, Work, ores, plan};
 pub use farm::{Chore, Facing, Farmer, Stuck, Tile, Tractor};
 pub use folk_art::Who;
+pub use lab::{
+    Bench, EARSHOT, FINDS, JARS, Lab, Odd, Odds, PLACES, Quirk, Quirks, Said, Stroller, germ_in,
+};
 pub use later_art::Brutal;
+pub use lens::{Germ, Lens};
 pub use lessons::LESSONS;
 pub use life::words::{On, Quiz, voice};
 pub use life::{
@@ -141,6 +148,7 @@ pub struct Tuning {
     pub stall_pays: [u32; 2],
     pub stall_swaps: [u32; 2],
     pub stall_crate: u32,
+    pub stall_quirky: [u32; 2],
     pub hearts: u32,
     pub brute_hits: [u32; 2],
     pub brute_speed: f32,
@@ -151,6 +159,14 @@ pub struct Tuning {
     pub shard_wet: f32,
     pub ember_pace: f32,
     pub curl_pace: f32,
+    pub lab_at: u32,
+    pub dropper_speed: f32,
+    pub big_slow: f32,
+    pub hasty: f32,
+    pub thrifty: f32,
+    pub sung: f32,
+    pub stroll_after: f32,
+    pub stroll_speed: f32,
 }
 
 impl Default for Tuning {
@@ -469,6 +485,45 @@ pub enum Event {
         x: f32,
         y: f32,
     },
+    /// The biology table is out of its box.
+    LabOpened,
+    /// What an odd thing from the pocket had in it.
+    FoundOut {
+        quirk: Quirk,
+    },
+    LensOpened,
+    /// The `n`th germ is up the dropper.
+    Caught {
+        n: u32,
+    },
+    /// A wrong one, and out it comes again.
+    Spat,
+    /// A crop takes a quirk for the first time.
+    Spliced {
+        crop: Crop,
+        quirk: Quirk,
+    },
+    /// The mix of a crop's quirky seed changed.
+    Mixed {
+        crop: Crop,
+    },
+    /// A ripe crop gets up and goes, and is in its crate.
+    SetOff {
+        crop: Crop,
+        x: f32,
+        y: f32,
+    },
+    Strolled {
+        crop: Crop,
+        x: f32,
+        y: f32,
+    },
+    /// A crop sings its note.
+    Sang {
+        note: u8,
+        x: f32,
+        y: f32,
+    },
 }
 
 impl Event {
@@ -508,6 +563,9 @@ impl Event {
             | Event::Note { x, y, .. }
             | Event::Drum { x, y, .. }
             | Event::Hammer { x, y }
+            | Event::SetOff { x, y, .. }
+            | Event::Strolled { x, y, .. }
+            | Event::Sang { x, y, .. }
             | Event::Plowed { x, y }
             | Event::SetDown { x, y, .. }
             | Event::TakenUp { x, y, .. }
@@ -547,6 +605,10 @@ pub enum Scene {
     Decorate,
     /// A visit to the cave, from its mouth and back to it.
     Cave,
+    /// The biology table's page.
+    Lab,
+    /// A drop under its lens.
+    Lens,
     /// A model sheet, for whoever draws the game.
     Sheet,
 }
@@ -571,6 +633,8 @@ pub enum Mote {
         to: Fly,
         late: f32,
         rooted: bool,
+        #[serde(default)]
+        quirks: Quirks,
     },
     Drop {
         dx: f32,
@@ -637,6 +701,8 @@ pub struct World {
     pub tiles: Vec<Tile>,
     /// Melons and droopberries in the red crate and the blue one.
     pub crates: [[u32; 2]; 2],
+    /// Which of them are quirky.
+    pub crate_odds: [Odds; 2],
     pub cargo: [u32; 2],
     /// Times the farmer has filled the can.
     pub fills: u32,
@@ -681,6 +747,12 @@ pub struct World {
     pub mine: Mine,
     /// Whoever is in the cave.
     pub den: Option<Den>,
+    /// The biology table, its page, and the drop under its lens.
+    pub lab: Lab,
+    pub bench: Bench,
+    pub lens: Option<Lens>,
+    /// Ripe crops on their way to a crate by themselves.
+    pub strollers: Vec<Stroller>,
     pub lessons: Lessons,
 }
 
@@ -720,6 +792,7 @@ pub enum News {
     LentAHand(Who),
     Closer(Who),
     Unveiled,
+    LabOpened,
 }
 
 impl News {
@@ -747,6 +820,7 @@ impl World {
             farmer,
             tiles: farm::field(false),
             crates: [[0; 2]; 2],
+            crate_odds: Default::default(),
             cargo: [0; 2],
             fills: 0,
             by_hand: 0,
@@ -789,6 +863,10 @@ impl World {
             rest: None,
             mine: Mine::new(0),
             den: None,
+            lab: Lab::default(),
+            bench: Bench::default(),
+            lens: None,
+            strollers: Vec::new(),
             lessons: Lessons::default(),
             tuning,
         }
@@ -838,6 +916,9 @@ impl World {
             ..Mine::new(self.planet)
         };
         self.farmer.seed = self.crops()[0];
+        // the table comes along, with all that is in its jars
+        self.lab = was.lab;
+        self.open_lab();
         self.farmer.big_basket = was.farmer.big_basket;
         self.farmer.wave = 1.6;
         // the robots come out to the left
@@ -900,6 +981,7 @@ impl World {
                     to,
                     late: i as f32 * 0.07,
                     rooted: false,
+                    quirks: Quirks::NONE,
                 },
                 at: from,
                 age: 0.0,
@@ -966,6 +1048,7 @@ impl World {
         }
         self.park();
         robots::step(self, &blocks, events);
+        self.step_quirks(&blocks, events);
         self.step_town(&blocks, events);
         self.step_decor(events);
         self.step_rest();
@@ -1148,6 +1231,8 @@ impl Game for World {
             Scene::Trunk => self.step_trunk(input, events),
             Scene::Decorate => self.step_decorate(input, events),
             Scene::Cave => self.step_cave(input, events),
+            Scene::Lab => self.step_bench(input, events),
+            Scene::Lens => self.step_lens(input, events),
             Scene::Sheet => {}
             Scene::End => {
                 let on = self.planet == 0 && !pressed.b;
@@ -1161,6 +1246,7 @@ impl Game for World {
                 }
             }
         }
+        self.trim_odds();
         self.count_job(events, from);
         self.notice(&events[from..]);
         for event in &mut events[from..] {
@@ -1200,6 +1286,7 @@ impl Game for World {
                 Event::LentAHand { who } => News::LentAHand(who),
                 Event::Closer { who, .. } => News::Closer(who),
                 Event::Unveiled => News::Unveiled,
+                Event::LabOpened => News::LabOpened,
                 _ => continue,
             };
             // the day's small news waits for whatever is being told
@@ -1253,6 +1340,11 @@ impl Game for World {
             }
             Scene::Cave => den_view::draw(self, d),
             Scene::Weld => weld_art::draw(self, d),
+            Scene::Lab => {
+                view::dim_farm(self, d);
+                lab_art::draw(self, d);
+            }
+            Scene::Lens => lab_art::draw_lens(self, d),
             Scene::Decorate => decorate::draw(self, d),
             Scene::Sheet => sheet::draw(self, d),
             Scene::Launch | Scene::End => launch::draw(self, d),
@@ -1261,7 +1353,7 @@ impl Game for World {
 
     fn draw_cursor(&self, _seat: u32, pointer: Option<(i32, i32)>, d: &mut DrawList) {
         let Some((x, y)) = pointer else { return };
-        if self.scene != Scene::Weld {
+        if !matches!(self.scene, Scene::Weld | Scene::Lens) {
             hud::cursor(d, x as f32, y as f32);
         }
     }
@@ -1306,6 +1398,10 @@ impl Game for World {
                 | Event::Cleared
                 | Event::SetUp { .. }
                 | Event::Emptied { .. }
+                | Event::LabOpened
+                | Event::FoundOut { .. }
+                | Event::Spliced { .. }
+                | Event::Mixed { .. }
         )
     }
 
@@ -1326,6 +1422,7 @@ impl Game for World {
         self.check_town()?;
         self.check_decor()?;
         self.check_mine()?;
+        self.check_lab()?;
         if self.farmer.can > self.can_room() || self.farmer.carries() > self.basket_room() {
             return Err(format!(
                 "the farmer holds {} water and {} crops",
@@ -1465,6 +1562,22 @@ impl Game for World {
             Event::LetterRead { .. } => "letter",
             Event::StarFell { .. } => "star",
             Event::Hammer { .. } => "clank",
+            Event::LabOpened => "news",
+            Event::FoundOut { .. } | Event::Spliced { .. } => "closer",
+            Event::LensOpened => "gulp",
+            Event::Caught { .. } => "slurp",
+            Event::Spat => "ptoo",
+            Event::Mixed { .. } => "plink",
+            Event::SetOff { .. } => "hup",
+            Event::Strolled { .. } => "crate",
+            Event::Sang { note, .. } => match note {
+                1 => "la_1",
+                2 => "la_2",
+                3 => "la_3",
+                5 => "la_5",
+                6 => "la_6",
+                _ => "la_8",
+            },
             Event::Drum { high, .. } => {
                 if *high {
                     "drum_high"
@@ -1520,6 +1633,8 @@ impl Game for World {
         goals.reach("cave_cleared", self.mine.cleared);
         goals.reach("cave_works_all", self.mine.works.iter().all(Work::runs));
         goals.reach("rocket_full", self.full());
+        goals.reach("lab_open", self.lab.open);
+        goals.reach("quirk_caught", self.lab.caught.iter().any(|c| !c.is_none()));
         goals.reach("furrow_round", self.round > 0);
         goals.reach("the_end", self.scene == Scene::End);
     }

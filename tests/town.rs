@@ -485,7 +485,7 @@ fn a_good_neighbor_does_every_favor() {
                 "home: {done:?} cogs {} owns {:?}",
                 world.town.cogs, world.town.owns
             );
-            assert_eq!(done.len(), 13, "{done:?}");
+            assert_eq!(done.len(), 14, "{done:?}");
             assert_eq!(world.town.owns.len(), 5);
             bot.orders = [
                 order(What::Either, 0, 0, 0, false, false),

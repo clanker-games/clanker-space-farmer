@@ -505,6 +505,7 @@ const STRING: f32 = 330.0;
 
 enum Thing {
     Crop(usize),
+    Stroller(usize),
     Rock(usize),
     Tree(usize),
     Flower(u32),
@@ -537,6 +538,9 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
         if tile.crop.is_some() {
             add(w.map().tile_at(i), 60.0, 0.0, &|| Thing::Crop(i));
         }
+    }
+    for (i, s) in w.strollers.iter().enumerate() {
+        add(s.pos, 70.0, 0.0, &|| Thing::Stroller(i));
     }
     for (i, (at, _, _)) in w.map().rocks.into_iter().enumerate() {
         add(at, 90.0, 0.0, &|| Thing::Rock(i));
@@ -800,12 +804,15 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 into: if ripe {
                     0.0
                 } else {
-                    (tile.grown / w.tuning.stage_of(kind)).min(1.0)
+                    (tile.grown / w.stage_for(kind, tile.quirks)).min(1.0)
                 },
                 since: (tile.since * 24.0).floor() / 24.0,
                 dry: tile.wet <= 0.0 && tile.stage > 0 && tile.thirsty(),
                 seed: (i as u32 * 7) % 45,
                 look,
+                quirks: tile.quirks,
+                sang: tile.sang,
+                full: (tile.wet / w.tuning.wet).min(1.0),
             };
             let lean = if tile.stage == 0 {
                 0.0
@@ -815,6 +822,25 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
             p.tag("crop", i as u32)
                 .at(q.x, q.y + 3.0, lean, 1.0, 1.0, |p| {
                     crop_art::crop(p, &plant)
+                });
+        }
+        Thing::Stroller(i) => {
+            let s = &w.strollers[i];
+            // it climbs out of its hole with a hop
+            let out = (s.age / 0.45).min(1.0);
+            let up = trig::sin(out * PI) * 16.0;
+            p.tag("stroller", i as u32)
+                .at(q.x, q.y + 3.0 - up, 0.0, s.face, 1.0, |p| {
+                    crate::lab_art::stroller(
+                        p,
+                        &crate::lab_art::Walk {
+                            crop: s.crop,
+                            quirks: s.quirks,
+                            phase: s.phase,
+                            moving: if out < 1.0 { 0.0 } else { 1.0 },
+                            stride: vec2(s.stride.x * s.face, s.stride.y),
+                        },
+                    )
                 });
         }
         Thing::Rock(i) => {
@@ -1029,6 +1055,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 let state = match what {
                     town_art::Prop::Mailbox => w.town.life.post.waiting.len() as u32,
                     town_art::Prop::Secret => w.town.life.secret,
+                    town_art::Prop::Lab => crate::lab_art::state(w),
                     _ => 0,
                 };
                 town_art::prop(p, what, i as u32, w.planet, state)
@@ -1337,8 +1364,9 @@ pub fn calls(w: &World, who: Who) -> Option<Call> {
             Need::Crops(want) => {
                 (0..2).all(|i| w.farmer.basket[i] + w.town.told(ask).given[i] >= want[i])
             }
+            Need::Quirky(n) => w.farmer.odds.all() + w.town.told(ask).got >= n,
             _ => w.ready(ask),
-        };
+        } || w.has_instead(ask);
         return enough.then_some(Call::Bring);
     }
     w.next_ask(who).map(|_| Call::New)
@@ -1402,6 +1430,20 @@ fn lamps(w: &World) -> Vec<(Vec2, f32)> {
                 e.x.abs() < VIEW.x * 0.5 + r && e.y.abs() < VIEW.y * 0.5 + r + 60.0
             }),
     );
+    // crops that glow
+    let shines = |t: &crate::Tile| t.quirks.has(crate::Quirk::Glowing) && t.stage + 1 >= RIPE;
+    out.extend(
+        (0..TILES)
+            .filter(|&i| shines(&w.tiles[i]))
+            .map(|i| (w.map().tile_at(i), 62.0))
+            .filter(|&(at, r)| {
+                let e = wrap.delta(w.cam, at);
+                e.x.abs() < VIEW.x * 0.5 + r && e.y.abs() < VIEW.y * 0.5 + r
+            }),
+    );
+    if w.taste() == Some(crate::Quirk::Glowing) && w.inside.is_none() {
+        out.push((w.farmer.pos, 130.0));
+    }
     if w.gathering().is_some() {
         out.push((w.evening_middle() + vec2(0.0, 10.0), 225.0));
     }
@@ -1526,7 +1568,11 @@ fn motes(look: &Look, p: &mut Pen) {
         let u = (fx.age / fx.life()).clamp(0.0, 1.0);
         match fx.mote {
             Mote::Crop {
-                crop, late, rooted, ..
+                crop,
+                late,
+                rooted,
+                quirks,
+                ..
             } if fx.age < late => {
                 if rooted {
                     // holding on: it stretches and shivers under the hand
@@ -1544,6 +1590,7 @@ fn motes(look: &Look, p: &mut Pen) {
                                     p,
                                     &Plant {
                                         look: (0.0, -0.9),
+                                        quirks,
                                         ..Plant::ripe(crop, 0)
                                     },
                                 )
@@ -1552,7 +1599,13 @@ fn motes(look: &Look, p: &mut Pen) {
                     });
                 }
             }
-            Mote::Crop { crop, to, late, .. } => {
+            Mote::Crop {
+                crop,
+                to,
+                late,
+                quirks,
+                ..
+            } => {
                 let u = (fx.age - late) / (fx.life() - late);
                 let end = match to {
                     Fly::Farmer => w.farmer.pos + vec2(0.0, -112.0),
@@ -1568,7 +1621,9 @@ fn motes(look: &Look, p: &mut Pen) {
                 look.each(wrap.norm(at), 40.0, |q| {
                     p.at(q.x, q.y, 0.0, 0.75 / long, 0.75 * long, |p| {
                         p.at(0.0, -9.0, u * TAU, 1.0, 1.0, |p| {
-                            p.at(0.0, 9.0, 0.0, 1.0, 1.0, |p| crop_art::picked(p, crop))
+                            p.at(0.0, 9.0, 0.0, 1.0, 1.0, |p| {
+                                crate::lab_art::picked(p, crop, quirks)
+                            })
                         })
                     })
                 });

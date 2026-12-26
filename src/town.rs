@@ -144,6 +144,8 @@ pub struct Town {
     pub oiled: u32,
     /// Seconds left of a warm pie, and until Burr has a pan to mend.
     pub warm: f32,
+    /// The quirk that pie takes after, if its filling had one.
+    pub flavor: Option<crate::Quirk>,
     pub pan_wait: f32,
     /// The overalls paid for, and those worn.
     pub trunk: Vec<Overalls>,
@@ -294,6 +296,7 @@ impl Town {
             chats: 0,
             oiled: 0,
             warm: 0.0,
+            flavor: None,
             pan_wait: 0.0,
             trunk: Vec::new(),
             wears: Overalls::Denim,
@@ -347,6 +350,7 @@ impl World {
             Need::Finds(n) => (told.got.count_ones(), n),
             Need::So(is) => (u32::from(is(self)), 1),
             Need::More(count, n) => (count(self).saturating_sub(told.from), n),
+            Need::Quirky(n) => (told.got, n),
         };
         if told.stage == Stage::Done {
             (of, of)
@@ -508,6 +512,12 @@ impl World {
 
     /// Crops out of the basket for who asked for them: how many changed hands.
     pub(crate) fn hand_over(&mut self, ask: Ask) -> u32 {
+        if let Need::Quirky(n) = ask.card().need {
+            let lacks = n.saturating_sub(self.town.told(ask).got);
+            let n = self.hand_odd(ask, None, None, lacks);
+            self.town.told[ask as usize].got += n;
+            return n;
+        }
         let Need::Crops(want) = ask.card().need else {
             return 0;
         };
@@ -525,6 +535,42 @@ impl World {
             }
         }
         all
+    }
+
+    /// The other way through an ask: the basket holds what does as well.
+    pub fn has_instead(&self, ask: Ask) -> bool {
+        ask.instead()
+            .is_some_and(|i| i.n > 0 && self.farmer.odds.count(Some(i.quirk), i.crop) >= i.n)
+    }
+
+    /// Hands that over, and tells whether it did.
+    pub(crate) fn hand_instead(&mut self, ask: Ask) -> bool {
+        let Some(i) = ask.instead().filter(|_| self.has_instead(ask)) else {
+            return false;
+        };
+        self.hand_odd(ask, Some(i.quirk), i.crop, i.n);
+        self.town.cogs += i.more;
+        true
+    }
+
+    /// Quirky crops out of the basket for who asked: how many changed hands.
+    fn hand_odd(
+        &mut self,
+        ask: Ask,
+        quirk: Option<crate::Quirk>,
+        crop: Option<usize>,
+        n: u32,
+    ) -> u32 {
+        let gave = self.farmer.odds.take(quirk, crop, n);
+        for crop in self.crops() {
+            let n = gave[crop.index()];
+            if n > 0 {
+                self.farmer.basket[crop.index()] -= n;
+                let from = self.farmer.pos + vec2(0.0, -100.0);
+                self.fly(crop, from, crate::Fly::Folk(ask.card().who), n);
+            }
+        }
+        gave[0] + gave[1]
     }
 
     /// An ask is done and paid.
@@ -657,6 +703,7 @@ pub static PROPS: [&[(Prop, Vec2)]; 2] = [
         (Prop::Bench, vec2(1.2 * T, 1.0 * T)),
         (Prop::Stall, vec2(23.6 * T, 1.5 * T)),
         (Prop::Secret, SECRET[0]),
+        (Prop::Lab, vec2(18.9 * T, 10.9 * T)),
         // either side of the square
         (Prop::Pole, vec2(1.95 * T, 3.7 * T)),
         (Prop::Pole, vec2(8.65 * T, 3.7 * T)),
@@ -668,6 +715,7 @@ pub static PROPS: [&[(Prop, Vec2)]; 2] = [
         (Prop::Mailbox, MAILBOX),
         // he brought it along
         (Prop::Secret, SECRET[1]),
+        (Prop::Lab, vec2(10.2 * T, 11.4 * T)),
         (Prop::Pole, vec2(11.25 * T, 27.1 * T)),
         (Prop::Pole, vec2(17.95 * T, 27.1 * T)),
     ],

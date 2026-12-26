@@ -1115,6 +1115,9 @@ impl World {
         if let Some(cave) = self.mouth() {
             out.push((cave + vec2(0.0, 16.0), vec2(60.0, 34.0)));
         }
+        if let Some(table) = self.table() {
+            out.push((table + vec2(0.0, 18.0), vec2(54.0, 24.0)));
+        }
         if self.planet == 0 {
             out.push((crate::STALL, vec2(60.0, 24.0)));
             out.push((crate::BOARD, vec2(46.0, 24.0)));

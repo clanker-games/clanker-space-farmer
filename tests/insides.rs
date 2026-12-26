@@ -369,6 +369,11 @@ fn the_stall_trades_what_its_rows_say() {
     hold(&mut world, Input::NONE, 10);
     for (i, deal) in Deal::ALL.into_iter().enumerate() {
         assert_eq!(world.pick, i as u32);
+        if deal == Deal::Quirky {
+            // quirky crops have a test of their own, in tests/lab.rs
+            press(&mut world, DOWN);
+            continue;
+        }
         // too little of anything
         world.farmer.basket = [0, 0];
         world.town.cogs = 0;

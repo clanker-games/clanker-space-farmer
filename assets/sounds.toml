@@ -57,6 +57,21 @@ refused = { preset = "knock", energy = -34, pitch = 0.6 }
 door = { preset = "knock", energy = -31, pitch = 0.8 }
 # a pie comes out of the oven
 baked = { preset = "bell", energy = -29, pitch = 1.6 }
+# up the dropper it goes
+slurp = { preset = "pluck", energy = -29, vary = 0.6, pitch = 2.0 }
+# a wrong one, spat out
+ptoo = { preset = "splat", energy = -32, vary = 0.6, pitch = 1.8 }
+# a drop into the seed, or out of it
+plink = { preset = "bar", energy = -32, pitch = 2.0 }
+# a ripe crop gets to its feet
+hup = { preset = "pluck", energy = -31, vary = 0.8, pitch = 1.5 }
+# crops that sing, a note each
+la_1 = { preset = "pipe", energy = -37, pitch = 1.0 }
+la_2 = { preset = "pipe", energy = -37, pitch = 1.122 }
+la_3 = { preset = "pipe", energy = -37, pitch = 1.26 }
+la_5 = { preset = "pipe", energy = -37, pitch = 1.498 }
+la_6 = { preset = "pipe", energy = -37, pitch = 1.682 }
+la_8 = { preset = "pipe", energy = -37, pitch = 2.0 }
 # crops go up the mail's tube
 tube = { preset = "whoosh", energy = -27, pitch = 0.8, stretch = 1.5 }
 # the stall's till rings

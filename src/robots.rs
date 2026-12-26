@@ -1,8 +1,9 @@
 //! The robots at work. Each reads its order, picks a job nobody else has, and walks there.
 
 use crate::crop_art::Crop;
+use crate::lab::Odds;
 use crate::looks::LONG;
-use crate::orders::{EVERY, Order};
+use crate::orders::{EVERY, Order, What};
 use crate::planet::*;
 use crate::robot_art::Kind;
 use crate::{Event, Fly, World};
@@ -60,6 +61,8 @@ pub struct Robot {
     /// A waterer told "then" takes its places in turns, a canful each: this one is the next's.
     pub second: bool,
     pub load: [u32; 2],
+    /// Which of them are quirky.
+    pub odds: Odds,
     /// From 0, fresh, to 1: a worn robot is slow and never stops.
     pub wear: f32,
     pub nap: Option<Nap>,
@@ -93,6 +96,7 @@ impl Robot {
             can: 0,
             second: false,
             load: [0, 0],
+            odds: Odds::default(),
             wear: 0.0,
             nap: Some(Nap::NoOrder),
             age: 0,
@@ -125,6 +129,19 @@ impl World {
     fn crate_at(&self, pos: Vec2) -> usize {
         let far = |c: usize| self.tuning.wrap.distance(pos, self.map().crates[c]);
         usize::from(far(1) < far(0))
+    }
+
+    /// How many of a crop in a crate a hauler told this much would take.
+    fn stock_for(&self, what: What, c: usize, crop: Crop) -> u32 {
+        let (all, odd) = (
+            self.crates[c][crop.index()],
+            self.crate_odds[c].of(crop.index()),
+        );
+        match what {
+            What::Plain => all.saturating_sub(odd),
+            _ if what.takes(crop, crate::Quirks::NONE) => all,
+            _ => 0,
+        }
     }
 }
 
@@ -251,7 +268,8 @@ fn plan(world: &mut World, i: usize) -> Do {
                 world.tiles[t].ripe().is_some_and(|crop| {
                     // what drops no seed is not left for it
                     let seeds = !crop.regrows();
-                    order.what.takes(crop) && !(order.own && seeds && left_for_seed(t))
+                    order.what.takes(crop, world.tiles[t].quirks)
+                        && !(order.own && seeds && left_for_seed(t))
                 })
             };
             let job = if full {
@@ -281,12 +299,8 @@ fn plan(world: &mut World, i: usize) -> Do {
                 return Do::Go(HOPPER + vec2(0.0, 10.0));
             }
             let stock = |c: u8| -> u32 {
-                world
-                    .crops()
-                    .iter()
-                    .filter(|&&crop| order.what.takes(crop))
-                    .map(|&crop| world.crates[c as usize][crop.index()])
-                    .sum()
+                let of = |crop: Crop| world.stock_for(order.what, c as usize, crop);
+                world.crops().map(of).iter().sum()
             };
             let enough = |c: u8| {
                 stock(c)
@@ -348,6 +362,8 @@ pub fn step(world: &mut World, blocks: &[(Vec2, Vec2)], events: &mut Vec<Event>)
     for i in 0..world.robots.len() {
         world.robots[i].age += 1;
         let pace = 1.0 - world.tuning.wear_slows * world.robots[i].wear;
+        // whoever is sung to works to the beat
+        let pace = pace * world.to_the_beat(world.robots[i].pos);
         if world.robots[i].work > 0.0 {
             let was = world.robots[i].work;
             let r = &mut world.robots[i];
@@ -488,8 +504,9 @@ fn half_way(world: &mut World, i: usize, events: &mut Vec<Event>) {
     };
     match r.kind {
         Kind::Picker => {
-            if let Some(crop) = world.tiles[tile].pick(world.tuning.vine_picks) {
-                world.robots[i].load[crop.index()] += 1;
+            if let Some((crop, n, quirks)) = world.reap(tile) {
+                world.robots[i].load[crop.index()] += n;
+                world.robots[i].odds.add(crop.index(), quirks, n);
                 world.robots[i].job = None;
                 world.clods(world.map().tile_at(tile), 4, 0.0);
                 events.push(Event::Picked {
@@ -508,7 +525,12 @@ fn half_way(world: &mut World, i: usize, events: &mut Vec<Event>) {
                     row_of(tile)
                 };
                 let crop = r.order.plants(row, world.crops());
-                world.tiles[tile].plant(crop);
+                let quirks = if r.order.plants_quirky(row) {
+                    world.lab.mix(crop)
+                } else {
+                    crate::Quirks::NONE
+                };
+                world.tiles[tile].plant_quirky(crop, quirks);
                 world.clods(world.map().tile_at(tile) + vec2(0.0, 2.0), 3, 0.0);
                 events.push(Event::Planted {
                     crop,
@@ -559,8 +581,11 @@ fn finish(world: &mut World, i: usize, events: &mut Vec<Event>) {
                     .crate_room()
                     .saturating_sub(world.crates[c].iter().sum());
                 for crop in world.crops() {
-                    let n = world.robots[i].load[crop.index()].min(room);
+                    let had = world.robots[i].load[crop.index()];
+                    let n = had.min(room);
                     room -= n;
+                    let odds = world.robots[i].odds.shift(crop.index(), n, had);
+                    world.crate_odds[c].join(odds);
                     world.robots[i].load[crop.index()] -= n;
                     world.crates[c][crop.index()] += n;
                     if n > 0 {
@@ -583,9 +608,12 @@ fn finish(world: &mut World, i: usize, events: &mut Vec<Event>) {
                 let mut crops = world.crops();
                 crops.sort_by_key(|&crop| world.cargo[crop.index()] >= world.goal());
                 for crop in crops {
-                    if order.what.takes(crop) {
-                        let n = world.crates[c][crop.index()].min(room);
+                    let had = world.crates[c][crop.index()];
+                    let n = world.stock_for(order.what, c, crop).min(room);
+                    if n > 0 {
                         room -= n;
+                        let odds = world.crate_odds[c].shift(crop.index(), n, had);
+                        world.robots[i].odds.join(odds);
                         world.crates[c][crop.index()] -= n;
                         world.robots[i].load[crop.index()] += n;
                     }

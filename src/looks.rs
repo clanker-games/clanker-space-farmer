@@ -173,12 +173,13 @@ impl World {
     }
 
     /// A picked crop: it holds on to the ground until the farmer's tug, then flies.
-    pub(crate) fn pull(&mut self, crop: crate::Crop, at: Vec2) {
+    pub(crate) fn pull(&mut self, crop: crate::Crop, quirks: crate::Quirks, at: Vec2) {
         let mote = Mote::Crop {
             crop,
             to: Fly::Farmer,
             late: 0.2,
             rooted: true,
+            quirks,
         };
         self.fx.push(Fx { mote, at, age: 0.0 });
         self.clods(at, 5, 0.2);

@@ -320,10 +320,23 @@ impl World {
         }
         match house {
             House::Pies => {
-                for n in &mut self.farmer.basket {
-                    *n -= self.tuning.pie_crops;
+                let flavor = self.filling();
+                for crop in 0..2 {
+                    let n = self.tuning.pie_crops;
+                    // the oddest go in, since that is what they are saved for
+                    let odd =
+                        flavor.map_or(0, |q| self.farmer.odds.take(Some(q), Some(crop), n)[crop]);
+                    let had = self.farmer.basket[crop] - odd;
+                    self.farmer.odds.shift(crop, n - odd, had);
+                    self.farmer.basket[crop] -= n;
                 }
-                self.town.warm = self.tuning.pie_lasts;
+                self.town.flavor = flavor;
+                self.town.warm = self.tuning.pie_lasts
+                    * if flavor == Some(crate::Quirk::Big) {
+                        1.6
+                    } else {
+                        1.0
+                    };
                 self.feel(Who::Crumb);
                 events.push(Event::Baked);
             }
@@ -337,6 +350,7 @@ impl World {
             House::Post => {
                 self.town.cogs -= self.tuning.postage;
                 let mut load = std::mem::take(&mut self.farmer.basket);
+                self.crate_odds = Default::default();
                 for stock in &mut self.crates {
                     for (all, n) in load.iter_mut().zip(std::mem::take(stock)) {
                         *all += n;

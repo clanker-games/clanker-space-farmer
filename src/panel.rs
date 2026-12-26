@@ -137,8 +137,10 @@ impl World {
             events.push(Event::Chose);
         }
         if turn != 0 {
+            let quirky = self.quirky_seeds();
             let r = &mut self.robots[row];
-            r.order.turn(r.kind, r.order.blanks(r.kind)[blank], turn);
+            let blank = r.order.blanks(r.kind)[blank];
+            r.order.turn_among(r.kind, blank, turn, quirky);
             // what it was at is dropped, half done or not
             r.job = None;
             r.work = 0.0;
@@ -307,7 +309,7 @@ mod tests {
             seen += 1;
             for &blank in order.blanks(kind) {
                 let mut next = order;
-                next.turn(kind, blank, 1);
+                next.turn_among(kind, blank, 1, [true; 2]);
                 if !all.contains(&next) {
                     all.push(next);
                 }
@@ -328,7 +330,7 @@ mod tests {
                         (bit.x, bit.y)
                     };
                     let mut next = order;
-                    next.turn(kind, blank, 1);
+                    next.turn_among(kind, blank, 1, [true; 2]);
                     // one that grows too long for its line may still go to the next
                     if blank == Blank::Then || blank == Blank::Field && kind == Kind::Waterer {
                         assert_eq!(left(&order), left(&next), "{kind:?} {order:?}");

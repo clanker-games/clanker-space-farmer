@@ -3,6 +3,8 @@
 //! stem. `later_art` draws the second's. A ripe one wakes up, so its eyes say
 //! "pick me".
 
+use crate::lab::Quirks;
+use crate::lab_art::{self, Face as Mug};
 use crate::later_art::{self, Later, PINK, SKY};
 use crate::pen::{pal::*, *};
 use engine::prelude::*;
@@ -46,6 +48,15 @@ impl Crop {
             Crop::Berry => "droopberries",
             Crop::Vine => "bellvines",
             Crop::Root => "pinkroots",
+        }
+    }
+    /// Grown from seed off the biology table.
+    pub fn quirky(self) -> &'static str {
+        match self {
+            Crop::Melon => "quirky gold melons",
+            Crop::Berry => "quirky droopberries",
+            Crop::Vine => "quirky bellvines",
+            Crop::Root => "quirky pinkroots",
         }
     }
     /// A single one.
@@ -176,6 +187,10 @@ pub struct Plant {
     pub seed: u32,
     /// Where its eyes go.
     pub look: (f32, f32),
+    pub quirks: Quirks,
+    /// Seconds since it last sang a note, and how much there is in a thrifty one's glass.
+    pub sang: f32,
+    pub full: f32,
 }
 
 impl Plant {
@@ -188,12 +203,25 @@ impl Plant {
             dry: false,
             seed,
             look: (0.0, 0.0),
+            quirks: Quirks::NONE,
+            sang: crate::looks::LONG,
+            full: 1.0,
         }
     }
 }
 
 /// A crop standing on the ground at the origin.
 pub fn crop(p: &mut Pen, o: &Plant) {
+    if o.quirks.is_none() || o.stage == 0 {
+        return any(p, o);
+    }
+    lab_art::under(p, o);
+    let k = lab_art::grown_by(o);
+    p.at(0.0, 0.0, 0.0, k, k, |p| any(p, o));
+    lab_art::beside(p, o);
+}
+
+fn any(p: &mut Pen, o: &Plant) {
     match o.kind {
         Crop::Melon => growing(p, o, SEED, |p, b| grown(p, o, b)),
         Crop::Berry => growing(p, o, BERRY_L, |p, b| grown(p, o, b)),
@@ -352,6 +380,7 @@ fn grown(p: &mut Pen, o: &Plant, b: f32) {
                         p.eye_ink(-4.4, -15.5, 3.9, 5.4, o.look, open, 1.4);
                         p.eye_ink(4.4, -15.5, 3.9, 5.4, o.look, open, 1.4);
                     }
+                    lab_art::face(p, o, &Mug::at(0.0, -r * 0.82, r));
                 });
             }
         },
@@ -411,6 +440,7 @@ fn grown(p: &mut Pen, o: &Plant, b: f32) {
                     p.eye_ink(-3.6, 15.0, 3.5, 4.9, o.look, open, 1.3);
                     p.eye_ink(3.8, 15.0, 3.5, 4.9, o.look, open, 1.3);
                 }
+                lab_art::face(p, o, &Mug::at(0.0, 13.0, if ripe { 12.6 } else { 7.4 }));
             });
         }
     }

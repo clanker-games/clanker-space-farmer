@@ -6,6 +6,7 @@ use crate::crop_art::Crop;
 use crate::decor::{Piece, Placed};
 use crate::den::Mine;
 use crate::farm::Tile;
+use crate::lab::{Lab, Odds, Quirk, Quirks, SILENT, Stroller};
 use crate::life::Life;
 use crate::looks::LONG;
 use crate::orders::{EVERY, Order};
@@ -46,6 +47,24 @@ pub struct Kept {
     mine: Mine,
     #[serde(default)]
     decor: KeptDecor,
+    /// A farm put away before there was a biology table finds its box shut, or open if the
+    /// rocket holds enough.
+    #[serde(default)]
+    lab: Lab,
+    #[serde(default)]
+    crate_odds: [Odds; 2],
+    #[serde(default)]
+    strollers: Vec<KeptStroller>,
+}
+
+/// A crop on its way to a crate: where, how many it is, and which crate.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct KeptStroller {
+    pos: Vec2,
+    crop: Crop,
+    quirks: Quirks,
+    n: u32,
+    to: u32,
 }
 
 /// The pieces by name, so one added later breaks no save.
@@ -78,6 +97,7 @@ struct KeptTown {
     chats: u32,
     oiled: u32,
     warm: f32,
+    flavor: Option<Quirk>,
     pan_wait: f32,
     trunk: Vec<Overalls>,
     wears: Overalls,
@@ -94,6 +114,10 @@ struct KeptFarmer {
     big_can: bool,
     big_basket: bool,
     basket: [u32; 2],
+    #[serde(default)]
+    quirky: bool,
+    #[serde(default)]
+    odds: Odds,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -104,6 +128,8 @@ struct KeptTile {
     grown: f32,
     wet: f32,
     picks: u32,
+    #[serde(default)]
+    quirks: Quirks,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -117,6 +143,8 @@ struct KeptRobot {
     wear: f32,
     /// Steps since it came, while that still matters: a new one walks out of the doorway.
     age: u32,
+    #[serde(default)]
+    odds: Odds,
 }
 
 impl World {
@@ -132,6 +160,8 @@ impl World {
                 big_can: f.big_can,
                 big_basket: f.big_basket,
                 basket: f.basket,
+                quirky: f.quirky,
+                odds: f.odds.clone(),
             },
             tiles: self
                 .tiles
@@ -143,6 +173,7 @@ impl World {
                     grown: t.grown,
                     wet: t.wet,
                     picks: t.picks,
+                    quirks: t.quirks,
                 })
                 .collect(),
             crates: self.crates,
@@ -162,6 +193,7 @@ impl World {
                     load: r.load,
                     wear: r.wear,
                     age: r.age.min(1000),
+                    odds: r.odds.clone(),
                 })
                 .collect(),
             knows_then: self.knows_then,
@@ -182,6 +214,7 @@ impl World {
                 chats: self.town.chats,
                 oiled: self.town.oiled,
                 warm: self.town.warm,
+                flavor: self.town.flavor,
                 pan_wait: self.town.pan_wait,
                 trunk: self.town.trunk.clone(),
                 wears: self.town.wears,
@@ -210,6 +243,19 @@ impl World {
                     .collect(),
             },
             mine: self.mine.clone(),
+            lab: self.lab.clone(),
+            crate_odds: self.crate_odds.clone(),
+            strollers: self
+                .strollers
+                .iter()
+                .map(|s| KeptStroller {
+                    pos: s.pos,
+                    crop: s.crop,
+                    quirks: s.quirks,
+                    n: s.n,
+                    to: s.to,
+                })
+                .collect(),
         }
     }
 
@@ -226,6 +272,8 @@ impl World {
         w.farmer.big_can = f.big_can;
         w.farmer.big_basket = f.big_basket;
         w.farmer.basket = f.basket;
+        w.farmer.quirky = f.quirky;
+        w.farmer.odds = f.odds;
         w.cam = w.tuning.wrap.norm(f.pos + vec2(0.0, -30.0));
         w.tiles = kept
             .tiles
@@ -238,6 +286,8 @@ impl World {
                 wet: t.wet,
                 since: LONG,
                 picks: t.picks,
+                quirks: t.quirks,
+                sang: SILENT,
             })
             .collect();
         w.crates = kept.crates;
@@ -255,6 +305,7 @@ impl World {
                 load: r.load,
                 wear: r.wear,
                 age: r.age,
+                odds: r.odds,
                 ..Robot::new(id, r.kind)
             });
         }
@@ -271,6 +322,7 @@ impl World {
         w.town.chats = kept.town.chats;
         w.town.oiled = kept.town.oiled;
         w.town.warm = kept.town.warm;
+        w.town.flavor = kept.town.flavor;
         w.town.pan_wait = kept.town.pan_wait;
         w.town.trunk = kept.town.trunk;
         w.town.wears = kept.town.wears;
@@ -308,6 +360,26 @@ impl World {
         } else {
             kept.mine
         };
+        w.lab = kept.lab;
+        if w.planet > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.lab_at {
+            w.open_lab();
+        }
+        w.crate_odds = kept.crate_odds;
+        w.strollers = kept
+            .strollers
+            .into_iter()
+            .map(|s| Stroller {
+                pos: s.pos,
+                crop: s.crop,
+                quirks: s.quirks,
+                n: s.n,
+                to: s.to,
+                face: 1.0,
+                phase: 0.0,
+                stride: Vec2::ZERO,
+                age: 1.0,
+            })
+            .collect();
         w.town.life.check()?;
         w.settle();
         w.lessons = kept.lessons;
@@ -321,6 +393,7 @@ impl World {
         w.check_town()?;
         w.check_decor()?;
         w.check_mine()?;
+        w.check_lab()?;
         Ok(w)
     }
 

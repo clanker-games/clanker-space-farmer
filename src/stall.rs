@@ -3,6 +3,7 @@
 //! pays better.
 
 use crate::crop_art::picked;
+use crate::lab::{Quirk, Quirks};
 use crate::letters::{self, Face};
 use crate::pen::{pal::*, *};
 use crate::talk::{done, pill, purse};
@@ -19,6 +20,8 @@ pub enum Deal {
     SwapFirst,
     SwapSecond,
     Crate,
+    /// So many crops with the quirk that is the talk of the market.
+    Quirky,
 }
 
 /// Crops of the planet's two, and cogs.
@@ -29,17 +32,18 @@ pub struct Load {
 }
 
 impl Deal {
-    pub const ALL: [Deal; 5] = [
+    pub const ALL: [Deal; 6] = [
         Deal::SellFirst,
         Deal::SellSecond,
         Deal::SwapFirst,
         Deal::SwapSecond,
         Deal::Crate,
+        Deal::Quirky,
     ];
 
     fn name(self) -> &'static str {
         match self {
-            Deal::SellFirst | Deal::SellSecond => "Sell",
+            Deal::SellFirst | Deal::SellSecond | Deal::Quirky => "Sell",
             Deal::SwapFirst | Deal::SwapSecond => "Swap",
             Deal::Crate => "Buy",
         }
@@ -66,7 +70,23 @@ impl World {
         )
     }
 
-    /// What a deal takes, and what it gives.
+    /// The deals there are: the last only with the biology table out of its box.
+    pub fn deals(&self) -> &'static [Deal] {
+        &Deal::ALL[..if self.lab.open { 6 } else { 5 }]
+    }
+
+    /// The quirk everybody talks of just now, one of those in the farmer's jars.
+    pub fn talked_of(&self) -> Quirk {
+        let known: Vec<Quirk> = self.lab.known.iter().collect();
+        let turn = self.steps as usize / ((self.tuning.wish.max(1.0) * 60.0) as usize);
+        known
+            .get(turn % known.len().max(1))
+            .copied()
+            .unwrap_or(Quirk::Big)
+    }
+
+    /// What a deal takes, and what it gives. Of quirky crops it takes any of the kind it wants,
+    /// so they are not told here.
     pub fn terms(&self, deal: Deal) -> (Load, Load) {
         let k = &self.tuning;
         let sell = |i: usize| {
@@ -94,6 +114,13 @@ impl World {
             Deal::SellSecond => sell(1),
             Deal::SwapFirst => swap(0),
             Deal::SwapSecond => swap(1),
+            Deal::Quirky => (
+                Load::default(),
+                Load {
+                    crops: [0; 2],
+                    cogs: k.stall_quirky[1],
+                },
+            ),
             Deal::Crate => (
                 Load {
                     crops: [0; 2],
@@ -109,6 +136,10 @@ impl World {
 
     /// Whether the farmer has what a deal takes, and room for what it gives.
     pub fn can_trade(&self, deal: Deal) -> bool {
+        if deal == Deal::Quirky {
+            let has = self.farmer.odds.count(Some(self.talked_of()), None);
+            return has >= self.tuning.stall_quirky[0];
+        }
         let (give, get) = self.terms(deal);
         let has = (0..2).all(|i| self.farmer.basket[i] >= give.crops[i]);
         let after = self.farmer.carries() + get.crops[0] + get.crops[1];
@@ -121,8 +152,20 @@ impl World {
             events.push(Event::Refused);
             return;
         }
-        let (give, get) = self.terms(deal);
+        let (mut give, get) = self.terms(deal);
+        if deal == Deal::Quirky {
+            let quirk = Some(self.talked_of());
+            give.crops = self
+                .farmer
+                .odds
+                .take(quirk, None, self.tuning.stall_quirky[0]);
+        }
         for i in 0..2 {
+            // the plain ones go over the counter first
+            if deal != Deal::Quirky {
+                let had = self.farmer.basket[i];
+                self.farmer.odds.shift(i, give.crops[i], had);
+            }
             self.farmer.basket[i] = self.farmer.basket[i] - give.crops[i] + get.crops[i];
         }
         self.town.cogs = self.town.cogs - give.cogs + get.cogs;
@@ -139,7 +182,7 @@ impl World {
 
     pub(crate) fn step_stall(&mut self, input: &Input, events: &mut Vec<Event>) {
         self.tick_looks();
-        let n = Deal::ALL.len() as u32;
+        let n = self.deals().len() as u32;
         let (acts, leaves) = self.choose(input, n, CARD, row, false, events);
         if leaves {
             self.back();
@@ -200,9 +243,9 @@ const CARD: Rect = Rect::new(176.0, 96.0, 760.0, 588.0);
 fn row(i: u32) -> Rect {
     Rect::new(
         CARD.x + 22.0,
-        CARD.y + 84.0 + i as f32 * 84.0,
+        CARD.y + 84.0 + i as f32 * 71.0,
         CARD.w - 44.0,
-        76.0,
+        66.0,
     )
 }
 
@@ -272,7 +315,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
         slice.push(c + Vec2::from_angle(a) * 10.0);
     }
     p.fill(RED_L, &slice);
-    for (i, deal) in Deal::ALL.into_iter().enumerate() {
+    for (i, &deal) in w.deals().iter().enumerate() {
         let at = row(i as u32);
         let here = w.pick == i as u32;
         let can = w.can_trade(deal);
@@ -285,13 +328,29 @@ pub fn draw(w: &World, d: &mut DrawList) {
             p.d,
             Face::Loud,
             at.x + 22.0,
-            at.y + 48.0,
+            at.y + 43.0,
             25.0,
             if can { INK } else { BROWN },
             deal.name(),
         );
         let color = if w.town.cogs < give.cogs { RED } else { INK };
         let y = at.y + at.h / 2.0;
+        if deal == Deal::Quirky {
+            // any crop will do, so long as it has the quirk
+            let quirk = w.talked_of();
+            for k in 0..w.tuning.stall_quirky[0] {
+                p.at(
+                    at.x + 148.0 + k as f32 * 38.0,
+                    y + 18.0,
+                    0.0,
+                    0.92,
+                    0.92,
+                    |p| crate::lab_art::picked(p, crops[k as usize % 2], Quirks::of(&[quirk])),
+                );
+            }
+            let x = at.x + 142.0 + w.tuning.stall_quirky[0] as f32 * 38.0;
+            letters::text(p.d, Face::Plain, x, y + 7.0, 22.0, BROWN_S, quirk.name());
+        }
         pile(&mut p, at.x + 130.0, y, &give, crops, color);
         // an arrow from one to the other
         let nudge = if here { bounce(t) * 3.0 } else { 0.0 };
@@ -315,7 +374,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
             // what is missing, in a word
             let words = if w.town.cogs < give.cogs {
                 "Too few cogs"
-            } else if (0..2).any(|k| w.farmer.basket[k] < give.crops[k]) {
+            } else if deal == Deal::Quirky || (0..2).any(|k| w.farmer.basket[k] < give.crops[k]) {
                 "Too few"
             } else {
                 "No room"
@@ -325,7 +384,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
                 p.d,
                 Face::Plain,
                 at.right() - 18.0 - wide,
-                at.y + 46.0,
+                at.y + 41.0,
                 20.0,
                 BROWN,
                 words,
@@ -405,7 +464,8 @@ mod tests {
             let value = |l: &Load| {
                 l.crops[0] as f32 * worth[0] + l.crops[1] as f32 * worth[1] + l.cogs as f32
             };
-            for deal in Deal::ALL {
+            // a quirky crop is grown, and no deal gives one, so what it pays leads nowhere
+            for deal in Deal::ALL.into_iter().filter(|&d| d != Deal::Quirky) {
                 let (give, get) = w.terms(deal);
                 assert!(value(&get) <= value(&give) + 0.01, "{deal:?}");
             }

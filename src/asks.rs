@@ -5,6 +5,7 @@
 use crate::World;
 use crate::decor::Use;
 use crate::folk_art::Who;
+use crate::lab::Quirk;
 use crate::orders::EVERY;
 use serde::{Deserialize, Serialize};
 
@@ -27,6 +28,7 @@ pub enum Ask {
     Bells,
     Seat,
     Light,
+    Weird,
 }
 
 /// What an ask waits for.
@@ -41,6 +43,24 @@ pub enum Need {
     So(fn(&World) -> bool),
     /// This many more of what is counted than when it was asked.
     More(fn(&World) -> u32, u32),
+    /// So many crops from the basket with any quirk at all.
+    Quirky(u32),
+}
+
+/// Another way through an ask, for whoever uses the biology table: quirky crops from the
+/// basket in place of all it needs, or something that `Card::need` counts already.
+pub struct Instead {
+    pub quirk: Quirk,
+    /// One of the planet's two crops, or either.
+    pub crop: Option<usize>,
+    /// How many, 0 if nothing is handed over.
+    pub n: u32,
+    /// Cogs on top of the pay.
+    pub more: u32,
+    /// What the notebook adds, and what they say of it.
+    pub todo: &'static str,
+    pub hint: &'static str,
+    pub thanks: &'static [&'static str],
 }
 
 /// An ask as it is written.
@@ -69,7 +89,7 @@ fn always(_: &World) -> bool {
 }
 
 impl Ask {
-    pub const ALL: [Ask; 16] = [
+    pub const ALL: [Ask; 17] = [
         Ask::MailRound,
         Ask::FirstPie,
         Ask::Jam,
@@ -86,10 +106,16 @@ impl Ask {
         Ask::Bells,
         Ask::Seat,
         Ask::Light,
+        Ask::Weird,
     ];
 
     pub fn card(self) -> &'static Card {
         &CARDS[self as usize]
+    }
+
+    /// The other way through it, if there is one.
+    pub fn instead(self) -> Option<&'static Instead> {
+        INSTEAD.iter().find(|i| i.0 == self).map(|i| &i.1)
     }
 
     /// How many of each of the planet's crops it wants, if it wants crops.
@@ -102,7 +128,7 @@ impl Ask {
 }
 
 /// In the order of `Ask::ALL`.
-static CARDS: [Card; 16] = [
+static CARDS: [Card; 17] = [
     Card {
         who: Who::Dash,
         planet: 0,
@@ -249,7 +275,8 @@ static CARDS: [Card; 16] = [
         planet: 0,
         after: Some(Ask::Oil),
         opens: |w| w.robots.len() >= 4,
-        need: Need::More(|w| w.by_robots, 40),
+        // whoever walks in by themselves saves everybody the trouble, three times over
+        need: Need::More(|w| w.by_robots + w.lab.strolled * 3, 40),
         pay: 14,
         title: "Put your feet up",
         todo: "Let the robots bring forty crops to the rocket.",
@@ -365,7 +392,7 @@ static CARDS: [Card; 16] = [
         planet: 0,
         after: None,
         opens: |w| w.decor.begun,
-        need: Need::So(|w| has_out(w, Use::Light)),
+        need: Need::So(|w| has_out(w, Use::Light) || glows(w)),
         pay: 12,
         title: "A light for Blip",
         todo: "Set out a lamp at your farm, and leave it lit.",
@@ -377,7 +404,127 @@ static CARDS: [Card; 16] = [
         remind: "Any light! A little one! I've got REALLY good eye!",
         thanks: &["I SAW it! From my BED! I said good night to it, and it SHONE!"],
     },
+    Card {
+        who: Who::Blip,
+        planet: 0,
+        after: None,
+        opens: |w| w.lab.open,
+        need: Need::Quirky(1),
+        pay: 15,
+        title: "Something weird",
+        todo: "Bring Blip a quirky crop, any kind.",
+        short: "A quirky crop",
+        offer: &[
+            "Is it TRUE you have a table that makes crops WEIRD? With a MICROSCOPE?",
+            "Can I have a weird one? Any weird! You pick the weird!",
+        ],
+        remind: "One weird one, please! From the table! It can be a LITTLE weird!",
+        thanks: &[
+            "It's SO weird! It's PERFECT! I'm going to show EVERYBODY!",
+            "Auntie Crumb says it's just different. I said THAT'S WHAT I SAID.",
+        ],
+    },
 ];
+
+/// Asks that quirky crops are another way through. None needs them.
+static INSTEAD: [(Ask, Instead); 7] = [
+    (
+        Ask::Jam,
+        Instead {
+            quirk: Quirk::Big,
+            crop: Some(1),
+            n: 4,
+            more: 0,
+            todo: "Or four big ones.",
+            hint: "Or bring big ones, off that table of yours. Four of those would fill the pot.",
+            thanks: &["Four, and the pot's full to the brim! What ARE you feeding them?"],
+        },
+    ),
+    (
+        Ask::StreetPie,
+        Instead {
+            quirk: Quirk::Glowing,
+            crop: None,
+            n: 6,
+            more: 4,
+            todo: "Or six glowing ones.",
+            hint: "Or, now, six that glow! A pie you can see from the big moon.",
+            thanks: &[
+                "Oh, look at it shine! We shan't need candles. We shan't need the SUN.",
+                "Flags up, everyone! Follow the pie!",
+            ],
+        },
+    ),
+    (
+        Ask::Friend,
+        Instead {
+            quirk: Quirk::Strolling,
+            crop: Some(1),
+            n: 1,
+            more: 6,
+            todo: "One that strolls is even better.",
+            hint: "Does your table do LEGS? A friend with eyes AND LEGS?",
+            thanks: &[
+                "It's got LEGS! We can go for WALKS! I'm calling it Professor Plum,",
+                "and it lives in my pot, but it can go out whenever it likes.",
+            ],
+        },
+    ),
+    (
+        Ask::FeetUp,
+        Instead {
+            quirk: Quirk::Strolling,
+            crop: None,
+            n: 0,
+            more: 0,
+            todo: "Strolling ones count three.",
+            hint: "And a crop that walks to its crate counts for three. Now THAT is feet up.",
+            thanks: &[],
+        },
+    ),
+    (
+        Ask::Light,
+        Instead {
+            quirk: Quirk::Glowing,
+            crop: None,
+            n: 0,
+            more: 0,
+            todo: "Or grow something that glows.",
+            hint: "Or a melon that GLOWS! Do you have one that glows? Grow one that GLOWS!",
+            thanks: &[],
+        },
+    ),
+    (
+        Ask::Soup,
+        Instead {
+            quirk: Quirk::Big,
+            crop: Some(1),
+            n: 3,
+            more: 0,
+            todo: "Or three big ones.",
+            hint: "Or three big ones. Fewer to carry, and I do like fewer.",
+            thanks: &["Three of THOSE? One of them is wearing my bag. The soup is on its way."],
+        },
+    ),
+    (
+        Ask::Bells,
+        Instead {
+            quirk: Quirk::Singing,
+            crop: Some(0),
+            n: 2,
+            more: 6,
+            todo: "Or two that sing.",
+            hint: "Or ones that REALLY sing! Your table can do singing! I heard it! I'd need two!",
+            thanks: &["Ding! It really goes DING! And the other one goes DONG! It's a SONG!"],
+        },
+    ),
+];
+
+/// Whether something with a light of its own is grown up on the farm.
+fn glows(w: &World) -> bool {
+    let shines = |t: &crate::Tile| t.quirks.has(Quirk::Glowing) && t.stage + 1 >= crate::RIPE;
+    w.tiles.iter().any(shines)
+}
 
 /// Whether something of the farmer's that does this stands about, lit if it is a lamp.
 fn has_out(w: &World, what: Use) -> bool {

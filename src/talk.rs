@@ -24,6 +24,9 @@ pub enum Beat {
     /// Part of the load came.
     Partly,
     Thanks(Ask),
+    /// The other way through an ask, and thanks to whoever took it.
+    Instead(Ask),
+    ThanksInstead(Ask),
     /// The farmer said no.
     Declined,
     /// One of their own lines, by its place.
@@ -66,6 +69,8 @@ impl Beat {
             Beat::Remind(ask) => vec![ask.card().remind],
             Beat::Partly => vec![asks::partly(who)],
             Beat::Thanks(ask) => ask.card().thanks.to_vec(),
+            Beat::Instead(ask) => ask.instead().map(|i| i.hint).into_iter().collect(),
+            Beat::ThanksInstead(ask) => ask.instead().map_or(Vec::new(), |i| i.thanks.to_vec()),
             Beat::Declined => vec![asks::declined(who)],
             Beat::Say(i) => {
                 let says = voice(who).says;
@@ -208,8 +213,12 @@ impl World {
             beats.push(Beat::Closer(self.town.life.bond(who).level + 1));
         }
         if let Some(ask) = self.open_ask(who) {
-            let gave = self.hand_over(ask);
-            if self.ready(ask) {
+            let instead = self.hand_instead(ask);
+            let gave = if instead { 0 } else { self.hand_over(ask) };
+            if instead {
+                self.finish_ask(ask, events);
+                beats.push(Beat::ThanksInstead(ask));
+            } else if self.ready(ask) {
                 self.finish_ask(ask, events);
                 beats.push(Beat::Thanks(ask));
             } else if gave > 0 {
@@ -217,6 +226,9 @@ impl World {
             } else if beats.is_empty() && chats == 2 {
                 // once a day, after the time of day; there are other things to talk about
                 beats.push(Beat::Remind(ask));
+                if self.lab.open && ask.instead().is_some() {
+                    beats.push(Beat::Instead(ask));
+                }
             }
         } else if let Some(ask) = self.next_ask(who)
             && !(declined && chats.is_multiple_of(2))
@@ -360,7 +372,7 @@ impl World {
                     v.feel(Mood::Glad);
                 }
                 // what is already so is thanked for at once
-                if self.ready(ask) && !matches!(ask.card().need, Need::Crops(_)) {
+                if self.ready(ask) && !matches!(ask.card().need, Need::Crops(_) | Need::Quirky(_)) {
                     self.finish_ask(ask, events);
                     if let Some(talk) = &mut self.talk {
                         talk.beats.push(Beat::Thanks(ask));
@@ -1233,7 +1245,11 @@ fn wants(w: &World, who: Who) -> (String, String, Color) {
         } else {
             String::new()
         };
-        return (ask.card().todo.to_string(), count, INK);
+        let words = match ask.instead().filter(|_| w.lab.open) {
+            Some(instead) => format!("{} {}", ask.card().todo, instead.todo),
+            None => ask.card().todo.to_string(),
+        };
+        return (words, count, INK);
     }
     let bond = w.town.life.bond(who);
     if w.letter_for(who) {

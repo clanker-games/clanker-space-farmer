@@ -77,6 +77,7 @@ stall_sells = 4            # how many of a crop are sold at a time
 stall_pays = [2, 3]        # the cogs for that: for a crop nobody much wants, and for the wanted one
 stall_swaps = [3, 2]       # so many of one crop for so many of the other
 stall_crate = 7            # cogs for two of each crop
+stall_quirky = [3, 6]      # so many crops with the quirk of the hour, and the cogs for them
 
 # The cave, and its brute.
 hearts = 5                 # blows the farmer can take before he throws them out
@@ -89,3 +90,13 @@ boons = [12, 12, 8]        # shards, embers and curls that have to be carried ou
 shard_wet = 1.5            # how much longer crops then stay wet
 ember_pace = 1.25          # how much faster robots then walk
 curl_pace = 1.4            # how much faster robots then do a chore
+
+# The biology table, and the quirks it gives crops.
+lab_at = 60                # how many crops in the rocket open its box
+dropper_speed = 330.0      # how fast the arrow keys move the dropper under the lens
+big_slow = 1.4             # how much longer a big crop needs for each stage; it counts for two
+hasty = 1.7                # how many times as fast a hasty one grows
+thrifty = 3.0              # how many times as long a watering lasts a thrifty one
+sung = 1.35                # how many times as fast a robot works that is sung to
+stroll_after = 4.0         # seconds a strolling one stays once it is ripe
+stroll_speed = 66.0        # pixels a second it walks

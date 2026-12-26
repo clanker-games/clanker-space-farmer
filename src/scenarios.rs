@@ -3,6 +3,7 @@
 use crate::den::{BOLTS, Mine, Way, Work};
 use crate::farm;
 use crate::folk_art::Who;
+use crate::lab::{Quirk, Quirks};
 use crate::life::{Find, Part, Thing, Weekday};
 use crate::looks::LONG;
 use crate::orders::What;
@@ -298,6 +299,37 @@ pub fn build(world: &mut World, name: &str) {
             world.farmer.facing = crate::Facing::Up;
             return;
         }
+        // the biology table: by it with things to try, its page, and a drop under its lens
+        "lab" | "bench" | "lens" => {
+            lab(world);
+            let table = world.table().expect("a table");
+            world.farmer.pos = table + vec2(20.0, 42.0);
+            world.farmer.facing = crate::Facing::Up;
+            if name != "lab" {
+                world.cam = world.farmer.pos + vec2(0.0, -30.0);
+                world.open_bench(&mut Vec::new());
+                if name == "lens" {
+                    let quirk = Quirk::Hasty;
+                    world.lens = Some(crate::Lens::new(world.on_bench(), quirk, 1));
+                    world.go(Scene::Lens);
+                }
+                return;
+            }
+        }
+        // a farm of quirky crops by day and by night, and on the second planet
+        "quirks" | "quirks_night" | "moss_quirks" => {
+            if name == "moss_quirks" {
+                build(world, "meadow");
+            } else {
+                robots(world);
+            }
+            quirky(world);
+            if name == "quirks_night" {
+                world.town.life.time = (Part::Night.begins() + 0.08) * world.tuning.day;
+                world.settle_there();
+            }
+            world.farmer.pos = world.map().fields[0] + vec2(6.4 * T, 2.0 * T);
+        }
         "full" => {
             robots(world);
             fill(world);
@@ -350,6 +382,70 @@ fn growing(world: &mut World) {
     }
 }
 
+/// The table out of its box, with the first quirk caught, crops in the basket and a pocketful.
+fn lab(world: &mut World) {
+    robots(world);
+    let melon = world.crops()[0];
+    let big = Quirks::of(&[Quirk::Big]);
+    world.lab.caught[melon as usize] = big;
+    world.lab.mix[melon as usize] = big;
+    world.farmer.quirky = true;
+    world.farmer.basket = [4, 3];
+    world.farmer.odds.add(0, big, 4);
+    for (n, find) in [2, 0, 1, 1, 1, 1, 0, 1].into_iter().zip(Find::ALL) {
+        world.town.life.pocket[find as usize] = n;
+        if n > 0 {
+            world.town.life.known |= 1 << find as u32;
+        }
+    }
+    world.town.met[0] = 0b11111;
+    world.town.cogs = 20;
+}
+
+/// Every quirk growing, a row of each, and seed of two kinds.
+fn quirky(world: &mut World) {
+    let all = Quirks::of(&Quirk::ALL);
+    world.lab.known = all;
+    let [one, two] = world.crops();
+    for (crop, mix) in [
+        (one, [Quirk::Singing, Quirk::Big]),
+        (two, [Quirk::Glowing, Quirk::Strolling]),
+    ] {
+        world.lab.caught[crop as usize] = all;
+        world.lab.mix[crop as usize] = Quirks::of(&mix);
+    }
+    world.robots[2].order.what = What::QuirkyMelons;
+    use Quirk::*;
+    let rows = [
+        [Singing, Singing],
+        [Big, Glowing],
+        [Hasty, Thrifty],
+        [Glowing, Strolling],
+        [Strolling, Hasty],
+        [Thrifty, Big],
+    ];
+    for i in 0..TILES {
+        let row = if i < PLOT * 2 {
+            i / COLS
+        } else {
+            (i - PLOT * 2) / 4 % 6
+        };
+        let tile = &mut world.tiles[i];
+        if tile.crop.is_none() {
+            tile.plant(if i / COLS % 2 == 0 { one } else { two });
+            tile.stage = 3;
+            tile.wet = 12.0;
+        }
+        if i < PLOT * 2 && i % 2 == 0 {
+            tile.stage = crate::RIPE;
+        }
+        // half of them have only the first
+        let mix = rows[row];
+        tile.quirks = Quirks::of(if i % COLS < 3 { &mix[..1] } else { &mix });
+        tile.since = 0.8 + (i % 5) as f32 * 0.6;
+    }
+}
+
 /// All four robots at work, and the long row plowed.
 pub fn robots(world: &mut World) {
     world.tiles = farm::field(true);
@@ -384,6 +480,7 @@ pub fn robots(world: &mut World) {
     world.cargo = [41, 33];
     world.by_hand = 30;
     world.by_robots = 44;
+    world.open_lab();
     world.round = 1000;
     world.tractor.strength = 9;
     world.tractor.welds = 1;
