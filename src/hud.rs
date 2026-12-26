@@ -403,14 +403,18 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
         .min(1.0)
         .min((210 - age.min(210)) as f32 / 12.0);
     let y = 150.0 - 190.0 * (1.0 - k);
-    let planet = w.planet;
     let (big, small) = match news {
         News::Day(day) => {
             let day = Weekday::of(day);
-            (day.name().to_string(), day.plan_on(planet))
+            (day.name().to_string(), w.plan_of(day))
         }
         News::Evening(day) => {
-            let (big, small) = day.call_on(planet).unwrap_or(("Evening", ""));
+            let (big, small) = match day.call() {
+                Some(_) if day == Weekday::Weldsday && w.is_unveiled() => {
+                    ("Rub, rub, rub!", "Burr is out with the polish.")
+                }
+                call => call.unwrap_or(("Evening", "")),
+            };
             (big.to_string(), small)
         }
         News::Joined(day) => {
@@ -420,6 +424,9 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
                     "The bun was warm, too. Your gloves feel it.",
                 ),
                 Weekday::Tunesday => ("What a dance!", "Nobody counted the steps. Nobody could."),
+                Weekday::Weldsday if w.is_unveiled() => {
+                    ("What a shine!", "You can see your face in your face.")
+                }
                 Weekday::Weldsday => ("Steady hands!", "Nobody says what it is. Yet."),
                 Weekday::Thirstday => ("Lovely and cool!", "And your can is full again."),
                 Weekday::Fryday => (
@@ -465,7 +472,7 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
         }
         News::Unveiled => (
             "The sheet is off!".into(),
-            "Burr's secret stands in the middle of town.",
+            "Burr's secret is a secret no more.",
         ),
         News::Woke(kind) => (
             format!("The {} woke up!", kind.name().to_lowercase()),

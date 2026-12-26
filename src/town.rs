@@ -638,13 +638,20 @@ pub static PROPS: [&[(Prop, Vec2)]; 2] = [
         (Prop::Board, vec2(5.0 * T, 0.9 * T)),
         (Prop::Bench, vec2(1.2 * T, 1.0 * T)),
         (Prop::Stall, vec2(23.6 * T, 1.5 * T)),
-        (Prop::Secret, SECRET),
+        (Prop::Secret, SECRET[0]),
+        // either side of the square
+        (Prop::Pole, vec2(1.95 * T, 3.7 * T)),
+        (Prop::Pole, vec2(8.65 * T, 3.7 * T)),
     ],
     &[
         (Prop::Signpost, vec2(20.9 * T, 18.2 * T)),
         (Prop::Lamp, vec2(18.4 * T, 25.2 * T)),
         (Prop::Bench, vec2(9.4 * T, 25.6 * T)),
         (Prop::Mailbox, MAILBOX),
+        // he brought it along
+        (Prop::Secret, SECRET[1]),
+        (Prop::Pole, vec2(11.25 * T, 27.1 * T)),
+        (Prop::Pole, vec2(17.95 * T, 27.1 * T)),
     ],
 ];
 

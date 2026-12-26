@@ -82,6 +82,23 @@ swipe = { preset = "drag", energy = -26, pitch = 1.2 }
 hurt = { preset = "body_hit", energy = -26, pitch = 1.3 }
 # somebody sits down hard
 flop = { preset = "thud", energy = -23, pitch = 0.5, stretch = 1.5 }
+# a new day: two notes of somebody's kettle
+cockcrow = { preset = "bar", energy = -32, pitch = 0.9 }
+# a friend made, or a present that is just right
+closer = { preset = "bell", energy = -27, pitch = 1.5 }
+# a star comes down
+star = { preset = "bar", energy = -31, pitch = 2.2, stretch = 1.6 }
+# the band on the square: a squeezebox up the scale, and a barrel for a drum
+note_1 = { preset = "pluck", energy = -34, pitch = 1.0 }
+note_2 = { preset = "pluck", energy = -34, pitch = 1.122 }
+note_3 = { preset = "pluck", energy = -34, pitch = 1.26 }
+note_4 = { preset = "pluck", energy = -34, pitch = 1.335 }
+note_5 = { preset = "pluck", energy = -34, pitch = 1.498 }
+note_6 = { preset = "pluck", energy = -34, pitch = 1.682 }
+note_7 = { preset = "pluck", energy = -34, pitch = 1.888 }
+note_8 = { preset = "pluck", energy = -34, pitch = 2.0 }
+drum_low = { preset = "thud", energy = -36, pitch = 1.0 }
+drum_high = { preset = "knock", energy = -40, pitch = 1.3 }
 
 # the tractor's engine, a low hum
 [engine]
@@ -120,21 +137,3 @@ filter = "low"
 hz = 420
 hold = 3.5
 decay = 0.1
-
-# a new day: two notes of somebody's kettle
-cockcrow = { preset = "bar", energy = -32, pitch = 0.9 }
-# a friend made, or a present that is just right
-closer = { preset = "bell", energy = -27, pitch = 1.5 }
-# a star comes down
-star = { preset = "bar", energy = -31, pitch = 2.2, stretch = 1.6 }
-# the band on the square: a squeezebox up the scale, and a barrel for a drum
-note_1 = { preset = "pluck", energy = -34, pitch = 1.0 }
-note_2 = { preset = "pluck", energy = -34, pitch = 1.122 }
-note_3 = { preset = "pluck", energy = -34, pitch = 1.26 }
-note_4 = { preset = "pluck", energy = -34, pitch = 1.335 }
-note_5 = { preset = "pluck", energy = -34, pitch = 1.498 }
-note_6 = { preset = "pluck", energy = -34, pitch = 1.682 }
-note_7 = { preset = "pluck", energy = -34, pitch = 1.888 }
-note_8 = { preset = "pluck", energy = -34, pitch = 2.0 }
-drum_low = { preset = "thud", energy = -36, pitch = 1.0 }
-drum_high = { preset = "knock", energy = -40, pitch = 1.3 }

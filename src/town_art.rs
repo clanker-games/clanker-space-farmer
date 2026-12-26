@@ -871,10 +871,15 @@ pub enum Prop {
     Mailbox,
     /// What Burr builds on the square.
     Secret,
+    /// Tall enough to hang lanterns from, over everybody's heads.
+    Pole,
 }
 
+/// How high a pole's string hangs.
+pub const POLE: f32 = 168.0;
+
 impl Prop {
-    pub const ALL: [Prop; 9] = [
+    pub const ALL: [Prop; 10] = [
         Prop::Signpost,
         Prop::Lamp,
         Prop::Board,
@@ -884,6 +889,7 @@ impl Prop {
         Prop::Pump,
         Prop::Mailbox,
         Prop::Secret,
+        Prop::Pole,
     ];
     pub fn foot(self) -> Vec2 {
         match self {
@@ -893,7 +899,7 @@ impl Prop {
             Prop::Stall => vec2(60.0, 18.0),
             Prop::Barrel => vec2(18.0, 10.0),
             Prop::Pump => vec2(24.0, 11.0),
-            Prop::Mailbox => vec2(12.0, 8.0),
+            Prop::Mailbox | Prop::Pole => vec2(12.0, 8.0),
             Prop::Secret => vec2(30.0, 11.0),
         }
     }
@@ -1051,6 +1057,19 @@ pub fn prop(p: &mut Pen, what: Prop, seed: u32, planet: u32, state: u32) {
             sign(p, 0.0, -16.0, 9.4, RED, "FRESH");
             awning(p, 0.0, -96.0, 124.0, 24.0, GOLD, CREAM);
         }
+        Prop::Pole => {
+            p.shadow(3.0, 1.0, 14.0, 4.4);
+            for (wide, color) in [(12.0, INK), (6.6, WOOD_S)] {
+                p.path(&[vec2(0.0, 0.0), vec2(0.0, -POLE)], wide, color);
+            }
+            // a ribbon wound round it, and a knob on top
+            for i in 0..4 {
+                let y = -16.0 - i as f32 * 38.0;
+                p.path(&[vec2(-3.4, y), vec2(3.4, y - 9.0)], 5.0, RED_L);
+            }
+            p.sh1(GOLD, 2.2, ell(0.0, -POLE - 5.0, 7.4, 7.4));
+            p.fill(GOLD_L, &ell(-2.0, -POLE - 7.4, 2.4, 2.2));
+        }
         Prop::Barrel => {
             p.shadow(2.0, 0.0, 20.0, 5.0);
             let tub = p.sh1(
@@ -1166,8 +1185,7 @@ fn secret(p: &mut Pen, stage: u32) {
     p.at(0.0, -27.0, 0.0, 0.92, 0.92, |p| {
         if stage >= 6 {
             // all of it, in bronze, waving
-            let was = p.gloom;
-            p.gloom = (mix(BRONZE, was.0, was.1), 0.7 + was.1 * 0.3);
+            p.cast = Some([BRONZE_S, BRONZE, BRONZE_L]);
             crate::farmer_art::farmer(
                 p,
                 &crate::farmer_art::Farmer {
@@ -1176,7 +1194,7 @@ fn secret(p: &mut Pen, stage: u32) {
                     ..crate::farmer_art::Farmer::STILL
                 },
             );
-            p.gloom = was;
+            p.cast = None;
             return;
         }
         if stage == 5 {
@@ -1264,6 +1282,31 @@ fn secret(p: &mut Pen, stage: u32) {
             p.shade(BRONZE, &basket, &rr(-30.0, -83.0, 60.0, 12.0, 0.0));
         }
     });
+}
+
+/// Paper lanterns on a line between two high places.
+pub fn lanterns(p: &mut Pen, a: Vec2, b: Vec2, n: usize) {
+    let at = |u: f32| a + (b - a) * u + vec2(0.0, 4.0 * u * (1.0 - u) * 20.0);
+    let line: Vec<Vec2> = (0..=12).map(|i| at(i as f32 / 12.0)).collect();
+    p.path(&line, 2.6, INK);
+    for i in 0..n {
+        let q = at((i as f32 + 0.5) / n as f32);
+        let sway = trig::sin(p.t * 1.6 + i as f32 * 1.3) * 0.14;
+        let color = [RED, TEAL, BLUE, RED_L][i % 4];
+        p.at(q.x, q.y, sway, 1.0, 1.0, |p| {
+            let ball = p.sh1(GLOW, 1.9, ell(0.0, 13.0, 9.6, 10.6));
+            for y in [2.6, 23.4] {
+                p.shade(color, &ball, &rr(-12.0, y - 3.4, 24.0, 6.8, 0.0));
+            }
+            for x in [-3.6, 3.6] {
+                p.path(
+                    &[vec2(x, 5.0), vec2(x * 1.3, 13.0), vec2(x, 21.0)],
+                    1.1,
+                    color,
+                );
+            }
+        });
+    }
 }
 
 /// Flags on a line between two roofs.

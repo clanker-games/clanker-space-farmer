@@ -5,7 +5,7 @@ use crate::cave::{self, Beast, DEN, HALL, Rig};
 use crate::cave_art::{self, Ore, WayIn};
 use crate::crop_art::{self, Crop, Plant};
 use crate::farmer_art::{Act, Farmer, View, farmer};
-use crate::folk_art::{Folk, Mood, Who, folk};
+use crate::folk_art::{Act as FolkAct, Folk, Mood, Who, folk};
 use crate::later_art::{self, Brutal, Extractor, Later};
 use crate::letters::{self, Face};
 use crate::pen::{pal::*, *};
@@ -17,11 +17,11 @@ use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::TAU;
 
-pub const SHEETS: [&str; 30] = [
+pub const SHEETS: [&str; 33] = [
     "dry", "drylap", "drycrop", "dryfar", "dark", "darklap", "darkcrop", "darkfar", "lands",
     "wrench", "stomp", "folk", "folk2", "town", "hall", "cave", "cleared", "caves", "mine", "walk",
-    "later", "mines", "ahead", "farmer", "farmer2", "robots", "robots2", "crops", "machines",
-    "cast",
+    "later", "mines", "ahead", "acts", "acts2", "finds", "farmer", "farmer2", "robots", "robots2",
+    "crops", "machines", "cast",
 ];
 
 /// A row of frames: its name, how long it lasts, and how a frame of it is drawn at a moment.
@@ -177,6 +177,69 @@ pub fn draw(world: &World, d: &mut DrawList) {
         ),
         "folk" => townsfolk(world, d),
         "folk2" => frames(d),
+        // what they do of a day, one of them a row, and then the livelier ones frame by frame
+        "acts" => {
+            for (r, who) in Who::ALL.into_iter().enumerate() {
+                for (c, act) in FolkAct::ALL.into_iter().enumerate() {
+                    let mut p = Pen::new(d, 0.4 + c as f32 * 0.3);
+                    let at = vec2(64.0 + c as f32 * 104.0, 136.0 + r as f32 * 140.0);
+                    p.at(at.x, at.y, 0.0, 0.86, 0.86, |p| {
+                        folk(
+                            p,
+                            &Folk {
+                                act,
+                                ..Folk::still(who)
+                            },
+                        )
+                    });
+                }
+            }
+        }
+        "acts2" => {
+            let does = |who, act| {
+                move |p: &mut Pen, _: f32| {
+                    folk(
+                        p,
+                        &Folk {
+                            act,
+                            ..Folk::still(who)
+                        },
+                    )
+                }
+            };
+            rows(
+                d,
+                0.8,
+                12,
+                &[
+                    ("Dance", 1.0, &does(Who::Crumb, FolkAct::Dance)),
+                    ("Dance", 1.0, &does(Who::Dash, FolkAct::Dance)),
+                    ("Play", 1.0, &does(Who::Gasket, FolkAct::Play)),
+                    ("Play", 1.0, &does(Who::Burr, FolkAct::Play)),
+                    ("Work", 1.0, &does(Who::Burr, FolkAct::Work)),
+                    ("Eat", 2.0, &does(Who::Blip, FolkAct::Eat)),
+                ],
+            );
+        }
+        "finds" => {
+            let mut p = Pen::new(d, 0.4);
+            for (i, find) in crate::Find::ALL.into_iter().enumerate() {
+                p.at(100.0 + i as f32 * 150.0, 150.0, 0.0, 3.2, 3.2, |p| {
+                    crate::life_art::find(p, find)
+                });
+            }
+            p.at(420.0, 400.0, 0.0, 2.0, 2.0, crate::life_art::supper);
+            for stage in 0..7 {
+                p.at(110.0 + stage as f32 * 170.0, 660.0, 0.0, 1.3, 1.3, |p| {
+                    town_art::prop(p, Prop::Secret, 0, 0, stage)
+                });
+            }
+            for n in 0..2 {
+                p.at(960.0 + n as f32 * 130.0, 400.0, 0.0, 1.9, 1.9, |p| {
+                    town_art::prop(p, Prop::Mailbox, 0, 0, n)
+                });
+            }
+        }
         "town" => buildings(world, d),
         "farmer" => rows(
             d,
@@ -1209,7 +1272,7 @@ fn buildings(world: &World, d: &mut DrawList) {
     }
     for (i, what) in Prop::ALL.into_iter().enumerate() {
         let x = [
-            70.0, 175.0, 300.0, 440.0, 600.0, 740.0, 850.0, 950.0, 1100.0,
+            70.0, 175.0, 300.0, 440.0, 600.0, 740.0, 850.0, 950.0, 1060.0, 1240.0,
         ][i];
         p.at(x, 440.0, 0.0, 1.2, 1.2, |p| {
             town_art::prop(p, what, 0, 0, 6)

@@ -9,7 +9,7 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 /// The points at which somebody becomes a neighbor, a friend, a good friend and an old friend.
-pub const LEVELS: [u32; 4] = [5, 15, 30, 48];
+pub const LEVELS: [u32; 4] = [4, 12, 24, 38];
 
 /// What a talk is worth, the first of a day.
 const TALKED: u32 = 2;

@@ -344,9 +344,25 @@ pub struct Pen<'a> {
     pub t: f32,
     /// What light there is: every color goes this far toward this one, 0 for full day.
     pub gloom: (Color, f32),
+    /// The color of the light that falls on everything, white by day. What gives light of its
+    /// own is as bright under any.
+    pub sun: Color,
+    /// Everything is of one metal: the color of its dark, of itself and of its light. Ink stays.
+    pub cast: Option<[Color; 3]>,
     /// Draws only this one color, and every shape this much larger. A figure drawn so and then
     /// drawn again as itself has a rim of light.
     pub rim: Option<(Color, f32)>,
+}
+
+/// A color as it looks under a colored light.
+pub fn under(color: Color, sun: Color) -> Color {
+    let dim = |c: u8, s: u8| (u32::from(c) * u32::from(s) / 255) as u8;
+    Color {
+        r: dim(color.r, sun.r),
+        g: dim(color.g, sun.g),
+        b: dim(color.b, sun.b),
+        a: color.a,
+    }
 }
 
 /// What gives light of its own: windows, the star of a lamp, a flame.
@@ -384,6 +400,8 @@ impl<'a> Pen<'a> {
             tag: ("art", 0),
             t,
             gloom: (INK, 0.0),
+            sun: Color::WHITE,
+            cast: None,
             rim: None,
         }
     }
@@ -429,9 +447,26 @@ impl<'a> Pen<'a> {
         self.d.polygon(&points, color).tag(self.tag.0, self.tag.1);
     }
 
-    fn lit(&self, color: Color) -> Color {
-        // a lit window and a lamp are as bright by night
-        if self.gloom.1 <= 0.0 || SHINES.contains(&color) && self.gloom.0 != INK {
+    pub(crate) fn lit(&self, color: Color) -> Color {
+        let color = match self.cast {
+            Some(metal) if color != INK => {
+                let [r, g, b] = [color.r, color.g, color.b].map(f32::from);
+                let light = (r * 0.3 + g * 0.59 + b * 0.11) / 255.0;
+                let shown = if light < 0.5 {
+                    mix(metal[0], metal[1], light * 2.0)
+                } else {
+                    mix(metal[1], metal[2], light * 2.0 - 1.0)
+                };
+                shown.with_alpha(color.a)
+            }
+            _ => color,
+        };
+        let color = if self.sun == Color::WHITE || SHINES.contains(&color) {
+            color
+        } else {
+            under(color, self.sun)
+        };
+        if self.gloom.1 <= 0.0 {
             color
         } else {
             mix(color, self.gloom.0, self.gloom.1)

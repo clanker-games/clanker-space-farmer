@@ -128,7 +128,8 @@ pub fn land(w: &World) -> &'static Land {
 
 fn ground(look: &Look, p: &mut Pen) {
     let land = land(look.w);
-    p.d.clear(mix(land.ground, p.gloom.0, p.gloom.1));
+    let clear = p.lit(land.ground);
+    p.d.clear(clear);
     p.tag("ground", 0);
     for i in 0..30 {
         let at = vec2(hash(i, 1) * W, hash(i, 2) * H);
@@ -184,22 +185,24 @@ fn ground(look: &Look, p: &mut Pen) {
         });
     }
     // a pool of light under every lamp, once it is dark enough to see it
-    let dark = p.gloom.1;
-    if dark > 0.12 && p.gloom.0 != INK {
-        for &(what, at) in look.w.map().props {
-            if what != town_art::Prop::Lamp {
-                continue;
-            }
-            look.each(at + vec2(30.0, 4.0), 130.0, |q| {
-                for (k, r) in [(0.45, 116.0), (0.8, 74.0)] {
-                    let lit = mix(land.ground, p.gloom.0, dark * (1.0 - k));
-                    let warm = mix(lit, town_art::GLOW, k * dark * 0.7);
-                    let was = std::mem::replace(&mut p.gloom, (INK, 0.0));
-                    p.fill(warm, &ell(q.x, q.y, r, r * 0.42));
-                    p.gloom = was;
+    let dark = 1.0 - f32::from(p.sun.g) / 255.0;
+    if dark > 0.12 {
+        let was = std::mem::replace(&mut p.sun, Color::WHITE);
+        let pool = |p: &mut Pen, at: Vec2, r: f32| {
+            look.each(at, r + 20.0, |q| {
+                for (k, r) in [(0.4, r), (0.75, r * 0.64)] {
+                    let warm = mix(land.ground, town_art::GLOW, 0.45);
+                    p.fill(
+                        mix(under(land.ground, was), warm, k),
+                        &ell(q.x, q.y, r, r * 0.42),
+                    );
                 }
             });
+        };
+        for (at, r) in lamps(look.w) {
+            pool(p, at, r);
         }
+        p.sun = was;
     }
     for (i, (at, r)) in look.w.map().ponds.into_iter().enumerate() {
         look.each(at, r.x + 30.0, |q| pond(p, q, r, i == 0, land.bank));
@@ -1160,6 +1163,51 @@ pub fn bubble(p: &mut Pen, x: f32, y: f32, words: &str) {
     letters::centered(p.d, Face::Plain, x, y - 9.0, 20.0, INK, words);
 }
 
+/// What gives light at night: where on the ground, and how far.
+fn lamps(w: &World) -> Vec<(Vec2, f32)> {
+    let props = w.map().props.iter();
+    let mut out: Vec<(Vec2, f32)> = props
+        .filter(|(what, _)| *what == town_art::Prop::Lamp)
+        .map(|&(_, at)| (at + vec2(30.0, 4.0), 116.0))
+        .collect();
+    if w.gathering().is_some() {
+        out.push((w.evening_middle() + vec2(0.0, 10.0), 225.0));
+    }
+    out
+}
+
+/// The light that falls on what stands at `q` of the picture: warmer the nearer a lamp is.
+fn near_a_lamp(look: &Look, sun: Color, lamps: &[(Vec2, f32)], q: Vec2) -> Color {
+    const WARM: Color = Color::hex(0xfff0d4);
+    let at = look.cam + q - VIEW * 0.5;
+    let k = lamps.iter().fold(0.0f32, |k, &(lamp, r)| {
+        let e = look.w.tuning.wrap.delta(lamp, at);
+        let far = vec2(e.x, e.y / 0.5).length() / r;
+        k.max((1.15 - far) * 1.6)
+    });
+    if k <= 0.0 {
+        sun
+    } else {
+        mix(sun, WARM, k.min(1.0) * 0.85)
+    }
+}
+
+/// Lanterns between the two poles on the square, on an evening there.
+fn lanterns(look: &Look, p: &mut Pen) {
+    let w = look.w;
+    if !matches!(w.gathering(), Some(day) if day.is_on_the_square()) {
+        return;
+    }
+    let poles = w.map().props.iter().filter(|p| p.0 == town_art::Prop::Pole);
+    let poles: Vec<Vec2> = poles.map(|p| p.1).collect();
+    let &[a, b] = poles.as_slice() else { return };
+    let up = vec2(0.0, 6.0 - town_art::POLE);
+    look.each(a, 400.0, |q| {
+        p.tag("lanterns", 0);
+        town_art::lanterns(p, q + up, q + (b - a) + up, 8);
+    });
+}
+
 /// How high a house is, as it stands in town.
 fn roof(house: House) -> f32 {
     match house {
@@ -1396,25 +1444,31 @@ fn lit(w: &World, d: &mut DrawList, gloom: f32) {
     };
     let look = Look { w, cam };
     let mut p = Pen::new(d, t);
+    p.gloom = (INK, gloom);
     // evening and night turn every color a little: nothing more is drawn for it
-    let light = daylight(w.town.life.share(w.tuning.day), w.tuning.night);
-    let dark = if w.lifting() { (INK, 0.0) } else { light };
-    p.gloom = if gloom > 0.0 { (INK, gloom) } else { dark };
+    if !w.lifting() {
+        p.sun = daylight(w.town.life.share(w.tuning.day), w.tuning.night);
+    }
     ground(&look, &mut p);
     soil(&look, &mut p);
     if !w.lifting() {
         mark(&look, &mut p);
     }
+    let sun = p.sun;
+    let lamps = lamps(w);
     for (_, q, thing) in things(&look) {
+        if sun != Color::WHITE {
+            p.sun = near_a_lamp(&look, sun, &lamps, q);
+        }
         draw_thing(&look, &mut p, q, &thing);
     }
+    p.sun = sun;
     flags(&look, &mut p);
+    lanterns(&look, &mut p);
     motes(&look, &mut p);
     falling(&look, &mut p);
     // words are as clear by night as by day
-    if gloom == 0.0 {
-        p.gloom = (INK, 0.0);
-    }
+    p.sun = Color::WHITE;
     overheard(&look, &mut p);
     if w.scene == crate::Scene::Farm {
         // a robot that naps says why, when you are near

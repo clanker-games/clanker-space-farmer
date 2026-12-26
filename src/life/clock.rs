@@ -96,63 +96,37 @@ impl Weekday {
     }
 
     /// What the morning says of it.
-    fn plan(self) -> &'static str {
+    pub fn plan(self) -> &'static str {
         match self {
             Weekday::Bunday => "Buns are out, and a story this evening.",
-            Weekday::Tunesday => "The band plays in town this evening.",
+            Weekday::Tunesday => "The band plays on the square this evening.",
             Weekday::Weldsday => "Burr works on his secret this evening.",
             Weekday::Thirstday => "A picnic at the big pond this evening.",
-            Weekday::Fryday => "One long supper in town this evening.",
+            Weekday::Fryday => "One long supper on the square this evening.",
             Weekday::Starday => "Stars fall tonight. Mind your hat.",
             Weekday::Snoozeday => "Nobody does anything today, on purpose.",
         }
     }
 
-    /// What the evening says as it begins, in town and on another planet.
-    pub fn call_on(self, planet: u32) -> Option<(&'static str, &'static str)> {
-        if planet == 0 {
-            return self.call();
-        }
-        match self {
-            Weekday::Bunday => Some(("Story time!", "Somebody has one, down by the post stop.")),
-            Weekday::Tunesday => Some((
-                "The band is on!",
-                "What there is of it, down by the post stop.",
-            )),
-            Weekday::Weldsday => Some((
-                "Clang, clang!",
-                "Blip is building something by the post stop.",
-            )),
-            Weekday::Fryday => Some(("Supper's up!", "There is a plate for you by the post stop.")),
-            Weekday::Starday => Some(("Look up!", "The best seats are down by the post stop.")),
-            Weekday::Thirstday | Weekday::Snoozeday => self.call(),
-        }
-    }
-
-    /// What the morning says of it, on another planet.
-    pub fn plan_on(self, planet: u32) -> &'static str {
-        if planet == 0 {
-            return self.plan();
-        }
-        match self {
-            Weekday::Tunesday => "There is music by the post stop this evening.",
-            Weekday::Weldsday => "Blip is building something this evening.",
-            Weekday::Fryday => "One long supper by the post stop this evening.",
-            _ => self.plan(),
-        }
-    }
-
     /// What the evening says as it begins.
-    fn call(self) -> Option<(&'static str, &'static str)> {
+    pub fn call(self) -> Option<(&'static str, &'static str)> {
         match self {
             Weekday::Bunday => Some(("Story time!", "Gasket is on the square, clearing his pipe.")),
             Weekday::Tunesday => Some(("The band is on!", "Follow the squeezebox to the square.")),
             Weekday::Weldsday => Some(("Clang, clang!", "Burr is at his secret, on the square.")),
-            Weekday::Thirstday => Some(("Picnic!", "Everybody is off to the big pond.")),
+            Weekday::Thirstday => Some(("Picnic!", "Everybody is off to the dark pond.")),
             Weekday::Fryday => Some(("Supper's up!", "There is a plate for you on the square.")),
             Weekday::Starday => Some(("Look up!", "The best seats are on the square.")),
             Weekday::Snoozeday => None,
         }
+    }
+
+    /// Whether the evening is on the square, and not somewhere of its own.
+    pub fn is_on_the_square(self) -> bool {
+        !matches!(
+            self,
+            Weekday::Weldsday | Weekday::Thirstday | Weekday::Snoozeday
+        )
     }
 
     /// Whether everybody comes together in this part of it.
@@ -176,25 +150,24 @@ impl Life {
     }
 }
 
-/// The color the light turns everything toward, and how far: none by day.
-pub fn daylight(share: f32, night: f32) -> (Color, f32) {
-    const ROSE: Color = Color::hex(0xd9825f);
-    const AMBER: Color = Color::hex(0xc9632f);
-    const BLUE: Color = Color::hex(0x1f2f5c);
-    let warm = night * 0.42;
-    if share < 0.07 {
-        // the last of the night, by way of rose
-        let u = ease(share / 0.07);
-        return (mix(BLUE, ROSE, u), night * (1.0 - u));
-    }
-    if share < 0.6 {
-        return (AMBER, 0.0);
-    }
-    if share < 0.74 {
-        return (AMBER, warm * ease((share - 0.6) / 0.14));
-    }
-    let u = ease((share - 0.74) / 0.09);
-    (mix(AMBER, BLUE, u), warm + (night - warm) * u)
+/// The color of the light at a share of the day, white from morning to evening. `night` is how
+/// far it goes, 1 for all of it.
+pub fn daylight(share: f32, night: f32) -> Color {
+    const DAWN: Color = Color::hex(0xffcdb4);
+    const DUSK: Color = Color::hex(0xffb487);
+    const NIGHT: Color = Color::hex(0x6d7fc4);
+    let light = if share < 0.03 {
+        mix(NIGHT, DAWN, ease(share / 0.03))
+    } else if share < 0.07 {
+        mix(DAWN, Color::WHITE, ease((share - 0.03) / 0.04))
+    } else if share < 0.6 {
+        Color::WHITE
+    } else if share < 0.74 {
+        mix(Color::WHITE, DUSK, ease((share - 0.6) / 0.14))
+    } else {
+        mix(DUSK, NIGHT, ease((share - 0.74) / 0.1))
+    };
+    mix(Color::WHITE, light, night)
 }
 
 #[cfg(test)]
@@ -216,16 +189,12 @@ mod tests {
     /// The light never jumps, or the whole picture would flash.
     #[test]
     fn the_light_changes_slowly() {
-        let shown = |i: u32| {
-            let (color, k) = daylight(i as f32 / 2000.0, 0.5);
-            mix(Color::hex(0xe6cf9c), color, k)
-        };
+        let shown = |i: u32| daylight(i as f32 / 2000.0, 1.0);
         for i in 0..2000 {
             let (a, b) = (shown(i), shown((i + 1) % 2000));
             let far = |a: u8, b: u8| a.abs_diff(b);
             let most = far(a.r, b.r).max(far(a.g, b.g)).max(far(a.b, b.b));
-            // from night into the first of the morning it steps once, and a little
-            assert!(most < 24, "at {i}: {a:?} then {b:?}");
+            assert!(most < 6, "at {i}: {a:?} then {b:?}");
         }
     }
 }

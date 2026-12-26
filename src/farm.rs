@@ -288,7 +288,6 @@ impl World {
             return self.room_chore(inside);
         }
         let f = &self.farmer;
-        let wrap = self.tuning.wrap;
         let lean = match f.facing {
             Facing::Left => vec2(-1.0, 0.0),
             Facing::Right => vec2(1.0, 0.0),
@@ -296,6 +295,20 @@ impl World {
             Facing::Down => vec2(0.0, 1.0),
         };
         let from = f.pos + lean * 14.0;
+        match self.at_hand(from) {
+            // whoever has nothing new to say is in nobody's way
+            Some((_, who)) if !self.has_news(who) => {
+                self.chore_beside(from, None).or(Ok(Chore::Talk(who)))
+            }
+            Some((near, who)) if near < 26.0 && !self.full() => Ok(Chore::Talk(who)),
+            folk => self.chore_beside(from, folk),
+        }
+    }
+
+    /// The chore at hand with somebody standing by.
+    fn chore_beside(&self, from: Vec2, folk: Option<(f32, Who)>) -> Result<Chore, Option<Stuck>> {
+        let f = &self.farmer;
+        let wrap = self.tuning.wrap;
         let far = |at: Vec2| wrap.distance(from, at);
         if self.full() && far(DOOR) < 62.0 {
             return Ok(Chore::Launch);
@@ -357,7 +370,6 @@ impl World {
             return Ok(Chore::Join);
         }
         // somebody right before you goes before what they stand by
-        let folk = self.at_hand(from);
         let first = |at: f32, reach: f32| at < reach && folk.is_none_or(|(near, _)| at < near);
         if self.has_letters() && first(far(crate::life::rounds::MAILBOX + vec2(0.0, 8.0)), 46.0) {
             return Ok(Chore::Mail);

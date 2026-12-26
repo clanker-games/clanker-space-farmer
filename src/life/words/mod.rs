@@ -54,6 +54,8 @@ pub enum On {
     Present,
     /// Burr's secret is this far along.
     Secret(u32, u32),
+    /// It is a Weldsday, and the secret is out.
+    After,
     /// There is something in the mailbox.
     Letters,
     /// On the second planet.
@@ -260,16 +262,27 @@ impl World {
             .find(who)
             .is_some_and(|v| v.spot.on_farm() && v.place == Where::Out);
         let yes = |fits: bool, apt: u32| if fits { apt } else { 0 };
+        let out = life.secret >= super::evenings::UNVEILED;
         // together with everybody they speak of that, and little else
         let quiet = if evening { 4 } else { 1 };
         match on {
             On::Any => 100 / quiet,
             On::In(at) => yes(at == part && !evening, 240),
             On::Day(day) => yes(
-                day == life.weekday() && !evening && part < Part::Evening,
+                day == life.weekday()
+                    && !evening
+                    && part < Part::Evening
+                    && !(out && day == Weekday::Weldsday),
                 420,
             ),
-            On::Evening(day) => yes(evening && day == life.weekday(), 900),
+            On::Evening(day) => yes(
+                evening && day == life.weekday() && !(out && day == Weekday::Weldsday),
+                900,
+            ),
+            On::After => yes(
+                out && life.weekday() == Weekday::Weldsday,
+                900 / quiet.min(2),
+            ),
             On::Did(deed) => {
                 let news = life.memos.iter().any(|m| {
                     m.deed == deed && life.day < m.day + FRESH && m.told & (1 << who as u32) == 0
@@ -297,7 +310,7 @@ impl World {
             On::Knows(other) => yes(life.bond(other).level >= 2, 230),
             On::Present => yes(life.bond(who).last.is_some(), 230),
             On::Secret(from, to) => yes(
-                self.planet == 0 && (from..=to).contains(&life.secret),
+                (from..=to).contains(&life.secret),
                 if from == super::evenings::UNVEILED {
                     800
                 } else {

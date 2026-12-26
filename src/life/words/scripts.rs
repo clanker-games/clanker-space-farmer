@@ -17,6 +17,8 @@ pub enum When {
     Moss,
     /// Burr's secret is this far along.
     Secret(u32, u32),
+    /// It is a Weldsday evening, and the secret is out.
+    After,
     /// The farmer did it yesterday or today.
     Did(Deed),
 }
@@ -581,6 +583,43 @@ pub static SCRIPTS: &[Script] = &[
             (Burr, "One, two."),
             (Blip, "FASTER!"),
             (Burr, "One. Two."),
+        ],
+    ),
+    // and once the secret is out
+    say(
+        After,
+        &[
+            (Gasket, "You missed a bit."),
+            (Burr, "Where?"),
+            (Gasket, "The beak."),
+            (Burr, "There's no beak."),
+        ],
+    ),
+    say(
+        After,
+        &[
+            (Blip, "Do ME next!"),
+            (Burr, "Hold still, then."),
+            (Blip, "For how long?"),
+            (Burr, "A week."),
+            (Blip, "Do DASH next!"),
+        ],
+    ),
+    say(
+        After,
+        &[
+            (Crumb, "He's got the boots just so."),
+            (Burr, "They were the hard part."),
+            (Crumb, "And the basket!"),
+            (Burr, "That was the other hard part."),
+        ],
+    ),
+    say(
+        After,
+        &[
+            (Dash, "It's pointing at the farm!"),
+            (Burr, "It's carrying melons."),
+            (Dash, "TO the farm?"),
         ],
     ),
     // Weldsday

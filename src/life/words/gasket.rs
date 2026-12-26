@@ -204,6 +204,18 @@ pub static VOICE: Voice = Voice {
             &["I know four tunes. This is all of them."],
         ),
         Say(
+            On::After,
+            0,
+            &["I asked Burr for a small plaque. \"Not a goose.\" It clears things up."],
+        ),
+        Say(
+            On::After,
+            0,
+            &[
+                "I nod to your statue on the way past. It's never once nodded back. Good listener, mind.",
+            ],
+        ),
+        Say(
             On::Evening(Weekday::Weldsday),
             0,
             &["It's a goose. Look at it. If that's not a goose, I've been wrong about geese."],
@@ -534,15 +546,23 @@ pub static VOICE: Voice = Voice {
         "One button! One sock! I've had one of everything all my life. It'll feel at home with me.",
         "Well now. Well now. I'm leaking a bit. It's oil. It's oil, I said.",
         "I'll wear that. I don't care where it goes. I'll have Burr put in a place for it.",
+        "Forty years of service, and they gave me a pencil. You gave me THIS.",
+        "Hold on. Let me look at it with the good eye. ... Yes. That's what I thought. Oh, my.",
     ],
     likes: &[
         "That's a proper present. It's got weight to it. I judge everything by weight.",
         "Thank you. I'll put it in my chest. I mean that. There's a little door.",
         "I had one like it in the warehouse days. It wasn't mine. This one's mine!",
+        "You've an eye for a solid object. That's rarer than you'd think.",
+        "I'll show it to the kettle. We don't have secrets.",
+        "Well, aren't you a good sort. I said so to the chair only yesterday.",
     ],
     fine: &[
         "Very kind. I'll hold on to it until I remember what it does.",
         "In my day we'd have had to carry that. Now you just hand it over. Marvelous.",
         "Thank you. I'll put it under the short leg of the table. That's a place of honor.",
+        "Is it for eating or for holding? I'll hold it, to be safe.",
+        "I'll add it to the inventory. The inventory is me, a chair, and this.",
+        "Thank you kindly. It's not heavy at all. I'll try not to hold that against it.",
     ],
 };

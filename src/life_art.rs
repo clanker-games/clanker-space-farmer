@@ -124,7 +124,7 @@ pub fn find(p: &mut Pen, what: Find) {
         }
         Find::Ticket => {
             p.at(0.0, -10.0, -0.22, 1.0, 1.0, |p| {
-                p.sh1(GOLD_L, 1.9, rr(-16.0, -8.0, 32.0, 16.0, 2.0));
+                p.sh1(GOLD_L, 1.9, rr(-16.0, -8.0, 32.0, 16.0, 5.0));
                 p.path(&[vec2(6.0, -7.0), vec2(6.0, 7.0)], 1.5, GOLD_S);
                 for y in [-3.0, 1.6] {
                     p.path(&[vec2(-12.0, y), vec2(2.0, y)], 1.9, BROWN);
@@ -163,7 +163,7 @@ pub fn supper(p: &mut Pen) {
         p.path(&[vec2(x, 0.0), vec2(x, -24.0)], 11.0, INK);
         p.path(&[vec2(x, 0.0), vec2(x, -24.0)], 6.0, WOOD_S);
     }
-    let cloth = p.sh1(CREAM, 2.6, rr(-156.0, -36.0, 312.0, 27.0, 5.0));
+    let cloth = p.sh1(CREAM, 2.6, rr(-156.0, -36.0, 312.0, 27.0, 11.0));
     p.shade(GLOVE_S, &cloth, &rr(-160.0, -17.0, 320.0, 12.0, 0.0));
     for i in 0..10 {
         let x = -140.0 + i as f32 * 31.0;

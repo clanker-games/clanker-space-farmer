@@ -60,8 +60,8 @@ pub const UNVEILED: u32 = 6;
 impl World {
     /// The middle of town, where there is room.
     pub fn square(&self) -> Vec2 {
-        if self.planet == 0 {
-            vec2(28.4 * T, 0.75 * T)
+        if self.planet.is_multiple_of(2) {
+            vec2(5.3 * T, 3.6 * T)
         } else {
             vec2(14.6 * T, 27.0 * T)
         }
@@ -81,7 +81,7 @@ impl World {
                 let (at, r) = self.map().ponds[0];
                 at + vec2(0.0, r.y + 34.0)
             }
-            Weekday::Weldsday if self.planet == 0 => SECRET + vec2(-26.0, 20.0),
+            Weekday::Weldsday => SECRET[self.planet as usize % 2] + vec2(-26.0, 20.0),
             _ => self.square(),
         }
     }
@@ -115,7 +115,6 @@ impl World {
                 ][i],
                 match who {
                     Who::Gasket | Who::Burr => Act::Play,
-                    Who::Blip if self.planet > 0 => Act::Play,
                     _ => Act::Dance,
                 },
             ),
@@ -129,7 +128,6 @@ impl World {
                 ][i],
                 match who {
                     Who::Burr => Act::Work,
-                    Who::Blip if self.planet > 0 => Act::Work,
                     Who::Gasket => Act::Own,
                     _ => Act::Look,
                 },
@@ -267,7 +265,11 @@ impl World {
             let middle = self.evening_middle();
             let far = |a: &Vec2| self.tuning.wrap.distance(*a, middle);
             near.sort_by(|a, b| far(a).total_cmp(&far(b)));
-            let i = (hash(day, 60 + k) * 3.0) as usize;
+            // never twice in one place
+            let i = (hash(day, 60) * 3.0) as usize + k as usize * 2;
+            if self.town.life.lying[planet].len() >= 7 {
+                continue;
+            }
             let Some(&place) = near.get(i).or(near.first()) else {
                 continue;
             };
@@ -280,14 +282,25 @@ impl World {
         }
     }
 
+    /// Whether Burr's secret is a secret no more.
+    pub fn is_unveiled(&self) -> bool {
+        self.town.life.secret >= UNVEILED
+    }
+
+    /// What the morning says of a day.
+    pub fn plan_of(&self, day: Weekday) -> &'static str {
+        if day == Weekday::Weldsday && self.is_unveiled() {
+            "Burr polishes his statue this evening."
+        } else {
+            day.plan()
+        }
+    }
+
     /// Burr adds to his secret once the town knows the farmer a little better: a piece a day
     /// at most. It is a statue, and it is of you.
     pub(crate) fn work_on_secret(&mut self, events: &mut Vec<Event>) {
-        if self.planet != 0 {
-            return;
-        }
         let known: u32 = self.town.life.bonds.iter().map(|b| b.level).sum();
-        let stage = [2, 5, 8, 11, 13, 16]
+        let stage = [1, 3, 5, 8, 11, 14]
             .iter()
             .filter(|&&at| known >= at)
             .count() as u32;
@@ -406,13 +419,18 @@ impl World {
     fn is_time_for(&self, when: When) -> bool {
         match when {
             When::Any => self.gathering().is_none(),
-            When::Evening(day) => self.gathering() == Some(day),
-            When::In(part) => self.part() == part && self.gathering().is_none(),
-            When::On(day) => self.weekday() == day && self.gathering().is_none(),
-            When::Moss => self.planet > 0 && self.gathering().is_none(),
-            When::Secret(from, to) => {
-                self.planet == 0 && (from..=to).contains(&self.town.life.secret)
+            When::Evening(day) => {
+                self.gathering() == Some(day) && !(self.is_unveiled() && day == Weekday::Weldsday)
             }
+            When::After => self.is_unveiled() && self.gathering() == Some(Weekday::Weldsday),
+            When::In(part) => self.part() == part && self.gathering().is_none(),
+            When::On(day) => {
+                self.weekday() == day
+                    && self.gathering().is_none()
+                    && !(self.is_unveiled() && day == Weekday::Weldsday)
+            }
+            When::Moss => self.planet > 0 && self.gathering().is_none(),
+            When::Secret(from, to) => (from..=to).contains(&self.town.life.secret),
             When::Did(deed) => {
                 let day = self.town.life.day;
                 self.town

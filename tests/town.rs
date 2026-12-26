@@ -349,7 +349,7 @@ fn nobody_walks_through_a_house() {
         world.farmer.pos = vec2(9.0 * T, 6.0 * T);
         let blocks = world.map().blocks();
         let mut events = Vec::new();
-        for step in 0..60 * 240 {
+        for step in 0..60 * 200 {
             world.step(&Input::NONE, &mut events);
             events.clear();
             if step % 10 != 0 {

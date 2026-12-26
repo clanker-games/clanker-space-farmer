@@ -198,6 +198,16 @@ pub static VOICE: Voice = Voice {
             &["This is me dancing! It's quite an old dance. I started it last Tunesday."],
         ),
         Say(
+            On::After,
+            0,
+            &["I lap the statue every Weldsday! One lap! I'll be done by Thirstday!"],
+        ),
+        Say(
+            On::After,
+            0,
+            &["Burr's polishing you! Does it tickle? It'd tickle me!"],
+        ),
+        Say(
             On::Evening(Weekday::Weldsday),
             0,
             &["I think it's a mailbox! A really, really tall one! For really tall news!"],
@@ -514,15 +524,23 @@ pub static VOICE: Voice = Voice {
         "For ME? With MY name on it? It doesn't have my name on it. I'll put my name on it!",
         "Oh! Oh, I'm going to need a bigger bag! No I'm not, it's small! It's PERFECT!",
         "I've carried ten thousand presents, and I've never once been the address.",
+        "I'm going to carry this with BOTH eyes on it! Look! They can both look at once!",
+        "It's the best thing that's ever been in the bag! And there was a CAKE in it once!",
     ],
     likes: &[
         "Ooh! I'll take the long way home, so I can look at it for longer!",
         "Thank you! I'll send you a thank-you letter. Expect it. Eventually.",
         "It's lovely! It fits in the bag, right next to the lunch!",
+        "You came all this way to give me that! Usually that's MY line!",
+        "I'll have it stamped! So everyone knows it arrived!",
+        "It's got such a nice corner! I'm a big fan of a good corner!",
     ],
     fine: &[
         "A present's a present! I'll find out who it's really for. It's me! It's still me!",
         "Thank you! I've no idea what that is, and I'll carry it proudly.",
         "How kind! I'll show it to everyone on the round. It'll be a full tour.",
+        "Is it fragile? I'll treat it as fragile. Everything's fragile if you're excited!",
+        "A mystery parcel! With no parcel! Just the mystery!",
+        "I'll look it up in the book! We've got a book! It's mostly weights!",
     ],
 };

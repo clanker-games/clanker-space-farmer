@@ -18,6 +18,9 @@ pub struct Bot {
     pub flies_on: bool,
     /// It does what the townsfolk ask, and spends its cogs.
     pub neighbor: bool,
+    /// It has a word with everybody every day, gives them things, reads its letters, picks up
+    /// what lies about and is there of an evening.
+    pub friendly: bool,
     /// It clears the cave once it has the wrench, and comes back for full glasses.
     pub caves: bool,
     /// In the cave it stands and swings, whatever he does.
@@ -59,6 +62,7 @@ impl Bot {
             rests: false,
             flies_on: false,
             neighbor: false,
+            friendly: false,
             caves: false,
             brave: false,
             leaves: false,
@@ -105,6 +109,7 @@ impl Bot {
                 ..Input::NONE
             },
             Scene::Orders => self.fill_in(w, tap),
+            Scene::Talk if self.friendly => gives(w, tap),
             // yes to everything
             Scene::Talk => Input {
                 a: tap,
@@ -261,6 +266,42 @@ impl Bot {
         None
     }
 
+    /// Who has not been talked to today, and what the day brings besides.
+    fn call_round(&self, w: &World, tap: bool) -> Option<Input> {
+        let wrap = w.tuning.wrap;
+        let press = Input {
+            a: tap,
+            ..Input::NONE
+        };
+        let far = |at: Vec2| wrap.distance(w.farmer.pos, at);
+        let today = w.town.life.day + 1;
+        if let Some(at) = w.kept_seat()
+            && !w.has_joined()
+        {
+            return Some(Bot::toward(w, at, 14.0).unwrap_or(press));
+        }
+        if !w.town.life.post.waiting.is_empty() {
+            let at = MAILBOX + vec2(0.0, 26.0);
+            return Some(Bot::toward(w, at, 12.0).unwrap_or(press));
+        }
+        let lying = w.lying().iter().map(|l| l.1);
+        if let Some(at) = lying.min_by(|&a, &b| far(a).total_cmp(&far(b)))
+            && far(at) < 700.0
+        {
+            return Bot::toward(w, at, 6.0);
+        }
+        let folk = w
+            .about()
+            .filter(|v| w.town.life.bond(v.who).talked != today && far(v.pos) < 1200.0);
+        let v = folk.min_by(|a, b| far(a.pos).total_cmp(&far(b.pos)))?;
+        let side = if wrap.delta(v.pos, w.farmer.pos).x < 0.0 {
+            -1.0
+        } else {
+            1.0
+        };
+        Some(Bot::toward(w, v.pos + vec2(side * 26.0, 6.0), 14.0).unwrap_or(press))
+    }
+
     fn farm(&self, w: &World, tap: bool) -> Input {
         let press = Input {
             a: tap,
@@ -292,11 +333,20 @@ impl Bot {
             };
         }
         // who still has favors to do waits with the launch
-        if w.full() && !(self.neighbor && tally(w).0 < tally(w).1) {
+        if w.full()
+            && !(self.friendly && w.planet > 0)
+            && !(self.neighbor && tally(w).0 < tally(w).1)
+        {
             return Bot::toward(w, DOOR + vec2(0.0, 20.0), 14.0).unwrap_or(press);
         }
         if self.rests && w.robots.len() == 4 && w.round > 0 && w.farmer.carries() == 0 {
             return Input::NONE;
+        }
+        if self.friendly
+            && w.robots.iter().all(|r| r.ordered)
+            && let Some(input) = self.call_round(w, tap)
+        {
+            return input;
         }
         if self.neighbor
             && w.robots.iter().all(|r| r.ordered)
@@ -423,6 +473,44 @@ fn wanted(w: &World, ask: Ask) -> u32 {
     (0..2)
         .map(|i| (want[i] - given[i]).min(w.farmer.basket[i]))
         .sum()
+}
+
+/// Talks on, and hands over what is liked best of what there is.
+fn gives(w: &World, tap: bool) -> Input {
+    let Some(talk) = &w.talk else {
+        return Input::NONE;
+    };
+    if !tap {
+        return Input::NONE;
+    }
+    if let Some(now) = talk.giving {
+        let bond = w.town.life.bond(talk.who);
+        // what was never tried goes first, and after it what is loved
+        let worth = |thing: &Thing| match bond.knows(talk.who, *thing) {
+            None => 2,
+            Some(Taste::Loves) => 3,
+            Some(Taste::Likes) => 1,
+            Some(Taste::Fine) => 0,
+        };
+        let things = w.presents();
+        let best = (0..things.len()).max_by_key(|&i| worth(&things[i]));
+        return if best == Some(now as usize) {
+            Input {
+                a: true,
+                ..Input::NONE
+            }
+        } else {
+            Input {
+                right: true,
+                ..Input::NONE
+            }
+        };
+    }
+    Input {
+        a: !w.could_give(),
+        b: w.could_give(),
+        ..Input::NONE
+    }
 }
 
 /// Buys what it can, from the top of the shelf.

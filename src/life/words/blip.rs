@@ -188,6 +188,16 @@ pub static VOICE: Voice = Voice {
             &["This is my dance! It's called Knees! It has elbows in it as well!"],
         ),
         Say(
+            On::After,
+            0,
+            &["I climbed on you! I was SO HIGH! I could see my own HOUSE! It's right there!"],
+        ),
+        Say(
+            On::After,
+            0,
+            &["Burr says no climbing on Weldsdays, because of the polish! I slid right OFF!"],
+        ),
+        Say(
             On::Evening(Weekday::Weldsday),
             0,
             &["It's a dinosaur with a HAT. I'm nearly sure. I'm a hundred sure."],
@@ -493,15 +503,23 @@ pub static VOICE: Voice = Voice {
         "IT'S SO GOOD! IT'S SO GOOD! I'm going to show it to it!",
         "For me? For KEEPS? Is it my birthday? It's my birthday! It's my birthday NOW!",
         "I love it! I love it so much I'm going to need to run! Hold it! No, I'LL hold it!",
+        "I'm going to put it under my pillow, and then I'm going to be AWAKE!",
+        "How did you KNOW? Can you see inside my HEAD? What's it like in there?",
     ],
     likes: &[
         "WOW! It's a thing! It's a thing AND it's mine!",
         "Can I keep it in my hat? It's in my hat now! Hello, hat friend!",
         "I'm going to give it a name! I'm going to give it TWO names!",
+        "It's SO shiny! It's shiny even if you close ONE eye!",
+        "I'm going to run and tell EVERYBODY! Except Dash! Dash can find out later!",
+        "Mine! Mine now! Thank you! I said thank you! I'm very good at it!",
     ],
     fine: &[
         "Thank you! What is it? No, don't tell me! I want it to be a surprise forever!",
         "I can use this for SO many things. I can use it as a hat. That's one of them.",
         "It's pretty great! It's not a dog. But it's pretty great!",
+        "Does it do anything if you shake it? No? What if I shake it LOTS?",
+        "I'm going to trade it for something and then trade it BACK! Because I like it!",
+        "It's a treasure! I'm digging a hole for it! I'm digging it RIGHT NOW!",
     ],
 };

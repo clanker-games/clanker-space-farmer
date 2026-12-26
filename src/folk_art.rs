@@ -116,6 +116,21 @@ pub enum Act {
 }
 
 impl Act {
+    pub const ALL: [Act; 12] = [
+        Act::Own,
+        Act::Look,
+        Act::Sit,
+        Act::Nap,
+        Act::Dance,
+        Act::Play,
+        Act::Eat,
+        Act::Gaze,
+        Act::Work,
+        Act::Splash,
+        Act::Tell,
+        Act::Help,
+    ];
+
     /// Whether it looks up from this to wave.
     pub fn greets(self) -> bool {
         !matches!(

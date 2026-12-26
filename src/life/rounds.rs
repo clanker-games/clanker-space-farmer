@@ -92,7 +92,7 @@ pub(crate) struct Stop {
 /// The mailbox by the rocket.
 pub const MAILBOX: Vec2 = vec2(HOME.x + 166.0, HOME.y + 20.0);
 /// Where Burr's secret stands, on the first planet.
-pub const SECRET: Vec2 = vec2(30.7 * T, 1.35 * T);
+pub const SECRET: [Vec2; 2] = [vec2(30.7 * T, 1.35 * T), vec2(21.6 * T, 26.3 * T)];
 /// Where the bench is on each planet.
 const BENCH: [Vec2; 2] = [vec2(1.2 * T, 1.0 * T), vec2(9.4 * T, 25.6 * T)];
 
@@ -237,9 +237,13 @@ fn farm_round(who: Who, day: u32) -> [(Spot, Act); 3] {
 
 impl World {
     /// Whether somebody is on another planet today. On the second one Dash and Blip live, and
-    /// each day one of the others comes over with the mail.
+    /// each day one of the others comes over with the mail; for the evening all of them do.
     pub fn is_away(&self, who: Who) -> bool {
         if self.planet == 0 || matches!(who, Who::Dash | Who::Blip) {
+            return false;
+        }
+        // on an evening with something on, the rest of them come over too
+        if self.gathering().is_some() {
             return false;
         }
         let guests = [Who::Crumb, Who::Burr, Who::Gasket];
@@ -279,8 +283,8 @@ impl World {
             Spot::Pump if planet == 0 => {
                 vec2(23.3 * T + if own > 0.0 { 46.0 } else { -46.0 }, 26.0 * T)
             }
-            Spot::Secret if planet == 0 => {
-                SECRET
+            Spot::Secret => {
+                SECRET[planet]
                     + vec2(
                         if who == Who::Burr {
                             -40.0
@@ -290,7 +294,7 @@ impl World {
                         14.0,
                     )
             }
-            Spot::Stall | Spot::Board | Spot::Pump | Spot::Secret | Spot::Square => {
+            Spot::Stall | Spot::Board | Spot::Pump | Spot::Square => {
                 self.square() + vec2(own * 34.0, 20.0)
             }
             Spot::Bench => BENCH[planet] + vec2(self.seat(who), 3.0),
@@ -456,6 +460,21 @@ impl World {
         let now = self.now();
         for v in &mut self.town.folk {
             v.planned = now;
+        }
+    }
+
+    /// Everybody already where they are off to: for a picture, or a moment to start from.
+    pub(crate) fn settle_there(&mut self) {
+        self.settle();
+        for who in Who::ALL {
+            let stop = self.plan(who);
+            let at = self.tuning.wrap.norm(stop.at);
+            if let Some(v) = self.town.find_mut(who)
+                && v.place == Where::Out
+            {
+                v.leg += 1;
+                (v.pos, v.spot, v.act, v.stay) = (at, stop.spot, stop.act, stop.stay);
+            }
         }
     }
 

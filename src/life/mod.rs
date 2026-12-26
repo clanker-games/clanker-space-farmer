@@ -60,7 +60,8 @@ impl Default for Life {
     fn default() -> Life {
         Life {
             day: 0,
-            time: 0.0,
+            // the rocket comes down on a bright morning
+            time: 20.0,
             bonds: vec![Bond::default(); Who::ALL.len()],
             memos: Vec::new(),
             heard: Vec::new(),
@@ -159,7 +160,7 @@ impl World {
             self.dawn(events);
         } else if self.part() != was && self.town_is_known() {
             let part = self.part();
-            if part == Part::Evening && self.weekday().call_on(self.planet).is_some() {
+            if part == Part::Evening && self.weekday().call().is_some() {
                 events.push(Event::Evening {
                     day: self.weekday(),
                 });

@@ -3,6 +3,7 @@
 use crate::den::{BOLTS, Mine, Way, Work};
 use crate::farm;
 use crate::folk_art::Who;
+use crate::life::{Find, Part, Thing, Weekday};
 use crate::looks::LONG;
 use crate::orders::What;
 use crate::planet::*;
@@ -144,6 +145,78 @@ pub fn build(world: &mut World, name: &str) {
             world.town.told[Ask::StreetPie as usize].stage = Stage::Done;
             world.town.told[Ask::Friend as usize].stage = Stage::Done;
             world.town.owns.push(Good::Ribbon);
+        }
+        // an evening of each day of the week, with everybody there
+        "bunday" | "tunesday" | "weldsday" | "thirstday" | "fryday" | "starday" | "snoozeday"
+        | "moss_tunesday" | "moss_fryday" => {
+            let (on, name) = match name.strip_prefix("moss_") {
+                Some(name) => ("moss", name),
+                None => ("town", name),
+            };
+            build(world, on);
+            friends(world);
+            let day = Weekday::ALL
+                .iter()
+                .position(|d| d.name().to_lowercase() == name)
+                .unwrap_or(0);
+            world.town.life.day = 7 + day as u32;
+            let part = if name == "starday" {
+                Part::Night
+            } else {
+                Part::Evening
+            };
+            world.town.life.time = (part.begins() + 0.05) * world.tuning.day;
+            world.settle_there();
+            let at = world.evening_middle() + vec2(150.0, 70.0);
+            world.farmer.pos = world.tuning.wrap.norm(at);
+        }
+        // a morning, with a visit at the rocket and letters in the box
+        "visit" | "letter" | "letterbox" => {
+            town(world);
+            friends(world);
+            world.town.life.time = 0.15 * world.tuning.day;
+            for v in &mut world.town.folk {
+                v.leg = 1;
+            }
+            world.settle_there();
+            world.farmer.pos = crate::MAILBOX + vec2(-10.0, 34.0);
+            world.write_letters();
+            world.bring_letters(&mut Vec::new());
+            world.scatter();
+            if name == "letter" {
+                world.cam = world.farmer.pos + vec2(0.0, -30.0);
+                world.open_letter(&mut Vec::new());
+                return;
+            }
+        }
+        "friends" | "almanac" => {
+            town(world);
+            friends(world);
+            world.cam = world.farmer.pos + vec2(0.0, -30.0);
+            world.scene = Scene::Notes;
+            world.pick = u32::from(name == "almanac");
+            return;
+        }
+        "giving" | "closer" => {
+            town(world);
+            friends(world);
+            if name == "closer" {
+                world.town.life.bonds[Who::Gasket as usize].points = crate::LEVELS[2];
+            }
+            speak(world, Who::Gasket);
+            if name == "giving"
+                && let Some(talk) = &mut world.talk
+            {
+                talk.giving = Some(3);
+            }
+            return;
+        }
+        // what Burr has built by now
+        "secret" => {
+            town(world);
+            friends(world);
+            world.town.life.secret = crate::UNVEILED;
+            world.farmer.pos = world.tuning.wrap.norm(crate::SECRET[0] + vec2(60.0, 40.0));
         }
         "mouth" => {
             robots(world);
@@ -304,6 +377,22 @@ fn town(world: &mut World) {
     world.town.cogs = 57;
     world.farmer.basket = [3, 5];
     world.farmer.pos = vec2(15.0 * T, 27.2 * T);
+}
+
+/// Ten days on: everybody knows the farmer, some better than others.
+fn friends(world: &mut World) {
+    let life = &mut world.town.life;
+    life.day = 9;
+    for (bond, points) in life.bonds.iter_mut().zip([26, 14, 20, 23, 40]) {
+        bond.points = points;
+        bond.level = crate::LEVELS.iter().filter(|&&at| points >= at).count() as u32;
+        bond.gifts = 2;
+        bond.last = Some(Thing::Find(Find::Button));
+        bond.tastes = 0b1011_0110;
+    }
+    life.pocket = [3, 1, 2, 0, 1, 4, 0, 1];
+    life.known = 0b1011_1111;
+    life.secret = 3;
 }
 
 /// The farmer beside somebody, who begins to speak.

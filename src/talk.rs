@@ -214,8 +214,8 @@ impl World {
                 beats.push(Beat::Thanks(ask));
             } else if gave > 0 {
                 beats.push(Beat::Partly);
-            } else if beats.is_empty() && chats % 2 == 1 {
-                // once, and then there are other things to talk about
+            } else if beats.is_empty() && chats == 2 {
+                // once a day, after the time of day; there are other things to talk about
                 beats.push(Beat::Remind(ask));
             }
         } else if let Some(ask) = self.next_ask(who)
@@ -245,6 +245,14 @@ impl World {
         self.go(Scene::Talk);
         events.push(Event::Talked { who });
         self.enter_beat(events);
+    }
+
+    /// Whether somebody has more for the farmer than a chat they had already today.
+    pub(crate) fn has_news(&self, who: Who) -> bool {
+        let bond = self.town.life.bond(who);
+        crate::view::calls(self, who).is_some()
+            || bond.talked != self.town.life.day + 1
+            || bond.is_closer()
     }
 
     /// What happens as a beat begins: you are closer from the first word of it.
@@ -304,7 +312,7 @@ impl World {
         let asked = talk.asks(planet);
         let quiz = talk.quiz(planet);
         let who = talk.who;
-        let gives = talk.is_last(planet) && self.may_give(who);
+        let gives = self.could_give();
         if pressed.mouse_left {
             let at = input.pointer.map(|(x, y)| vec2(x as f32, y as f32));
             let [go, stop] = wide_pills(if quiz.is_some() { QUIZ_W } else { 196.0 });
@@ -384,6 +392,13 @@ impl World {
                 self.enter_beat(events);
             }
         }
+    }
+
+    /// Whether the farmer could hand something over at this point of the talk.
+    pub fn could_give(&self) -> bool {
+        self.talk
+            .as_ref()
+            .is_some_and(|t| t.giving.is_none() && t.is_last(self.planet) && self.may_give(t.who))
     }
 
     /// The tray of what could be a present.
@@ -637,7 +652,7 @@ pub fn draw_talk(w: &World, d: &mut DrawList) {
         pill(&mut p, two, GLOVE_S, &format!("{{b}} {}", answers[1]));
         return;
     }
-    if talk.is_last(w.planet) && w.may_give(talk.who) {
+    if w.could_give() {
         pill(&mut p, gift_pill(), GOLD_L, "{b} Give a present");
     }
     if let Some(Beat::Thanks(ask)) = talk.beats.first() {
@@ -1246,7 +1261,7 @@ fn almanac(w: &World, p: &mut Pen) {
             y + 23.0,
             21.0,
             BROWN_S,
-            day.plan_on(w.planet),
+            w.plan_of(day),
         );
     }
     let top = card.y + 334.0;
@@ -1255,7 +1270,7 @@ fn almanac(w: &World, p: &mut Pen) {
         2.0,
         GLOVE_S,
     );
-    letters::text(
+    let end = letters::text(
         p.d,
         Face::Loud,
         left,
@@ -1268,7 +1283,7 @@ fn almanac(w: &World, p: &mut Pen) {
     letters::text(
         p.d,
         Face::Plain,
-        left + 222.0,
+        end + 18.0,
         top + 36.0,
         21.0,
         BROWN_S,

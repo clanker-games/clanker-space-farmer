@@ -190,6 +190,18 @@ pub static VOICE: Voice = Voice {
             &["Come on, dear, knees! It's all in the knees! I don't have knees!"],
         ),
         Say(
+            On::After,
+            0,
+            &["He's got the cloth out again. You're very shiny on the left, dear."],
+        ),
+        Say(
+            On::After,
+            0,
+            &[
+                "I leave a bun by the statue every Weldsday. It's gone by morning. Don't tell me it's Blip.",
+            ],
+        ),
+        Say(
             On::Evening(Weekday::Weldsday),
             0,
             &["I say it's an oven. If it's not an oven, it's a waste of a good shape."],
@@ -488,15 +500,23 @@ pub static VOICE: Voice = Voice {
         "A feather's what you brush a crust with, dear! Or a shell to cut it. However did you know?",
         "Oh! Oh, now that goes on the good shelf. Move over, jam.",
         "For me? I'll have to sit down. I'm sitting. I'll have to stand up.",
+        "I've a drawer for things too good to use. It's been empty. It's not empty now.",
+        "Look at that! Look at THAT! I'm going to bake something worthy of it. Give me a day.",
     ],
     likes: &[
         "Well, isn't that lovely! I know just the pie. I mean the place.",
         "That's kind. That's very kind. Have a bun. Have two.",
         "Ooh. I'll put it with the nice spoons.",
+        "You've been thinking of me! While farming! Mind your fingers when you do that.",
+        "That goes straight in the window. Let them walk past and wonder.",
+        "Now I'll have to feed you. That's how it works. I don't make the rules. I do, actually.",
     ],
     fine: &[
         "Thank you, dear. I'll find out what it's for, and then I'll use it for something else.",
         "How thoughtful! It's... well, it's very itself, isn't it.",
         "I've nothing like it. I can promise you that.",
+        "Well! I'd never have thought of it. And I think of a great many things, dear.",
+        "I'll put it by the till. It'll be a conversation. I like a conversation.",
+        "Bless you. If it's food, I'll find out. If it isn't, I'll also find out.",
     ],
 };

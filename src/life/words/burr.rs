@@ -180,6 +180,16 @@ pub static VOICE: Voice = Voice {
             &["Can't talk. Counting. One, two. One, two. That's the whole of it."],
         ),
         Say(
+            On::After,
+            0,
+            &["Bit of polish. Bronze likes company. So I'm told. By me."],
+        ),
+        Say(
+            On::After,
+            0,
+            &["Somebody asked for a statue of a goose. I'm thinking about it. Don't tell Gasket."],
+        ),
+        Say(
             On::Evening(Weekday::Weldsday),
             0,
             &["It's a surprise. That's all you're getting. It's also slightly to scale."],
@@ -492,15 +502,23 @@ pub static VOICE: Voice = Voice {
         "... This is good. This is very good. I'm going to need a minute with this.",
         "Look at the grain on that. Look at it. Nobody ever gives me one of these.",
         "Hm! ... Hm. ... I had a sentence ready and it's gone.",
+        "I'll sleep with this on the bench beside me. Not strange. It's not strange.",
+        "You looked at that and thought of me. Hm. ... Hm.",
     ],
     likes: &[
         "Useful. Handsome, too. That's rare in one thing.",
         "I'll find it a drawer. No. I'll find it a hook. Hooks are for what you look at.",
         "Hm. Thank you. That'll fit something. Things find their place.",
+        "That's well made. I can say that about four things. Now five.",
+        "Good heft. I'll find a use. If I can't, I'll build one.",
+        "Didn't need to. Glad you did. Moving on.",
     ],
     fine: &[
         "Right. Thank you. I'll take it apart and see what it thinks.",
         "Never had one. Now I do. That's how it works, I suppose.",
         "Kind of you. I'll put it with the others. There aren't others. I'll start a shelf.",
+        "Hm. What's it do? Nothing? Restful.",
+        "Thank you. I'll measure it. Then I'll know something about it.",
+        "It's a thing. You brought it to me. That's two good facts.",
     ],
 };
