@@ -199,9 +199,9 @@ pub fn taste(who: Who, thing: Thing) -> Taste {
         Thing::Find(_) => Taste::Fine,
         Thing::Crop(crop) => match (who, crop) {
             (Who::Crumb, _) => Taste::Likes,
-            (Who::Blip, Crop::Berry | Crop::Vine) => Taste::Likes,
-            (Who::Gasket, Crop::Melon) => Taste::Likes,
-            (Who::Burr, Crop::Root) => Taste::Likes,
+            (Who::Blip, Crop::Berry | Crop::Vine | Crop::Cloud) => Taste::Likes,
+            (Who::Gasket, Crop::Melon | Crop::Cloud) => Taste::Likes,
+            (Who::Burr, Crop::Root | Crop::Stalk) => Taste::Likes,
             (Who::Dash, Crop::Vine | Crop::Melon) => Taste::Likes,
             _ => Taste::Fine,
         },

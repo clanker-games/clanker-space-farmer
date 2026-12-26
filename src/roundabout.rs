@@ -179,13 +179,13 @@ pub const PLACES: Places = Places {
         ],
         // to the kettle, and to the stones that hum
         &[
-            vec2(54.0 * T, 41.0 * T),
+            vec2(51.4 * T, 41.6 * T),
             vec2(57.4 * T, 46.0 * T),
-            vec2(60.4 * T, 51.6 * T),
-            vec2(62.6 * T, 57.8 * T),
+            vec2(59.8 * T, 51.6 * T),
+            vec2(60.6 * T, 56.6 * T),
         ],
         &[
-            vec2(36.4 * T, 42.0 * T),
+            vec2(41.0 * T, 42.8 * T),
             vec2(30.0 * T, 44.6 * T),
             vec2(21.0 * T, 45.4 * T),
             vec2(12.6 * T, 48.0 * T),

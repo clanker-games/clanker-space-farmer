@@ -450,6 +450,16 @@ pub static VOICE: Voice = Voice {
             &["Got the elbows right in the end. Elbows are hard. You swing yours."],
         ),
         Say(
+            On::Main,
+            0,
+            &["Long road. Good surface. I'd have used more stones."],
+        ),
+        Say(
+            On::Main,
+            1,
+            &["That windmill turns too fast. I told it so. It waved."],
+        ),
+        Say(
             On::Moss,
             0,
             &["Soft planet. Nothing to push against. I don't trust it. Nice, though."],

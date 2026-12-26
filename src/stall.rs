@@ -6,6 +6,7 @@ use crate::crop_art::picked;
 use crate::lab::{Quirk, Quirks};
 use crate::letters::{self, Face};
 use crate::pen::{pal::*, *};
+use crate::planet::nth;
 use crate::talk::{done, pill, purse};
 use crate::town_art::{self, awning};
 use crate::{Event, Scene, World};
@@ -22,6 +23,8 @@ pub enum Deal {
     Crate,
     /// So many crops with the quirk that is the talk of the market.
     Quirky,
+    /// So many of a crop that grows on another planet, out of the store.
+    Far,
 }
 
 /// Crops of the planet's two, and cogs.
@@ -32,18 +35,19 @@ pub struct Load {
 }
 
 impl Deal {
-    pub const ALL: [Deal; 6] = [
+    pub const ALL: [Deal; 7] = [
         Deal::SellFirst,
         Deal::SellSecond,
         Deal::SwapFirst,
         Deal::SwapSecond,
         Deal::Crate,
         Deal::Quirky,
+        Deal::Far,
     ];
 
     fn name(self) -> &'static str {
         match self {
-            Deal::SellFirst | Deal::SellSecond | Deal::Quirky => "Sell",
+            Deal::SellFirst | Deal::SellSecond | Deal::Quirky | Deal::Far => "Sell",
             Deal::SwapFirst | Deal::SwapSecond => "Swap",
             Deal::Crate => "Buy",
         }
@@ -76,9 +80,23 @@ impl World {
         )
     }
 
-    /// The deals there are: the last only with the biology table out of its box.
-    pub fn deals(&self) -> &'static [Deal] {
-        &Deal::ALL[..if self.lab.open { 6 } else { 5 }]
+    /// The deals there are: some only with the biology table out of its box, or once the rocket
+    /// flies.
+    pub fn deals(&self) -> Vec<Deal> {
+        let open = |deal: &Deal| match deal {
+            Deal::Quirky => self.lab.open,
+            Deal::Far => self.flown != 0,
+            _ => true,
+        };
+        Deal::ALL.into_iter().filter(open).collect()
+    }
+
+    /// The crop from another planet that they would like to try here just now.
+    pub fn longed_for(&self) -> crate::Crop {
+        let far = |c: &crate::Crop| c.planet() != nth(self.planet);
+        let all: Vec<crate::Crop> = crate::Crop::ALL.into_iter().filter(far).collect();
+        let turn = self.steps as usize / ((self.tuning.wish.max(1.0) * 60.0) as usize);
+        all[turn % all.len()]
     }
 
     /// The quirk everybody talks of just now, one of those in the farmer's jars.
@@ -127,6 +145,13 @@ impl World {
                     cogs: k.stall_quirky[1],
                 },
             ),
+            Deal::Far => (
+                Load::default(),
+                Load {
+                    crops: [0; 2],
+                    cogs: k.stall_far[1],
+                },
+            ),
             Deal::Crate => (
                 Load {
                     crops: [0; 2],
@@ -145,6 +170,9 @@ impl World {
         if deal == Deal::Quirky {
             let has = self.farmer.odds.count(Some(self.talked_of()), None);
             return has >= self.tuning.stall_quirky[0];
+        }
+        if deal == Deal::Far {
+            return self.stored(self.longed_for()) >= self.tuning.stall_far[0];
         }
         let (give, get) = self.terms(deal);
         let has = (0..2).all(|i| self.farmer.basket[i] >= give.crops[i]);
@@ -165,6 +193,9 @@ impl World {
                 .farmer
                 .odds
                 .take(quirk, None, self.tuning.stall_quirky[0]);
+        }
+        if deal == Deal::Far {
+            self.store[self.longed_for() as usize] -= self.tuning.stall_far[0];
         }
         for i in 0..2 {
             // the plain ones go over the counter first
@@ -194,7 +225,7 @@ impl World {
             self.back();
             self.farmer.busy = self.farmer.busy.max(0.3);
         } else if acts {
-            self.trade(Deal::ALL[self.pick as usize], events);
+            self.trade(self.deals()[self.pick as usize], events);
         }
     }
 
@@ -249,9 +280,9 @@ const CARD: Rect = Rect::new(176.0, 96.0, 760.0, 588.0);
 fn row(i: u32) -> Rect {
     Rect::new(
         CARD.x + 22.0,
-        CARD.y + 84.0 + i as f32 * 71.0,
+        CARD.y + 84.0 + i as f32 * 63.5,
         CARD.w - 44.0,
-        66.0,
+        60.0,
     )
 }
 
@@ -321,7 +352,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
         slice.push(c + Vec2::from_angle(a) * 10.0);
     }
     p.fill(RED_L, &slice);
-    for (i, &deal) in w.deals().iter().enumerate() {
+    for (i, deal) in w.deals().into_iter().enumerate() {
         let at = row(i as u32);
         let here = w.pick == i as u32;
         let can = w.can_trade(deal);
@@ -357,6 +388,16 @@ pub fn draw(w: &World, d: &mut DrawList) {
             let x = at.x + 142.0 + w.tuning.stall_quirky[0] as f32 * 38.0;
             letters::text(p.d, Face::Plain, x, y + 7.0, 22.0, BROWN_S, quirk.name());
         }
+        if deal == Deal::Far {
+            let crop = w.longed_for();
+            for k in 0..w.tuning.stall_far[0] {
+                p.at(at.x + 148.0 + k as f32 * 27.0, y + 18.0, 0.0, 1.0, 1.0, |p| {
+                    picked(p, crop)
+                });
+            }
+            let x = at.x + 142.0 + w.tuning.stall_far[0] as f32 * 27.0;
+            letters::text(p.d, Face::Plain, x, y + 7.0, 20.0, BROWN_S, "in store");
+        }
         pile(&mut p, at.x + 130.0, y, &give, crops, color);
         // an arrow from one to the other
         let nudge = if here { bounce(t) * 3.0 } else { 0.0 };
@@ -380,6 +421,8 @@ pub fn draw(w: &World, d: &mut DrawList) {
             // what is missing, in a word
             let words = if w.town.cogs < give.cogs {
                 "Too few cogs"
+            } else if deal == Deal::Far {
+                "Not flown in"
             } else if deal == Deal::Quirky || (0..2).any(|k| w.farmer.basket[k] < give.crops[k]) {
                 "Too few"
             } else {
@@ -471,7 +514,7 @@ mod tests {
                 l.crops[0] as f32 * worth[0] + l.crops[1] as f32 * worth[1] + l.cogs as f32
             };
             // a quirky crop is grown, and no deal gives one, so what it pays leads nowhere
-            for deal in Deal::ALL.into_iter().filter(|&d| d != Deal::Quirky) {
+            for deal in Deal::ALL.into_iter().filter(|&d| d != Deal::Quirky && d != Deal::Far) {
                 let (give, get) = w.terms(deal);
                 assert!(value(&get) <= value(&give) + 0.01, "{deal:?}");
             }

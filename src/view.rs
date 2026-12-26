@@ -12,6 +12,7 @@ use crate::life::{Spot, Where, daylight};
 use crate::looks::width;
 use crate::pen::{pal::*, *};
 use crate::place_art::{self as place, Rocket};
+use crate::ground::{Grounds, PAVED, ROAD, grounds, in_field, runs};
 use crate::planet::*;
 use crate::robot_art::{self, Kind, Pose, crate_of};
 use crate::robots::Nap;
@@ -55,15 +56,6 @@ pub fn lump(i: u32, size: f32) -> Out {
         })
         .collect();
     blob(&points, 0.18)
-}
-
-fn in_field(w: &World, at: Vec2, margin: f32) -> bool {
-    w.map().fields.iter().any(|f| {
-        at.x > f.x - 24.0 - margin
-            && at.x < f.x + (COLS as f32 - 0.5) * T + margin
-            && at.y > f.y - 24.0 - margin
-            && at.y < f.y + ROW_PITCH * 2.0 + 24.0 + margin
-    }) || (at.y - RING_Y).abs() < 24.0 + margin
 }
 
 /// The colors of a planet's ground.
@@ -152,43 +144,34 @@ pub fn land_of(planet: u32) -> &'static Land {
 
 fn ground(look: &Look, p: &mut Pen) {
     let land = land(look.w);
+    let grounds = grounds(look.w.planet);
     let clear = p.lit(land.ground);
     p.d.clear(clear);
     p.tag("ground", 0);
-    for i in 0..30 {
-        let at = vec2(hash(i, 1) * W, hash(i, 2) * H);
-        let size = 50.0 + hash(i, 3) * 90.0;
-        let color = land.patches[(i % 3) as usize];
-        look.each(at, size * 1.8, |q| {
-            let out = lump(i, size);
+    for s in &grounds.patches {
+        let color = land.patches[(s.i % 3) as usize];
+        look.each(s.at, s.size * 1.8, |q| {
+            let out = lump(s.i, s.size);
             p.at(q.x, q.y, 0.0, 1.0, 1.0, |p| p.fill(color, &out));
         });
     }
-    for i in 100..117 {
-        let at = vec2(hash(i, 1) * W, hash(i, 2) * H);
-        let s = 14.0 + hash(i, 3) * 30.0;
-        if in_field(look.w, at, s * 1.4) || look.w.map().built(look.w.globe(), at, s * 1.4) {
-            continue;
-        }
-        look.each(at, s * 1.5, |q| {
+    for s in &grounds.craters {
+        let r = s.size;
+        look.each(s.at, r * 1.5, |q| {
             p.at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
-                p.fill(land.rim, &ell(0.0, 0.0, s * 1.3, s * 0.72));
-                p.fill(land.path, &ell(1.5, s * 0.12, s * 1.12, s * 0.55));
+                p.fill(land.rim, &ell(0.0, 0.0, r * 1.3, r * 0.72));
+                p.fill(land.path, &ell(1.5, r * 0.12, r * 1.12, r * 0.55));
                 p.line(
-                    &[(-s * 1.1, s * 0.42), (0.0, s * 0.74), (s * 1.1, s * 0.42)],
+                    &[(-r * 1.1, r * 0.42), (0.0, r * 0.74), (r * 1.1, r * 0.42)],
                     3.0,
                     land.lip,
                 );
             });
         });
     }
-    for i in 200..350 {
-        let at = vec2(hash(i, 1) * W, hash(i, 2) * H);
-        if in_field(look.w, at, 10.0) {
-            continue;
-        }
-        let k = hash(i, 3);
-        look.each(at, 12.0, |q| {
+    for s in &grounds.tufts {
+        let k = s.size;
+        look.each(s.at, 12.0, |q| {
             if k < 0.6 {
                 for x in [-4.0f32, 0.0, 4.0] {
                     p.path(
@@ -202,11 +185,11 @@ fn ground(look: &Look, p: &mut Pen) {
             }
         });
     }
-    for way in look.w.map().ways {
-        look.each(Vec2::ZERO, W, |q| {
-            let points: Vec<Vec2> = spline(way).iter().map(|&w| w + q).collect();
-            p.path(&points, 28.0, land.path);
-        });
+    for way in &grounds.ways {
+        worn(look, p, way, 28.0, land.path);
+    }
+    if !grounds.roads.is_empty() {
+        paving(look, p, grounds);
     }
     // a pool of light under every lamp, once it is dark enough to see it
     let dark = 1.0 - f32::from(p.sun.g) / 255.0;
@@ -232,6 +215,53 @@ fn ground(look: &Look, p: &mut Pen) {
         look.each(at, r.x + 30.0, |q| pond(p, q, r, i == 0, land.bank));
     }
 }
+
+/// The part of a way that shows.
+fn worn(look: &Look, p: &mut Pen, way: &[Vec2], wide: f32, color: Color) {
+    let Some(&first) = way.first() else { return };
+    let far = way.iter().map(|&w| (w - first).length());
+    let far = far.fold(0.0, f32::max) + wide;
+    look.each(first, far, |q| {
+        let e = q - first;
+        let seen = |at: Vec2| {
+            let at = at + e;
+            (-160.0..VIEW.x + 160.0).contains(&at.x) && (-160.0..VIEW.y + 160.0).contains(&at.y)
+        };
+        for run in runs(way, seen) {
+            let points: Vec<Vec2> = run.iter().map(|&w| w + e).collect();
+            p.path(&points, wide, color);
+        }
+    });
+}
+
+/// The road to town, the street and the square, which many feet have worn wide and somebody has
+/// laid with stones.
+fn paving(look: &Look, p: &mut Pen, grounds: &Grounds) {
+    let square = look.w.square();
+    for (more, color) in [(12.0, PAVING[0]), (0.0, PAVING[1])] {
+        for road in &grounds.roads {
+            worn(look, p, road, ROAD + more, color);
+        }
+        look.each(square, PAVED.x + 20.0, |q| {
+            let r = PAVED + vec2(more, more) * 0.5;
+            p.fill(color, &ell(q.x, q.y, r.x, r.y));
+        });
+    }
+    for s in &grounds.stones {
+        let color = PAVING[2 + (s.i % 2) as usize];
+        look.each(s.at, 16.0, |q| {
+            p.fill(color, &ell(q.x, q.y, s.size * 1.25, s.size * 0.62));
+        });
+    }
+}
+
+/// The edge of a road, its middle, and the stones in it.
+const PAVING: [Color; 4] = [
+    Color::hex(0xbda3b5),
+    Color::hex(0xe2cfc6),
+    Color::hex(0xd2bab8),
+    Color::hex(0xefe1d6),
+];
 
 fn pond(p: &mut Pen, q: Vec2, r: Vec2, starry: bool, bank: Color) {
     p.tag("pond", u32::from(!starry))
@@ -579,7 +609,7 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
             let (e, r) = (w.globe().delta(middle, at), it.half());
             e.x.abs() < r.x + 12.0 && e.y.abs() < r.y + 12.0
         };
-        if !in_field(look.w, at, 26.0)
+        if !in_field(look.w.map(), at, 26.0)
             && !wet
             && !w.map().built(w.globe(), at, 26.0)
             && !w.pieces().any(under)
@@ -649,7 +679,9 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
         add(at, 90.0, 0.0, &|| Thing::Bell);
     }
     add(w.tractor.pos, 170.0, 6.0, &|| Thing::Tractor);
-    for (i, r) in w.robots.iter().enumerate().filter(|(_, r)| r.here()) {
+    // they are still aboard while the rocket comes down
+    let aboard = if w.landing > 0 { 0 } else { usize::MAX };
+    for (i, r) in w.robots.iter().take(aboard).enumerate().filter(|(_, r)| r.here()) {
         add(
             r.pos,
             130.0,
@@ -1869,7 +1901,7 @@ fn lit(w: &World, d: &mut DrawList, gloom: f32) {
     // words are as clear by night as by day
     p.sun = Color::WHITE;
     overheard(&look, &mut p);
-    if w.scene == crate::Scene::Farm {
+    if w.scene == crate::Scene::Farm && w.landing == 0 {
         // a robot that naps says why, when you are near
         let mut asked = false;
         for r in &w.robots {

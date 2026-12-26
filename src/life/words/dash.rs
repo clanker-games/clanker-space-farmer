@@ -470,6 +470,16 @@ pub static VOICE: Voice = Voice {
             &["There's a you on the square! Now you can be in two places! That's my DREAM!"],
         ),
         Say(
+            On::Main,
+            0,
+            &["There's a ROAD here! For my mail! I've very nearly been to the end of it!"],
+        ),
+        Say(
+            On::Main,
+            1,
+            &["The clock and I set off together this morning. It won. It ALWAYS wins."],
+        ),
+        Say(
             On::Moss,
             0,
             &[

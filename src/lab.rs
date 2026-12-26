@@ -355,6 +355,11 @@ pub const EARSHOT: f32 = 190.0;
 /// Steps from one note of the crops' song to the next.
 const BEAT: u32 = 22;
 
+/// How many a ripe plant counts for: two hang on a limestalk, and a big one is one more.
+fn counts(crop: Crop, quirks: Quirks) -> u32 {
+    1 + u32::from(crop == Crop::Stalk) + u32::from(quirks.has(Quirk::Big))
+}
+
 impl World {
     /// Where the table stands.
     pub fn table(&self) -> Option<Vec2> {
@@ -391,7 +396,7 @@ impl World {
     pub(crate) fn reap(&mut self, tile: usize) -> Option<(Crop, u32, Quirks)> {
         let quirks = self.tiles[tile].quirks;
         let crop = self.tiles[tile].pick(self.tuning.vine_picks)?;
-        Some((crop, if quirks.has(Quirk::Big) { 2 } else { 1 }, quirks))
+        Some((crop, counts(crop, quirks), quirks))
     }
 
     /// Seconds a crop with these quirks needs for each stage.
@@ -403,6 +408,10 @@ impl World {
         if quirks.has(Quirk::Hasty) {
             lasts /= self.tuning.hasty;
         }
+        // a cloudberry does its growing after dark
+        if crop == Crop::Cloud && self.part() == Part::Night {
+            lasts /= 2.0;
+        }
         lasts
     }
 
@@ -413,6 +422,12 @@ impl World {
             1.0 / self.tuning.thrifty
         } else {
             1.0
+        };
+        // a limestalk drinks for two
+        let dries = if tile.crop == Some(Crop::Stalk) {
+            dries * 2.0
+        } else {
+            dries
         };
         let lit = tile.quirks.has(Quirk::Glowing) && self.part() == Part::Night;
         (dries, lit)
@@ -469,7 +484,7 @@ impl World {
                 continue;
             }
             let at = self.map().tile_at(i);
-            let n = if tile.quirks.has(Quirk::Big) { 2 } else { 1 };
+            let n = tile.crop.map_or(1, |crop| counts(crop, tile.quirks));
             let Some(to) = self.crate_for(at, n) else {
                 continue;
             };

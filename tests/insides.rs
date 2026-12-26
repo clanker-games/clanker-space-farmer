@@ -375,7 +375,7 @@ fn the_stall_trades_what_its_rows_say() {
     press(&mut world, A);
     assert_eq!(world.scene, Scene::Stall);
     hold(&mut world, Input::NONE, 10);
-    for (i, deal) in Deal::ALL.into_iter().enumerate() {
+    for (i, deal) in world.deals().into_iter().enumerate() {
         assert_eq!(world.pick, i as u32);
         if deal == Deal::Quirky {
             // quirky crops have a test of their own, in tests/lab.rs

@@ -25,6 +25,7 @@ mod flight;
 mod forge;
 mod forge_art;
 mod glyphs;
+mod ground;
 mod hands;
 mod home;
 mod hud;
@@ -153,6 +154,7 @@ pub struct Tuning {
     pub robot_life: f32,
     pub wear_slows: f32,
     pub drive_speed: f32,
+    pub road_speed: f32,
     pub weld_tiles: f32,
     pub box_at: u32,
     pub torch_speed: f32,
@@ -178,6 +180,7 @@ pub struct Tuning {
     pub stall_swaps: [u32; 2],
     pub stall_crate: u32,
     pub stall_quirky: [u32; 2],
+    pub stall_far: [u32; 2],
     pub hearts: u32,
     pub nipper_hits: u32,
     pub flapper_hits: u32,
@@ -1265,7 +1268,8 @@ impl World {
             self.go(Scene::Notes);
             events.push(Event::PanelOpened);
         }
-        if self.scene == Scene::Farm
+        let home = self.scene == Scene::Inside && self.at_home();
+        if (self.scene == Scene::Farm || home)
             && pressed.held(DECORATE)
             && self.can_decorate()
             && !self.farmer.driving

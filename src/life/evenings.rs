@@ -565,7 +565,7 @@ impl World {
                     && self.gathering().is_none()
                     && !(self.is_unveiled() && day == Weekday::Weldsday)
             }
-            When::Moss => self.planet > 0 && self.gathering().is_none(),
+            When::Moss => self.planet == 1 && self.gathering().is_none(),
             When::Secret(from, to) => (from..=to).contains(&self.town.life.secret),
             When::Did(deed) => {
                 let day = self.town.life.day;

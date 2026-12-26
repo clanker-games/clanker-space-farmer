@@ -882,6 +882,14 @@ impl World {
         if on_row && way.y == 0.0 && way.x != 0.0 {
             way.y = (e.y / 24.0).clamp(-0.5, 0.5);
         }
+        // there is no plowing on a road, so it gets a move on
+        let grounds = crate::ground::grounds(self.planet);
+        let road = !on_row && grounds.on_road(wrap, self.tractor.pos);
+        let speed = if road {
+            self.tuning.road_speed
+        } else {
+            self.tuning.drive_speed
+        };
         let k = &mut self.tractor;
         k.moving = way != Vec2::ZERO;
         if input.axis_x() != 0.0 {
@@ -893,7 +901,7 @@ impl World {
                 wrap,
                 blocks,
                 k.pos,
-                way.normalized() * (self.tuning.drive_speed * DT),
+                way.normalized() * (speed * DT),
             );
             k.roll += wrap.distance(was, k.pos) / 30.0;
         }

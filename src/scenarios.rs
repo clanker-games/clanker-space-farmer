@@ -36,11 +36,13 @@ pub fn build(world: &mut World, name: &str) {
         // the main planet: its farm at work, the road to town on the tractor, and the town
         "main" => {
             settled(world, 2);
+            seen(world);
             world.town.told[Ask::FirstPie as usize].stage = Stage::Taken;
             world.store[..4].copy_from_slice(&[12, 9, 8, 6]);
         }
         "main_road" => {
             settled(world, 2);
+            seen(world);
             world.tractor.pos = crate::roundabout::ROAD[4];
             world.farmer.driving = true;
             world.farmer.pos = world.tractor.pos;
@@ -64,6 +66,7 @@ pub fn build(world: &mut World, name: &str) {
         // one of the things to steer by, by its name
         _ if name.starts_with("mark:") => {
             settled(world, 2);
+            seen(world);
             let marks = world.map().props.iter().filter(|p| p.0.is_a_mark());
             let all: Vec<Vec2> = marks.map(|p| p.1).collect();
             let i: usize = name[5..].parse().unwrap_or(0);

@@ -71,6 +71,7 @@ box_at = 34                # how many crops in the rocket bring the first box of
 
 # The tractor.
 drive_speed = 210.0
+road_speed = 330.0         # the tractor on the road to town, with its plow up
 weld_tiles = 40.0          # tiles a perfect weld plows before it cracks again: once round is 32
 torch_speed = 300.0        # how fast the arrow keys move the torch
 
@@ -101,6 +102,7 @@ stall_sells = 4            # how many of a crop are sold at a time
 stall_pays = [2, 3]        # the cogs for that: for a crop nobody much wants, and for the wanted one
 stall_swaps = [3, 2]       # so many of one crop for so many of the other
 stall_crate = 7            # cogs for two of each crop
+stall_far = [4, 8]         # so many crops from another planet, and the cogs for them
 stall_quirky = [3, 6]      # so many crops with the quirk of the hour, and the cogs for them
 
 # The cave, its small ones and its brute.

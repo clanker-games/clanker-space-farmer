@@ -448,6 +448,16 @@ pub static VOICE: Voice = Voice {
         ),
         // on the second planet
         Say(
+            On::Main,
+            0,
+            &["New shop, same oven. We rolled it up the road. It only got away twice."],
+        ),
+        Say(
+            On::Main,
+            1,
+            &["So much room here! I walked a whole minute without asking a soul to mind their elbows."],
+        ),
+        Say(
             On::Moss,
             0,
             &["I came over with the parcels. I was labeled \"this way up\". It wasn't."],

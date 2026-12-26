@@ -496,6 +496,16 @@ pub static VOICE: Voice = Voice {
             ],
         ),
         Say(
+            On::Main,
+            0,
+            &["There's a robot asleep by the lake. I sat with him a while. He's a good listener."],
+        ),
+        Say(
+            On::Main,
+            1,
+            &["I knew a town like this once. Smaller. It was a shelf."],
+        ),
+        Say(
             On::Moss,
             0,
             &["I came for the day. They put a stamp on my forehead. I've left it on. I like it."],

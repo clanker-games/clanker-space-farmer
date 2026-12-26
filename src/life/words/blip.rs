@@ -447,6 +447,16 @@ pub static VOICE: Voice = Voice {
             ],
         ),
         Say(
+            On::Main,
+            0,
+            &["This planet is SO BIG I got lost on PURPOSE!"],
+        ),
+        Say(
+            On::Main,
+            1,
+            &["There's a kettle as big as a HOUSE! I asked it for tea! It's thinking about it!"],
+        ),
+        Say(
             On::Moss,
             0,
             &[

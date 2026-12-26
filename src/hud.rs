@@ -19,7 +19,11 @@ pub fn draw(w: &World, d: &mut DrawList) {
     cargo(w, &mut p);
     asks(w, &mut p);
     tools(w, &mut p);
-    does(w, &mut p);
+    // while the rocket comes down there is nothing to do but look
+    let down = w.landing == 0;
+    if down {
+        does(w, &mut p);
+    }
     // nobody sees the planet from a room
     if w.inside.is_none() {
         planet_at(w, &mut p, vec2(1190.0, 630.0), 62.0, false);
@@ -27,9 +31,9 @@ pub fn draw(w: &World, d: &mut DrawList) {
     }
     warm(w, &mut p);
     crate::crew_page::chip(w, &mut p);
-    if let Some((news, age)) = w.news {
+    if let Some((news, age)) = w.news.filter(|_| w.landing == 0) {
         banner(w, &mut p, news, age);
-    } else if w.inside.is_none() {
+    } else if w.inside.is_none() && down {
         // what is asked of a new player is all out on the farm
         lesson(w, &mut p);
     }
