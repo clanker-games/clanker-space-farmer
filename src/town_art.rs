@@ -41,6 +41,17 @@ impl House {
             House::Stop => vec2(52.0, 20.0),
         }
     }
+    /// How its door is named.
+    pub fn whose(self) -> &'static str {
+        match self {
+            House::Pies => "the pie shop",
+            House::Tools => "Burr's workshop",
+            House::Post => "the post office",
+            House::Boiler => "Gasket's boiler",
+            House::Melon => "Blip's melon",
+            House::Stop => "the mail stop",
+        }
+    }
     /// Its color where it is only a dot.
     pub fn color(self) -> Color {
         match self {
@@ -53,24 +64,24 @@ impl House {
     }
 }
 
-const CRUST: Color = Color::hex(0xdb9a55);
-const CRUST_S: Color = Color::hex(0xb5723a);
-const CRUST_L: Color = Color::hex(0xf0c88b);
-const COPPER: Color = Color::hex(0xcf8358);
-const COPPER_S: Color = Color::hex(0xa8623f);
-const COPPER_L: Color = Color::hex(0xe9aa82);
-const BLUE_S: Color = Color::hex(0x3a7ba6);
-const BLUE_L: Color = Color::hex(0x8fc8e8);
-const ROOM: Color = Color::hex(0x3d2b2a);
-const GLOW: Color = Color::hex(0xf6d58a);
+pub(crate) const CRUST: Color = Color::hex(0xdb9a55);
+pub(crate) const CRUST_S: Color = Color::hex(0xb5723a);
+pub(crate) const CRUST_L: Color = Color::hex(0xf0c88b);
+pub(crate) const COPPER: Color = Color::hex(0xcf8358);
+pub(crate) const COPPER_S: Color = Color::hex(0xa8623f);
+pub(crate) const COPPER_L: Color = Color::hex(0xe9aa82);
+pub(crate) const BLUE_S: Color = Color::hex(0x3a7ba6);
+pub(crate) const BLUE_L: Color = Color::hex(0x8fc8e8);
+pub(crate) const ROOM: Color = Color::hex(0x3d2b2a);
+pub(crate) const GLOW: Color = Color::hex(0xf6d58a);
 
-fn sign(p: &mut Pen, x: f32, y: f32, size: f32, color: Color, words: &str) {
+pub(crate) fn sign(p: &mut Pen, x: f32, y: f32, size: f32, color: Color, words: &str) {
     for out in letters::outlines(Face::Loud, x, y, size, words) {
         p.fill(color, &out);
     }
 }
 
-fn arch(x: f32, y: f32, w: f32, h: f32) -> Out {
+pub(crate) fn arch(x: f32, y: f32, w: f32, h: f32) -> Out {
     // straight sides, and a round top
     let r = w / 2.0;
     let mut out = vec![vec2(x - r, y)];
@@ -91,7 +102,7 @@ fn door(p: &mut Pen, x: f32, y: f32, w: f32, h: f32, color: Color, dark: Color) 
 }
 
 /// A round window with a cross in it, lit from inside.
-fn porthole(p: &mut Pen, x: f32, y: f32, r: f32, frame: Color) {
+pub(crate) fn porthole(p: &mut Pen, x: f32, y: f32, r: f32, frame: Color) {
     p.sh1(frame, 2.4, ell(x, y, r + 4.0, r + 4.0));
     p.sh1(GLOW, 1.8, ell(x, y, r, r));
     p.path(&[vec2(x - r, y), vec2(x + r, y)], 2.2, INK);
@@ -99,7 +110,7 @@ fn porthole(p: &mut Pen, x: f32, y: f32, r: f32, frame: Color) {
 }
 
 /// Striped cloth over a shop's front, its hem in scallops that stir.
-fn awning(p: &mut Pen, x: f32, y: f32, w: f32, h: f32, a: Color, b: Color) {
+pub(crate) fn awning(p: &mut Pen, x: f32, y: f32, w: f32, h: f32, a: Color, b: Color) {
     let n = (w / 15.0).round() as i32;
     let wide = w / n as f32;
     let hem = |i: i32| {
@@ -134,7 +145,7 @@ fn awning(p: &mut Pen, x: f32, y: f32, w: f32, h: f32, a: Color, b: Color) {
 }
 
 /// Smoke or steam in round puffs from `x, y`, `n` of them on their way at once.
-fn puffs(p: &mut Pen, x: f32, y: f32, n: u32, size: f32, high: f32) {
+pub(crate) fn puffs(p: &mut Pen, x: f32, y: f32, n: u32, size: f32, high: f32) {
     let t = p.t;
     for i in 0..n {
         let u = (t * 0.32 + i as f32 / n as f32).fract();
@@ -758,6 +769,88 @@ fn stop(p: &mut Pen, o: &Stand) {
     });
 }
 
+/// A frying pan lying on its face, about its middle: cracked, or as good as new.
+pub fn pan(p: &mut Pen, cracked: bool) {
+    p.path(&[vec2(10.0, -4.0), vec2(36.0, -14.0)], 9.0, INK);
+    p.path(&[vec2(10.0, -4.0), vec2(36.0, -14.0)], 4.6, WOOD_S);
+    let disc = p.sh1(COPPER, 2.0, ell(0.0, 0.0, 17.0, 17.0));
+    p.shade(COPPER_S, &disc, &ell(6.0, 9.0, 17.0, 11.0));
+    p.fill(COPPER_L, &ell(0.0, 0.0, 12.0, 12.0));
+    if cracked {
+        let crack = [
+            vec2(-15.0, 5.0),
+            vec2(-7.0, 0.0),
+            vec2(-3.0, 4.0),
+            vec2(4.0, -5.0),
+            vec2(8.0, -2.0),
+            vec2(14.0, -9.0),
+        ];
+        p.path(&crack, 4.6, INK);
+        p.path(&crack, 1.6, FLAME);
+    }
+}
+
+/// The stall's till, about the middle of its foot: a cash register with a face, whose drawer
+/// shoots out as it rings, `rang` seconds ago.
+pub fn till(p: &mut Pen, rang: f32, look: (f32, f32)) {
+    let jump = wobble(rang / 0.6, 2.0);
+    let out = keys(
+        rang,
+        &[(0.0, [0.0]), (0.08, [1.0]), (0.5, [1.0]), (0.8, [0.0])],
+    )[0];
+    p.at(0.0, 0.0, 0.0, 1.0 + jump * 0.1, 1.0 - jump * 0.14, |p| {
+        // the drawer, and the box it sits in
+        let foot = p.sh1(BROWN, 2.0, rr(-23.0, -11.0, 46.0, 11.0, 2.4));
+        p.shade(BROWN_S, &foot, &rr(-24.0, -4.0, 48.0, 6.0, 0.0));
+        let d = out * 6.0;
+        p.sh1(
+            WOOD,
+            1.7,
+            rr(
+                -18.0 - d * 0.3,
+                -9.0 + d * 0.7,
+                36.0 + d * 0.6,
+                7.0 + d * 0.5,
+                1.6,
+            ),
+        );
+        p.fill(GOLD, &ell(0.0, -5.4 + d, 2.4, 1.8));
+        let body = p.sh1(
+            RED,
+            2.0,
+            blob(
+                &[
+                    (-20.0, -11.0),
+                    (-20.0, -28.0),
+                    (-13.0, -45.0),
+                    (13.0, -45.0),
+                    (20.0, -28.0),
+                    (20.0, -11.0),
+                ],
+                0.1,
+            ),
+        );
+        p.shade(RED_S, &body, &ell_r(17.0, -24.0, 5.0, 18.0, -0.2));
+        let open = if out > 0.5 { 1.0 } else { blink(p.t, 5) };
+        for x in [-7.0, 7.0] {
+            p.eye_ink(x, -32.0, 5.6, 7.0, look, open, 1.4);
+        }
+        if out > 0.3 {
+            p.oh(0.0, -22.6, 9.0, 5.0);
+        } else {
+            p.smile(0.0, -20.0, 7.0, 3.4);
+        }
+        for (i, x) in [-13.0, 13.0].into_iter().enumerate() {
+            p.sh1([GOLD, TEAL_L][i], 1.3, ell(x, -18.6, 2.6, 2.6));
+        }
+        // a bell for a hat
+        p.at(0.0, -45.0, jump * 0.5, 1.0, 1.0, |p| {
+            p.sh1(GOLD, 1.7, arch(0.0, 0.0, 16.0, 9.0));
+            p.sh1(GOLD_S, 1.4, ell(0.0, -10.0, 2.4, 2.4));
+        });
+    });
+}
+
 /// The small things of a street.
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
@@ -925,17 +1018,18 @@ pub fn prop(p: &mut Pen, what: Prop, seed: u32, planet: u32) {
                 p.path(&[vec2(x, 0.0), vec2(x, -84.0)], 9.0, INK);
                 p.path(&[vec2(x, 0.0), vec2(x, -84.0)], 4.0, WOOD_S);
             }
-            for (i, crop) in [Crop::Melon, Crop::Berry, Crop::Vine, Crop::Root]
-                .into_iter()
-                .enumerate()
-            {
-                let x = -36.0 + i as f32 * 24.0;
+            for (i, crop) in [Crop::Melon, Crop::Berry].into_iter().enumerate() {
+                let x = -36.0 + i as f32 * 25.0;
                 for (dx, dy) in [(-6.0, 0.0), (6.0, 0.0), (0.0, -8.0)] {
                     p.at(x + dx, -36.0 + dy, dx * 0.02, 0.62, 0.62, |p| {
                         picked(p, crop)
                     });
                 }
             }
+            // its till, which keeps it alone
+            p.at(27.0, -36.0, 0.0, 0.84, 0.84, |p| {
+                till(p, 99.0, (trig::sin(t * 0.7) * 0.7, 0.2))
+            });
             let front = p.sh1(WOOD, 2.6, rr(-58.0, -37.0, 116.0, 38.0, 4.0));
             p.shade(WOOD_S, &front, &rr(-60.0, -8.0, 120.0, 12.0, 0.0));
             for i in 0..5 {

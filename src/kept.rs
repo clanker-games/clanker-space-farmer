@@ -1,6 +1,7 @@
 //! What a save keeps: the farm as the player left it. What moves or shines starts afresh.
 
 use crate::asks::Ask;
+use crate::board::Board;
 use crate::crop_art::Crop;
 use crate::farm::Tile;
 use crate::looks::LONG;
@@ -9,6 +10,7 @@ use crate::planet::*;
 use crate::robot_art::Kind;
 use crate::robots::Robot;
 use crate::town::{Good, Told, Town};
+use crate::trunk::Overalls;
 use crate::{LESSONS, Scene, Tuning, World};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -48,6 +50,11 @@ struct KeptTown {
     met: [u32; 2],
     chats: u32,
     oiled: u32,
+    warm: f32,
+    pan_wait: f32,
+    trunk: Vec<Overalls>,
+    wears: Overalls,
+    board: Board,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -145,6 +152,11 @@ impl World {
                 met: self.town.met,
                 chats: self.town.chats,
                 oiled: self.town.oiled,
+                warm: self.town.warm,
+                pan_wait: self.town.pan_wait,
+                trunk: self.town.trunk.clone(),
+                wears: self.town.wears,
+                board: self.town.board.clone(),
             },
         }
     }
@@ -206,6 +218,11 @@ impl World {
         w.town.met = kept.town.met;
         w.town.chats = kept.town.chats;
         w.town.oiled = kept.town.oiled;
+        w.town.warm = kept.town.warm;
+        w.town.pan_wait = kept.town.pan_wait;
+        w.town.trunk = kept.town.trunk;
+        w.town.wears = kept.town.wears;
+        w.town.board = kept.town.board;
         for (ask, told) in kept.town.told {
             w.town.told[ask as usize] = told;
         }

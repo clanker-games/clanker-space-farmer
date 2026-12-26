@@ -55,3 +55,20 @@ boots = 1.2                # how much faster the boots walk
 grease = 0.5               # how fast greased robots wear out, against 1 without
 rods = 1.5                 # how much longer a weld with the strong rods holds
 boards = 20                # crops a crate holds more with the boards
+
+# Inside the houses.
+pie_crops = 2              # how many of each crop a pie takes
+pie_lasts = 120.0          # seconds a warm pie lasts, eaten at once
+pie_quick = 1.6            # how many times as quick chores by hand are meanwhile
+pan_every = 90.0           # seconds until Burr has another pan to mend
+pan_pay = 5                # cogs for a pan mended without a gap or a burn
+postage = 1                # cogs to mail everything picked to the rocket
+oil_all = 4                # cogs to have Gasket oil every robot
+overalls = 8               # cogs for overalls of another color
+
+# The market stall.
+wish = 150.0               # seconds one crop is wanted, then the other
+stall_sells = 4            # how many of a crop are sold at a time
+stall_pays = [2, 3]        # the cogs for that: for a crop nobody much wants, and for the wanted one
+stall_swaps = [3, 2]       # so many of one crop for so many of the other
+stall_crate = 7            # cogs for two of each crop

@@ -63,6 +63,8 @@ pub struct Farmer {
     pub big_can: bool,
     /// The blue ribbon on the hat.
     pub ribbon: bool,
+    /// The cloth of the overalls, and its shaded side.
+    pub overalls: (Color, Color),
     /// The crops overhead.
     pub basket: [u32; 2],
     /// Which crops those are.
@@ -83,6 +85,7 @@ impl Farmer {
         lamp: false,
         big_can: false,
         ribbon: false,
+        overalls: (DENIM, DENIM_S),
         basket: [0, 0],
         crops: Crop::PAIRS[0],
         big_basket: false,
@@ -542,7 +545,7 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
             p.sh1(TEAL, 2.2, rr(-19.0, -50.0, 11.0, 21.0, 5.0));
         }
         let body = p.sh1(
-            DENIM,
+            f.overalls.0,
             2.4,
             blob(
                 &[
@@ -564,13 +567,13 @@ pub fn farmer(p: &mut Pen, f: &Farmer) {
             &rr(-20.0, -60.0, 40.0, if back { 13.0 } else { 17.0 }, 0.0),
         );
         if side {
-            p.fill(DENIM, &rr(-4.0, -52.0, 5.4, 12.0, 0.0));
+            p.fill(f.overalls.0, &rr(-4.0, -52.0, 5.4, 12.0, 0.0));
         } else if !back {
-            p.fill(DENIM, &rr(-8.0, -47.0, 16.0, 12.0, 2.0));
-            p.fill(DENIM, &rr(-10.0, -52.4, 4.6, 12.0, 0.0));
-            p.fill(DENIM, &rr(5.4, -52.4, 4.6, 12.0, 0.0));
+            p.fill(f.overalls.0, &rr(-8.0, -47.0, 16.0, 12.0, 2.0));
+            p.fill(f.overalls.0, &rr(-10.0, -52.4, 4.6, 12.0, 0.0));
+            p.fill(f.overalls.0, &rr(5.4, -52.4, 4.6, 12.0, 0.0));
         }
-        p.shade(DENIM_S, &body, &ell_r(17.0, -27.0, 8.0, 16.0, 0.15));
+        p.shade(f.overalls.1, &body, &ell_r(17.0, -27.0, 8.0, 16.0, 0.15));
         if side {
             p.fill(GOLD, &ell(-1.3, -43.0, 1.9, 1.9));
         } else if back {

@@ -6,6 +6,7 @@ use crate::letters::{self, Face};
 use crate::pen::{pal::*, *};
 use crate::planet::*;
 use crate::robot_art::Kind;
+use crate::town_art::House;
 use crate::{Ask, LESSONS, News, World};
 use engine::prelude::*;
 use std::f32::consts::PI;
@@ -17,7 +18,11 @@ pub fn draw(w: &World, d: &mut DrawList) {
     asks(w, &mut p);
     tools(w, &mut p);
     does(w, &mut p);
-    planet_at(w, &mut p, vec2(1190.0, 630.0), 62.0, false);
+    // nobody sees the planet from a room
+    if w.inside.is_none() {
+        planet_at(w, &mut p, vec2(1190.0, 630.0), 62.0, false);
+    }
+    warm(w, &mut p);
     if let Some((news, age)) = w.news {
         banner(w, &mut p, news, age);
     } else {
@@ -80,10 +85,12 @@ fn cargo(w: &World, p: &mut Pen) {
 /// The asks under way, below the cargo, and the cogs in hand.
 fn asks(w: &World, p: &mut Pen) {
     let open: Vec<Ask> = w.open_asks().collect();
-    if !open.is_empty() {
+    let job = w.town.board.taken;
+    if !open.is_empty() || job.is_some() {
         // the newest few; the notebook has them all
-        let shown = open.len().min(4);
-        let high = 14.0 + shown as f32 * 30.0;
+        let shown = open.len().min(if job.is_some() { 3 } else { 4 });
+        let lines = shown + usize::from(job.is_some());
+        let high = 14.0 + lines as f32 * 30.0;
         p.tag("asks", 0)
             .sh1(CREAM, 3.0, rr(18.0, 156.0, 272.0, high, 16.0));
         for (i, &ask) in open.iter().rev().take(shown).enumerate() {
@@ -109,6 +116,20 @@ fn asks(w: &World, p: &mut Pen) {
             }
         }
     }
+    if let Some(job) = job {
+        // the board's job comes last, with a pin for its dot
+        let y = 163.0 + open.len().min(3) as f32 * 30.0;
+        let notice = job.notice();
+        p.tag("job", 0)
+            .path(&[vec2(38.0, y + 15.0), vec2(38.0, y + 24.0)], 3.0, INK);
+        p.sh1(GOLD, 1.8, ell(38.0, y + 12.0, 6.0, 6.0));
+        letters::text(p.d, Face::Plain, 54.0, y + 21.0, 18.0, INK, notice.short);
+        if notice.of > 1 {
+            let words = format!("{}/{}", w.town.board.n, notice.of);
+            let wide = letters::width(Face::Loud, &words, 15.0);
+            letters::text(p.d, Face::Loud, 280.0 - wide, y + 20.0, 15.0, INK, &words);
+        }
+    }
     let known = w.town.met.iter().any(|&met| met != 0);
     if known {
         let mine = w.town.cogs.to_string();
@@ -128,6 +149,22 @@ fn asks(w: &World, p: &mut Pen) {
     }
 }
 
+/// How much is left of a warm pie, beside the tools.
+fn warm(w: &World, p: &mut Pen) {
+    let left = w.town.warm / w.tuning.pie_lasts;
+    if left <= 0.0 {
+        return;
+    }
+    let x = 18.0 + tools_width(w.farmer.big_basket) + 14.0;
+    p.tag("warm", 0)
+        .sh1(CREAM, 3.0, rr(x, 640.0, 66.0, 62.0, 16.0));
+    p.at(x + 33.0, 682.0, 0.0, 0.62, 0.62, |p| {
+        crate::room_art::pie(p, 0)
+    });
+    p.fill(GLOVE_S, &rr(x + 9.0, 689.0, 48.0, 6.0, 3.0));
+    p.fill(GOLD, &rr(x + 9.0, 689.0, (48.0 * left).max(3.0), 6.0, 3.0));
+}
+
 /// Two numbers of two digits want more room.
 fn tools_width(big_basket: bool) -> f32 {
     if big_basket { 366.0 } else { 330.0 }
@@ -141,7 +178,10 @@ fn tools(w: &World, p: &mut Pen) {
         .sh1(CREAM, 3.0, rr(18.0, 626.0, wide, 76.0, 18.0));
     p.sh1(GOLD_L, 2.0, rr(28.0, 634.0, 88.0, 60.0, 12.0));
     p.at(60.0, 684.0, 0.0, 0.95, 0.95, |p| picked(p, f.seed));
-    letters::text(p.d, Face::Plain, 88.0, 670.0, 17.0, INK, "{b}");
+    // in a room the button leads out, and no seed is wanted
+    if w.inside.is_none() {
+        letters::text(p.d, Face::Plain, 88.0, 670.0, 17.0, INK, "{b}");
+    }
     // the can, and how much is in it
     let tin = if f.big_can { GOLD } else { TEAL };
     p.at(146.0, 680.0, 0.0, 1.0, 1.0, |p| {
@@ -247,6 +287,25 @@ fn does(w: &World, p: &mut Pen) {
                     "{a} Look in Burr's book".into()
                 }
             }
+            Ok(Chore::Enter(house)) => format!("{{a}} Go in {}", house.whose()),
+            Ok(Chore::Use(house)) => format!("{{a}} {}", uses(w, house)),
+            Ok(Chore::Stall) => "{a} Trade at the stall".into(),
+            Ok(Chore::Board) => "{a} Read the notice board".into(),
+            Err(Some(Stuck::NoFilling)) => {
+                let [one, two] = w.crops().map(crate::Crop::plural);
+                let n = w.tuning.pie_crops;
+                format!("A pie takes {n} {one} and {n} {two}")
+            }
+            Err(Some(Stuck::NoPan)) => "Every pan is mended for now".into(),
+            Err(Some(Stuck::NothingToSend)) => "Nothing picked to mail".into(),
+            Err(Some(Stuck::NoRobots)) => "Four dials, and no robots yet".into(),
+            Err(Some(Stuck::NoneWorn)) => "Every robot runs sweetly".into(),
+            Err(Some(Stuck::Cogs(n))) => format!(
+                "It costs {n} {}, and you have {}",
+                if n == 1 { "cog" } else { "cogs" },
+                w.town.cogs
+            ),
+            Err(None) if w.inside.is_some() => "{b} Go out".into(),
             Err(Some(Stuck::CanEmpty)) => "Your can is empty".into(),
             Err(Some(Stuck::BasketFull)) => "Your basket is full".into(),
             Err(Some(Stuck::CrateFull)) => "This crate is full".into(),
@@ -260,12 +319,29 @@ fn does(w: &World, p: &mut Pen) {
         }
     };
     let width = letters::width(Face::Plain, &words, 26.0) + 44.0;
-    p.tag("does", 0).sh1(
-        CREAM,
-        3.0,
-        rr(640.0 - width / 2.0, 652.0, width, 48.0, 16.0),
-    );
-    letters::centered(p.d, Face::Plain, 640.0, 685.0, 26.0, INK, &words);
+    // under the middle of the room, or of the farm
+    let x = if w.inside.is_some() { 787.0 } else { 640.0 };
+    p.tag("does", 0)
+        .sh1(CREAM, 3.0, rr(x - width / 2.0, 652.0, width, 48.0, 16.0));
+    letters::centered(p.d, Face::Plain, x, 685.0, 26.0, INK, &words);
+}
+
+/// What the thing in a house would do, and what it costs.
+fn uses(w: &World, house: House) -> String {
+    let k = &w.tuning;
+    match house {
+        House::Pies => format!(
+            "Bake a pie: chores go quicker for {:.0} seconds",
+            k.pie_lasts
+        ),
+        House::Tools => format!("Mend a pan, for up to {} cogs", k.pan_pay),
+        House::Post => {
+            let n = w.farmer.carries() + w.crates.iter().flatten().sum::<u32>();
+            format!("Mail all {n} crops to the rocket: {} cog", k.postage)
+        }
+        House::Boiler => format!("Oil every robot: {} cogs", k.oil_all),
+        House::Melon | House::Stop => "Look in the dressing-up trunk".into(),
+    }
 }
 
 fn lesson(w: &World, p: &mut Pen) {
@@ -332,6 +408,11 @@ fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
             "The flags are up!".into(),
             "There's pie for the whole street.",
         ),
+        News::Baked => ("Warm pie!".into(), "Your gloves go quicker while it lasts."),
+        News::Sent { n } => (format!("{n} by air mail!"), "Straight into the rocket."),
+        News::OiledAll => ("Good as new!".into(), "Every robot is oiled."),
+        News::JobTaken(job) => (job.notice().title.into(), job.notice().short),
+        News::JobDone(job) => (format!("+{} cogs", job.notice().pay), job.notice().title),
         News::AskDone(ask) => (format!("+{} cogs", ask.card().pay), ask.card().title),
     };
     p.tag("news", 0);

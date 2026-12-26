@@ -21,6 +21,7 @@ pub struct Bot {
     beat: u64,
     was: Vec2,
     round_it: u32,
+    sidle: u32,
 }
 
 pub fn order(what: What, field: u8, pond: u8, crate_: u8, own: bool, wind: bool) -> Order {
@@ -53,10 +54,11 @@ impl Bot {
             beat: 0,
             was: Vec2::ZERO,
             round_it: 0,
+            sidle: 0,
         }
     }
 
-    fn toward(w: &World, to: Vec2, near: f32) -> Option<Input> {
+    pub fn toward(w: &World, to: Vec2, near: f32) -> Option<Input> {
         let from = if w.farmer.driving {
             w.tractor.pos
         } else {
@@ -97,7 +99,8 @@ impl Bot {
                 ..Input::NONE
             },
             Scene::Shop => shop(w, tap),
-            Scene::Notes => Input {
+            // it has no business inside, and lays down whatever it picked up
+            Scene::Notes | Scene::Inside | Scene::Stall | Scene::Board | Scene::Trunk => Input {
                 b: tap,
                 ..Input::NONE
             },
@@ -111,6 +114,17 @@ impl Bot {
                         self.round_it = 45;
                     }
                     self.was = w.farmer.pos;
+                }
+                // a door holds whoever walks up to it: a step to the side leads round the house
+                if matches!(w.chore(), Ok(Chore::Enter(_))) && input.up && !input.a {
+                    self.sidle = 30;
+                }
+                if self.sidle > 0 {
+                    self.sidle -= 1;
+                    return Input {
+                        right: true,
+                        ..Input::NONE
+                    };
                 }
                 if self.round_it > 0 {
                     self.round_it -= 1;
@@ -404,4 +418,46 @@ fn shop(w: &World, tap: bool) -> Input {
             ..Input::NONE
         },
     }
+}
+
+/// The buttons of a run as `sim`'s inline script.
+pub fn script(inputs: &[Input]) -> String {
+    let token = |i: &Input| {
+        let held = [
+            (i.left, "left"),
+            (i.right, "right"),
+            (i.up, "up"),
+            (i.down, "down"),
+            (i.a, "a"),
+            (i.b, "b"),
+            (i.start, "start"),
+            (i.mouse_left, "mouse_left"),
+        ];
+        let mut out: String = held
+            .iter()
+            .filter(|h| h.0)
+            .map(|h| h.1)
+            .collect::<Vec<_>>()
+            .join("+");
+        if let Some((x, y)) = i.pointer {
+            out = format!("{}@{x},{y}", if out.is_empty() { "wait" } else { &out });
+        }
+        if out.is_empty() {
+            "wait".to_string()
+        } else {
+            out
+        }
+    };
+    let mut out: Vec<(String, u32)> = Vec::new();
+    for input in inputs {
+        let token = token(input);
+        match out.last_mut() {
+            Some(last) if last.0 == token => last.1 += 1,
+            _ => out.push((token, 1)),
+        }
+    }
+    out.iter()
+        .map(|(token, n)| format!("{token}:{n}"))
+        .collect::<Vec<_>>()
+        .join(" ")
 }

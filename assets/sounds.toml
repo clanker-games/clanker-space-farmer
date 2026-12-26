@@ -53,6 +53,14 @@ letter = { preset = "whoosh", energy = -33, pitch = 1.6 }
 found = { preset = "bar", energy = -30, pitch = 1.8 }
 # the shelf keeps what you cannot pay for
 refused = { preset = "knock", energy = -34, pitch = 0.6 }
+# a wooden door
+door = { preset = "knock", energy = -31, pitch = 0.8 }
+# a pie comes out of the oven
+baked = { preset = "bell", energy = -29, pitch = 1.6 }
+# crops go up the mail's tube
+tube = { preset = "whoosh", energy = -27, pitch = 0.8, stretch = 1.5 }
+# the stall's till rings
+till = { preset = "hand_bell", energy = -28, pitch = 1.7 }
 
 # the tractor's engine, a low hum
 [engine]

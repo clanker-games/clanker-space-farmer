@@ -126,7 +126,7 @@ pub fn land(w: &World) -> &'static Land {
 
 fn ground(look: &Look, p: &mut Pen) {
     let land = land(look.w);
-    p.d.clear(land.ground);
+    p.d.clear(mix(land.ground, p.gloom.0, p.gloom.1));
     p.tag("ground", 0);
     for i in 0..30 {
         let at = vec2(hash(i, 1) * W, hash(i, 2) * H);
@@ -423,7 +423,7 @@ fn through(spent: f32, lasts: f32) -> f32 {
     (spent * 24.0).floor() / 24.0 / lasts
 }
 
-fn farmer_pose(w: &World) -> Farmer {
+pub(crate) fn farmer_pose(w: &World) -> Farmer {
     let f = &w.farmer;
     let u = through(f.spent, f.act.lasts());
     let act = if f.act != Act::None && u < 1.3 {
@@ -463,6 +463,7 @@ fn farmer_pose(w: &World) -> Farmer {
         lamp: false,
         big_can: f.big_can,
         ribbon: w.town.owns(crate::Good::Ribbon),
+        overalls: w.town.wears.cloth(),
         still: f.still,
         basket,
         crops: w.crops(),
@@ -690,6 +691,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                                 &Farmer {
                                     view: View::Side,
                                     act: Act::Drive,
+                                    overalls: w.town.wears.cloth(),
                                     still: 1.0 - k.run,
                                     ..Farmer::STILL
                                 },
@@ -912,7 +914,7 @@ pub fn calls(w: &World, who: Who) -> Option<Call> {
     w.next_ask(who).map(|_| Call::New)
 }
 
-fn call_bubble(p: &mut Pen, x: f32, y: f32, call: Call) {
+pub(crate) fn call_bubble(p: &mut Pen, x: f32, y: f32, call: Call) {
     let color = if call == Call::New { CREAM } else { GOLD_L };
     p.sh1(color, 2.4, ell(x, y - 17.0, 17.0, 16.0));
     p.sh1(
@@ -1138,7 +1140,43 @@ fn pointing(look: &Look, p: &mut Pen) {
         });
 }
 
+/// What is behind the words: the room the farmer is in, or the farm.
+pub fn backdrop(w: &World, d: &mut DrawList) {
+    if w.inside.is_some() {
+        crate::room_art::draw(w, d);
+    } else {
+        farm(w, d);
+        if w.iris < IRIS {
+            let e = w.tuning.wrap.delta(w.cam, w.farmer.pos) + VIEW * 0.5;
+            let mut p = Pen::new(d, 0.0);
+            opening(&mut p, e + vec2(0.0, -50.0), w.iris);
+        }
+    }
+}
+
+/// Steps the picture takes to open once the farmer is through a door.
+const IRIS: u32 = 24;
+
+/// The picture opening about a place, as cartoons did.
+pub(crate) fn opening(p: &mut Pen, at: Vec2, age: u32) {
+    if age < IRIS {
+        let u = age as f32 / IRIS as f32;
+        p.tag("iris", 0);
+        crate::cave::iris(p, at, 20.0 + u * u * 1100.0);
+    }
+}
+
 pub fn farm(w: &World, d: &mut DrawList) {
+    lit(w, d, 0.0);
+}
+
+/// The farm as it lies dim behind a page: each color darker, which costs far less to draw than
+/// a see-through sheet over all of it.
+pub fn dim_farm(w: &World, d: &mut DrawList) {
+    lit(w, d, 0.45);
+}
+
+fn lit(w: &World, d: &mut DrawList, gloom: f32) {
     let t = (w.clock / 5) as f32 / 12.0;
     let climb = w.height();
     // the camera leaves with the rocket
@@ -1152,6 +1190,7 @@ pub fn farm(w: &World, d: &mut DrawList) {
     };
     let look = Look { w, cam };
     let mut p = Pen::new(d, t);
+    p.gloom = (INK, gloom);
     ground(&look, &mut p);
     soil(&look, &mut p);
     if !w.lifting() {

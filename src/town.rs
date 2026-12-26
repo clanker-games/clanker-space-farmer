@@ -2,10 +2,12 @@
 //! for it. Nothing here draws from `World::rng`, so a farm grows the same with or without it.
 
 use crate::asks::{Ask, Need};
+use crate::board::Board;
 use crate::folk_art::{Mood, Who};
 use crate::looks::LONG;
 use crate::planet::*;
 use crate::town_art::{House, Prop};
+use crate::trunk::Overalls;
 use crate::view::hash;
 use crate::{Event, Scene, World};
 use engine::prelude::*;
@@ -111,10 +113,19 @@ pub struct Town {
     pub chats: u32,
     /// Times a worn robot was oiled.
     pub oiled: u32,
+    /// Seconds left of a warm pie, and until Burr has a pan to mend.
+    pub warm: f32,
+    pub pan_wait: f32,
+    /// The overalls paid for, and those worn.
+    pub trunk: Vec<Overalls>,
+    pub wears: Overalls,
+    pub board: Board,
+    /// For the eye alone: seconds since the till last rang.
+    pub rang: f32,
 }
 
 impl Villager {
-    fn new(who: Who, pos: Vec2) -> Villager {
+    pub(crate) fn new(who: Who, pos: Vec2) -> Villager {
         Villager {
             who,
             pos,
@@ -133,6 +144,43 @@ impl Villager {
     pub fn feel(&mut self, mood: Mood) {
         self.mood = mood;
         self.spent = 0.0;
+    }
+
+    /// Where the next stroll leads, and after how long, both from its number.
+    fn set_out(&mut self, home: Vec2, reach: f32, i: u32) {
+        self.trips += 1;
+        let k = hash(self.trips, 71 + i) * 2.0 - 1.0;
+        self.to = home + vec2(k * reach, (hash(self.trips, 91) - 0.5) * 14.0);
+        self.wait = 3.0 + hash(self.trips, 53) * 5.0;
+    }
+
+    /// One step about their own room: a few paces to and fro, and a stop to look at a guest.
+    pub(crate) fn potter(&mut self, home: Vec2, reach: f32, guest: Vec2, speed: f32) {
+        let e = guest - self.pos;
+        let looks = e.length() < 78.0;
+        if looks && e.x.abs() > 12.0 {
+            self.face = e.x.signum();
+        }
+        let way = self.to - self.pos;
+        if looks || self.wait > 0.0 || way.length() < 2.0 {
+            self.moving = (self.moving - DT * 5.0).max(0.0);
+            if !looks {
+                self.wait -= DT;
+            }
+            if self.wait <= 0.0 && way.length() < 2.0 {
+                self.set_out(home, reach, 7);
+            }
+        } else {
+            let step = way * ((speed * DT).min(way.length()) / way.length());
+            self.pos += step;
+            self.moving = (self.moving + DT * 5.0).min(1.0);
+            self.phase += step.length() / STRIDE;
+            if way.x.abs() > 4.0 {
+                self.face = way.x.signum();
+            }
+        }
+        let step = DT * 14.0;
+        self.turn += (self.face - self.turn).clamp(-step, step);
     }
 }
 
@@ -200,6 +248,12 @@ impl Town {
             met: [0; 2],
             chats: 0,
             oiled: 0,
+            warm: 0.0,
+            pan_wait: 0.0,
+            trunk: Vec::new(),
+            wears: Overalls::Denim,
+            board: Board::default(),
+            rang: LONG,
         }
     }
 
@@ -332,6 +386,8 @@ impl World {
         let wrap = self.tuning.wrap;
         let farmer = self.farmer.pos;
         let out = self.mail_is_out();
+        self.town.warm = (self.town.warm - DT).max(0.0);
+        self.town.pan_wait = (self.town.pan_wait - DT).max(0.0);
         for (i, v) in self.town.folk.iter_mut().enumerate() {
             let (_, home, reach) = homes(self.planet)[i];
             v.waved = (v.waved - DT).max(0.0);
@@ -358,11 +414,7 @@ impl World {
                     v.wait -= DT;
                 }
                 if v.wait <= 0.0 && !errand && way.length() < 5.0 {
-                    // the next stroll: where to and after how long come from its number
-                    v.trips += 1;
-                    let k = hash(v.trips, 71 + i as u32) * 2.0 - 1.0;
-                    v.to = home + vec2(k * reach, (hash(v.trips, 91) - 0.5) * 14.0);
-                    v.wait = 3.0 + hash(v.trips, 53) * 5.0;
+                    v.set_out(home, reach, i as u32);
                 }
                 continue;
             }
@@ -386,6 +438,7 @@ impl World {
 
     /// What the street does for the eye alone, whatever is on the screen.
     pub(crate) fn tick_town(&mut self) {
+        self.town.rang = (self.town.rang + DT).min(LONG);
         for v in &mut self.town.folk {
             v.spent = (v.spent + DT).min(LONG);
             let lasts = if v.mood == Mood::Wave { 1.7 } else { 1.0 };
@@ -498,6 +551,9 @@ impl World {
             folk: Town::new(self.planet).folk,
             ..was
         };
+        // a job from the board, which is at home, does too
+        self.town.board.taken = None;
+        self.town.board.n = 0;
         // whatever else was asked at home stays there
         for ask in Ask::ALL {
             if ask.card().planet != self.planet % 2 && self.town.told(ask).stage == Stage::Taken {
@@ -532,6 +588,19 @@ impl World {
             if town.owns[..i].contains(good) {
                 return Err(format!("{good:?} was bought twice"));
             }
+        }
+        if self.scene == Scene::Inside && self.inside.is_none()
+            || self.scene == Scene::Farm && self.inside.is_some()
+        {
+            return Err(format!("{:?} with {:?}", self.scene, self.inside));
+        }
+        if let Some(job) = town.board.taken
+            && !town.board.posts.contains(&Some(job))
+        {
+            return Err(format!("{job:?} is taken and not on the board"));
+        }
+        if !self.has_overalls(town.wears) {
+            return Err(format!("{:?} are worn and not paid for", town.wears));
         }
         if (self.scene == Scene::Talk) != self.talk.is_some() {
             return Err(format!("{:?} with {:?}", self.scene, self.talk));

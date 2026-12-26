@@ -53,7 +53,23 @@ The owner asked for people to meet, quests, and houses and shops for them. He ha
 - They lean on what the farm does already: crops from the basket, the weld, the furrow, a robot told to look after every field, oil, and a walk round the planet for what is lost.
 - Pay is cogs, spent on five things at Burr's shop, which come along to the next planet. The street's flags go up for good once everyone has had pie, and Blip's berry grows in its pot.
 - On the second planet there is only a mail stop, with Dash and Blip, three favors, and Burr's shelf to order from. Favors left open at home stay there: the launch says how many are open.
-- Four houses are only to look at: nobody can go in. The market stall, the board and the pump do nothing either.
+- The pump does nothing yet.
+
+### Inside, the stall and the board
+
+He asked to go inside the houses and for the stall and the board to work. What each is for is a proposal too, and its numbers are in `tuning.toml`. None is needed to fill the rocket, and the farm goes on while you are in.
+
+| Where | What it does | What it costs |
+|---|---|---|
+| The pie shop | A pie, eaten warm: chores by hand are 1.6 times as quick for two minutes | two of each crop |
+| Burr's workshop | A cracked pan to weld, for up to five cogs by how clean it is; his shelf is here too | a minute and a half until the next |
+| The post office | Everything in your basket and both crates goes straight to the rocket | 1 cog |
+| Gasket's boiler | A dial for every robot, and a lever that oils them all | 4 cogs |
+| Blip's melon | Overalls in six colors, for looks | 8 cogs the first time |
+| The market stall | Sells four of a crop for two cogs, or three for the crop wanted just now; swaps three of one for two of the other; a crate of two and two | 7 cogs for the crate |
+| The notice board | Three of ten odd jobs at a time, one taken on at once, three to seven cogs each | |
+
+The rooms remember: pies and jam stand on Auntie Crumb's shelves once she could bake them, Burr pins up the drawing he was mailed, and the marbles are back in their jar.
 
 A bot that does every favor has nine of the eleven at home done in about six minutes. The last two wait for robots to wear and to haul, so it launches after about fourteen, where one that does none launches after nine and a half.
 

@@ -32,6 +32,8 @@ pub struct Weld {
     pub steps: u32,
     /// Steps since the crack was closed, 0 before.
     pub done: u32,
+    /// It is one of Burr's pans, and not the tractor.
+    pub pan: bool,
 }
 
 impl Weld {
@@ -58,6 +60,7 @@ impl Weld {
             sparks: Vec::new(),
             steps: 0,
             done: 0,
+            pan: false,
         }
     }
 

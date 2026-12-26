@@ -89,6 +89,54 @@ pub fn build(world: &mut World, name: &str) {
             world.town.cogs = 41;
             world.farmer.pos = vec2(14.2 * T, 27.2 * T);
         }
+        // the insides, each as it is after a few favors, with the farmer at what is used there
+        "pies" | "tools" | "post" | "boiler" | "melon" => {
+            town(world);
+            world.town.told[Ask::Marbles as usize].stage = Stage::Done;
+            let i = ["pies", "tools", "post", "boiler", "melon"]
+                .iter()
+                .position(|n| *n == name)
+                .unwrap_or(0);
+            let room = &crate::ROOMS[i];
+            world.go_in(room.house, &mut Vec::new());
+            world.iris = 1000;
+            if let Some(inside) = &mut world.inside {
+                inside.pos = room.spot;
+            }
+            return;
+        }
+        "pan" => {
+            town(world);
+            world.go_in(crate::House::Tools, &mut Vec::new());
+            let mut weld = Weld::new(&mut world.rng);
+            weld.pan = true;
+            world.weld = Some(weld);
+            world.scene = Scene::Weld;
+            return;
+        }
+        "stall" => {
+            town(world);
+            world.farmer.pos = crate::STALL;
+            world.cam = world.farmer.pos + vec2(0.0, -30.0);
+            world.open_stall(&mut Vec::new());
+            return;
+        }
+        "board" => {
+            town(world);
+            world.farmer.pos = crate::BOARD;
+            world.cam = world.farmer.pos + vec2(0.0, -30.0);
+            world.town.board.taken = Some(crate::Job::Stretch);
+            world.town.board.n = 24;
+            world.open_board(&mut Vec::new());
+            return;
+        }
+        "trunk" => {
+            town(world);
+            world.go_in(crate::House::Melon, &mut Vec::new());
+            world.town.trunk = vec![crate::Overalls::Barn];
+            world.open_trunk(&mut Vec::new());
+            return;
+        }
         "flags" => {
             town(world);
             world.town.told[Ask::StreetPie as usize].stage = Stage::Done;
@@ -208,6 +256,9 @@ fn town(world: &mut World) {
     };
     world.town.told[Ask::Oil as usize] = told(Stage::Taken);
     world.town.oiled = 1;
+    for (r, wear) in world.robots.iter_mut().zip([0.2, 0.6, 0.35, 0.7]) {
+        r.wear = wear;
+    }
     world.town.told[Ask::Marbles as usize] = Told {
         got: 0b10110,
         ..told(Stage::Taken)

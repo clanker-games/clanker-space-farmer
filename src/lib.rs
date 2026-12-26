@@ -3,6 +3,7 @@
 //! `tuning.toml` holds the numbers. `docs/plan.md` says what this first playable is for.
 
 mod asks;
+mod board;
 mod cave;
 mod cave_art;
 mod crop_art;
@@ -24,17 +25,22 @@ mod place_art;
 mod planet;
 mod robot_art;
 mod robots;
+mod room_art;
+mod rooms;
 mod scenarios;
 mod sheet;
+mod stall;
 mod talk;
 mod town;
 mod town_art;
 mod tractor_art;
+mod trunk;
 mod view;
 mod weld;
 mod weld_art;
 
 pub use asks::Ask;
+pub use board::{BOARD, Board, Job};
 pub use crop_art::{Crop, RIPE};
 pub use farm::{Chore, Facing, Farmer, Stuck, Tile, Tractor};
 pub use folk_art::Who;
@@ -43,9 +49,13 @@ pub use orders::{Blank, Order, Then, What};
 pub use planet::*;
 pub use robot_art::Kind;
 pub use robots::{Nap, Robot};
+pub use rooms::{Inside, MAT, ROOMS, doorstep};
 pub use sheet::SHEETS;
+pub use stall::{Deal, STALL};
 pub use talk::{Beat, Talk};
 pub use town::*;
+pub use town_art::House;
+pub use trunk::Overalls;
 pub use weld::{SEAM, Weld};
 
 use engine::prelude::*;
@@ -92,6 +102,19 @@ pub struct Tuning {
     pub grease: f32,
     pub rods: f32,
     pub boards: u32,
+    pub pie_crops: u32,
+    pub pie_lasts: f32,
+    pub pie_quick: f32,
+    pub pan_every: f32,
+    pub pan_pay: u32,
+    pub postage: u32,
+    pub oil_all: u32,
+    pub overalls: u32,
+    pub wish: f32,
+    pub stall_sells: u32,
+    pub stall_pays: [u32; 2],
+    pub stall_swaps: [u32; 2],
+    pub stall_crate: u32,
 }
 
 impl Default for Tuning {
@@ -226,6 +249,33 @@ pub enum Event {
     Refused,
     /// Dash has set out for the rocket.
     MailOut,
+    /// Into a house, and out of it again.
+    Entered {
+        house: House,
+    },
+    WentOut,
+    /// A pie out of the oven, eaten on the spot.
+    Baked,
+    PanMended {
+        pay: u32,
+    },
+    /// Everything picked went to the rocket by mail.
+    Sent {
+        n: u32,
+    },
+    OiledAll,
+    Dressed {
+        kind: Overalls,
+    },
+    Traded {
+        deal: Deal,
+    },
+    JobTaken {
+        job: Job,
+    },
+    JobDone {
+        job: Job,
+    },
 }
 
 impl Event {
@@ -264,6 +314,14 @@ pub enum Scene {
     Shop,
     /// The notebook of what was asked.
     Notes,
+    /// In one of the town's houses.
+    Inside,
+    /// The market stall's deals.
+    Stall,
+    /// The jobs on the notice board.
+    Board,
+    /// The dressing-up trunk.
+    Trunk,
     /// A model sheet, for whoever draws the game.
     Sheet,
 }
@@ -381,8 +439,12 @@ pub struct World {
     pub news: Option<(News, u32)>,
     pub town: Town,
     pub talk: Option<Talk>,
-    /// What is chosen on Burr's shelf.
+    /// What is chosen on Burr's shelf, the stall, the board or in the trunk.
     pub pick: u32,
+    /// The house the farmer is in.
+    pub inside: Option<Inside>,
+    /// Steps since the farmer last went through a door: the picture opens as an iris.
+    pub iris: u32,
     pub lessons: Lessons,
 }
 
@@ -400,6 +462,11 @@ pub enum News {
     Found { n: u32, of: u32 },
     AskTaken(Ask),
     AskDone(Ask),
+    Baked,
+    Sent { n: u32 },
+    OiledAll,
+    JobTaken(Job),
+    JobDone(Job),
 }
 
 impl World {
@@ -450,6 +517,8 @@ impl World {
             town: Town::new(0),
             talk: None,
             pick: 0,
+            inside: None,
+            iris: 1000,
             lessons: Lessons::default(),
             tuning,
         }
@@ -610,7 +679,11 @@ impl World {
         }
         self.tick_looks();
         self.grow(events);
-        self.step_farmer(input, &blocks, events);
+        if self.inside.is_some() {
+            self.step_inside(input, events);
+        } else {
+            self.step_farmer(input, &blocks, events);
+        }
         self.park();
         robots::step(self, &blocks, events);
         self.step_town(&blocks, events);
@@ -635,7 +708,8 @@ impl World {
                 self.open_orders(Some(i), events);
             }
         }
-        if self.scene == Scene::Farm && pressed.held(NOTES) && !self.farmer.driving {
+        let about = matches!(self.scene, Scene::Farm | Scene::Inside);
+        if about && pressed.held(NOTES) && !self.farmer.driving {
             self.farmer.moving = 0.0;
             self.go(Scene::Notes);
             events.push(Event::PanelOpened);
@@ -656,13 +730,16 @@ impl World {
     fn step_weld(&mut self, input: &Input, events: &mut Vec<Event>) {
         let pressed = input.newly_pressed(&self.prev);
         let Some(weld) = &mut self.weld else {
-            self.go(Scene::Farm);
+            self.back();
             return;
         };
         let was = weld.done;
         weld.step(input, &mut self.rng, self.tuning.torch_speed);
         let clean = weld.clean();
-        if was == 0 && weld.done > 0 {
+        let pan = weld.pan;
+        if was == 0 && weld.done > 0 && pan {
+            self.pay_pan(clean, events);
+        } else if was == 0 && weld.done > 0 {
             events.push(Event::Welded { clean });
             // a poor weld still holds a while
             let holds = self.tuning.weld_tiles
@@ -674,15 +751,16 @@ impl World {
             self.tractor.strength = ((clean * holds).round() as u32).max(6);
             self.tractor.welds += 1;
         }
-        let leave = if weld.done > 0 {
-            weld.done > 130 || weld.done > 30 && (pressed.a || pressed.start || pressed.mouse_left)
+        let done = self.weld.as_ref().map_or(0, |weld| weld.done);
+        let leave = if done > 0 {
+            done > 130 || done > 30 && (pressed.a || pressed.start || pressed.mouse_left)
         } else {
             pressed.b
         };
         if leave {
             self.weld = None;
-            self.go(Scene::Farm);
-            if self.tractor.strength > 0 {
+            self.back();
+            if !pan && self.tractor.strength > 0 {
                 self.tractor.glad = 0.0;
                 self.stars(self.tractor.pos + vec2(14.0, -40.0), 7, 0.1);
                 self.steam(self.tractor.pos + vec2(18.0, -40.0), 4, 0.0);
@@ -725,6 +803,7 @@ impl Game for World {
     fn step(&mut self, input: &Input, events: &mut Vec<Event>) {
         self.clock = self.clock.wrapping_add(1);
         self.scene_age = self.scene_age.saturating_add(1);
+        self.iris = self.iris.saturating_add(1);
         let pressed = input.newly_pressed(&self.prev);
         let from = events.len();
         match self.scene {
@@ -744,6 +823,10 @@ impl Game for World {
             Scene::Talk => self.step_talk(input, events),
             Scene::Shop => self.step_shop(input, events),
             Scene::Notes => self.step_notes(input),
+            Scene::Inside => self.step_farm(input, events),
+            Scene::Stall => self.step_stall(input, events),
+            Scene::Board => self.step_board(input, events),
+            Scene::Trunk => self.step_trunk(input, events),
             Scene::Sheet => {}
             Scene::End => {
                 let on = self.planet == 0 && !pressed.b;
@@ -757,6 +840,7 @@ impl Game for World {
                 }
             }
         }
+        self.count_job(events, from);
         for event in &mut events[from..] {
             // told from where the camera is, so what is over an edge is heard as near as it is
             if let Some((x, y)) = event.place() {
@@ -775,6 +859,11 @@ impl Game for World {
                 Event::Found { n, of, .. } => News::Found { n, of },
                 Event::AskTaken { ask } => News::AskTaken(ask),
                 Event::AskDone { ask } => News::AskDone(ask),
+                Event::Baked => News::Baked,
+                Event::Sent { n } => News::Sent { n },
+                Event::OiledAll => News::OiledAll,
+                Event::JobTaken { job } => News::JobTaken(job),
+                Event::JobDone { job } => News::JobDone(job),
                 _ => continue,
             };
             self.news = Some((news, 0));
@@ -785,8 +874,8 @@ impl Game for World {
     fn draw(&self, d: &mut DrawList) {
         match self.scene {
             Scene::Title => view::title(self, d),
-            Scene::Farm => {
-                view::farm(self, d);
+            Scene::Farm | Scene::Inside => {
+                view::backdrop(self, d);
                 hud::draw(self, d);
             }
             Scene::Orders => {
@@ -794,16 +883,28 @@ impl Game for World {
                 panel::draw(self, d);
             }
             Scene::Talk => {
-                view::farm(self, d);
+                view::backdrop(self, d);
                 talk::draw_talk(self, d);
             }
             Scene::Shop => {
-                view::farm(self, d);
+                view::backdrop(self, d);
                 talk::draw_shop(self, d);
             }
             Scene::Notes => {
-                view::farm(self, d);
+                view::backdrop(self, d);
                 talk::draw_notes(self, d);
+            }
+            Scene::Stall => {
+                view::dim_farm(self, d);
+                stall::draw(self, d);
+            }
+            Scene::Board => {
+                view::dim_farm(self, d);
+                board::draw(self, d);
+            }
+            Scene::Trunk => {
+                view::backdrop(self, d);
+                trunk::draw(self, d);
             }
             Scene::Weld => weld_art::draw(self, d),
             Scene::Sheet => sheet::draw(self, d),
@@ -838,6 +939,13 @@ impl Game for World {
                 | Event::LetterGiven { .. }
                 | Event::Found { .. }
                 | Event::Bought { .. }
+                | Event::Baked
+                | Event::PanMended { .. }
+                | Event::OiledAll
+                | Event::Dressed { .. }
+                | Event::Traded { .. }
+                | Event::JobTaken { .. }
+                | Event::JobDone { .. }
         )
     }
 
@@ -912,6 +1020,14 @@ impl Game for World {
             Event::LetterGiven { .. } => "letter",
             Event::Found { .. } => "found",
             Event::Refused => "refused",
+            Event::Entered { .. } | Event::WentOut => "door",
+            Event::Baked => "baked",
+            Event::Sent { .. } => "tube",
+            Event::OiledAll => "oil",
+            Event::Dressed { .. } => "letter",
+            Event::Traded { .. } => "till",
+            Event::JobTaken { .. } => "work",
+            Event::JobDone { .. } | Event::PanMended { .. } => "paid",
         })
     }
 
