@@ -549,7 +549,7 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
         News::AskDone(ask) => (format!("+{} cogs", ask.card().pay), ask.card().title),
     };
     p.tag("news", 0);
-    let (size, under) = if news.is_small() {
+    let (size, under): (f32, f32) = if news.is_small() {
         (36.0, 24.0)
     } else {
         (52.0, 28.0)

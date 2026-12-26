@@ -53,7 +53,7 @@ The owner asked for people to meet, quests, and houses and shops for them. He ha
 - They lean on what the farm does already: crops from the basket, the weld, the furrow, a robot told to look after every field, oil, and a walk round the planet for what is lost.
 - Pay is cogs, spent on five things at Burr's shop, which come along to the next planet. The street's flags go up for good once everyone has had pie, and Blip's berry grows in its pot.
 - On the second planet there is only a mail stop, with Dash and Blip, three favors, and Burr's shelf to order from. Favors left open at home stay there: the launch says how many are open.
-- The pump does nothing yet.
+- The pump fills your can.
 
 ### Inside, the stall and the board
 
@@ -72,6 +72,29 @@ He asked to go inside the houses and for the stall and the board to work. What e
 The rooms remember: pies and jam stand on Auntie Crumb's shelves once she could bake them, Burr pins up the drawing he was mailed, and the marbles are back in their jar.
 
 A bot that does every favor has nine of the eleven at home done in about six minutes. The last two wait for robots to wear and to haul, so it launches after about fourteen, where one that does none launches after nine and a half.
+
+### The days
+
+He asked for living neighbors, after asking what people like about Animal Crossing: neighbors who change over time, visit the farm and remember. How it is done is a proposal, words and names and all.
+
+- A day is 200 seconds (`day` in `tuning.toml`) on the farm's own clock, and stands still while nobody plays. A clock tied to the real one was the other way: it would have made evenings something to miss, and a planet is filled in a quarter of an hour.
+- Nothing is lost by staying away. Friendship only rises, letters and finds wait, and every evening comes round again.
+- The week, each with an evening and a place kept for you:
+
+| Day | The evening | What joining in brings |
+|---|---|---|
+| Bunday | Gasket tells a story; from the second week it is about you | a bun, which is half a warm pie |
+| Tunesday | The band: a squeezebox and a barrel | |
+| Weldsday | Burr builds his secret, a statue of the farmer, in six steps as the town gets to know you | |
+| Thirstday | A picnic at the dark pond | a full can |
+| Fryday | One long supper | a warm pie |
+| Starday | Stars fall, and lie where they fell | star crumbs |
+| Snoozeday | Nothing, on purpose | |
+
+- Friendship has four steps, at 4, 12, 24 and 38 points: the first talk of a day is 2, an evening 2, a present 1 to 5, a favor 3. Somebody who does it all has old friends in about six days, twenty minutes; the owner wants it far quicker than Stardew Valley. A neighbor visits the farm, a friend gives you something, a good friend helps when they drop by (a warm pie, a tighter weld, crates to the rocket, oil, water), and an old friend writes.
+- Presents are eight odd finds, two or three of a morning, or a crop. Each neighbor loves two finds. What they were given stands on a shelf in their house.
+- They speak of what you did for three days after, each in their own way, and of each other. Over two weeks of talking to everybody daily, about one line in ten comes twice.
+- On the second planet Dash and Blip are at home, one of the others comes for the day, and all of them for the evening. Burr brings his secret along.
 
 ## The cave
 

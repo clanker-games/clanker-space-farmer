@@ -204,12 +204,16 @@ fn lean_x(facing: Facing) -> f32 {
 /// Radians of the walk in a second: two steps to a turn.
 pub(crate) const STEPS: f32 = 12.5;
 
+/// The pump's place among the ponds.
+const PUMP: u32 = 9;
+
 /// What A would do, here and now.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Chore {
     Pick(u32),
     Plant(u32),
     Water(u32),
+    /// At a pond, or at the pump in town.
     Fill(u32),
     Tip,
     Drop(u32),
@@ -401,11 +405,20 @@ impl World {
                     return Ok(Chore::Fill(p as u32));
                 }
             }
+            if self.pump().is_some_and(|at| far(at) < 44.0) {
+                return Ok(Chore::Fill(PUMP));
+            }
         }
         match best {
             Some((_, stuck)) => stuck,
             None => Err(None),
         }
+    }
+
+    /// Where the town's pump stands, if this planet has one.
+    fn pump(&self) -> Option<Vec2> {
+        let pump = |p: &&(crate::town_art::Prop, Vec2)| p.0 == crate::town_art::Prop::Pump;
+        self.map().props.iter().find(pump).map(|p| p.1)
     }
 
     /// Seconds a chore by hand takes: less with a warm pie inside.
@@ -624,7 +637,10 @@ impl World {
                 self.farmer.can = self.can_room();
                 self.fills += 1;
                 self.farmer.busy = 0.45;
-                let at = bank(self, p as usize, from);
+                let at = match self.pump() {
+                    Some(at) if p == PUMP => at + vec2(-22.0, 2.0),
+                    _ => bank(self, p as usize, from),
+                };
                 self.splash(at, 0.12);
                 events.push(Event::Filled {
                     by_hand: true,

@@ -21,11 +21,18 @@ v0.3, dated today, and commits nothing. -->
 - A big basket is waiting on the second planet.
 - There is a town past the long row: Auntie Crumb bakes, Burr mends and sells, Dash brings the mail, Gasket is retired, and Blip lives in a melon.
 - They ask for favors, fourteen in all on two planets, and pay in cogs. Burr's shelf has springy boots, good grease, strong rods, crate boards and a blue ribbon.
+- The town has days now, a little over three minutes each, and they stand still while you're away. Everybody has rounds of their own: they open shop, call on each other, sit in the sun, and drop by your farm once they know you.
+- Seven kinds of evening, and a place kept for you at each: a story on Bunday, the band on Tunesday, Burr's secret on Weldsday, a picnic on Thirstday, one long supper on Fryday and falling stars on Starday. Snoozeday is for nothing.
+- It gets dark: windows and lamps light up, and lanterns hang over the square.
+- Your neighbors remember. They talk about what you did, what you gave them and what you said, and they talk to each other when you're near enough to hear.
+- Grow from a neighbor to an old friend, one talk at a time. Good friends lend a hand when they drop by the farm. No friendship ever fades.
+- Odd things lie about of a morning. Put them in your pocket and give one away at the end of a talk. Everybody loves two of them, and keeps what you gave on a shelf at home.
+- A mailbox by the rocket, with letters from the neighbors and from people a long way off.
 - Every house in town is open. Walk up to a door and go in: whoever lives there is at home, and the room remembers the favors you did.
 - Each room has one thing to use. Bake a pie and your gloves go quicker for two minutes. Mend Burr's pans for cogs. Mail everything picked straight to the rocket. Oil every robot with one pull of Gasket's lever. Try on overalls in six colors from Blip's trunk.
 - The market stall trades. Sell crops for cogs, swap one kind for the other, or buy a small crate. One of the two crops is wanted at a time and pays better.
 - The notice board has three odd jobs up at a time, for a few cogs each. The cogs come the moment a job is done.
-- A notebook keeps track of who asked for what. Press Q, or Y on a gamepad.
+- A notebook keeps track of who asked for what, where everybody is and how close you are, with the week and your pocket on its second page. Press Q, or Y on a gamepad.
 - A cave: once the tractor is welded you keep the wrench, and the sleeping rock north of the rocket opens its mouth. Somebody with big claws lives in there.
 - Clear the cave and set up extractors on its ore. What they dig up makes the robots faster and the fields stay wet longer.
 - The second planet has a cave of its own.

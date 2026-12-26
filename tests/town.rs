@@ -385,6 +385,22 @@ fn a_stroll_steps_as_far_as_it_goes() {
     );
 }
 
+#[test]
+fn the_pump_fills_a_can() {
+    let mut world = at("robots");
+    let pump = vec2(23.3 * T, 25.6 * T);
+    for v in &mut world.town.folk {
+        v.place = Where::Home;
+    }
+    world.farmer.pos = pump + vec2(-40.0, 16.0);
+    world.farmer.facing = Facing::Right;
+    world.farmer.can = 0;
+    world.farmer.busy = 0.0;
+    let events = hold(&mut world, A, 1);
+    assert!(events.iter().any(|e| matches!(e, Event::Filled { .. })));
+    assert_eq!(world.farmer.can, world.can_room());
+}
+
 /// What is lost can be walked to, and lies on no field.
 #[test]
 fn what_is_lost_lies_in_the_open() {
