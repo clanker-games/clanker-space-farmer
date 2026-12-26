@@ -122,7 +122,8 @@ impl Bot {
             | Scene::Inside
             | Scene::Stall
             | Scene::Board
-            | Scene::Trunk => Input {
+            | Scene::Trunk
+            | Scene::Decorate => Input {
                 b: tap,
                 ..Input::NONE
             },

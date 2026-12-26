@@ -2,6 +2,8 @@
 
 use crate::asks::Need;
 use crate::crop_art::{self, Crop, Plant};
+use crate::decor::Body;
+use crate::decor_art::{self, About, Joins};
 use crate::farm::{Chore, Facing};
 use crate::farmer_art::{Act, Farmer, View, farmer};
 use crate::folk_art::{Act as Doing, Folk, Who, folk};
@@ -347,6 +349,9 @@ fn soil(look: &Look, p: &mut Pen) {
 /// The corners round the tile the farmer's hands are on.
 fn mark(look: &Look, p: &mut Pen) {
     let w = look.w;
+    if w.sits() {
+        return;
+    }
     let Ok(chore) = w.chore() else { return };
     let (Chore::Pick(i) | Chore::Plant(i) | Chore::Water(i)) = chore else {
         return;
@@ -363,6 +368,130 @@ fn mark(look: &Look, p: &mut Pen) {
     });
 }
 
+/// Where a fence or a path goes on to the next of its kind.
+fn joins(w: &World, i: usize) -> Joins {
+    let wrap = w.tuning.wrap;
+    let it = &w.decor.placed[i];
+    if !it.piece.card().joins {
+        return Joins::NONE;
+    }
+    let at = it.at(wrap);
+    let mut out = Joins::NONE;
+    for other in &w.decor.placed {
+        let gate = other.piece == crate::Piece::Gate && !it.piece.flat();
+        if other.piece != it.piece && !gate {
+            continue;
+        }
+        let e = wrap.delta(at, other.at(wrap));
+        // to a gate it goes only as far as its post
+        let far = if gate { 20.0 } else { T };
+        if e.y.abs() < 1.0 && (e.x.abs() - T).abs() < 1.0 && !(gate && other.turn == 1) {
+            if e.x > 0.0 {
+                out.right = far;
+            } else {
+                out.left = far;
+            }
+        }
+        if e.x.abs() < 1.0 && (e.y.abs() - T).abs() < 1.0 && !(gate && other.turn == 0) {
+            if e.y > 0.0 {
+                out.down = far;
+            } else {
+                out.up = far;
+            }
+        }
+    }
+    out
+}
+
+/// Who is about a decoration: whether the farmer is near, and how far it leans aside.
+fn about(w: &World, i: usize) -> About {
+    let wrap = w.tuning.wrap;
+    let it = &w.decor.placed[i];
+    let (at, r) = (it.at(wrap), it.half());
+    let e = wrap.delta(at, w.farmer.pos + vec2(0.0, -20.0));
+    let far = e.length();
+    let mut near = ((130.0 - far) / 60.0).clamp(0.0, 1.0);
+    let mut lean = 0.0;
+    if it.piece.card().body == Body::Tall {
+        let mut push = |from: Vec2, wide: f32| {
+            let e = wrap.delta(from, at);
+            let k = 1.0 - vec2(e.x / (r.x + wide), e.y / (r.y + 14.0)).length();
+            if k > 0.0 {
+                // whoever comes straight at it goes by on the left
+                let way = if e.x < -0.5 { -1.0 } else { 1.0 };
+                lean += way * ease(k * 1.8) * 0.42;
+            }
+        };
+        if w.farmer.driving {
+            push(w.tractor.pos, 60.0);
+        } else {
+            push(w.farmer.pos, 16.0);
+        }
+        for robot in &w.robots {
+            if robot.kind != Kind::Hauler {
+                push(robot.pos, 14.0);
+            }
+        }
+        for v in &w.town.folk {
+            push(v.pos, 18.0);
+        }
+    }
+    if it.piece == crate::Piece::Gate {
+        // it swings for anybody, and leans for nobody
+        let open = |from: Vec2| ((70.0 - wrap.distance(from, at)) / 26.0).clamp(0.0, 1.0);
+        near = open(w.farmer.pos);
+        for robot in &w.robots {
+            if robot.kind != Kind::Hauler {
+                near = near.max(open(robot.pos));
+            }
+        }
+        for v in &w.town.folk {
+            near = near.max(open(v.pos));
+        }
+        lean = 0.0;
+    }
+    About {
+        joins: joins(w, i),
+        lean: lean.clamp(-0.5, 0.5),
+        near,
+        look: if far > 1.0 {
+            (e.x / far * 0.9, e.y / far * 0.9)
+        } else {
+            (0.0, 0.0)
+        },
+        seed: i as u32,
+        on_card: false,
+    }
+}
+
+/// The paths and rugs, which run into each other.
+fn laid(look: &Look, p: &mut Pen) {
+    let w = look.w;
+    let flat: Vec<(usize, Joins)> = (0..w.decor.placed.len())
+        .filter(|&i| w.decor.placed[i].piece.flat())
+        .map(|i| (i, joins(w, i)))
+        .collect();
+    for pass in 0..3 {
+        for (i, joins) in &flat {
+            let it = &w.decor.placed[*i];
+            look.each(it.at(w.tuning.wrap), 60.0, |q| {
+                p.tag("path", *i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
+                    if pass < 2 {
+                        decor_art::flat_under(p, it, joins, pass);
+                    } else {
+                        decor_art::flat_top(p, it, joins);
+                    }
+                });
+            });
+        }
+    }
+}
+
+/// How far down onto a seat the farmer is when they are drawn with it.
+const SEATED: f32 = 0.4;
+/// The longest string of flags between two poles.
+const STRING: f32 = 330.0;
+
 enum Thing {
     Crop(usize),
     Rock(usize),
@@ -375,6 +504,8 @@ enum Thing {
     House(usize),
     Prop(usize),
     Folk(usize),
+    /// A decoration that stands.
+    Decor(usize),
     Lost(usize),
     Find(usize),
     /// The long table of a supper.
@@ -407,7 +538,16 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
         let wet = w.map().ponds.iter().any(|(c, r)| {
             vec2((at.x - c.x) / (r.x + 30.0), (at.y - c.y) / (r.y + 30.0)).length() < 1.0
         });
-        if !in_field(look.w, at, 26.0) && !wet && !w.map().built(w.tuning.wrap, at, 26.0) {
+        // it makes room for a piece that is set on it
+        let under = |(it, middle): (&crate::Placed, Vec2)| {
+            let (e, r) = (w.tuning.wrap.delta(middle, at), it.half());
+            e.x.abs() < r.x + 12.0 && e.y.abs() < r.y + 12.0
+        };
+        if !in_field(look.w, at, 26.0)
+            && !wet
+            && !w.map().built(w.tuning.wrap, at, 26.0)
+            && !w.pieces().any(under)
+        {
             add(at, 30.0, 0.0, &|| Thing::Flower(i));
         }
     }
@@ -440,6 +580,17 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
             add(at, 60.0, -30.0, &|| Thing::Seat);
         }
     }
+    for (i, it) in w.decor.placed.iter().enumerate() {
+        if !it.piece.flat() {
+            let card = it.piece.card();
+            add(
+                it.at(w.tuning.wrap),
+                card.tall.max(it.half().x) + 30.0,
+                0.0,
+                &|| Thing::Decor(i),
+            );
+        }
+    }
     if let Some((ask, places)) = w.finds() {
         for (i, &at) in places.iter().enumerate() {
             if w.town.told(ask).got & (1 << i) == 0 {
@@ -463,7 +614,12 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
         );
     }
     if !w.farmer.driving && !w.lifting() {
-        add(w.farmer.pos, 120.0, 0.0, &|| Thing::Farmer);
+        // on a seat they are before its back, or behind it as they look the other way
+        let (at, before) = match w.rest {
+            Some(r) if r.down > SEATED => (r.at, if r.facing == Facing::Up { -30.0 } else { 14.0 }),
+            _ => (w.farmer.pos, 0.0),
+        };
+        add(at, 120.0, before, &|| Thing::Farmer);
     }
     out.sort_by(|a, b| a.0.total_cmp(&b.0));
     out
@@ -477,7 +633,9 @@ fn through(spent: f32, lasts: f32) -> f32 {
 pub(crate) fn farmer_pose(w: &World) -> Farmer {
     let f = &w.farmer;
     let u = through(f.spent, f.act.lasts());
-    let act = if f.act != Act::None && u < 1.3 {
+    let act = if w.sits() {
+        Act::Sit
+    } else if f.act != Act::None && u < 1.3 {
         f.act
     } else if f.wave > 0.0 || w.round > 0 && w.round < 100 {
         Act::Wave
@@ -509,7 +667,8 @@ pub(crate) fn farmer_pose(w: &World) -> Farmer {
             f.stride.y,
         ),
         act,
-        u,
+        // a sit has no end: its seconds
+        u: if act == Act::Sit { f.spent } else { u },
         idle: f.idle,
         lamp: false,
         big_can: f.big_can,
@@ -744,8 +903,13 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 glad: k.glad,
                 down: k.down,
             };
-            p.tag("tractor", 0)
-                .at(q.x, q.y, 0.0, width(k.turn), 1.0, |p| {
+            p.tag("tractor", 0).at(
+                q.x,
+                q.y - w.hop(k.pos) * 0.5,
+                0.0,
+                width(k.turn),
+                1.0,
+                |p| {
                     if k.welds > 0 {
                         p.at(-92.0, 0.0, 0.0, 1.0, 1.0, |p| {
                             tractor_art::plow(p, k.down, k.roll, k.run)
@@ -765,7 +929,8 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                             );
                         }
                     });
-                });
+                },
+            );
         }
         Thing::Robot(i) => {
             let r = &w.robots[i];
@@ -777,9 +942,14 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
             } else {
                 (1.0, 0.0)
             };
+            let hop = if r.kind == Kind::Hauler {
+                0.0
+            } else {
+                w.hop(r.pos)
+            };
             p.tag("robot", r.id).at(
                 q.x,
-                q.y - arc,
+                q.y - arc - hop,
                 0.0,
                 width(r.turn) * SMALL * big,
                 SMALL * big,
@@ -883,7 +1053,9 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 look,
             };
             p.tag("folk", v.who as u32)
-                .at(q.x, q.y, 0.0, width(face), 1.0, |p| folk(p, &pose));
+                .at(q.x, q.y - w.hop(v.pos), 0.0, width(face), 1.0, |p| {
+                    folk(p, &pose)
+                });
             if act == Doing::Nap {
                 snores(p, q + vec2(10.0, 12.0 - v.who.tall()));
             } else if act == Doing::Splash {
@@ -907,6 +1079,12 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                     call,
                 );
             }
+        }
+        Thing::Decor(i) => {
+            let it = &w.decor.placed[i];
+            p.tag("decor", i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
+                decor_art::piece(p, it, &about(w, i))
+            });
         }
         Thing::Lost(i) => {
             let hop = (p.t * 0.6 + i as f32 * 0.37).fract();
@@ -957,8 +1135,20 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
             } else {
                 1.0
             };
+            let mut feet = q - vec2(0.0, w.hop(w.farmer.pos));
+            if let Some(r) = &w.rest {
+                // `things` puts them at the seat once they are nearly down: from there on, the
+                // way back is to where they stood
+                let on = r.down > SEATED;
+                let e = w.tuning.wrap.delta(w.farmer.pos, r.at);
+                let (stood, seat) = if on { (feet - e, q) } else { (feet, q + e) };
+                let seat = seat - vec2(0.0, r.high - crate::farmer_art::SEAT);
+                // a little spring onto it
+                let up = trig::sin(r.down * PI) * 9.0;
+                feet = stood + (seat - stood) * ease(r.down) - vec2(0.0, up);
+            }
             p.tag("farmer", 0)
-                .at(q.x, q.y, 0.0, flip, 1.0, |p| farmer(p, &pose));
+                .at(feet.x, feet.y, 0.0, flip, 1.0, |p| farmer(p, &pose));
         }
     }
 }
@@ -1242,6 +1432,38 @@ fn flags(look: &Look, p: &mut Pen) {
     }
 }
 
+/// Strings of flags from pole to pole, wherever two stand near and no third between them.
+fn strings(look: &Look, p: &mut Pen) {
+    let w = look.w;
+    let wrap = w.tuning.wrap;
+    let poles: Vec<Vec2> = w
+        .pieces()
+        .filter(|(it, _)| it.piece == crate::Piece::FlagPole)
+        .map(|(_, at)| at)
+        .collect();
+    for (i, &a) in poles.iter().enumerate() {
+        for &b in &poles[i + 1..] {
+            let far = wrap.distance(a, b);
+            let between = poles
+                .iter()
+                .any(|&c| wrap.distance(a, c).max(wrap.distance(b, c)) < far - 1.0);
+            if !(40.0..STRING).contains(&far) || between {
+                continue;
+            }
+            let e = wrap.delta(a, b);
+            // one that runs away from you would hang down over its own poles
+            if e.x.abs() < 60.0 {
+                continue;
+            }
+            look.each(a, STRING + 60.0, |q| {
+                let top = q - vec2(0.0, 86.0);
+                p.tag("flags", i as u32);
+                town_art::bunting(p, top, top + e, (far / 30.0) as usize);
+            });
+        }
+    }
+}
+
 fn motes(look: &Look, p: &mut Pen) {
     let w = look.w;
     let wrap = w.tuning.wrap;
@@ -1453,6 +1675,7 @@ fn lit(w: &World, d: &mut DrawList, gloom: f32) {
     }
     ground(&look, &mut p);
     soil(&look, &mut p);
+    laid(&look, &mut p);
     if !w.lifting() {
         mark(&look, &mut p);
     }
@@ -1467,6 +1690,7 @@ fn lit(w: &World, d: &mut DrawList, gloom: f32) {
     p.sun = sun;
     flags(&look, &mut p);
     lanterns(&look, &mut p);
+    strings(&look, &mut p);
     motes(&look, &mut p);
     falling(&look, &mut p);
     // words are as clear by night as by day

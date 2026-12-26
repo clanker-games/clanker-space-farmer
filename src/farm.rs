@@ -223,6 +223,8 @@ pub enum Chore {
     Oil(u32),
     Launch,
     Talk(Who),
+    /// A decoration, by its number.
+    Touch(u32),
     Shop,
     /// Through a door.
     GoIn(House),
@@ -409,6 +411,10 @@ impl World {
                 return Ok(Chore::Fill(PUMP));
             }
         }
+        // last of all, so no decoration ever keeps the hands from the farm
+        if let Some(i) = self.to_touch(f.pos) {
+            return Ok(Chore::Touch(i as u32));
+        }
         match best {
             Some((_, stuck)) => stuck,
             None => Err(None),
@@ -522,6 +528,18 @@ impl World {
             });
         }
         let way = vec2(input.axis_x(), input.axis_y());
+        if self.sits() {
+            if way == Vec2::ZERO && !pressed.a {
+                self.farmer.stand();
+                return;
+            }
+            self.get_up();
+            if pressed.a {
+                // the press that got them up does nothing else
+                self.farmer.busy = 0.2;
+                return;
+            }
+        }
         let chore_lasts = self.chore_lasts();
         let held_up = self.farmer.busy > chore_lasts * 0.45;
         // on springs the steps are longer and a little quicker
@@ -582,6 +600,7 @@ impl World {
             | Chore::Drive
             | Chore::Launch
             | Chore::Talk(_)
+            | Chore::Touch(_)
             | Chore::Shop
             | Chore::GoIn(_)
             | Chore::Use(_)
@@ -716,6 +735,7 @@ impl World {
                 }
             }
             Chore::Talk(who) => self.begin_talk(who, events),
+            Chore::Touch(i) => self.touch(i as usize, events),
             Chore::Shop => self.open_shop(events),
             Chore::GoIn(house) => self.go_into(house, events),
             Chore::Stall => self.open_stall(events),

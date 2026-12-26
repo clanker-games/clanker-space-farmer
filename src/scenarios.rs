@@ -219,6 +219,17 @@ pub fn build(world: &mut World, name: &str) {
             world.town.life.secret = crate::UNVEILED;
             world.farmer.pos = world.tuning.wrap.norm(crate::SECRET[0] + vec2(60.0, 40.0));
         }
+        // a farm somebody has made their own, and the hand over it
+        "decorated" => decorated(world),
+        "garden" => garden(world),
+        "boxes" => boxes(world),
+        "crowded" => crowded(world),
+        "decorate" => {
+            decorated(world);
+            world.cam = world.farmer.pos + vec2(0.0, -30.0);
+            world.begin_decorating(&mut Vec::new());
+            return;
+        }
         "mouth" => {
             robots(world);
             world.farmer.pos = world.mouth().expect("a cave") + vec2(-130.0, 60.0);
@@ -411,4 +422,161 @@ fn fill(world: &mut World) {
     world.told_full = true;
     world.give_big_can();
     world.learn_then();
+}
+
+/// The farm with a garden before the rocket: what the first set can do.
+fn decorated(world: &mut World) {
+    use crate::Piece::*;
+    robots(world);
+    world.decor.begun = true;
+    world.town.met[0] = 1;
+    world.town.cogs = 64;
+    world.farmer.pos = vec2(17.6 * T, 15.3 * T);
+    let mut plan: Plan = vec![
+        (Gate, 19.5, 16.75, 0, 0),
+        (Lantern, 18.25, 16.25, 0, 0),
+        (Lantern, 20.75, 16.25, 1, 0),
+        (Bench, 23.0, 15.25, 0, 0),
+        (FlowerBox, 24.5, 15.25, 0, 0),
+        (Barrow, 18.75, 12.0, 0, 0),
+        (StrawFriend, 12.75, 14.75, 0, 0),
+    ];
+    for k in 0..4 {
+        plan.push((Picket, 20.5 + k as f32, 16.75, 0, 0));
+        plan.push((Pavers, 19.5, 14.5 + k as f32, 0, 0));
+    }
+    set_out(world, plan);
+    for (piece, n) in [(Picket, 5), (Pavers, 8), (FlowerBox, 1), (Lantern, 2)] {
+        world.decor.add(piece, n);
+    }
+}
+
+type Plan = Vec<(crate::Piece, f32, f32, u8, u8)>;
+
+/// Sets pieces down for a start: each where the middle of its foot is in tiles, with its turn
+/// and its paint.
+fn set_out(world: &mut World, plan: Plan) {
+    for (piece, x, y, turn, paint) in plan {
+        world.decor.add(piece, 1);
+        let at = vec2(x * T, y * T);
+        let cell = crate::cell_for(world.tuning.wrap, piece, turn, at);
+        if let Err(no) = world.put(piece, turn, paint, cell, &mut Vec::new()) {
+            eprintln!("{piece:?} at {x}, {y}: {no:?}");
+            continue;
+        }
+        if let Some(p) = world.decor.placed.last_mut() {
+            p.since = LONG;
+        }
+    }
+}
+
+/// A farm of somebody who has been at it for weeks, with pieces of every set.
+fn garden(world: &mut World) {
+    use crate::Piece::*;
+    robots(world);
+    world.decor.begun = true;
+    world.town.met[0] = 1;
+    // the mail and the cave are no news here
+    world.mine.visits = 1;
+    world.town.told[Ask::MailRound as usize].stage = Stage::Done;
+    world.town.cogs = 140;
+    world.farmer.pos = vec2(20.2 * T, 15.6 * T);
+    let mut plan: Plan = vec![
+        // the square: a fountain, two benches and flags all round
+        (Fountain, 21.0, 16.25, 0, 0),
+        (Bench, 18.75, 17.5, 3, 2),
+        (Bench, 23.25, 17.5, 1, 2),
+        (FlagPole, 18.25, 15.75, 0, 2),
+        (FlagPole, 23.75, 15.75, 0, 1),
+        (FlagPole, 18.25, 19.25, 0, 1),
+        (FlagPole, 23.75, 19.25, 0, 2),
+        (FlowerBox, 20.0, 19.25, 0, 1),
+        (FlowerBox, 22.0, 19.25, 0, 4),
+        // the fair
+        (Carousel, 27.5, 16.5, 0, 0),
+        (Popcorn, 25.75, 15.25, 0, 0),
+        (Striker, 30.0, 16.25, 0, 0),
+        (Balloons, 25.25, 18.75, 0, 0),
+        // tea by the picket fence
+        (Parasol, 25.25, 11.5, 0, 0),
+        (Gramophone, 27.0, 11.75, 0, 0),
+        (StrawFriend, 23.25, 10.75, 0, 0),
+        (Barrow, 23.25, 12.0, 0, 0),
+        // the stargazers' corner
+        (Telescope, 19.5, 10.75, 0, 0),
+        (MoonSeat, 21.25, 10.75, 0, 0),
+        (Orrery, 18.0, 10.75, 0, 0),
+        // the robots' own yard
+        (GardenBot, 12.75, 14.25, 0, 0),
+        (Spinner, 12.25, 13.75, 0, 1),
+        (TinLamp, 13.75, 14.75, 0, 0),
+        (LittleRocket, 18.0, 13.25, 0, 0),
+        (Lantern, 19.25, 14.25, 0, 0),
+        (MoonLamp, 24.25, 13.75, 0, 0),
+    ];
+    for x in 0..6 {
+        for y in 0..4 {
+            if !(1..5).contains(&x) || !(1..3).contains(&y) {
+                plan.push((Checkers, 18.5 + x as f32, 16.0 + y as f32, 0, 2));
+            }
+        }
+    }
+    for k in 0..5 {
+        plan.push((Picket, 22.5 + k as f32, 12.75, 0, 0));
+    }
+    // what they have earned by now
+    for piece in crate::Set::Keepsakes.pieces() {
+        if world.earned(piece) {
+            world.decor.add(piece, 1);
+        }
+    }
+    set_out(world, plan);
+}
+
+/// As many pieces as a planet takes, of every kind, wherever they fit: what the drawing and the
+/// farm have to stand.
+fn crowded(world: &mut World) {
+    use crate::Piece;
+    robots(world);
+    world.decor.begun = true;
+    world.farmer.pos = vec2(20.2 * T, 15.6 * T);
+    let mut rng = Rng::new(7);
+    for i in 0..20_000 {
+        let piece = Piece::ALL[i % Piece::ALL.len()];
+        let turn = rng.range_i32(0, 4) as u8 % piece.card().turns;
+        let cell = (rng.range_i32(0, 64) as u8, rng.range_i32(0, 56) as u8);
+        if world.fits(piece, turn, cell).is_ok() {
+            world.decor.add(piece, 1);
+            let paint = if piece.card().paints {
+                rng.range_i32(0, 6) as u8
+            } else {
+                0
+            };
+            world
+                .put(piece, turn, paint, cell, &mut Vec::new())
+                .expect("it fits");
+        }
+    }
+}
+
+/// Nothing set out yet, and some of everything in the box: a farm to try things on.
+fn boxes(world: &mut World) {
+    use crate::Piece;
+    robots(world);
+    world.decor.begun = true;
+    world.town.met[0] = 1;
+    // the mail and the cave are no news here
+    world.mine.visits = 1;
+    world.town.told[Ask::MailRound as usize].stage = Stage::Done;
+    world.town.cogs = 200;
+    world.farmer.pos = vec2(23.4 * T, 15.2 * T);
+    for piece in Piece::ALL {
+        let pack = piece.card().pack;
+        let n = match pack {
+            6 => 18,
+            1 if matches!(piece.card().cost, crate::Cost::Earned(_)) => 1,
+            _ => 2,
+        };
+        world.decor.add(piece, n);
+    }
 }

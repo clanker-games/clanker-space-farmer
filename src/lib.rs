@@ -7,6 +7,10 @@ mod board;
 mod cave;
 mod cave_art;
 mod crop_art;
+mod decor;
+mod decor_art;
+mod decor_sets;
+mod decorate;
 mod den;
 mod den_view;
 mod farm;
@@ -49,6 +53,11 @@ pub use asks::Ask;
 pub use board::{BOARD, Board, OddJob};
 pub use cave_art::Ore;
 pub use crop_art::{Crop, RIPE};
+pub use decor::{
+    Body, CARDS, CELL, CROWD, Card, Cost, Decor, HEFT, MOST, No, PAINTS, Piece, Placed, Set, Use,
+    cell_at, cell_for,
+};
+pub use decorate::{Hands, Held};
 pub use den::{BOLTS, Den, Foe, Job, Mine, Way, Work, ores, plan};
 pub use farm::{Chore, Facing, Farmer, Stuck, Tile, Tractor};
 pub use folk_art::Who;
@@ -109,6 +118,7 @@ pub struct Tuning {
     pub wear_slows: f32,
     pub drive_speed: f32,
     pub weld_tiles: f32,
+    pub box_at: u32,
     pub torch_speed: f32,
     pub folk_speed: f32,
     pub day: f32,
@@ -245,6 +255,39 @@ pub enum Event {
     Ended,
     /// The rocket came down on the next planet.
     Landed,
+    /// The first box of decorations has come.
+    FirstBox,
+    /// Pieces came as a gift or for something done.
+    GotPiece {
+        piece: Piece,
+        n: u32,
+    },
+    BoughtPiece {
+        piece: Piece,
+    },
+    SetDown {
+        piece: Piece,
+        x: f32,
+        y: f32,
+    },
+    TakenUp {
+        piece: Piece,
+        x: f32,
+        y: f32,
+    },
+    /// What was in the hand goes back into the box.
+    PutAway,
+    Painted,
+    /// The hands are done decorating.
+    Decorated,
+    /// The farmer touched a piece that does something.
+    Touched {
+        piece: Piece,
+        /// It is lit.
+        on: bool,
+        x: f32,
+        y: f32,
+    },
     Talked {
         who: Who,
     },
@@ -466,6 +509,9 @@ impl Event {
             | Event::Drum { x, y, .. }
             | Event::Hammer { x, y }
             | Event::Plowed { x, y }
+            | Event::SetDown { x, y, .. }
+            | Event::TakenUp { x, y, .. }
+            | Event::Touched { x, y, .. }
             | Event::Cracked { x, y } => Some((x, y)),
             _ => None,
         }
@@ -497,6 +543,8 @@ pub enum Scene {
     Board,
     /// The dressing-up trunk.
     Trunk,
+    /// The hand that places decorations.
+    Decorate,
     /// A visit to the cave, from its mouth and back to it.
     Cave,
     /// A model sheet, for whoever draws the game.
@@ -626,6 +674,10 @@ pub struct World {
     pub inside: Option<Inside>,
     /// Steps since the farmer last went through a door: the picture opens as an iris.
     pub iris: u32,
+    pub decor: Decor,
+    pub hands: Option<Hands>,
+    /// The farmer sits on something, or gets up from it.
+    pub rest: Option<decor::Rest>,
     pub mine: Mine,
     /// Whoever is in the cave.
     pub den: Option<Den>,
@@ -638,6 +690,8 @@ pub(crate) const NEWS: u32 = 210;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum News {
+    FirstBox,
+    GotPiece { piece: Piece, n: u32 },
     Woke(Kind),
     BigCan,
     BigBasket,
@@ -730,6 +784,9 @@ impl World {
             pick: 0,
             inside: None,
             iris: 1000,
+            decor: Decor::default(),
+            hands: None,
+            rest: None,
             mine: Mine::new(0),
             den: None,
             lessons: Lessons::default(),
@@ -771,6 +828,9 @@ impl World {
         self.planet = was.planet + 1;
         self.scene = Scene::Farm;
         self.move_town(was.town);
+        // everything that stood about comes along in its box
+        self.decor = was.decor;
+        self.decor.pack_up();
         // the extractors stay behind, and what the ore did for the robots comes along
         self.mine = Mine {
             visits: was.mine.visits,
@@ -907,6 +967,8 @@ impl World {
         self.park();
         robots::step(self, &blocks, events);
         self.step_town(&blocks, events);
+        self.step_decor(events);
+        self.step_rest();
         self.extract();
         self.follow();
         self.tick_news();
@@ -926,6 +988,13 @@ impl World {
             self.pick = 0;
             self.go(Scene::Notes);
             events.push(Event::PanelOpened);
+        }
+        if self.scene == Scene::Farm
+            && pressed.held(DECORATE)
+            && self.can_decorate()
+            && !self.farmer.driving
+        {
+            self.begin_decorating(events);
         }
         Lessons::step_in(self, LESSONS, |w| &mut w.lessons);
     }
@@ -1005,6 +1074,10 @@ impl World {
 
 /// The notebook's own button.
 pub(crate) const NOTES: Act = Act::of(World::ACTIONS, "notes");
+/// To decorate, and what the hand does with a piece.
+pub(crate) const DECORATE: Act = Act::of(World::ACTIONS, "decorate");
+pub(crate) const TURN: Act = Act::of(World::ACTIONS, "turn");
+pub(crate) const PAINT: Act = Act::of(World::ACTIONS, "paint");
 
 impl Game for World {
     const NAME: &'static str = "space-farmer";
@@ -1020,9 +1093,20 @@ impl Game for World {
     const POINTER: bool = true;
     const SLOTS: u32 = 3;
     const SAVE_ANYWHERE: bool = true;
-    const ACTIONS: &'static [Action] = &[Action::new("notes", "Notebook")
-        .key(Bind::Q)
-        .pad(Bind::PadNorth)];
+    const ACTIONS: &'static [Action] = &[
+        Action::new("notes", "Notebook")
+            .key(Bind::Q)
+            .pad(Bind::PadNorth),
+        Action::new("decorate", "Decorate")
+            .key(Bind::E)
+            .pad(Bind::PadRB),
+        Action::new("turn", "Turn a piece")
+            .key(Bind::R)
+            .pad(Bind::PadWest),
+        Action::new("paint", "Paint a piece")
+            .key(Bind::F)
+            .pad(Bind::PadLB),
+    ];
     type Tuning = Tuning;
     type Event = Event;
     type Frame = DrawList;
@@ -1062,6 +1146,7 @@ impl Game for World {
             Scene::Stall => self.step_stall(input, events),
             Scene::Board => self.step_board(input, events),
             Scene::Trunk => self.step_trunk(input, events),
+            Scene::Decorate => self.step_decorate(input, events),
             Scene::Cave => self.step_cave(input, events),
             Scene::Sheet => {}
             Scene::End => {
@@ -1086,6 +1171,8 @@ impl Game for World {
             }
             let news = match *event {
                 Event::Woke { kind } => News::Woke(kind),
+                Event::FirstBox => News::FirstBox,
+                Event::GotPiece { piece, n } => News::GotPiece { piece, n },
                 Event::BigCan => News::BigCan,
                 Event::BigBasket => News::BigBasket,
                 Event::Learned => News::Learned,
@@ -1166,6 +1253,7 @@ impl Game for World {
             }
             Scene::Cave => den_view::draw(self, d),
             Scene::Weld => weld_art::draw(self, d),
+            Scene::Decorate => decorate::draw(self, d),
             Scene::Sheet => sheet::draw(self, d),
             Scene::Launch | Scene::End => launch::draw(self, d),
         }
@@ -1193,6 +1281,10 @@ impl Game for World {
                 | Event::Welded { .. }
                 | Event::Round
                 | Event::Landed
+                | Event::FirstBox
+                | Event::GotPiece { .. }
+                | Event::BoughtPiece { .. }
+                | Event::Decorated
                 | Event::AskTaken { .. }
                 | Event::AskDone { .. }
                 | Event::LetterGiven { .. }
@@ -1232,6 +1324,7 @@ impl Game for World {
     fn check_invariants(&self) -> Result<(), String> {
         self.check_farm()?;
         self.check_town()?;
+        self.check_decor()?;
         self.check_mine()?;
         if self.farmer.can > self.can_room() || self.farmer.carries() > self.basket_room() {
             return Err(format!(
@@ -1261,7 +1354,48 @@ impl Game for World {
             | Event::BigBasket
             | Event::Learned
             | Event::Round
+            | Event::FirstBox
+            | Event::GotPiece { .. }
             | Event::Full => "news",
+            Event::BoughtPiece { .. } => "paid",
+            Event::SetDown { .. } => "set_down",
+            Event::TakenUp { .. } => "take_up",
+            Event::PutAway => "put_away",
+            Event::Painted => "dab",
+            Event::Decorated => "work",
+            Event::Touched { piece, on, .. } => match piece.card().touch {
+                Some(Use::Light) => {
+                    if *on {
+                        "light_on"
+                    } else {
+                        "light_off"
+                    }
+                }
+                Some(Use::Seat) => "sit",
+                _ => match piece {
+                    Piece::StrawFriend => "rustle",
+                    Piece::Telescope => "twinkle",
+                    Piece::Fountain => "splash",
+                    Piece::Orrery => "planets",
+                    Piece::Spinner | Piece::Weathervane => "spin",
+                    Piece::Stove => "kettle",
+                    Piece::Gramophone => "tune",
+                    Piece::GardenBot => "hello",
+                    Piece::GlowCaps => "giggle",
+                    Piece::CurlSpring => "boing",
+                    Piece::Gong => "gong",
+                    Piece::Parasol => "pour",
+                    Piece::Balloons => "boop",
+                    Piece::Popcorn => "popcorn",
+                    Piece::Striker => "striker",
+                    Piece::Carousel => "organ",
+                    Piece::PieStand => "yum",
+                    Piece::StoneGrump => "grumble",
+                    Piece::Kite => "tug",
+                    Piece::LittleRocket => "count_down",
+                    _ => "take_up",
+                },
+            },
             Event::PanelClosed { ordered } => {
                 if *ordered {
                     "work"

@@ -113,6 +113,28 @@ A careful bot beats him in about twenty seconds without a scratch. One that stan
 
 Robots do not come along yet, and the extractors take no orders and no hauler: both are a next step.
 
+## Decorations
+
+The owner asked for decorations. What they are, how they are earned and what they cost was left open: all of this is a proposal, and the numbers are on the cards in `src/decor.rs`.
+
+- E, or the right shoulder of a gamepad, opens a tray of six sets and gives you a glove to place with, by keys or by mouse. Pieces can be turned, painted in one of five colors, moved and put away, and nothing placed is ever lost. Fences and paths join up, and are laid in a run with the button held. Flags are strung between two poles that stand near.
+- The farm goes on while you decorate. No piece is solid: the farmer and the robots hop over low ones and tall ones lean out of the way, so nobody can be walled in, and the farm brings in the same with or without them.
+- A piece can stand anywhere but in a bed or a pond, before a door, the rocket's hopper, a crate or the cave, or where the tractor waits.
+- A first box comes free after 34 crops: six pickets, six pieces of paving, two flower boxes, a bench and a lantern.
+
+| Set | Pieces | Paid with |
+|---|---|---|
+| Farmyard | pickets, gate, paving, flower box, bench, lantern, barrow, straw friend | 2 to 8 cogs |
+| Stargazer | star fence, night path, moon lamp, moon seat, telescope, comet fountain, little planets, star bowl | 3 to 18 cogs |
+| Tinworks | pipe fence, cog plates, lamp head, tin flower, kettle stove, gramophone, spring stool, garden bot | 3 to 12 cogs |
+| Cavern | stone teeth, glowing path, shard lamp, ember bowl, glow caps, curly spring, geode seat, crystal gong | 3 to 8 bits of ore |
+| Fairground | ribbon fence, dance floor, flag poles, tea table, balloons, popcorn cart, strong hammer, crop carousel | 3 to 20 cogs |
+| Keepsakes | golden plow, the street's pie, Old Grump, robot vane, Blip's kite, little rocket | earned: the furrow round the planet, every favor on the street, a cleared cave, four robots at work, Blip's ask, the second planet |
+
+Most of them do something when touched, each with its own sound, and one can sit on four of them. Ore spent on the cavern set is counted apart, so the robots keep what the ore gave them. When the rocket flies on, everything is packed up and comes along.
+
+One planet holds 300 pieces, and one screen as many as can be drawn in good time.
+
 ## Not in it
 
 Building robots from parts, an "only when" on an order, robots in the cave, orders for extractors.

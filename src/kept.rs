@@ -3,6 +3,7 @@
 use crate::asks::Ask;
 use crate::board::Board;
 use crate::crop_art::Crop;
+use crate::decor::{Piece, Placed};
 use crate::den::Mine;
 use crate::farm::Tile;
 use crate::life::Life;
@@ -43,6 +44,27 @@ pub struct Kept {
     /// A farm put away before its cave could be gone into has it still to clear.
     #[serde(default)]
     mine: Mine,
+    #[serde(default)]
+    decor: KeptDecor,
+}
+
+/// The pieces by name, so one added later breaks no save.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+struct KeptDecor {
+    begun: bool,
+    store: Vec<(Piece, u32)>,
+    placed: Vec<KeptPlaced>,
+    spent: [u32; 3],
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct KeptPlaced {
+    piece: Piece,
+    cell: (u8, u8),
+    turn: u8,
+    paint: u8,
+    on: bool,
 }
 
 /// The asks by name, so one added later breaks no save.
@@ -166,6 +188,27 @@ impl World {
                 board: self.town.board.clone(),
                 life: self.town.life.clone(),
             },
+            decor: KeptDecor {
+                begun: self.decor.begun,
+                spent: self.decor.spent,
+                store: Piece::ALL
+                    .into_iter()
+                    .map(|piece| (piece, self.decor.stored(piece)))
+                    .filter(|&(_, n)| n > 0)
+                    .collect(),
+                placed: self
+                    .decor
+                    .placed
+                    .iter()
+                    .map(|p| KeptPlaced {
+                        piece: p.piece,
+                        cell: p.cell,
+                        turn: p.turn,
+                        paint: p.paint,
+                        on: p.on,
+                    })
+                    .collect(),
+            },
             mine: self.mine.clone(),
         }
     }
@@ -237,6 +280,29 @@ impl World {
         for (ask, told) in kept.town.told {
             w.town.told[ask as usize] = told;
         }
+        w.decor.begun = kept.decor.begun;
+        w.decor.spent = kept.decor.spent;
+        for (piece, n) in kept.decor.store {
+            w.decor.add(piece, n);
+        }
+        for p in kept.decor.placed {
+            // where something else stands by now, it waits in the box
+            w.decor.add(p.piece, 1);
+            let cell = crate::cell_at(w.tuning.wrap, p.cell.0.into(), p.cell.1.into());
+            let (turn, paint) = (p.turn % p.piece.card().turns, p.paint % crate::PAINTS);
+            if w.fits(p.piece, turn, cell).is_ok() {
+                w.decor.store[p.piece as usize] -= 1;
+                w.decor.placed.push(Placed {
+                    piece: p.piece,
+                    cell,
+                    turn,
+                    paint,
+                    on: p.on,
+                    since: LONG,
+                    touched: LONG,
+                });
+            }
+        }
         w.mine = if kept.mine.works.is_empty() {
             Mine::new(w.planet)
         } else {
@@ -252,6 +318,7 @@ impl World {
         });
         w.check_farm()?;
         w.check_town()?;
+        w.check_decor()?;
         w.check_mine()?;
         Ok(w)
     }

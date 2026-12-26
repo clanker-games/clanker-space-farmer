@@ -252,6 +252,8 @@ fn does(w: &World, p: &mut Pen) {
     let crate_name = |c: u32| if c == 0 { "red" } else { "blue" };
     let words = if w.farmer.driving {
         "Arrows drive    {a} climb off".to_string()
+    } else if w.sits() {
+        "{a} Get up".to_string()
     } else {
         match w.chore() {
             Ok(Chore::Pick(_)) => "{a} Pick".into(),
@@ -284,6 +286,10 @@ fn does(w: &World, p: &mut Pen) {
                     format!("{{a}} Talk to {}", who.name())
                 }
             }
+            Ok(Chore::Touch(i)) => format!(
+                "{{a}} {}",
+                crate::decorate::touches(&w.decor.placed[i as usize])
+            ),
             Ok(Chore::Shop) => {
                 if w.planet == 0 {
                     "{a} Look at Burr's shelf".into()
@@ -330,12 +336,12 @@ fn does(w: &World, p: &mut Pen) {
             Err(Some(Stuck::BasketFull)) => "Your basket is full".into(),
             Err(Some(Stuck::CrateFull)) => "This crate is full".into(),
             Err(Some(Stuck::Growing)) => "Growing".into(),
-            Err(None) => {
-                if w.robots.is_empty() {
-                    return;
-                }
-                "{start} Orders".into()
-            }
+            Err(None) => match (w.robots.is_empty(), w.can_decorate()) {
+                (true, false) => return,
+                (true, true) => "{decorate} Decorate".into(),
+                (false, false) => "{start} Orders".into(),
+                (false, true) => "{start} Orders    {decorate} Decorate".into(),
+            },
         }
     };
     // under the middle of the room, or of the farm
@@ -491,6 +497,22 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
                 Kind::Picker => "It picks into a crate.",
                 Kind::Planter => "It plants every empty tile.",
                 Kind::Hauler => "It flies crates to the rocket.",
+            },
+        ),
+        News::FirstBox => (
+            "Make it yours!".into(),
+            "A box of things for your farm. Press {decorate} to decorate.",
+        ),
+        News::GotPiece { piece, n } => (
+            if n > 1 {
+                format!("{} x{n}!", piece.card().name)
+            } else {
+                format!("{}!", piece.card().name)
+            },
+            if w.scene == crate::Scene::Decorate {
+                "It's in your box."
+            } else {
+                "It's in your box. Press {decorate} to place it."
             },
         ),
         News::BigCan => (

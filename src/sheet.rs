@@ -17,11 +17,11 @@ use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::TAU;
 
-pub const SHEETS: [&str; 33] = [
+pub const SHEETS: [&str; 37] = [
     "dry", "drylap", "drycrop", "dryfar", "dark", "darklap", "darkcrop", "darkfar", "lands",
-    "wrench", "stomp", "folk", "folk2", "town", "hall", "cave", "cleared", "caves", "mine", "walk",
-    "later", "mines", "ahead", "acts", "acts2", "finds", "farmer", "farmer2", "robots", "robots2",
-    "crops", "machines", "cast",
+    "decor", "every", "sit", "plays", "wrench", "stomp", "folk", "folk2", "town", "hall", "cave",
+    "cleared", "caves", "mine", "walk", "later", "mines", "ahead", "acts", "acts2", "finds",
+    "farmer", "farmer2", "robots", "robots2", "crops", "machines", "cast",
 ];
 
 /// A row of frames: its name, how long it lasts, and how a frame of it is drawn at a moment.
@@ -139,6 +139,10 @@ pub fn draw(world: &World, d: &mut DrawList) {
         }
     };
     match SHEETS[world.choice.0 as usize] {
+        "decor" => pieces(world, d),
+        "every" => every(world, d),
+        "sit" => seats(world, d),
+        "plays" => plays(world, d),
         "wrench" => rows(
             d,
             0.95,
@@ -1305,5 +1309,189 @@ fn buildings(world: &World, d: &mut DrawList) {
         p.at(x + 120.0, 690.0, 0.0, 1.0, 1.0, |p| {
             folk(p, &Folk::still(who))
         });
+    }
+}
+
+/// Every decoration of a set, `goal` in tuning.toml choosing which, as it stands and turned,
+/// painted, dark or near.
+fn pieces(world: &World, d: &mut DrawList) {
+    use crate::decor_art::{About, Joins, piece};
+    use crate::{Placed, Set};
+    let t = (world.clock / 5) as f32 / 12.0;
+    let set = Set::ALL[world.tuning.goal as usize % Set::ALL.len()];
+    let mut p = Pen::new(d, t);
+    for (i, kind) in set.pieces().enumerate() {
+        let card = kind.card();
+        let (x, y) = (
+            84.0 + (i % 4) as f32 * 318.0,
+            190.0 + (i / 4) as f32 * 350.0,
+        );
+        letters::text(p.d, Face::Plain, x - 60.0, y - 160.0, 20.0, INK, card.name);
+        for k in 0..6u8 {
+            let at = vec2(x + (k % 3) as f32 * 100.0, y + (k / 3) as f32 * 130.0);
+            let it = Placed {
+                piece: kind,
+                cell: (k, 0),
+                turn: k % card.turns,
+                paint: if card.paints { k } else { 0 },
+                on: k != 1,
+                since: 9.0,
+                touched: if k == 2 { t % 2.0 } else { 9.0 },
+            };
+            let about = About {
+                joins: if card.joins && k == 3 {
+                    Joins {
+                        right: 48.0,
+                        ..Joins::NONE
+                    }
+                } else {
+                    Joins::NONE
+                },
+                near: if k == 4 { 1.0 } else { 0.0 },
+                look: (0.6, 0.2),
+                seed: u32::from(k),
+                ..About::default()
+            };
+            p.tag("decor", u32::from(k))
+                .at(at.x, at.y, 0.0, 1.25, 1.25, |p| piece(p, &it, &about));
+        }
+    }
+}
+
+/// The farmer on every seat, one row for each moment.
+fn seats(world: &World, d: &mut DrawList) {
+    use crate::decor_art::{About, piece};
+    use crate::{Facing, Piece, Placed};
+    let mut p = Pen::new(d, 0.0);
+    let bench = (0..4).map(|turn| (Piece::Bench, turn));
+    let more = [
+        (Piece::MoonSeat, 0),
+        (Piece::Stool, 0),
+        (Piece::GeodeSeat, 0),
+    ];
+    for (i, (kind, turn)) in bench.chain(more).enumerate() {
+        for (k, since) in [0.05, 1.2, 1.9, 6.2].into_iter().enumerate() {
+            p.t = since + (world.clock / 5) as f32 / 12.0;
+            let at = vec2(100.0 + i as f32 * 180.0, 150.0 + k as f32 * 175.0);
+            let it = Placed {
+                piece: kind,
+                cell: (0, 0),
+                turn,
+                paint: 0,
+                on: true,
+                since: 9.0,
+                touched: since,
+            };
+            let wrap = world.tuning.wrap;
+            let Some((_, facing, high)) = it.seat(wrap, it.at(wrap)) else {
+                continue;
+            };
+            let pose = Farmer {
+                view: facing.view(),
+                act: Act::Sit,
+                u: since,
+                ..Farmer::STILL
+            };
+            let flip = if facing == Facing::Left { -1.0 } else { 1.0 };
+            let sitter = |p: &mut Pen| {
+                p.at(
+                    at.x,
+                    at.y - (high - crate::farmer_art::SEAT) * 1.25,
+                    0.0,
+                    1.25 * flip,
+                    1.25,
+                    |p| farmer(p, &pose),
+                );
+            };
+            if facing == Facing::Up {
+                sitter(&mut p);
+            }
+            p.at(at.x, at.y, 0.0, 1.25, 1.25, |p| {
+                piece(p, &it, &About::default())
+            });
+            if facing != Facing::Up {
+                sitter(&mut p);
+            }
+        }
+    }
+}
+
+/// What each piece does after a touch, a row for each: `goal` turns the page.
+fn plays(world: &World, d: &mut DrawList) {
+    use crate::decor_art::{About, piece};
+    use crate::{Piece, Placed, Use};
+    let plays: Vec<Piece> = Piece::ALL
+        .into_iter()
+        .filter(|p| matches!(p.card().touch, Some(Use::Play(_) | Use::Light)) && !p.flat())
+        .collect();
+    let mut p = Pen::new(d, 0.0);
+    for (r, &kind) in plays
+        .iter()
+        .skip(world.tuning.goal as usize * 5)
+        .take(5)
+        .enumerate()
+    {
+        for k in 0..14 {
+            let since = k as f32 * 0.12;
+            p.t = 3.0 + since;
+            let at = vec2(50.0 + k as f32 * 90.0, 136.0 + r as f32 * 140.0);
+            let it = Placed {
+                piece: kind,
+                cell: (0, 0),
+                turn: 0,
+                paint: 0,
+                on: true,
+                since: 9.0,
+                touched: since,
+            };
+            p.at(at.x, at.y, 0.0, 1.0, 1.0, |p| {
+                piece(p, &it, &About::default())
+            });
+        }
+    }
+}
+
+/// Every decoration once, by its name, a row for each set.
+fn every(world: &World, d: &mut DrawList) {
+    use crate::decor_art::{About, flat_top, flat_under, piece};
+    use crate::{CELL, Placed, Set};
+    let mut p = Pen::new(d, 2.0 + (world.clock / 5) as f32 / 12.0);
+    for (r, set) in Set::ALL.into_iter().enumerate() {
+        for (k, kind) in set.pieces().enumerate() {
+            let card = kind.card();
+            let at = vec2(84.0 + k as f32 * 158.0, 98.0 + r as f32 * 118.0);
+            let it = Placed {
+                piece: kind,
+                cell: (0, 0),
+                turn: 0,
+                paint: 0,
+                on: true,
+                since: 9.0,
+                touched: 9.0,
+            };
+            let about = About {
+                seed: k as u32,
+                on_card: true,
+                ..About::default()
+            };
+            let size = (84.0 / card.tall.max(1.0)).min(120.0 / (card.foot.0 as f32 * CELL + 14.0));
+            let size = size.min(1.1);
+            p.tag("decor", (r * 8 + k) as u32);
+            if kind.flat() {
+                p.at(at.x, at.y - 26.0, 0.0, size, size, |p| {
+                    for pass in 0..2 {
+                        flat_under(p, &it, &about.joins, pass);
+                    }
+                    flat_top(p, &it, &about.joins);
+                });
+            } else {
+                // a deep one comes down past its middle
+                let deep = (card.foot.1 as f32 - 1.0) * CELL / 2.0 * size;
+                p.at(at.x, at.y - 6.0 - deep, 0.0, size, size, |p| {
+                    piece(p, &it, &about)
+                });
+            }
+            letters::centered(p.d, Face::Plain, at.x, at.y + 16.0, 15.0, INK, card.name);
+        }
     }
 }
