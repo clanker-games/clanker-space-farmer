@@ -565,7 +565,7 @@ pub fn germ(p: &mut Pen, quirk: Option<Quirk>, seed: u32, held: f32) {
 }
 
 /// A round-cornered box whose long sides have points on them, so it stays one when it is large.
-fn soft(x: f32, y: f32, w: f32, h: f32, r: f32) -> Out {
+pub(crate) fn soft(x: f32, y: f32, w: f32, h: f32, r: f32) -> Out {
     let box_ = rr(x, y, w, h, r);
     let mut out = Vec::with_capacity(box_.len() * 3);
     for (i, &a) in box_.iter().enumerate() {

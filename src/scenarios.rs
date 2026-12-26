@@ -317,6 +317,48 @@ pub fn build(world: &mut World, name: &str) {
                 return;
             }
         }
+        // the robot bench: by it with parts and cogs, its page, a robot's weld, and a farm with
+        // a crew of the farmer's own
+        "parts" | "parts_page" | "parts_weld" | "crew" | "crew_orders" | "moss_crew" => {
+            if name.starts_with("moss") {
+                build(world, "meadow");
+            } else {
+                robots(world);
+            }
+            seen(world);
+            // the mail and the cave are no news here
+            world.mine.visits = 1;
+            world.town.told[Ask::MailRound as usize].stage = Stage::Done;
+            world.town.met[0] = 1;
+            world.town.cogs = 60;
+            world.open_forge();
+            if name.contains("crew") {
+                crew(world);
+            }
+            let front = world.forge_front();
+            world.farmer.pos = front + vec2(-10.0, 8.0);
+            world.cam = world.farmer.pos + vec2(0.0, -30.0);
+            match name {
+                "parts_page" => {
+                    world.open_forge_page(&mut Vec::new());
+                    return;
+                }
+                "parts_weld" => {
+                    let make = world.forge.draft.make();
+                    world.weld = Some(Weld::robot(&mut world.rng, make));
+                    world.scene = Scene::Weld;
+                    return;
+                }
+                "crew_orders" => {
+                    world.open_orders(Some(4), &mut Vec::new());
+                    return;
+                }
+                "crew" | "moss_crew" => {
+                    world.farmer.pos = vec2(12.6 * T, 14.0 * T);
+                }
+                _ => {}
+            }
+        }
         // a farm of quirky crops by day and by night, and on the second planet
         "quirks" | "quirks_night" | "moss_quirks" => {
             if name == "moss_quirks" {
@@ -474,7 +516,7 @@ pub fn robots(world: &mut World) {
         world.tiles[i].wet = (i * 7 % 18) as f32;
     }
     let north = world.map().fields[0];
-    for (i, kind) in Kind::ALL.into_iter().enumerate() {
+    for (i, kind) in Kind::WOKEN.into_iter().enumerate() {
         world.wake(kind);
         let r = &mut world.robots[i];
         r.ordered = true;
@@ -497,9 +539,60 @@ pub fn robots(world: &mut World) {
     world.by_hand = 30;
     world.by_robots = 44;
     world.open_lab();
+    if world.planet > 0 {
+        world.open_forge();
+    }
     world.round = 1000;
     world.tractor.strength = 9;
     world.tractor.welds = 1;
+}
+
+/// Eight robots of parts at work beside the first four, no two alike, and five windmills.
+fn crew(world: &mut World) {
+    use crate::parts::{Body::*, Make, Mover::*};
+    world.forge.mills = 5;
+    world.forge.built = 8;
+    let [north, south] = world.map().fields;
+    for (i, (body, mover, kind, field, at)) in [
+        (Thimble, Legs, Kind::Waterer, 1, south + vec2(1.0 * T, T)),
+        (Barrel, Legs, Kind::Waterer, 2, vec2(20.0 * T, 18.6 * T)),
+        (Tin, Spring, Kind::Picker, 0, north + vec2(4.0 * T, 1.5 * T)),
+        (Barrel, Wheel, Kind::Hauler, 0, vec2(14.0 * T, 14.6 * T)),
+        (Tin, Balloon, Kind::Picker, 2, vec2(24.0 * T, 19.2 * T)),
+        (
+            Thimble,
+            Spring,
+            Kind::Planter,
+            1,
+            south + vec2(4.0 * T, 2.0 * T),
+        ),
+        (Thimble, Wheel, Kind::Oiler, 0, vec2(13.4 * T, 16.0 * T)),
+        (Barrel, Balloon, Kind::Hauler, 0, vec2(25.0 * T, 17.4 * T)),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let make = Make {
+            body,
+            mover,
+            coat: (i % 6) as u8,
+            name: i as u8,
+            clean: [0.96, 0.9, 0.62, 1.0, 0.88, 0.93, 0.97, 0.7][i],
+        };
+        let id = world.ids.next_id();
+        let mut r = crate::Robot::built(id, kind, make, world.tuning.wrap.norm(at));
+        r.ordered = true;
+        r.nap = None;
+        r.age = 1000;
+        r.wear = [0.1, 0.5, 0.2, 0.65, 0.3, 0.4, 0.0, 0.2][i];
+        r.order.field = field;
+        r.order.crate_ = u8::from(i == 4 || i == 7);
+        r.order.pond = 1;
+        if kind == Kind::Picker {
+            r.load = [3, 1];
+        }
+        world.robots.push(r);
+    }
 }
 
 /// The street, with asks at every stage.
@@ -649,7 +742,7 @@ fn garden(world: &mut World) {
         (FlowerBox, 22.0, 19.25, 0, 4),
         // the fair
         (Carousel, 27.5, 16.5, 0, 0),
-        (Popcorn, 25.75, 15.25, 0, 0),
+        (Popcorn, 25.5, 16.5, 0, 0),
         (Striker, 30.0, 16.25, 0, 0),
         (Balloons, 25.25, 18.75, 0, 0),
         // tea by the picket fence
@@ -667,7 +760,7 @@ fn garden(world: &mut World) {
         (TinLamp, 13.75, 14.75, 0, 0),
         (LittleRocket, 29.25, 18.75, 0, 0),
         (Lantern, 17.0, 19.0, 0, 0),
-        (MoonLamp, 24.25, 13.75, 0, 0),
+        (MoonLamp, 27.5, 13.75, 0, 0),
     ];
     for x in 0..6 {
         for y in 0..4 {

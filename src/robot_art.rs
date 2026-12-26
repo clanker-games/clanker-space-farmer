@@ -14,16 +14,27 @@ pub enum Kind {
     Picker,
     Planter,
     Hauler,
+    /// Never woken by the rocket: only the bench has oil cans.
+    Oiler,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 4] = [Kind::Waterer, Kind::Picker, Kind::Planter, Kind::Hauler];
+    /// The four who wake as the rocket fills, in that order.
+    pub const WOKEN: [Kind; 4] = [Kind::Waterer, Kind::Picker, Kind::Planter, Kind::Hauler];
+    pub const ALL: [Kind; 5] = [
+        Kind::Waterer,
+        Kind::Picker,
+        Kind::Planter,
+        Kind::Hauler,
+        Kind::Oiler,
+    ];
     pub fn name(self) -> &'static str {
         match self {
             Kind::Waterer => "Waterer",
             Kind::Picker => "Picker",
             Kind::Planter => "Planter",
             Kind::Hauler => "Hauler",
+            Kind::Oiler => "Oiler",
         }
     }
 }
@@ -75,7 +86,7 @@ impl Pose {
         oiled: 1.0,
     };
 
-    fn open(&self, t: f32) -> f32 {
+    pub(crate) fn open(&self, t: f32) -> f32 {
         if self.asleep {
             0.0
         } else if self.oiled < 1.0 {
@@ -86,7 +97,7 @@ impl Pose {
     }
 
     /// The beat it bobs to: slower asleep, with a hitch in it when it is worn.
-    fn beat(&self, t: f32) -> f32 {
+    pub(crate) fn beat(&self, t: f32) -> f32 {
         let t = t + self.seed as f32 * 0.21;
         if self.asleep {
             trig::sin(t * 2.4) * 1.3
@@ -98,7 +109,7 @@ impl Pose {
     }
 
     /// Up in the air and stretched: a leap for an order, a shiver for oil.
-    fn leap(&self) -> (f32, f32) {
+    pub(crate) fn leap(&self) -> (f32, f32) {
         if self.glad < 1.0 {
             // down, up, down and a small one after
             let [y, tall] = keys(
@@ -125,7 +136,7 @@ impl Pose {
 }
 
 /// A grin while it is fresh, a flat line as it wears, and a small open one asleep.
-fn mouth(p: &mut Pen, o: &Pose, x: f32, y: f32, w: f32, h: f32) {
+pub(crate) fn mouth(p: &mut Pen, o: &Pose, x: f32, y: f32, w: f32, h: f32) {
     if o.asleep {
         p.oh(
             x,
@@ -146,11 +157,13 @@ pub fn robot(p: &mut Pen, kind: Kind, o: &Pose) {
         Kind::Picker => picker(p, o),
         Kind::Planter => planter(p, o),
         Kind::Hauler => hauler(p, o),
+        // there is none that is not built
+        Kind::Oiler => {}
     }
 }
 
 /// The share of the waterer's walk that a foot stands: it scurries.
-const SCURRY: f32 = 0.36;
+pub(crate) const SCURRY: f32 = 0.36;
 
 /// A walking watering can.
 fn waterer(p: &mut Pen, o: &Pose) {

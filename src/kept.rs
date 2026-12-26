@@ -10,6 +10,7 @@ use crate::lab::{Lab, Odds, Quirk, Quirks, SILENT, Stroller};
 use crate::life::Life;
 use crate::looks::LONG;
 use crate::orders::{EVERY, Order};
+use crate::parts::{Make, Part};
 use crate::planet::*;
 use crate::robot_art::Kind;
 use crate::robots::Robot;
@@ -55,6 +56,20 @@ pub struct Kept {
     crate_odds: [Odds; 2],
     #[serde(default)]
     strollers: Vec<KeptStroller>,
+    /// A farm put away before there was a robot bench finds its box shut, or open if the rocket
+    /// holds enough.
+    #[serde(default)]
+    forge: KeptForge,
+}
+
+/// The parts by name, so one added later breaks no save.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+struct KeptForge {
+    open: bool,
+    drawers: Vec<(Part, u32)>,
+    mills: u32,
+    built: u32,
 }
 
 /// A crop on its way to a crate: where, how many it is, and which crate.
@@ -145,6 +160,9 @@ struct KeptRobot {
     age: u32,
     #[serde(default)]
     odds: Odds,
+    /// What it is built of. The first four came with the rocket.
+    #[serde(default)]
+    made: Option<Make>,
 }
 
 impl World {
@@ -194,6 +212,7 @@ impl World {
                     wear: r.wear,
                     age: r.age.min(1000),
                     odds: r.odds.clone(),
+                    made: r.made,
                 })
                 .collect(),
             knows_then: self.knows_then,
@@ -241,6 +260,16 @@ impl World {
                         on: p.on,
                     })
                     .collect(),
+            },
+            forge: KeptForge {
+                open: self.forge.open,
+                drawers: Part::ALL
+                    .into_iter()
+                    .map(|part| (part, self.forge.drawers[part.index()]))
+                    .filter(|&(_, n)| n > 0)
+                    .collect(),
+                mills: self.forge.mills,
+                built: self.forge.built,
             },
             mine: self.mine.clone(),
             lab: self.lab.clone(),
@@ -306,6 +335,7 @@ impl World {
                 wear: r.wear,
                 age: r.age,
                 odds: r.odds,
+                made: r.made,
                 ..Robot::new(id, r.kind)
             });
         }
@@ -364,6 +394,15 @@ impl World {
         if w.planet > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.lab_at {
             w.open_lab();
         }
+        w.forge.open = kept.forge.open;
+        for (part, n) in kept.forge.drawers {
+            w.forge.drawers[part.index()] += n;
+        }
+        w.forge.mills = kept.forge.mills;
+        w.forge.built = kept.forge.built;
+        if w.planet > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.bench_at {
+            w.open_forge();
+        }
         w.crate_odds = kept.crate_odds;
         w.strollers = kept
             .strollers
@@ -394,6 +433,7 @@ impl World {
         w.check_decor()?;
         w.check_mine()?;
         w.check_lab()?;
+        w.check_forge()?;
         Ok(w)
     }
 
@@ -431,8 +471,9 @@ impl World {
                 self.farmer.pos, self.tractor.pos
             ));
         }
-        if self.robots.len() > Kind::ALL.len() {
-            return Err(format!("{} robots", self.robots.len()));
+        let came = self.robots.iter().filter(|r| r.made.is_none()).count();
+        if came > Kind::WOKEN.len() {
+            return Err(format!("{came} robots that came with the rocket"));
         }
         for robot in &self.robots {
             if !on(robot.pos) {

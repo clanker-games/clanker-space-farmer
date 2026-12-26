@@ -143,6 +143,53 @@ fn the_next_planet_can_be_filled_too() {
     );
 }
 
+/// The whole game with the bench in it: as soon as its box is open the bot builds three of its
+/// own, tells them what to do, and takes them along to the next planet.
+#[test]
+fn a_player_builds_robots_and_takes_them_along() {
+    let mut bot = Bot::new();
+    bot.idle = 25;
+    bot.flies_on = true;
+    let any = order(What::Either, 3, 1, 1, false, false);
+    bot.builds = vec![
+        (RobotBody::Barrel, Mover::Legs, Kind::Waterer, any),
+        (RobotBody::Thimble, Mover::Spring, Kind::Picker, any),
+        (RobotBody::Tin, Mover::Wheel, Kind::Oiler, any),
+    ];
+    let mut world = World::new(
+        1,
+        Tuning {
+            start: "title".into(),
+            ..Tuning::default()
+        },
+    );
+    let mut events = Vec::new();
+    let (mut opened, mut built) = (0, Vec::new());
+    for step in 0..60 * 60 * 40 {
+        let input = bot.input(&world);
+        events.clear();
+        world.step(&input, &mut events);
+        if step % 30 == 0 {
+            world.check_invariants().unwrap();
+        }
+        for event in &events {
+            match event {
+                Event::ForgeOpened => opened = world.steps / 60,
+                Event::Built { .. } => built.push(world.steps / 60),
+                _ => {}
+            }
+        }
+        if world.planet == 1 && world.scene == Scene::End {
+            break;
+        }
+    }
+    println!("the box opened at {opened} s, and they were built at {built:?}");
+    assert_eq!((world.planet, world.scene), (1, Scene::End));
+    assert_eq!(built.len(), 3);
+    assert_eq!(world.crew().filter(|r| r.ordered).count(), 3);
+    assert!(world.crew().all(|r| r.made.unwrap().clean > 0.8));
+}
+
 /// Put away and taken up again every minute, the farm still fills the rocket.
 #[test]
 fn a_game_saved_and_loaded_goes_on() {

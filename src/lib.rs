@@ -4,6 +4,7 @@
 
 mod asks;
 mod board;
+mod build_art;
 mod cave;
 mod cave_art;
 mod crop_art;
@@ -16,6 +17,8 @@ mod den_view;
 mod farm;
 mod farmer_art;
 mod folk_art;
+mod forge;
+mod forge_art;
 mod glyphs;
 mod hud;
 mod kept;
@@ -33,6 +36,7 @@ mod life_art;
 mod looks;
 mod orders;
 mod panel;
+mod parts;
 mod pen;
 mod pest_art;
 mod pests;
@@ -66,6 +70,8 @@ pub use decorate::{Hands, Held};
 pub use den::{BOLTS, Den, Foe, Job, Mine, Way, Work, ores, plan};
 pub use farm::{Chore, Facing, Farmer, Stuck, Tile, Tractor};
 pub use folk_art::Who;
+pub use forge::{CREW, Draft, Forge, MILL, MOST as MOST_BUILT, Told as BenchSays, WELD as WELD_IT};
+pub use forge_art::place as forge_place;
 pub use lab::{
     Bench, EARSHOT, FINDS, JARS, Lab, Odd, Odds, PLACES, Quirk, Quirks, Said, Stroller, germ_in,
 };
@@ -77,7 +83,8 @@ pub use life::{
     Bond, Deed, Find, Hearing, LEVELS, Letter, Life, Memo, Part, Spot, Taste, Thing, Weekday,
     Where, evenings::CUSHION, evenings::UNVEILED, rounds::MAILBOX, rounds::SECRET,
 };
-pub use orders::{Blank, Order, Then, What};
+pub use orders::{Blank, Order, Then, Trade, What};
+pub use parts::{Body as RobotBody, COATS, Make, Mover, PARTS, Part as RobotPart};
 pub use pest_art::{Antic, Vermin};
 pub use pests::{Pest, WAVES};
 pub use planet::*;
@@ -90,7 +97,7 @@ pub use talk::{Beat, Talk};
 pub use town::*;
 pub use town_art::House;
 pub use trunk::Overalls;
-pub use weld::{SEAM, Weld};
+pub use weld::{JOINT, SEAM, Weld};
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -167,6 +174,24 @@ pub struct Tuning {
     pub shard_wet: f32,
     pub ember_pace: f32,
     pub curl_pace: f32,
+    pub bench_at: u32,
+    pub power: u32,
+    pub mills: Vec<u32>,
+    pub part_prices: [u32; parts::PARTS],
+    pub built_speed: f32,
+    pub body_carries: [u32; 3],
+    pub body_sows: [u32; 3],
+    pub body_oils: [u32; 3],
+    pub body_pace: [f32; 3],
+    pub body_hands: [f32; 3],
+    pub legs_last: f32,
+    pub wheel_open: f32,
+    pub wheel_beds: f32,
+    pub spring_pace: f32,
+    pub spring_chore: f32,
+    pub balloon_pace: f32,
+    pub balloon_chore: f32,
+    pub weld_lasts: [f32; 2],
     pub lab_at: u32,
     pub dropper_speed: f32,
     pub big_slow: f32,
@@ -521,6 +546,21 @@ pub enum Event {
         x: f32,
         y: f32,
     },
+    /// The robot bench is out of its box.
+    ForgeOpened,
+    /// A robot of the farmer's own, by the number of its name.
+    Built {
+        name: u8,
+    },
+    /// One more windmill turns on the bench's roof.
+    MillUp,
+    /// A robot is parts again.
+    TookApart,
+    /// A robot was oiled by another.
+    Greased {
+        x: f32,
+        y: f32,
+    },
     /// The biology table is out of its box.
     LabOpened,
     /// What an odd thing from the pocket had in it.
@@ -599,6 +639,7 @@ impl Event {
             | Event::Crated { x, y }
             | Event::Lifted { x, y }
             | Event::Oiled { x, y, .. }
+            | Event::Greased { x, y }
             | Event::Kept { x, y, .. }
             | Event::StarFell { x, y }
             | Event::Note { x, y, .. }
@@ -650,6 +691,8 @@ pub enum Scene {
     Lab,
     /// A drop under its lens.
     Lens,
+    /// The robot bench's page.
+    Forge,
     /// A model sheet, for whoever draws the game.
     Sheet,
 }
@@ -792,6 +835,8 @@ pub struct World {
     pub lab: Lab,
     pub bench: Bench,
     pub lens: Option<Lens>,
+    /// The robot bench, its drawers and its windmills.
+    pub forge: Forge,
     /// Ripe crops on their way to a crate by themselves.
     pub strollers: Vec<Stroller>,
     pub lessons: Lessons,
@@ -834,6 +879,8 @@ pub enum News {
     Closer(Who),
     Unveiled,
     LabOpened,
+    ForgeOpened,
+    Built(u8),
 }
 
 impl News {
@@ -907,6 +954,7 @@ impl World {
             lab: Lab::default(),
             bench: Bench::default(),
             lens: None,
+            forge: Forge::default(),
             strollers: Vec::new(),
             lessons: Lessons::default(),
             tuning,
@@ -960,6 +1008,9 @@ impl World {
         // the table comes along, with all that is in its jars
         self.lab = was.lab;
         self.open_lab();
+        // and so does the bench, windmills and all
+        self.forge = was.forge;
+        self.open_forge();
         self.farmer.big_basket = was.farmer.big_basket;
         self.farmer.wave = 1.6;
         // the robots come out to the left
@@ -971,6 +1022,7 @@ impl World {
         for r in was.robots {
             self.wake(r.kind);
             if let Some(new) = self.robots.last_mut() {
+                new.made = r.made;
                 // it keeps its order, and asks if that still holds
                 new.order = r.order;
             }
@@ -1146,7 +1198,7 @@ impl World {
         let (x, y) = pointer?;
         let at = vec2(x as f32, y as f32) + self.cam - view::VIEW * 0.5;
         self.robots.iter().position(|r| {
-            let lift = if r.kind == Kind::Hauler { 70.0 } else { 26.0 };
+            let lift = if r.flies() { 70.0 } else { 26.0 };
             self.tuning.wrap.distance(at, r.pos + vec2(0.0, -lift)) < 34.0
         })
     }
@@ -1160,8 +1212,11 @@ impl World {
         let was = weld.done;
         weld.step(input, &mut self.rng, self.tuning.torch_speed);
         let clean = weld.clean();
-        let pan = weld.pan;
-        if was == 0 && weld.done > 0 && pan {
+        let (pan, robot) = (weld.pan, weld.robot.is_some());
+        if was == 0 && weld.done > 0 && robot {
+            events.push(Event::Welded { clean });
+            self.finish_robot(clean, events);
+        } else if was == 0 && weld.done > 0 && pan {
             self.pay_pan(clean, events);
         } else if was == 0 && weld.done > 0 {
             events.push(Event::Welded { clean });
@@ -1183,7 +1238,19 @@ impl World {
         };
         if leave {
             self.weld = None;
+            if robot && done == 0 {
+                // the parts still lie there
+                self.go(Scene::Forge);
+                return;
+            }
             self.back();
+            if robot {
+                let at = self.forge_front();
+                self.steam(at + vec2(0.0, -14.0), 5, 0.0);
+                self.stars(at + vec2(0.0, -30.0), 6, 0.1);
+                self.farmer.busy = self.farmer.busy.max(0.3);
+                return;
+            }
             if !pan && self.tractor.welds == 1 && self.planet == 0 && self.mine.visits == 0 {
                 events.push(Event::Wrench);
             }
@@ -1274,6 +1341,7 @@ impl Game for World {
             Scene::Cave => self.step_cave(input, events),
             Scene::Lab => self.step_bench(input, events),
             Scene::Lens => self.step_lens(input, events),
+            Scene::Forge => self.step_forge(input, events),
             Scene::Sheet => {}
             Scene::End => {
                 let on = self.planet == 0 && !pressed.b;
@@ -1328,6 +1396,8 @@ impl Game for World {
                 Event::Closer { who, .. } => News::Closer(who),
                 Event::Unveiled => News::Unveiled,
                 Event::LabOpened => News::LabOpened,
+                Event::ForgeOpened => News::ForgeOpened,
+                Event::Built { name } => News::Built(name),
                 _ => continue,
             };
             // the day's small news waits for whatever is being told
@@ -1386,6 +1456,10 @@ impl Game for World {
                 lab_art::draw(self, d);
             }
             Scene::Lens => lab_art::draw_lens(self, d),
+            Scene::Forge => {
+                view::dim_farm(self, d);
+                forge_art::draw(self, d);
+            }
             Scene::Decorate => decorate::draw(self, d),
             Scene::Sheet => sheet::draw(self, d),
             Scene::Launch | Scene::End => launch::draw(self, d),
@@ -1440,6 +1514,10 @@ impl Game for World {
                 | Event::SetUp { .. }
                 | Event::Emptied { .. }
                 | Event::LabOpened
+                | Event::ForgeOpened
+                | Event::Built { .. }
+                | Event::MillUp
+                | Event::TookApart
                 | Event::FoundOut { .. }
                 | Event::Spliced { .. }
                 | Event::Mixed { .. }
@@ -1464,6 +1542,7 @@ impl Game for World {
         self.check_decor()?;
         self.check_mine()?;
         self.check_lab()?;
+        self.check_forge()?;
         if self.farmer.can > self.can_room() || self.farmer.carries() > self.basket_room() {
             return Err(format!(
                 "the farmer holds {} water and {} crops",
@@ -1610,7 +1689,10 @@ impl Game for World {
             Event::LetterRead { .. } => "letter",
             Event::StarFell { .. } => "star",
             Event::Hammer { .. } => "clank",
-            Event::LabOpened => "news",
+            Event::LabOpened | Event::ForgeOpened | Event::Built { .. } => "news",
+            Event::MillUp => "spin",
+            Event::TookApart => "clank",
+            Event::Greased { .. } => "oil",
             Event::FoundOut { .. } | Event::Spliced { .. } => "closer",
             Event::LensOpened => "gulp",
             Event::Caught { .. } => "slurp",
@@ -1682,6 +1764,8 @@ impl Game for World {
         goals.reach("cave_works_all", self.mine.works.iter().all(Work::runs));
         goals.reach("rocket_full", self.full());
         goals.reach("lab_open", self.lab.open);
+        goals.reach("bench_open", self.forge.open);
+        goals.reach("robot_built", self.forge.built > 0);
         goals.reach("quirk_caught", self.lab.caught.iter().any(|c| !c.is_none()));
         goals.reach("furrow_round", self.round > 0);
         goals.reach("the_end", self.scene == Scene::End);

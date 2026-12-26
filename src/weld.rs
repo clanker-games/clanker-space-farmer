@@ -1,11 +1,15 @@
 //! Welding the tractor, close up. Metal builds while the flame sits on a spot: too quick
 //! leaves a gap, too slow burns through.
 
+use crate::parts::Make;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
+use std::f32::consts::PI;
 
 /// Spots along the crack, less one.
 pub const SEAM: usize = 72;
+/// The same of a robot's.
+pub const JOINT: usize = 40;
 /// Less metal than this is a gap, and more than the other burns through.
 pub const GAP: f32 = 0.55;
 pub const BURNT: f32 = 3.4;
@@ -34,6 +38,8 @@ pub struct Weld {
     pub done: u32,
     /// It is one of Burr's pans, and not the tractor.
     pub pan: bool,
+    /// Or a robot, body to feet.
+    pub robot: Option<Make>,
 }
 
 impl Weld {
@@ -61,7 +67,27 @@ impl Weld {
             steps: 0,
             done: 0,
             pan: false,
+            robot: None,
         }
+    }
+
+    /// A robot's: shorter, and straighter, since the parts were made to fit.
+    pub fn robot(rng: &mut Rng, make: Make) -> Weld {
+        let mut weld = Weld::new(rng);
+        let points = (0..=JOINT).map(|i| {
+            let u = i as f32 / JOINT as f32;
+            let jag = weld.points[i].y - weld.points[i + 1].y;
+            vec2(
+                424.0 + u * 432.0,
+                404.0 + trig::sin(u * PI) * 34.0 + jag * 0.4,
+            )
+        });
+        weld.points = points.collect();
+        weld.metal = vec![0.0; JOINT + 1];
+        weld.torch = vec2(400.0, 360.0);
+        weld.aim = weld.torch;
+        weld.robot = Some(make);
+        weld
     }
 
     /// The share of the crack with any metal in it.
@@ -101,11 +127,11 @@ impl Weld {
         self.near = (near.0 < 46.0).then_some(near.1 as u32);
         if self.on {
             if self.near.is_some() {
-                for i in near.1.saturating_sub(1)..=(near.1 + 1).min(SEAM) {
+                for i in near.1.saturating_sub(1)..=(near.1 + 1).min(self.metal.len() - 1) {
                     self.metal[i] += DT * if i == near.1 { 7.5 } else { 4.2 };
                 }
             }
-            let a = -std::f32::consts::PI * rng.range_f32(0.1, 0.9);
+            let a = -PI * rng.range_f32(0.1, 0.9);
             let v = rng.range_f32(160.0, 490.0);
             self.sparks.push(Spark {
                 pos: self.torch,

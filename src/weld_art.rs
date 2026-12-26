@@ -3,7 +3,7 @@
 use crate::letters::{self, Face};
 use crate::pen::{pal::*, *};
 use crate::town_art::{COPPER, COPPER_L, COPPER_S};
-use crate::weld::{BURNT, GAP, SEAM};
+use crate::weld::{BURNT, GAP};
 use crate::{World, weld::Weld};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
@@ -15,7 +15,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let t = (world.clock / 5) as f32 / 12.0;
     let mut p = Pen::new(d, t);
     p.tag("weld", 0);
-    if k.pan {
+    if let Some(make) = &k.robot {
+        crate::forge_art::close_up(&mut p, k, make);
+    } else if k.pan {
         frying_pan(&mut p, t);
     } else {
         hood(&mut p);
@@ -169,7 +171,12 @@ fn watches(p: &mut Pen, k: &Weld, t: f32) {
                 INK,
                 &clipped(&ell(x, 74.0, 88.0, 99.0), &ell(x, -40.0, 130.0, 90.0)),
             );
-            p.fill(if k.pan { COPPER_S } else { RED_S }, &lid);
+            let color = match &k.robot {
+                Some(make) => crate::build_art::COATS[make.coat as usize][1],
+                None if k.pan => COPPER_S,
+                None => RED_S,
+            };
+            p.fill(color, &lid);
         }
     }
     if !happy {
@@ -194,7 +201,8 @@ fn watches(p: &mut Pen, k: &Weld, t: f32) {
 
 fn seam(p: &mut Pen, k: &Weld) {
     p.tag("seam", 0);
-    let open = |i: usize| 14.0 * trig::sin(i as f32 / SEAM as f32 * PI).abs().sqrt();
+    let last = k.points.len() as f32 - 1.0;
+    let open = |i: usize| 14.0 * trig::sin(i as f32 / last * PI).abs().sqrt();
     let up: Vec<Vec2> = k
         .points
         .iter()
@@ -214,7 +222,11 @@ fn seam(p: &mut Pen, k: &Weld) {
     p.path(&rim, 10.0, INK);
     p.fill(DEEP, &crack);
     let shine: Vec<Vec2> = up.iter().map(|&q| q - vec2(0.0, 9.0)).collect();
-    let lit = if k.pan { GLOVE } else { Color::hex(0xf0927b) };
+    let lit = if k.pan || k.robot.is_some() {
+        GLOVE
+    } else {
+        Color::hex(0xf0927b)
+    };
     p.path(&shine, 4.0, lit);
     let size = |m: f32| (9.0 + m.sqrt() * 9.0).min(24.0);
     let color = |m: f32| {
@@ -427,7 +439,16 @@ fn gauge(world: &World, p: &mut Pen, k: &Weld) {
             30.0,
             CREAM,
             5.0,
-            &if k.pan {
+            &if k.robot.is_some() {
+                let new = world.robots.last();
+                let name = new.and_then(|r| r.made).map_or("It", |make| make.name());
+                let life = new.map_or(0.0, |r| world.lasts(r)) / 60.0;
+                if new.is_some_and(|r| r.kind == crate::Kind::Oiler) {
+                    format!("{name} holds together, and never wants for oil.")
+                } else {
+                    format!("{name} goes {life:.0} minutes between oilings.")
+                }
+            } else if k.pan {
                 let pay = world.pan_pays(k.clean());
                 format!("Good for a hundred breakfasts. Burr pays {pay} cogs.")
             } else {

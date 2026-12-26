@@ -647,7 +647,7 @@ impl World {
         ];
         let was = self.pick;
         if let Some((_, way)) = way.into_iter().find(|w| w.0) {
-            self.pick = toward(self.pick, way);
+            self.pick = toward(self.pick, way, PLACES, crate::lab_art::place);
         }
         let mut acts = pressed.a;
         let mut leaves = pressed.b || pressed.start;
@@ -811,15 +811,15 @@ fn sings(tile: &Tile) -> bool {
 }
 
 /// The next place on the page in a direction, or the same if there is none.
-fn toward(from: u32, way: Vec2) -> u32 {
-    let at = |i: u32| crate::lab_art::place(i).center();
+pub(crate) fn toward(from: u32, way: Vec2, places: u32, place: fn(u32) -> Rect) -> u32 {
+    let at = |i: u32| place(i).center();
     let cost = |i: u32| {
         let e = at(i) - at(from);
         let on = e.dot(way);
         let aside = (e.x * way.y - e.y * way.x).abs();
         (on > 8.0 && aside < on * 2.4).then_some(on + aside * 1.6)
     };
-    (0..PLACES)
+    (0..places)
         .filter_map(|i| Some((cost(i)?, i)))
         .min_by(|a, b| a.0.total_cmp(&b.0))
         .map_or(from, |(_, i)| i)
@@ -864,7 +864,7 @@ mod tests {
             let mut next = 0;
             while next < seen.len() {
                 for way in ways {
-                    let to = toward(seen[next], way);
+                    let to = toward(seen[next], way, PLACES, crate::lab_art::place);
                     if !seen.contains(&to) {
                         seen.push(to);
                     }

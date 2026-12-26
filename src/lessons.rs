@@ -312,6 +312,36 @@ const QUIRKS: Lesson<World> = Lesson::new(
     ],
 );
 
+const BUILD: Lesson<World> = Lesson::new(
+    "build",
+    |w| w.forge.open && w.robots.iter().all(|r| r.ordered) && !w.full(),
+    &[
+        Step::new(
+            "build_bench",
+            "The box past the tractor is open. Press {a} at the robot bench",
+            // who wants none of it is not asked for ever
+            |w| matches!(w.scene, Scene::Forge | Scene::Weld) || past_building(w),
+        )
+        .marker(|w| Some(Marker::Over(w.forge_at() + vec2(0.0, -136.0)))),
+        Step::new(
+            "build_robot",
+            "Pick a body, a way to move and a tool, and weld them together",
+            |w| w.forge.built > 0 || past_building(w),
+        )
+        .marker(|w| Some(Marker::Over(w.forge_at() + vec2(0.0, -136.0)))),
+        Step::new(
+            "build_order",
+            "It wants to know what to do. Press {start} for its order",
+            |w| w.crew().any(|r| r.ordered) || w.crew().next().is_none(),
+        ),
+    ],
+);
+
+/// Enough went by since the bench opened, and nothing came of it.
+fn past_building(w: &World) -> bool {
+    w.forge.built > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.bench_at + 60
+}
+
 fn has_mixed(w: &World) -> bool {
     w.lab.mix.iter().any(|mix| !mix.is_none())
 }
@@ -429,6 +459,7 @@ pub const LESSONS: &[Lesson<World>] = &[
     MAIL,
     MINES,
     QUIRKS,
+    BUILD,
 ];
 
 #[cfg(test)]

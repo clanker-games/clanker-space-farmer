@@ -18,11 +18,50 @@ use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
 
-pub const SHEETS: [&str; 40] = [
-    "quirks", "pests", "strolls", "dry", "drylap", "drycrop", "dryfar", "dark", "darklap",
-    "darkcrop", "darkfar", "lands", "decor", "every", "sit", "plays", "wrench", "stomp", "folk",
-    "folk2", "town", "hall", "cave", "cleared", "caves", "mine", "walk", "later", "mines", "ahead",
-    "acts", "acts2", "finds", "farmer", "farmer2", "robots", "robots2", "crops", "machines",
+pub const SHEETS: [&str; 44] = [
+    "built",
+    "builtwork",
+    "gaits",
+    "gaits2",
+    "quirks",
+    "pests",
+    "strolls",
+    "dry",
+    "drylap",
+    "drycrop",
+    "dryfar",
+    "dark",
+    "darklap",
+    "darkcrop",
+    "darkfar",
+    "lands",
+    "decor",
+    "every",
+    "sit",
+    "plays",
+    "wrench",
+    "stomp",
+    "folk",
+    "folk2",
+    "town",
+    "hall",
+    "cave",
+    "cleared",
+    "caves",
+    "mine",
+    "walk",
+    "later",
+    "mines",
+    "ahead",
+    "acts",
+    "acts2",
+    "finds",
+    "farmer",
+    "farmer2",
+    "robots",
+    "robots2",
+    "crops",
+    "machines",
     "cast",
 ];
 
@@ -47,6 +86,13 @@ fn rows(d: &mut DrawList, scale: f32, columns: usize, rows: &[Row]) {
 
 pub fn draw(world: &World, d: &mut DrawList) {
     d.clear(GROUND);
+    match SHEETS[world.choice.0 as usize % SHEETS.len()] {
+        "built" => return crate::forge_art::sheet(d, world.clock, false),
+        "builtwork" => return crate::forge_art::sheet(d, world.clock, true),
+        "gaits" => return crate::forge_art::frames(d, 0),
+        "gaits2" => return crate::forge_art::frames(d, 2),
+        _ => {}
+    }
     let walk = |view, basket| {
         move |p: &mut Pen, u: f32| {
             farmer(

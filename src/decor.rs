@@ -1118,6 +1118,7 @@ impl World {
         if let Some(table) = self.table() {
             out.push((table + vec2(0.0, 18.0), vec2(54.0, 24.0)));
         }
+        out.push((self.forge_at() + vec2(0.0, 18.0), vec2(66.0, 26.0)));
         if self.planet == 0 {
             out.push((crate::STALL, vec2(60.0, 24.0)));
             out.push((crate::BOARD, vec2(46.0, 24.0)));
@@ -1273,7 +1274,7 @@ impl World {
             Piece::GoldPlow => self.round > 0,
             Piece::PieStand => self.street_is_glad(),
             Piece::StoneGrump => self.mine.cleared,
-            Piece::Weathervane => self.robots.len() == 4 && self.robots.iter().all(|r| r.ordered),
+            Piece::Weathervane => self.robots.len() >= 4 && self.robots.iter().all(|r| r.ordered),
             Piece::Kite => self.town.told(Ask::Friend).stage == Stage::Done,
             Piece::LittleRocket => self.planet > 0,
             _ => false,

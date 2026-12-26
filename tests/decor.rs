@@ -402,7 +402,7 @@ fn the_farmer_sits_down_and_gets_up_where_they_stood() {
         (Piece::Stool, 0),
         (Piece::GeodeSeat, 0),
     ] {
-        let spot = vec2(26.0 * 48.0, 15.5 * 48.0);
+        let spot = vec2(26.0 * 48.0, 16.5 * 48.0);
         let cell = cell_for(w.tuning.wrap, piece, turn, spot);
         w.give_pieces(piece, 1, &mut none);
         w.put(piece, turn, 0, cell, &mut none).unwrap();
@@ -508,7 +508,7 @@ fn each_keepsake_comes_once_when_what_it_is_for_is_done() {
 fn a_gate_fits_in_a_fence_either_way_round() {
     let mut w = at("robots");
     let mut none = Vec::new();
-    let at = vec2(26.0, 14.75) * 48.0;
+    let at = vec2(26.0, 16.0) * 48.0;
     w.give_pieces(Piece::Picket, 4, &mut none);
     w.give_pieces(Piece::Gate, 2, &mut none);
     let mut put = |piece, turn, off: Vec2| {

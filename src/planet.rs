@@ -1,5 +1,6 @@
 //! The planet: one map whose edges meet, and where everything on it is.
 
+use crate::forge::FORGE;
 use crate::town::{HOUSE, HOUSES, PROPS};
 use crate::town_art::{House, Prop};
 use engine::prelude::*;
@@ -123,7 +124,12 @@ pub struct Places {
     pub props: &'static [(Prop, Vec2)],
     /// The sleeping rock whose mouth is the way into a cave: its foot.
     pub cave: Option<Vec2>,
+    /// The foot of the robot bench.
+    pub forge: Vec2,
 }
+
+/// How far the robot bench reaches.
+pub const FORGE_FOOT: Vec2 = vec2(62.0, 18.0);
 
 const STEP: Vec2 = vec2(HOME.x, HOME.y + 14.0);
 
@@ -210,6 +216,7 @@ pub static MAPS: [Places; 2] = [
         houses: HOUSES[0],
         props: PROPS[0],
         cave: Some(vec2(28.6 * T, 7.2 * T)),
+        forge: FORGE[0],
     },
     // the fields lie apart, one each side of the rocket, and each has its own crate
     Places {
@@ -284,6 +291,7 @@ pub static MAPS: [Places; 2] = [
         houses: HOUSES[1],
         props: PROPS[1],
         cave: Some(vec2(28.4 * T, 8.0 * T)),
+        forge: FORGE[1],
     },
 ];
 
@@ -319,10 +327,24 @@ impl Places {
             let e = wrap.delta(middle, at);
             let r = prop.foot() + vec2(margin, margin) * 0.6;
             vec2(e.x / r.x, e.y / r.y).length() < 1.0
-        }) || self.cave.is_some_and(|foot| {
+        }) || {
+            let e = wrap.delta(self.forge, at);
+            let r = FORGE_FOOT + vec2(margin, margin) * 0.6;
+            vec2(e.x / r.x, e.y / r.y).length() < 1.0
+        } || self.cave.is_some_and(|foot| {
             let e = wrap.delta(foot, at);
             e.x.abs() < 176.0 + margin && (-150.0..50.0 + margin).contains(&e.y)
         })
+    }
+
+    /// Whether a place is on a bed: soft going for a wheel.
+    pub fn in_beds(&self, at: Vec2) -> bool {
+        self.fields.iter().any(|f| {
+            at.x > f.x - 24.0
+                && at.x < f.x + (COLS as f32 - 0.5) * T
+                && at.y > f.y - 34.0
+                && at.y < f.y + ROW_PITCH * 2.0 + 24.0
+        }) || (at.y - RING_Y).abs() < 26.0
     }
 
     pub fn trees(&self) -> impl Iterator<Item = Vec2> + '_ {
@@ -358,6 +380,7 @@ impl Places {
                 .iter()
                 .map(|&(prop, at)| (at + vec2(0.0, -3.0), prop.foot())),
         );
+        out.push((self.forge + vec2(0.0, -4.0), FORGE_FOOT));
         out.extend(
             self.cave
                 .map(|at| (at + vec2(4.0, -22.0), vec2(178.0, 34.0))),

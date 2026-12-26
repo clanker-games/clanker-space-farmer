@@ -66,7 +66,7 @@ fn cargo(w: &World, p: &mut Pen) {
         let left = w.tuning.wakes[w.robots.len()].saturating_sub(w.cargo[0] + w.cargo[1]);
         format!(
             "{left} more wake the {}",
-            Kind::ALL[w.robots.len()].name().to_lowercase()
+            Kind::WOKEN[w.robots.len()].name().to_lowercase()
         )
     } else if w.planet > 0 && !w.farmer.big_basket {
         let left = w
@@ -263,6 +263,10 @@ fn does(w: &World, p: &mut Pen) {
             Ok(Chore::Lab) => "{a} Use the biology table".into(),
             Err(Some(Stuck::Shut(n))) => {
                 format!("Something in there blinks. It opens at {n} crops in the rocket")
+            }
+            Ok(Chore::Forge) => "{a} Build a robot".into(),
+            Err(Some(Stuck::Nailed(n))) => {
+                format!("Something in there clanks. It opens at {n} crops in the rocket")
             }
             Ok(Chore::Water(_)) => "{a} Water".into(),
             Ok(Chore::Fill(_)) => "{a} Fill your can".into(),
@@ -529,6 +533,7 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
                 Kind::Picker => "It picks into a crate.",
                 Kind::Planter => "It plants every empty tile.",
                 Kind::Hauler => "It flies crates to the rocket.",
+                Kind::Oiler => "It oils the others.",
             },
         ),
         News::FirstBox => (
@@ -602,6 +607,14 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
         News::LabOpened => (
             "The odd box is open!".into(),
             "A biology table, behind the rocket. It gives crops quirks.",
+        ),
+        News::ForgeOpened => (
+            "The robot bench is open!".into(),
+            "Parts for three robots, out past the tractor. Weld your own.",
+        ),
+        News::Built(name) => (
+            format!("{} is awake!", crate::parts::called(name)),
+            "Press {start} and tell it what to do.",
         ),
         News::Sent { n } => (format!("{n} by air mail!"), "Straight into the rocket."),
         News::OiledAll => ("Good as new!".into(), "Every robot is oiled."),
@@ -782,9 +795,10 @@ pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
     dot(HOME, CREAM, 4.0);
     dot(w.tractor.pos, RED, 3.0);
     for robot in &w.robots {
-        let color = [TEAL_L, RED_L, GOLD, PLUM][robot.kind as usize];
+        let color = [TEAL_L, RED_L, GOLD, PLUM, STEEL][robot.kind as usize];
         dot(robot.pos, color, 2.2);
     }
+    dot(w.forge_at(), WOOD, 2.8);
     if let Some(at) = w.map().cave {
         dot(at, ROCK, 3.6);
         if w.brims() {

@@ -29,6 +29,8 @@ pub struct Bot {
     pub leaves: bool,
     /// Not before it has something of every ore, though.
     pub waits: bool,
+    /// The robots it builds, one after another, and what each is told.
+    pub builds: Vec<(RobotBody, Mover, Kind, Order)>,
     beat: u64,
     was: Vec2,
     round_it: u32,
@@ -44,6 +46,7 @@ pub fn order(what: What, field: u8, pond: u8, crate_: u8, own: bool, wind: bool)
         own,
         wind,
         then: None,
+        crew: None,
     }
 }
 
@@ -67,6 +70,7 @@ impl Bot {
             brave: false,
             leaves: false,
             waits: false,
+            builds: Vec::new(),
             beat: 0,
             was: Vec2::ZERO,
             round_it: 0,
@@ -130,6 +134,7 @@ impl Bot {
             Scene::Weld => weld(w),
             Scene::Lab => splice(w, tap),
             Scene::Lens => chase(w, tap),
+            Scene::Forge => self.build(w, tap),
             Scene::Cave => self.cave(w, tap),
             Scene::Farm => {
                 let input = self.farm(w, tap);
@@ -169,8 +174,12 @@ impl Bot {
             return Input::NONE;
         }
         for (i, r) in w.robots.iter().enumerate() {
-            for (b, &blank) in r.order.blanks(r.kind).iter().enumerate() {
-                let (now, mut want) = (r.order, self.orders[i]);
+            let want = self.orders.get(i).copied();
+            let Some(want) = want.or_else(|| self.builds.get(i - 4).map(|b| b.3)) else {
+                continue;
+            };
+            for (b, &blank) in r.order.blanks(r.trade()).iter().enumerate() {
+                let (now, mut want) = (r.order, want);
                 if self.neighbor && i == 0 && w.town.told(Ask::EveryField).stage != Stage::Waiting {
                     want.field = 3;
                 }
@@ -181,6 +190,7 @@ impl Bot {
                     Blank::Crate => now.crate_ == want.crate_,
                     Blank::Own => now.own == want.own,
                     Blank::Wind => now.wind == want.wind,
+                    Blank::Crew => now.crew == want.crew,
                     // it takes the word as it comes, unless it was told where
                     Blank::Then => want.then.is_none() || now.then == want.then,
                 };
@@ -208,6 +218,49 @@ impl Bot {
         }
         Input {
             b: true,
+            ..Input::NONE
+        }
+    }
+
+    /// The next robot on its list, once the bench is open and has a light and the cogs for it.
+    fn next_build(&self, w: &World) -> Option<(RobotBody, Mover, Kind, Order)> {
+        let next = *self.builds.get(w.crew().count())?;
+        let parts = [
+            RobotPart::Body(next.0),
+            RobotPart::Mover(next.1),
+            RobotPart::Tool(next.2),
+        ];
+        let costs = |part: RobotPart| match w.forge.drawers[part.index()] {
+            0 => w.tuning.price_of(part),
+            _ => 0,
+        };
+        let costs: u32 = parts.map(costs).iter().sum();
+        let light = (w.crew().count() as u32) < w.power();
+        (w.forge.open && light && costs <= w.town.cogs).then_some(next)
+    }
+
+    /// At the bench: every part of the next one, then the weld, by the pointer.
+    fn build(&self, w: &World, tap: bool) -> Input {
+        let Some((body, mover, tool, _)) = self.next_build(w) else {
+            return Input {
+                b: tap,
+                ..Input::NONE
+            };
+        };
+        let draft = &w.forge.draft;
+        let place = if draft.body != body {
+            RobotPart::Body(body).index() as u32
+        } else if draft.mover != mover {
+            RobotPart::Mover(mover).index() as u32
+        } else if draft.tool != tool {
+            RobotPart::Tool(tool).index() as u32
+        } else {
+            WELD_IT
+        };
+        let at = forge_place(place).center();
+        Input {
+            pointer: Some((at.x as i32, at.y as i32)),
+            mouse_left: tap,
             ..Input::NONE
         }
     }
@@ -345,7 +398,7 @@ impl Bot {
         {
             return Bot::toward(w, DOOR + vec2(0.0, 20.0), 14.0).unwrap_or(press);
         }
-        if self.rests && w.robots.len() == 4 && w.round > 0 && w.farmer.carries() == 0 {
+        if self.rests && w.robots.len() >= 4 && w.round > 0 && w.farmer.carries() == 0 {
             return Input::NONE;
         }
         if self.friendly
@@ -367,6 +420,9 @@ impl Bot {
             && let Some(mouth) = w.mouth()
         {
             return Bot::toward(w, mouth + vec2(0.0, 14.0), 26.0).unwrap_or(press);
+        }
+        if self.next_build(w).is_some() && w.robots.iter().all(|r| r.ordered) {
+            return Bot::toward(w, w.forge_at() + vec2(-4.0, 34.0), 14.0).unwrap_or(press);
         }
         let carries = w.farmer.carries();
         if carries >= w.basket_room() {
@@ -464,7 +520,8 @@ pub fn weld(w: &World) -> Input {
         };
     }
     // on to the next spot once this one has enough metal
-    let spot = (0..=SEAM).find(|&i| k.metal[i] < 1.0).unwrap_or(SEAM);
+    let last = k.metal.len() - 1;
+    let spot = (0..=last).find(|&i| k.metal[i] < 1.0).unwrap_or(last);
     Input {
         pointer: at(spot),
         mouse_left: true,

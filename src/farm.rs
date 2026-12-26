@@ -259,6 +259,8 @@ pub enum Chore {
     Enter,
     /// The biology table.
     Lab,
+    /// The robot bench.
+    Forge,
 }
 
 /// What stops the nearest tile's chore, for the line that says so.
@@ -281,6 +283,8 @@ pub enum Stuck {
     NoWrench,
     /// The table's box is shut until the rocket holds this many crops.
     Shut(u32),
+    /// The robot bench, before so many crops.
+    Nailed(u32),
 }
 
 impl World {
@@ -415,6 +419,18 @@ impl World {
                 Err(Some(Stuck::Shut(self.tuning.lab_at)))
             };
         }
+        if first(far(self.forge_at() + vec2(0.0, 12.0)), crate::forge::REACH)
+            && !self
+                .robots
+                .iter()
+                .any(|r| r.wear > 0.4 && far(r.pos) < 46.0)
+        {
+            return if self.forge.open {
+                Ok(Chore::Forge)
+            } else {
+                Err(Some(Stuck::Nailed(self.tuning.bench_at)))
+            };
+        }
         if self.has_letters() && first(far(crate::life::rounds::MAILBOX + vec2(0.0, 8.0)), 46.0) {
             return Ok(Chore::Mail);
         }
@@ -519,13 +535,17 @@ impl World {
         while self.robots.len() < 4
             && self.cargo[0] + self.cargo[1] >= self.tuning.wakes[self.robots.len()]
         {
-            let kind = crate::robot_art::Kind::ALL[self.robots.len()];
+            let kind = crate::robot_art::Kind::WOKEN[self.robots.len()];
             self.wake(kind);
             events.push(Event::Woke { kind });
         }
         if !self.lab.open && self.cargo[0] + self.cargo[1] >= self.tuning.lab_at {
             self.open_lab();
             events.push(Event::LabOpened);
+        }
+        if !self.forge.open && self.cargo[0] + self.cargo[1] >= self.tuning.bench_at {
+            self.open_forge();
+            events.push(Event::ForgeOpened);
         }
         if !self.farmer.big_can && self.cargo[0] + self.cargo[1] >= self.tuning.big_can_at {
             self.give_big_can();
@@ -656,7 +676,8 @@ impl World {
             | Chore::Mail
             | Chore::Join
             | Chore::Enter
-            | Chore::Lab => Act::None,
+            | Chore::Lab
+            | Chore::Forge => Act::None,
         });
         self.farmer.tipped = self.farmer.basket;
         let flying = self.fx.len();
@@ -801,6 +822,7 @@ impl World {
             Chore::Mail => self.open_letter(events),
             Chore::Join => self.join_in(events),
             Chore::Lab => self.open_bench(events),
+            Chore::Forge => self.open_forge_page(events),
             // only in a room
             Chore::Use(_) => {}
             Chore::Enter => {

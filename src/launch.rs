@@ -217,7 +217,7 @@ fn card(world: &World, p: &mut Pen) {
             0.0,
             0.95,
             0.95,
-            |p| crate::robot_art::robot(p, r.kind, &pose),
+            |p| crate::view::figure(p, r, &pose),
         );
     }
     letters::centered(

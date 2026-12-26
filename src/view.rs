@@ -431,7 +431,7 @@ fn about(w: &World, i: usize) -> About {
             push(w.farmer.pos, 16.0);
         }
         for robot in &w.robots {
-            if robot.kind != Kind::Hauler {
+            if !robot.flies() {
                 push(robot.pos, 14.0);
             }
         }
@@ -444,7 +444,7 @@ fn about(w: &World, i: usize) -> About {
         let open = |from: Vec2| ((70.0 - wrap.distance(from, at)) / 26.0).clamp(0.0, 1.0);
         near = open(w.farmer.pos);
         for robot in &w.robots {
-            if robot.kind != Kind::Hauler {
+            if !robot.flies() {
                 near = near.max(open(robot.pos));
             }
         }
@@ -525,6 +525,7 @@ enum Thing {
     /// The place kept for the farmer of an evening.
     Seat,
     Cave,
+    Forge,
     Farmer,
 }
 
@@ -567,6 +568,7 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
         }
     }
     add(HOME, 230.0, 0.0, &|| Thing::Rocket);
+    add(w.forge_at(), 140.0, 0.0, &|| Thing::Forge);
     for (i, &(_, at)) in w.map().houses.iter().enumerate() {
         add(at, 250.0, 0.0, &|| Thing::House(i));
     }
@@ -628,7 +630,12 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
         add(
             r.pos,
             130.0,
-            if r.kind == Kind::Hauler { 60.0 } else { 0.0 },
+            // over what it flies over, and down among it at its work
+            if r.flies() && (r.made.is_none() || r.work <= 0.0) {
+                60.0
+            } else {
+                0.0
+            },
             &|| Thing::Robot(i),
         );
     }
@@ -704,13 +711,14 @@ pub(crate) fn farmer_pose(w: &World) -> Farmer {
 
 fn robot_pose(w: &World, r: &crate::Robot) -> Pose {
     let tile = r.job.is_some()
+        || r.mate.is_some()
         || r.kind == Kind::Planter
         || r.kind == Kind::Picker && r.work >= 0.5 && !near_crate(w, r);
     let oiled = through(r.oiled, 0.9);
     Pose {
         phase: r.phase,
         stride: vec2(r.stride.x * r.face, r.stride.y) / SMALL,
-        moving: if r.kind == Kind::Planter {
+        moving: if r.kind == Kind::Planter && r.made.is_none() {
             r.moving
         } else {
             r.run
@@ -718,7 +726,7 @@ fn robot_pose(w: &World, r: &crate::Robot) -> Pose {
         work: r.work,
         away_job: !tile,
         load: r.showing(w.crops()),
-        full: r.can as f32 / w.tuning.robot_can as f32,
+        full: r.can as f32 / w.room_of(r).max(1) as f32,
         seed: r.id,
         away: r.away,
         asleep: r.nap.is_some_and(|nap| nap != Nap::NoOrder),
@@ -726,6 +734,23 @@ fn robot_pose(w: &World, r: &crate::Robot) -> Pose {
         wear: r.wear,
         glad: through(r.glad, 0.95),
         oiled: if oiled < 0.0 { 1.0 } else { oiled },
+    }
+}
+
+/// A robot as it was built, or as it came.
+pub(crate) fn figure(p: &mut Pen, r: &crate::Robot, pose: &Pose) {
+    match &r.made {
+        Some(make) => crate::build_art::built(p, make, r.kind, pose),
+        None => robot_art::robot(p, r.kind, pose),
+    }
+}
+
+/// How high over a robot's foot there is room for a word.
+fn above(r: &crate::Robot) -> f32 {
+    match &r.made {
+        Some(make) => crate::build_art::tall(make) * SMALL + 14.0,
+        None if r.flies() => 128.0,
+        None => 62.0,
     }
 }
 
@@ -759,7 +784,7 @@ fn brushed(w: &World, at: Vec2) -> f32 {
         lean += push(w.farmer.pos, 0.2 + w.farmer.moving * 0.35);
     }
     for r in &w.robots {
-        if r.kind != Kind::Hauler {
+        if !r.flies() {
             lean += push(r.pos, r.run * 0.45);
         }
     }
@@ -842,6 +867,12 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                         },
                     )
                 });
+        }
+        Thing::Forge => {
+            let state = if w.forge.open { 1 + w.forge.mills } else { 0 };
+            p.tag("forge", 0).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
+                crate::forge_art::bench(p, state)
+            });
         }
         Thing::Rock(i) => {
             p.tag("rock", i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
@@ -985,20 +1016,16 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
             } else {
                 (1.0, 0.0)
             };
-            let hop = if r.kind == Kind::Hauler {
-                0.0
-            } else {
-                w.hop(r.pos)
-            };
+            let hop = if r.flies() { 0.0 } else { w.hop(r.pos) };
             p.tag("robot", r.id).at(
                 q.x,
                 q.y - arc - hop,
                 0.0,
                 width(r.turn) * SMALL * big,
                 SMALL * big,
-                |p| robot_art::robot(p, r.kind, &pose),
+                |p| figure(p, r, &pose),
             );
-            let top = q.y - if r.kind == Kind::Hauler { 128.0 } else { 62.0 };
+            let top = q.y - above(r);
             if r.nap == Some(Nap::NoOrder) {
                 bubble(p, q.x, top - 6.0, "?");
             } else if r.nap.is_some() {
@@ -1810,7 +1837,7 @@ fn lit(w: &World, d: &mut DrawList, gloom: f32) {
             let near = w.tuning.wrap.distance(r.pos, w.farmer.pos) < 130.0;
             // of those near enough, one asks for all of them
             if near && !(nap == crate::Nap::NoOrder && std::mem::replace(&mut asked, true)) {
-                let up = if r.kind == Kind::Hauler { 134.0 } else { 70.0 };
+                let up = above(r) + 7.0;
                 p.tag("says", r.id);
                 look.each(r.pos, 60.0, |q| bubble(&mut p, q.x, q.y - up, nap.says()));
             }

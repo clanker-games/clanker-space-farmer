@@ -77,6 +77,9 @@ pub struct Order {
     /// None until the robots learn the word.
     #[serde(default)]
     pub then: Option<Then>,
+    /// For who has the oil: only robots with this tool, or all of them.
+    #[serde(default)]
+    pub crew: Option<Kind>,
 }
 
 /// What comes after the first job.
@@ -97,6 +100,28 @@ pub enum Blank {
     Own,
     Wind,
     Then,
+    /// Whom to oil.
+    Crew,
+}
+
+/// What an order has to know of the robot it is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Trade {
+    pub kind: Kind,
+    pub flies: bool,
+    /// The farmer built it: it may carry more than ten, or less.
+    pub built: bool,
+}
+
+/// One of the four that came with the rocket.
+impl From<Kind> for Trade {
+    fn from(kind: Kind) -> Trade {
+        Trade {
+            kind,
+            flies: kind == Kind::Hauler,
+            built: false,
+        }
+    }
 }
 
 /// A bit of an order's sentence.
@@ -122,6 +147,7 @@ impl Order {
             own: false,
             wind: false,
             then: None,
+            crew: None,
         }
     }
 
@@ -138,15 +164,21 @@ impl Order {
     }
 
     /// The blanks of its sentence, in the order they are read.
-    pub fn blanks(&self, kind: Kind) -> &'static [Blank] {
-        let all = Order::all_blanks(kind);
+    pub fn blanks(&self, trade: impl Into<Trade>) -> &'static [Blank] {
+        let trade = trade.into();
+        let kind = trade.kind;
+        if kind == Kind::Oiler {
+            return &[Blank::Crew, Blank::Own];
+        }
+        let all = Order::all_blanks(trade);
         // after every field there is nowhere left to go
         let last = self.then.is_some() && (kind == Kind::Hauler || self.field != EVERY);
         if last { all } else { &all[..all.len() - 1] }
     }
 
-    fn all_blanks(kind: Kind) -> &'static [Blank] {
-        match kind {
+    fn all_blanks(trade: Trade) -> &'static [Blank] {
+        match trade.kind {
+            Kind::Oiler => &[],
             Kind::Waterer => &[Blank::Field, Blank::Pond, Blank::Own, Blank::Then],
             Kind::Picker => &[
                 Blank::What,
@@ -156,18 +188,27 @@ impl Order {
                 Blank::Then,
             ],
             Kind::Planter => &[Blank::What, Blank::Field, Blank::Own, Blank::Then],
-            Kind::Hauler => &[
+            Kind::Hauler if trade.flies => &[
                 Blank::What,
                 Blank::Crate,
                 Blank::Own,
                 Blank::Wind,
                 Blank::Then,
             ],
+            Kind::Hauler => &[Blank::What, Blank::Crate, Blank::Own, Blank::Then],
         }
     }
 
-    fn words(&self, kind: Kind, blank: Blank, crops: [Crop; 2]) -> &'static str {
+    fn words(&self, trade: Trade, blank: Blank, crops: [Crop; 2]) -> &'static str {
+        let kind = trade.kind;
         match blank {
+            Blank::Crew => match self.crew {
+                Some(Kind::Waterer) => "only waterers",
+                Some(Kind::Picker) => "only pickers",
+                Some(Kind::Planter) => "only planters",
+                Some(Kind::Hauler) => "only haulers",
+                _ => "whoever squeaks",
+            },
             Blank::What => match self.what {
                 What::Melons => crops[0].plural(),
                 What::Berries => crops[1].plural(),
@@ -199,15 +240,20 @@ impl Order {
                 (Kind::Planter, false) => "in every row",
                 (Kind::Planter, true) => "in every other row",
                 (Kind::Hauler, false) => "right away",
+                (Kind::Hauler, true) if trade.built => "once it's worth the trip",
                 (Kind::Hauler, true) => "once ten are waiting",
+                (Kind::Oiler, false) => "the most worn first",
+                (Kind::Oiler, true) => "the nearest first",
             },
         }
     }
 
     /// The whole order, as it is read on the planet where `crops` grow.
-    pub fn sentence(&self, kind: Kind, crops: [Crop; 2]) -> Vec<Bit> {
+    pub fn sentence(&self, trade: impl Into<Trade>, crops: [Crop; 2]) -> Vec<Bit> {
         use Bit::{Fill, Say};
-        let fill = |blank| Fill(blank, self.words(kind, blank, crops));
+        let trade = trade.into();
+        let kind = trade.kind;
+        let fill = |blank| Fill(blank, self.words(trade, blank, crops));
         let mut out = match kind {
             Kind::Waterer => {
                 vec![
@@ -254,21 +300,31 @@ impl Order {
                 }
                 out
             }
-            Kind::Hauler => vec![
-                Say("Carry"),
-                fill(Blank::What),
-                Say("from"),
-                fill(Blank::Crate),
-                Say("to the rocket"),
+            Kind::Hauler => {
+                let mut out = vec![
+                    Say("Carry"),
+                    fill(Blank::What),
+                    Say("from"),
+                    fill(Blank::Crate),
+                    Say("to the rocket"),
+                    Say(","),
+                    fill(Blank::Own),
+                ];
+                if trade.flies {
+                    out.extend([Say(","), Say("flying"), fill(Blank::Wind)]);
+                }
+                out.push(Say("."));
+                out
+            }
+            Kind::Oiler => vec![
+                Say("Oil"),
+                fill(Blank::Crew),
                 Say(","),
                 fill(Blank::Own),
-                Say(","),
-                Say("flying"),
-                fill(Blank::Wind),
                 Say("."),
             ],
         };
-        if self.blanks(kind).contains(&Blank::Then) {
+        if self.blanks(trade).contains(&Blank::Then) {
             out.pop();
             out.extend([Say(","), Say("then"), fill(Blank::Then), Say(".")]);
         }
@@ -297,6 +353,15 @@ impl Order {
             Blank::Pond => self.pond = next(self.pond, 2),
             Blank::Crate => self.crate_ = next(self.crate_, 2),
             Blank::Own => self.own = !self.own,
+            Blank::Crew => {
+                let all = Kind::WOKEN.map(Some);
+                let now = all
+                    .iter()
+                    .position(|&c| c == self.crew)
+                    .map_or(0, |i| i + 1);
+                let to = next(now as u8, 5) as usize;
+                self.crew = to.checked_sub(1).and_then(|i| all[i]);
+            }
             Blank::Wind => self.wind = !self.wind,
             Blank::Then => {
                 // rest, then every place but the one it begins in
@@ -346,7 +411,7 @@ impl Order {
 mod tests {
     use super::*;
 
-    fn read(order: &Order, kind: Kind) -> String {
+    fn read(order: &Order, kind: impl Into<Trade>) -> String {
         let mut out = String::new();
         for bit in order.sentence(kind, Crop::PAIRS[0]) {
             let (Bit::Say(words) | Bit::Fill(_, words)) = bit;
@@ -408,10 +473,38 @@ mod tests {
     }
 
     #[test]
+    fn the_order_of_a_built_one_says_what_its_parts_can() {
+        let order = Order {
+            own: true,
+            ..Order::first(Kind::Hauler)
+        };
+        let on_legs = Trade {
+            kind: Kind::Hauler,
+            flies: false,
+            built: true,
+        };
+        assert_eq!(
+            read(&order, on_legs),
+            "Carry whatever is there from the red crate to the rocket, once it's worth the trip."
+        );
+        assert!(!order.blanks(on_legs).contains(&Blank::Wind));
+        let mut order = Order::first(Kind::Oiler);
+        assert_eq!(
+            read(&order, Kind::Oiler),
+            "Oil whoever squeaks, the most worn first."
+        );
+        order.turn(Kind::Oiler, Blank::Crew, 1);
+        assert_eq!(
+            read(&order, Kind::Oiler),
+            "Oil only waterers, the most worn first."
+        );
+    }
+
+    #[test]
     fn every_blank_turns_and_comes_back() {
         for kind in Kind::ALL {
             let first = Order {
-                then: Some(Then::Rest),
+                then: (kind != Kind::Oiler).then_some(Then::Rest),
                 ..Order::first(kind)
             };
             for &blank in first.blanks(kind) {
