@@ -86,7 +86,7 @@ pub use folk_art::Who;
 pub use forge::{CREW, Draft, Forge, MILL, MOST as MOST_BUILT, Told as BenchSays, WELD as WELD_IT};
 pub use forge_art::place as forge_place;
 pub use kept::Left;
-pub use home::Home;
+pub use home::{Home, INDOORS};
 pub use hands::{Doing, Hand, Pick, Stand, Ways};
 pub use lab::{
     Bench, EARSHOT, FINDS, JARS, Lab, Odd, Odds, PLACES, Quirk, Quirks, Said, Stroller, germ_in,

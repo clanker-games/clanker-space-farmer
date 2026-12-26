@@ -345,6 +345,7 @@ impl World {
     /// Down on another planet with a load for its store. The farm that was left stands still,
     /// and the robots, what they learned, the tools and the box of decorations come along.
     pub(crate) fn fly_to(&mut self, to: u32, load: [u32; CROPS]) {
+        self.crew_at_once();
         self.stow();
         for r in 0..self.robots.len() {
             // what it carries goes in a crate

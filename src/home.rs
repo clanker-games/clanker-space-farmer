@@ -23,7 +23,7 @@ pub struct Home {
 pub const FULL: usize = 60;
 
 /// The ground pieces are set down on in a room: no edge of it is ever in sight.
-pub(crate) const INDOORS: Globe = Globe::new(Wrap::Square, (32, 28));
+pub const INDOORS: Globe = Globe::new(Wrap::Square, (32, 28));
 
 /// The boards there are: the first cell's corner, and the last one's far corner.
 const LEFT: f32 = 48.0;

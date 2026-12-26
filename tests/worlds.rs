@@ -1,0 +1,451 @@
+//! Flying between the planets: a farm that is left stands still until its farmer is back, the
+//! crew, the robots and the tools come along, and an old save loads on any of them.
+
+mod common;
+use common::*;
+use engine::prelude::*;
+use space_farmer::*;
+
+fn at(start: &str) -> World {
+    World::new(
+        1,
+        Tuning {
+            start: start.into(),
+            ..Tuning::default()
+        },
+    )
+}
+
+fn hold(world: &mut World, input: Input, steps: u32) -> Vec<Event> {
+    let mut events = Vec::new();
+    for _ in 0..steps {
+        world.step(&input, &mut events);
+        world.check_invariants().unwrap();
+    }
+    events
+}
+
+const A: Input = Input {
+    a: true,
+    ..Input::NONE
+};
+const B: Input = Input {
+    b: true,
+    ..Input::NONE
+};
+const DOWN: Input = Input {
+    down: true,
+    ..Input::NONE
+};
+const LEFT: Input = Input {
+    left: true,
+    ..Input::NONE
+};
+const RIGHT: Input = Input {
+    right: true,
+    ..Input::NONE
+};
+
+fn press(world: &mut World, input: Input) -> Vec<Event> {
+    let mut events = hold(world, input, 1);
+    events.extend(hold(world, Input::NONE, 1));
+    events
+}
+
+/// The star map is open, on a farm whose rocket has flown before.
+fn map_open(world: &mut World) {
+    world.farmer.pos = DOOR + vec2(0.0, 20.0);
+    world.farmer.driving = false;
+    world.farmer.busy = 0.0;
+    hold(world, Input::NONE, 1);
+    assert_eq!(world.chore(), Ok(Chore::Fly));
+    press(world, A);
+    assert_eq!(world.scene, Scene::Stars);
+    hold(world, Input::NONE, 14);
+}
+
+/// What stands on a farm that no step may change while nobody is there. Seconds are left out:
+/// one or two steps go by between the landing and the look at it.
+fn farm(w: &World) -> String {
+    let look = |all: &[Placed]| -> Vec<_> {
+        all.iter()
+            .map(|p| (p.piece, p.cell, p.turn, p.paint, p.on))
+            .collect()
+    };
+    let tiles: Vec<_> = w
+        .tiles
+        .iter()
+        .map(|t| (t.crop, t.stage, t.picks, t.tilled, t.quirks))
+        .collect();
+    let rigs: Vec<_> = (0..3)
+        .flat_map(|f| w.mine.rigs(f).iter().map(|r| r.bolts))
+        .collect();
+    format!(
+        "{tiles:?}\n{:?} {:?}\n{:?} {}\n{:?}\n{:?} {} {}\n{} {rigs:?} {}",
+        w.crates,
+        w.cargo,
+        (w.tractor.strength, w.tractor.welds),
+        w.round > 0,
+        look(&w.decor.placed),
+        look(&w.home.placed),
+        w.home.paper,
+        w.home.boards,
+        w.mine.cleared,
+        w.strollers.len(),
+    )
+}
+
+#[test]
+fn every_new_start_of_the_planets_steps_and_draws() {
+    for start in [
+        "main",
+        "main_road",
+        "main_town",
+        "main_night",
+        "mark:0",
+        "mark:1",
+        "mark:2",
+        "mark:3",
+        "mark:4",
+        "mark:5",
+        "arrive",
+        "stars",
+        "home",
+        "home_decorate",
+    ] {
+        let mut world = at(start);
+        hold(&mut world, Input::NONE, 90);
+        let mut list = DrawList::default();
+        world.draw(&mut list);
+        assert!(!list.is_empty(), "{start} draws nothing");
+    }
+}
+
+/// Away for a good while, on both of the other planets: the farm is as it was left.
+#[test]
+fn a_farm_that_is_left_stands_still() {
+    let all: Vec<_> = ["garden", "crew", "fetch", "quirks", "bell_deep", "moss_deep"]
+        .map(|start| {
+            std::thread::spawn(move || {
+                let mut world = at(start);
+                let home = world.planet;
+                let [near, far] = [1, 2].map(|k| (home + k) % PLANETS as u32);
+                hold(&mut world, Input::NONE, 60 * 5);
+                fly(&mut world, near);
+                fly(&mut world, home);
+                hold(&mut world, Input::NONE, 60 * 20);
+                // nothing on its way: what a robot carries goes into a crate for the flight
+                for r in &mut world.robots {
+                    (r.load, r.odds) = ([0, 0], Odds::default());
+                }
+                map_open(&mut world);
+                for r in &mut world.robots {
+                    (r.load, r.odds) = ([0, 0], Odds::default());
+                }
+                let was = farm(&world);
+                let wet: Vec<f32> = world.tiles.iter().map(|t| t.wet).collect();
+                fly(&mut world, far);
+                hold(&mut world, Input::NONE, 60 * 60);
+                fly(&mut world, near);
+                hold(&mut world, Input::NONE, 60 * 60);
+                fly(&mut world, home);
+                let is = farm(&world);
+                for (a, b) in was.lines().zip(is.lines()) {
+                    assert_eq!(a, b, "{start}");
+                }
+                for (a, b) in wet.iter().zip(&world.tiles) {
+                    assert!((a - b.wet).abs() < 0.3, "{start}: {a} s and {} s", b.wet);
+                }
+            })
+        })
+        .into_iter()
+        .collect();
+    all.into_iter().for_each(|t| t.join().unwrap());
+}
+
+/// Robots that went to fetch ore again and again are called out for a flight, all of them come
+/// along, and they go on with it as soon as the farmer is back.
+#[test]
+fn a_crew_that_fetches_goes_on_after_a_flight() {
+    let mut world = at("fetch");
+    world.crew.plan.errand = Errand::Fetch;
+    world.crew.plan.again = true;
+    let (robots, crew) = (world.robots.len(), world.crew.who);
+    let seats = crew.iter().flatten().count();
+    assert!(world.rings(&mut Vec::new()));
+    // in the cave, and on the way there
+    hold(&mut world, Input::NONE, 60 * 14);
+    assert!(world.crew.out.is_some());
+    fly(&mut world, 2);
+    assert!(world.crew.out.is_none(), "there is no cave here");
+    assert_eq!(world.robots.len(), robots);
+    assert_eq!(world.crew.who.iter().flatten().count(), seats);
+    assert!(world.robots.iter().all(|r| r.trip.is_none()));
+    let ore = world.mine.ore;
+    hold(&mut world, Input::NONE, 60 * 60);
+    assert!(world.crew.out.is_none());
+    assert_eq!(world.mine.ore, ore);
+    fly(&mut world, 0);
+    let trips = world.crew.trips;
+    assert!(world.crew.out.is_some(), "they stay at home");
+    for _ in 0..60 * 60 * 6 {
+        hold(&mut world, Input::NONE, 1);
+        if world.crew.trips > trips && world.mine.ore != ore {
+            break;
+        }
+    }
+    let got: u32 = world.mine.ore.iter().sum();
+    assert!(got > ore.iter().sum(), "{ore:?}, then {:?}", world.mine.ore);
+    // on Cushion they have a cave and a bell of its own, and nothing is cleared there yet
+    fly(&mut world, 1);
+    assert!(!world.mine.cleared && world.mouth().is_some());
+    world.farmer.pos = world.bell_front().unwrap();
+    hold(&mut world, Input::NONE, 1);
+    assert_eq!(world.chore(), Ok(Chore::Ring));
+}
+
+/// A crew sent to clear a floor breaks off for a flight, and can be sent again.
+#[test]
+fn a_crew_that_fights_is_called_out_and_can_go_again() {
+    let mut world = at("bell");
+    assert!(world.rings(&mut Vec::new()));
+    hold(&mut world, Input::NONE, 60 * 22);
+    let robots = world.robots.len();
+    fly(&mut world, 2);
+    assert!(world.bell_front().is_none() && world.mouth().is_none());
+    assert!(!world.rings(&mut Vec::new()), "there is no bell here");
+    fly(&mut world, 0);
+    assert_eq!(world.robots.len(), robots);
+    assert!(world.crew.out.is_none());
+    assert!(world.rings(&mut Vec::new()));
+}
+
+/// What the ore did for the robots goes where they go, and the extractors stay.
+#[test]
+fn what_the_ore_did_comes_along() {
+    let mut world = at("fetch");
+    world.mine.ore = [40, 200, 3];
+    let steps = |w: &World| [Ore::Shard, Ore::Ember, Ore::Curl].map(|ore| w.boon_step(ore));
+    let had = steps(&world);
+    assert!(had.iter().any(|&n| n > 0));
+    fly(&mut world, 2);
+    assert_eq!(steps(&world), had);
+}
+
+/// Each robot does on each planet what it was told there.
+#[test]
+fn robots_know_what_they_were_told_where() {
+    let mut world = at("robots");
+    // what they do when there is nothing to do they learn by the way
+    let told = |w: &World| -> Vec<Order> {
+        let all = w.robots.iter();
+        all.map(|r| Order { then: None, ..r.order }).collect()
+    };
+    let before = told(&world);
+    fly(&mut world, 1);
+    assert!(world.robots.iter().all(|r| !r.ordered), "they ask first");
+    for r in &mut world.robots {
+        r.order.field = 1;
+        r.ordered = true;
+    }
+    fly(&mut world, 0);
+    assert_eq!(told(&world), before);
+    assert!(world.robots.iter().all(|r| r.ordered));
+    // and a save knows it too
+    world = World::load(1, Tuning::default(), &world.save().unwrap()).unwrap();
+    fly(&mut world, 1);
+    assert!(world.robots.iter().all(|r| r.ordered && r.order.field == 1));
+}
+
+/// The load comes out of one store and goes into the other, and never holds more than the
+/// rocket does.
+#[test]
+fn a_load_goes_from_store_to_store() {
+    let mut world = at("robots");
+    fly(&mut world, 2);
+    fly(&mut world, 0);
+    world.store = [90, 33, 0, 0, 0, 0];
+    map_open(&mut world);
+    let load = world.stars.as_ref().unwrap().load;
+    let had = [Crop::Melon, Crop::Berry].map(|c| world.left(2).unwrap().stored(c));
+    assert_eq!(load.iter().sum::<u32>(), world.hold());
+    // fewer melons, then more berries, and no more than there is room for
+    press(&mut world, DOWN);
+    for _ in 0..3 {
+        press(&mut world, LEFT);
+    }
+    press(&mut world, DOWN);
+    for _ in 0..12 {
+        press(&mut world, RIGHT);
+    }
+    let s = world.stars.clone().unwrap();
+    assert_eq!(s.load[0], load[0] - 15);
+    assert!(s.load.iter().sum::<u32>() <= world.hold());
+    assert!(s.load[1] > load[1]);
+    hold(&mut world, A, 1);
+    hold(&mut world, Input::NONE, CROSSING + LANDING + 4);
+    assert_eq!((world.planet, world.landing), (s.to, 0));
+    assert_eq!(world.stored(Crop::Melon), had[0] + s.load[0]);
+    assert_eq!(world.stored(Crop::Berry), had[1] + s.load[1]);
+    let left = world.left(0).unwrap();
+    assert_eq!(left.stored(Crop::Melon), 90 - s.load[0]);
+    assert_eq!(left.stored(Crop::Berry), 33 - s.load[1]);
+}
+
+/// Whoever only looks at the map goes nowhere, and nothing is changed by it.
+#[test]
+fn a_look_at_the_map_changes_nothing() {
+    let mut world = at("robots");
+    fly(&mut world, 1);
+    fly(&mut world, 0);
+    hold(&mut world, Input::NONE, 60);
+    world.farmer.basket = [0, 0];
+    map_open(&mut world);
+    let (was, store) = (farm(&world), world.store);
+    hold(&mut world, B, 1);
+    assert_eq!((world.scene, world.planet), (Scene::Farm, 0));
+    assert_eq!((farm(&world), world.store), (was, store));
+}
+
+/// Three homes, each with its own paper and its own things in it, and a save knows them all.
+#[test]
+fn every_home_keeps_what_was_put_there() {
+    let mut world = at("robots");
+    for planet in [0, 1, 2] {
+        if world.planet != planet {
+            fly(&mut world, planet);
+        }
+        for piece in [Piece::Gramophone, Piece::Checkers] {
+            world.decor.store[piece as usize] += 1;
+            world.decor.got[piece as usize] += 1;
+        }
+        world.home.paper = planet as u8 + 1;
+        world.home.boards = 3 - planet as u8;
+        let door = world.map().houses.iter().find(|h| h.0 == House::Home);
+        world.farmer.pos = doorstep(House::Home, door.unwrap().1) + vec2(0.0, 30.0);
+        for v in &mut world.town.folk {
+            v.place = Where::Home;
+        }
+        hold(&mut world, Input { up: true, ..Input::NONE }, 20);
+        assert_eq!(world.chore(), Ok(Chore::GoIn(House::Home)));
+        press(&mut world, A);
+        hold(&mut world, Input::NONE, 30);
+        for (piece, x) in [(Piece::Gramophone, 300.0), (Piece::Checkers, 400.0)] {
+            let at = vec2(x + planet as f32 * 24.0, 320.0);
+            let cell = cell_for(INDOORS, piece, 0, at);
+            world.put(piece, 0, 0, cell, &mut Vec::new()).unwrap();
+        }
+        assert!(world.decor.placed.is_empty(), "it stands outside");
+        press(&mut world, B);
+        hold(&mut world, Input::NONE, 30);
+        assert_eq!(world.scene, Scene::Farm);
+    }
+    world = World::load(1, Tuning::default(), &world.save().unwrap()).unwrap();
+    for planet in [1, 0, 2] {
+        fly(&mut world, planet);
+        assert_eq!((world.home.paper, world.home.boards), (planet as u8 + 1, 3 - planet as u8));
+        let at = |piece: Piece| {
+            let p = world.home.placed.iter().find(|p| p.piece == piece);
+            p.map(|p| p.cell)
+        };
+        let want = vec2(300.0 + planet as f32 * 24.0, 320.0);
+        assert_eq!(
+            at(Piece::Gramophone),
+            Some(cell_for(INDOORS, Piece::Gramophone, 0, want))
+        );
+        assert!(at(Piece::Checkers).is_some());
+    }
+}
+
+/// Saves as the game wrote them when there were two planets of one size, and only one way to
+/// fly: the farm, the town, the friends, the robots and what stands about are all still there,
+/// and the way is open to wherever it was not.
+#[test]
+fn a_save_from_two_small_planets_loads() {
+    for (name, text) in OLD {
+        let mut world = World::load(1, Tuning::default(), &saved(text)).unwrap();
+        world.check_invariants().unwrap();
+        let old: std::collections::BTreeMap<String, Save> = saved(text).read().unwrap();
+        let cargo: [u32; 2] = old["cargo"].read().unwrap();
+        assert_eq!(world.cargo, cargo, "{name}");
+        // what lies in the rocket can be sent on
+        for crop in world.crops() {
+            assert!(world.stored(crop) <= cargo[crop.index()], "{name}");
+        }
+        let robots: Vec<Save> = old["robots"].read().unwrap();
+        assert_eq!(world.robots.len(), robots.len(), "{name}");
+        let tiles: Vec<std::collections::BTreeMap<String, Save>> = old["tiles"].read().unwrap();
+        let grew = tiles.iter().filter(|t| t["crop"].json() != "null").count();
+        let grows = world.tiles.iter().filter(|t| t.crop.is_some()).count();
+        assert_eq!(grows, grew, "{name}");
+        let town: std::collections::BTreeMap<String, Save> = old["town"].read().unwrap();
+        let cogs: u32 = town["cogs"].read().unwrap();
+        assert_eq!(world.town.cogs, cogs, "{name}");
+        // and it can be played on, on any planet
+        hold(&mut world, Input::NONE, 60 * 20);
+        let here = world.planet;
+        assert!(here == 0 || world.has_flown() || world.flown != 0, "{name}");
+        for k in 1..=PLANETS as u32 {
+            fly(&mut world, (here + k) % PLANETS as u32);
+            hold(&mut world, Input::NONE, 60 * 4);
+        }
+        assert_eq!(world.planet, here);
+        let back = World::load(1, Tuning::default(), &world.save().unwrap()).unwrap();
+        assert_eq!(back.save().unwrap(), world.save().unwrap(), "{name}");
+    }
+}
+
+fn saved(text: &str) -> Save {
+    serde_json::from_str(text).unwrap()
+}
+
+const OLD: &[(&str, &str)] = &[
+    ("town", include_str!("saves/town.json")),
+    ("yours", include_str!("saves/yours.json")),
+    ("fetch", include_str!("saves/fetch.json")),
+    ("moss_deep", include_str!("saves/moss_deep.json")),
+    ("moss_quirks", include_str!("saves/moss_quirks.json")),
+];
+
+/// Any buttons at all, on the star map, at home and everywhere the rocket goes.
+#[test]
+fn a_hand_that_presses_anything_breaks_nothing() {
+    for (seed, start) in ["stars", "home", "home_decorate", "main", "main_town", "arrive"]
+        .into_iter()
+        .enumerate()
+    {
+        let mut world = at(start);
+        let mut rng = Rng::new(seed as u64 + 11);
+        let mut input = Input::NONE;
+        let mut flights = 0;
+        for i in 0..60 * 60 {
+            if rng.chance(0.2) {
+                input = Input {
+                    a: rng.chance(0.5),
+                    b: rng.chance(0.12),
+                    up: rng.chance(0.3),
+                    down: rng.chance(0.3),
+                    left: rng.chance(0.3),
+                    right: rng.chance(0.3),
+                    start: rng.chance(0.03),
+                    mouse_left: rng.chance(0.1),
+                    pointer: rng
+                        .chance(0.5)
+                        .then(|| ((rng.f32() * 1280.0) as i32, (rng.f32() * 720.0) as i32)),
+                    ..Input::NONE
+                };
+            }
+            if i % 900 == 0 && world.scene == Scene::Farm && !world.farmer.driving {
+                world.farmer.pos = DOOR + vec2(0.0, 20.0);
+            }
+            let was = world.planet;
+            world.step(&input, &mut Vec::new());
+            world.check_invariants().unwrap();
+            flights += u32::from(world.planet != was);
+            if i % 30 == 0 {
+                world.draw(&mut DrawList::default());
+            }
+        }
+        println!("{start}: {flights} flights");
+    }
+}

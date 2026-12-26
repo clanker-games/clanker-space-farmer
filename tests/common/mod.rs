@@ -962,14 +962,13 @@ pub fn script(inputs: &[Input]) -> String {
 /// farmer stands there.
 pub fn fly(w: &mut World, to: u32) {
     let mut events = Vec::new();
-    if w.has_flown() {
-        w.farmer.pos = DOOR + vec2(0.0, 20.0);
-        w.farmer.busy = 0.0;
-        w.farmer.driving = false;
-    } else {
+    w.farmer.pos = DOOR + vec2(0.0, 20.0);
+    w.farmer.busy = 0.0;
+    w.farmer.driving = false;
+    if !w.has_flown() {
         w.cargo = [w.goal(); 2];
         w.by_hand = w.goal() * 2 - w.by_robots;
-        w.scene = Scene::Launch;
+        w.scene = Scene::Farm;
     }
     for i in 0..60 * 60 {
         let there = w.stars.as_ref().is_some_and(|s| s.to == to);

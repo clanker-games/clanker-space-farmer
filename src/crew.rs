@@ -253,6 +253,9 @@ impl World {
 
     /// Off with them. Whether anybody went.
     pub(crate) fn send_crew(&mut self, events: &mut Vec<Event>) -> bool {
+        if self.map().bell.is_none() {
+            return false;
+        }
         if self.goers().next().is_none() {
             self.crew.said = Some((Refusal::Nobody, 0));
             events.push(Event::Refused);
@@ -268,6 +271,7 @@ impl World {
             return false;
         }
         self.crew.said = None;
+        self.crew.goes_on = false;
         self.crew.trips += 1;
         self.head_out(&route, events);
         true
@@ -595,7 +599,6 @@ impl World {
 
     /// The rocket waits for nobody: out of the cave with all of them, at once.
     pub(crate) fn crew_at_once(&mut self) {
-        self.crew.goes_on = false;
         let Some(trip) = self.crew.out.take() else {
             return;
         };
