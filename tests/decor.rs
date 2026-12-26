@@ -336,8 +336,9 @@ fn any_hand_leaves_everything_whole() {
                     start: rng.chance(0.05),
                     mouse_left: rng.chance(0.2),
                     mouse_right: rng.chance(0.05),
-                    pointer: Some((rng.range_i32(0, 1280), rng.range_i32(0, 720)))
-                        .filter(|_| rng.chance(0.5)),
+                    pointer: rng
+                        .chance(0.5)
+                        .then(|| (rng.range_i32(0, 1280), rng.range_i32(0, 720))),
                     ..Input::NONE
                 };
                 if rng.chance(0.2) {
