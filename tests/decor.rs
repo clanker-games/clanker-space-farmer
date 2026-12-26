@@ -531,3 +531,23 @@ fn a_gate_fits_in_a_fence_either_way_round() {
     assert_eq!(down[0] - across[0], vec2(0.0, 48.0));
     assert_eq!(down[1] - down[0], vec2(0.0, 48.0));
 }
+
+#[test]
+fn only_a_lit_lamp_lights_the_ground_under_it() {
+    let mut world = at("garden");
+    let wrap = world.tuning.wrap;
+    let mut lamps = 0;
+    for i in 0..world.decor.placed.len() {
+        let it = world.decor.placed[i];
+        if it.piece.card().touch != Some(Use::Light) {
+            assert_eq!(it.light(wrap), None, "{:?} is no lamp", it.piece);
+            continue;
+        }
+        lamps += 1;
+        let (at, _) = it.light(wrap).expect("a lamp is lit when it is set down");
+        assert!(wrap.distance(at, it.at(wrap)) < 24.0);
+        world.decor.placed[i].on = false;
+        assert_eq!(world.decor.placed[i].light(wrap), None);
+    }
+    assert_eq!(lamps, 3);
+}

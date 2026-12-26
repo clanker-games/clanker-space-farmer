@@ -830,6 +830,21 @@ impl Placed {
         Some((wrap.norm(at + off), facing, high))
     }
 
+    /// Where on the ground the light of a lit lamp falls, and how far. None from anything dark.
+    pub fn light(&self, wrap: Wrap) -> Option<(Vec2, f32)> {
+        if !self.on {
+            return None;
+        }
+        // what hangs from an arm lights the ground under it
+        let arm = match self.piece {
+            Piece::Lantern => 17.0,
+            Piece::MoonLamp => 8.0,
+            _ => 0.0,
+        };
+        let x = if self.turn == 1 { -arm } else { arm };
+        Some((wrap.norm(self.at(wrap) + vec2(x, 2.0)), 92.0))
+    }
+
     /// The middle of its foot.
     pub fn at(&self, wrap: Wrap) -> Vec2 {
         wrap.norm(middle(self.piece, self.turn, self.cell))
