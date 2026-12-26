@@ -64,6 +64,7 @@ pub fn build(world: &mut World, name: &str) {
             world.farmer.basket = [4, 3];
             if name == "main_street" {
                 world.town.told[Ask::StreetPie as usize].stage = Stage::Done;
+                seen(world);
                 world.farmer.pos = world.square() + vec2(40.0, -150.0);
             }
         }

@@ -256,7 +256,7 @@ const MAIN_TOWN: Lesson<World> = Lesson::new(
     |w| w.planet == 2 && w.robots.iter().all(|r| r.ordered),
     &[Step::new(
         "main_road",
-        "The town is down the road, past the windmill. Weld the tractor and ride there",
+        "The town is down the road, past the windmill. The tractor is quick on it",
         |w| w.globe().distance(w.farmer.pos, w.square()) < 700.0,
     )
     .marker(|w| {

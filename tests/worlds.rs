@@ -617,3 +617,55 @@ fn the_market_longs_for_what_does_not_grow_there() {
     assert!(press(&mut world, A).contains(&Event::Traded { deal }));
     assert_eq!((world.store[crop as usize], world.town.cogs), (2, cogs + 8));
 }
+
+/// Off the farm on the tractor, down the road past the windmill and the lake, and in at the pie
+/// shop, with the buttons alone. RECORD=file writes them as a script, for `sim run --script`.
+#[test]
+fn a_ride_to_town() {
+    let mut world = at("main");
+    let mut taken = Vec::new();
+    let mut go = |world: &mut World, input: Input| {
+        world.step(&input, &mut Vec::new());
+        world.check_invariants().unwrap();
+        taken.push(input);
+    };
+    for _ in 0..40 {
+        go(&mut world, Input::NONE);
+    }
+    let seat = world.tractor.pos + vec2(-10.0, 30.0);
+    let road = world.map().roads[0];
+    let door = world.map().houses.iter().find(|h| h.0 == House::Pies);
+    let door = doorstep(House::Pies, door.unwrap().1);
+    let far = |w: &World| w.globe().distance(w.farmer.pos, w.map().roads[0][9]);
+    let from = far(&world);
+    for (way, then) in [
+        (vec![seat], A),
+        (road[1..].to_vec(), A),
+        (vec![door + vec2(0.0, 60.0), door + vec2(0.0, 18.0)], A),
+    ] {
+        for at in way {
+            let mut steps = 0;
+            while let Some(input) = Bot::toward(&world, at, 12.0) {
+                go(&mut world, input);
+                steps += 1;
+                assert!(steps < 60 * 30, "never at {at:?}");
+            }
+        }
+        for _ in 0..6 {
+            go(&mut world, Input::NONE);
+        }
+        go(&mut world, then);
+        for _ in 0..24 {
+            go(&mut world, Input::NONE);
+        }
+    }
+    assert!(from > 1500.0, "{from}");
+    assert_eq!(world.scene, Scene::Inside);
+    assert_eq!(world.inside.as_ref().unwrap().room().house, House::Pies);
+    for _ in 0..70 {
+        go(&mut world, Input::NONE);
+    }
+    if let Ok(file) = std::env::var("RECORD") {
+        std::fs::write(file, script(&taken)).unwrap();
+    }
+}

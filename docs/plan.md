@@ -11,7 +11,7 @@ One tiny planet, about fifteen minutes, one question: is it fun to watch the rob
 - The word "then", once 150 crops are in the rocket: one more blank in each order, for where a robot goes on when its first place wants nothing.
 - A big can, once a hundred crops are in the rocket: it waters twelve tiles, not six. The owner, playing, wanted one by the end.
 - The weld: a clean one plows more tiles before the tractor cracks again.
-- The rocket takes 120 of each crop. Launching it flies on to a second planet, and there ends the game.
+- The rocket takes 120 of each crop. Launching it opens the way to the other planets (see "Three planets").
 
 ## Choices that were left open, and what was taken
 
@@ -43,7 +43,33 @@ The end card never begins a new game, since that would save over the farm: it fl
 
 It takes 160 of each, and a big basket comes at 80 crops.
 
+## Three planets
+
+The owner asked for larger planets later in the game, so that it takes longer to go round and the town is farther away, with a couple of neighbors on each planet and a main one that has more of the town, and for a home on each planet to decorate. He said that certain plants should grow only on certain planets, and that he wants to go back and forth. The names, sizes, crops of the large one, who lives where and every number are proposals.
+
+| | Pebble | Cushion | Roundabout, the main one |
+|---|---|---|---|
+| Size in tiles | 32 by 28, as before | 48 by 42 | 80 by 70 |
+| Once round sideways, on foot | 8.3 s | 12.6 s | 20.9 s |
+| Crops that grow only there | gold melons, droopberries | bellvines, pinkroots | limestalks, cloudberries |
+| Who lives there | Burr with his shop, Gasket | Dash's mail stop | Crumb, Blip, Dash and the post, the market, the notice board |
+
+- From the rocket on Roundabout to the town is 11 seconds on foot along a road, and 5.4 on the tractor, which is quick on it.
+- Filling a rocket the first time opens the star map. From then on the rocket flies wherever you like, back too, as often as you like, and nothing has to be full.
+- A flight takes 40 crops along, and 20 more for each further rocket filled. What another planet wants shows on the map.
+- A farm stands still while you are away. Nothing wilts, no robot wears out and nobody waits crossly.
+- Robots, tools, cogs, the biology table, the bench and the box of decorations fly along. Fields, stores, what stands on the farm and the home stay. Robots remember the orders they had on each planet.
+- Limestalks bear two at a time and drink for two. Cloudberries grow twice as fast after dark.
+- Several favors want a crop from elsewhere, and the market buys four of one for 8 cogs. A bot does all 23 favors in about 40 minutes with five flights.
+- On the way there is something to find: a windmill, a sleeping robot, a lake with ducks, a kettle as large as a house, a wrecked rocket, stones that sing, and a ring of toadstools on Cushion.
+- The home is a house under a hat with a bed and a chest. It is for decorating only: any piece can stand in it, with six papers and five floors to choose from, and each home keeps what is put there.
+- Saves from before open with their farm as it was.
+
+A rocket that flies loads by itself, on a route, is what the owner wants in the long run. A load is only a count of each crop, so nothing here is in its way.
+
 ## The town
+
+This is how the street began, on the first planet. Since there are three planets, Crumb, Blip and Dash live on Roundabout.
 
 The owner asked for people to meet, quests, and houses and shops for them. He has not said who they are: the people, their names, their words, the favors, the pay and the prices are all proposals, and each is one line to change in `src/asks.rs`, `src/town.rs` or `tuning.toml`.
 
@@ -52,7 +78,7 @@ The owner asked for people to meet, quests, and houses and shops for them. He ha
 - A favor never blocks the rocket and never fails. What it asks for is a test on the farm, so one done before it was asked is thanked for at once.
 - They lean on what the farm does already: crops from the basket, the weld, the furrow, a robot told to look after every field, oil, and a walk round the planet for what is lost.
 - Pay is cogs, spent on five things at Burr's shop, which come along to the next planet. The street's flags go up for good once everyone has had pie, and Blip's berry grows in its pot.
-- On the second planet there is only a mail stop, with Dash and Blip, three favors, and Burr's shelf to order from. Favors left open at home stay there: the launch says how many are open.
+- On Cushion there is only a mail stop, with Dash, three favors, and Burr's shelf to order from. Favors left open elsewhere stay open: the star map says what they want.
 - The pump fills your can.
 
 ### Inside, the stall and the board
@@ -96,7 +122,7 @@ He asked for living neighbors, after asking what people like about Animal Crossi
 - Whoever drops by looks at a decoration or two, of the set they like best, tries it and sits on it. Crumb likes the farmyard, Burr the cavern, Dash the fairground, Gasket the tinworks and Blip the stars. Good friends each send a piece by post, and somebody who only ever flies over writes about the lights.
 - Two favors ask for a seat and for a lamp at the farm. The first box has both.
 - They speak of what you did for three days after, each in their own way, and of each other. Over two weeks of talking to everybody daily, about one line in ten comes twice.
-- On the second planet Dash and Blip are at home, one of the others comes for the day, and all of them for the evening. Burr brings his secret along.
+- Dash is wherever you are, the others visit by turns, and all of them come for the evening. Burr brings his secret along.
 
 ## The cave
 
@@ -213,7 +239,7 @@ The owner asked for decorations. What they are, how they are earned and what the
 | Fairground | ribbon fence, dance floor, flag poles, tea table, balloons, popcorn cart, strong hammer, crop carousel | 3 to 20 cogs |
 | Keepsakes | golden plow, the street's pie, Old Grump, robot vane, Blip's kite, little rocket | earned: the furrow round the planet, every favor on the street, a cleared cave, four robots at work, Blip's ask, the second planet |
 
-Most of them do something when touched, each with its own sound, and one can sit on four of them. Ore spent on the cavern set is counted apart, so the robots keep what the ore gave them. When the rocket flies on, everything is packed up and comes along.
+Most of them do something when touched, each with its own sound, and one can sit on four of them. Ore spent on the cavern set is counted apart, so the robots keep what the ore gave them. When the rocket flies, what is in the box comes along and what stands on the farm stays.
 
 One planet holds 300 pieces, and one screen as many as can be drawn in good time.
 
@@ -233,7 +259,7 @@ A bot that never hesitates fills the rocket in about ten minutes, one that rests
 
   | | Dry | Dark |
   |---|---|---|
-  | Crops, three to a planet | tealbulb, rusttip, limestalk | cloudberry, bluetip, moonleek |
+  | Crops as drawn, three to a planet; limestalk and cloudberry now grow on Roundabout | tealbulb, rusttip, limestalk | cloudberry, bluetip, moonleek |
   | The rule it changes | no pond: a pump over one well, pipes to the head of each row, and a tower that stores | bluetips and moonleeks grow only by lamplight; cloudberries light themselves |
   | Its landmarks | a boat aground on a dried lake, a stone arch to walk under | a lighthouse whose light goes round, a pond with the moon in it |
   | What grows wild | cactuses, tumbleweeds | mushrooms as tall as trees, crystals |

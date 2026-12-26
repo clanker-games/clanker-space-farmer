@@ -3,9 +3,9 @@
 start = "title"            # where the game starts: "title", "farm", or a name in src/scenarios.rs
 wrap = "hexagon"           # how the planet's edges meet: "hexagon" or "square"
 
-# What fills the rocket: this many of each crop. It ends the game.
+# What fills a rocket: this many of each crop. The first one filled opens the star map.
 goal = 120
-next_goal = 160            # the same on the second planet, where the robots work from the start
+next_goal = 160            # the same on Cushion
 main_goal = 200            # and on the main one
 hold = [40, 20]            # crops a flight takes along, and how many more for each further rocket filled
 # How many crops in the rocket wake the waterer, the picker, the planter and the hauler.
@@ -22,7 +22,7 @@ big_can = 12               # tiles the big can waters
 big_can_at = 100           # how many crops in the rocket earn the big can; the last robot wakes at 70
 basket = 8                 # crops the farmer carries
 big_basket = 16            # crops the big basket carries
-big_basket_at = 80         # how many crops in the rocket earn it, on the second planet
+big_basket_at = 80         # how many crops in the rocket earn it, on any planet but the first
 
 # Crops.
 stage = 9.0                # seconds a crop needs, wet, for each of its four stages
