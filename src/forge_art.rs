@@ -664,7 +664,7 @@ pub fn close_up(p: &mut Pen, k: &Weld, make: &Make) {
                     vec2(640.0 + x * 1.25, 600.0),
                     vec2(640.0 + x, 760.0),
                 ];
-                let leg = spline(&leg);
+                let leg = spline(&spline(&leg));
                 p.path(&leg, 64.0, INK);
                 p.path(&leg, 14.0, HOSE_L);
             }
@@ -692,11 +692,11 @@ pub fn close_up(p: &mut Pen, k: &Weld, make: &Make) {
         }
         Mover::Balloon => {
             for x in [-120.0, 120.0] {
-                let leg = spline(&[
+                let leg = spline(&spline(&[
                     vec2(640.0 + x, 470.0),
                     vec2(640.0 + x * 1.5, 540.0),
                     vec2(640.0 + x * 1.2, 640.0),
-                ]);
+                ]));
                 p.path(&leg, 44.0, INK);
                 p.path(&leg, 10.0, HOSE_L);
                 p.sh1(
@@ -746,15 +746,16 @@ pub fn close_up(p: &mut Pen, k: &Weld, make: &Make) {
         shine,
     );
     // it holds its breath until it is whole
-    p.at(640.0, 236.0 - joy * 20.0, 0.0, 9.0, 9.0, |p| {
-        if k.done > 0 {
+    if k.done > 0 {
+        p.at(640.0, 236.0 - joy * 20.0, 0.0, 9.0, 9.0, |p| {
             p.grin(0.0, -1.0, 7.0, 1.8);
-        } else if k.on {
-            p.smile(0.0, 1.0, 4.4, -1.5);
-        } else {
-            p.oh(0.0, 0.0, 5.0, 1.4);
-        }
-    });
+        });
+    } else if k.on {
+        let mouth = [vec2(600.0, 245.0), vec2(640.0, 231.0), vec2(680.0, 245.0)];
+        p.path(&spline(&spline(&mouth)), 20.0, INK);
+    } else {
+        p.sh1(MOUTH, 13.0, ell_n(640.0, 245.0, 22.0, 13.0, 0.0, 40));
+    }
 }
 
 /// Every mix there is of a body, a way to move and a tool: at work or going.

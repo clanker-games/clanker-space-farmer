@@ -849,6 +849,8 @@ fn oil(world: &mut World, i: usize, events: &mut Vec<Event>) {
     mate.oiled = 0.0;
     let (x, y) = (mate.pos.x, mate.pos.y);
     world.stars(vec2(x, y - 30.0), 4, 0.0);
+    // whoever asked for it to be done gets it done
+    world.town.oiled += 1;
     events.push(Event::Greased { x, y });
 }
 

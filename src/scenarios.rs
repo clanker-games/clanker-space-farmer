@@ -331,6 +331,7 @@ pub fn build(world: &mut World, name: &str) {
             world.town.told[Ask::MailRound as usize].stage = Stage::Done;
             world.town.met[0] = 1;
             world.town.cogs = 60;
+            world.lessons.skip("quirks");
             world.open_forge();
             if name.contains("crew") {
                 crew(world);

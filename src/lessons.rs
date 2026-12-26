@@ -332,14 +332,14 @@ const BUILD: Lesson<World> = Lesson::new(
         Step::new(
             "build_order",
             "It wants to know what to do. Press {start} for its order",
-            |w| w.crew().any(|r| r.ordered) || w.crew().next().is_none(),
+            |w| w.crew().any(|r| r.ordered) || past_building(w) && w.crew().next().is_none(),
         ),
     ],
 );
 
 /// Enough went by since the bench opened, and nothing came of it.
 fn past_building(w: &World) -> bool {
-    w.forge.built > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.bench_at + 60
+    w.forge.built > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.bench_at + 110
 }
 
 fn has_mixed(w: &World) -> bool {

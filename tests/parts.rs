@@ -315,6 +315,8 @@ fn an_oiler_keeps_the_others_going() {
         );
         assert!(world.robots.iter().all(|r| r.wear < 0.45));
         assert_eq!(world.robots[me].wear, 0.0, "it never wants for oil");
+        // so Gasket's favor can be done with an oil can about
+        assert_eq!(world.town.oiled, greased.len() as u32);
     }
 }
 
@@ -472,6 +474,25 @@ fn a_robot_is_built_and_told_what_to_do() {
     hold(&mut world, Input::NONE, 60 * 60);
     assert!(world.robots[4].ordered);
     assert!(world.by_robots > 0);
+}
+
+/// The farm says that there is a bench, how to use it, and that a new robot wants an order.
+#[test]
+fn the_lesson_goes_from_the_bench_to_the_order() {
+    let mut world = at("parts");
+    let says = |w: &World| w.lessons.now(LESSONS).map(|now| now.step.name);
+    hold(&mut world, Input::NONE, 30);
+    assert_eq!(says(&world), Some("build_bench"));
+    press(&mut world, A);
+    hold(&mut world, Input::NONE, 20);
+    assert_eq!(says(&world), Some("build_robot"));
+    build(&mut world, ROWING);
+    assert_eq!(says(&world), Some("build_order"));
+    for r in &mut world.robots {
+        r.ordered = true;
+    }
+    hold(&mut world, Input::NONE, 30);
+    assert_eq!(says(&world), None);
 }
 
 /// Everything on the page can be reached with the arrows alone.
@@ -777,5 +798,111 @@ fn a_hand_that_presses_anything_breaks_nothing() {
                 world.draw(&mut DrawList::default());
             }
         }
+    }
+}
+
+/// A robot built from the first press to its first crop, at the pace of somebody who looks.
+/// RECORD=file writes the buttons as a script, for `sim run --set start=parts --input` to draw.
+#[test]
+fn from_the_box_to_the_first_crop() {
+    let mut world = at("parts");
+    let mut taken = Vec::new();
+    let mut events = Vec::new();
+    let mut go = |world: &mut World, input: Input, steps: u32| {
+        for _ in 0..steps {
+            world.step(&input, &mut events);
+            taken.push(input);
+        }
+    };
+    let point = |at: Vec2, mouse_left| Input {
+        pointer: Some((at.x as i32, at.y as i32)),
+        mouse_left,
+        ..Input::NONE
+    };
+    go(&mut world, Input::NONE, 50);
+    go(&mut world, A, 2);
+    go(&mut world, Input::NONE, 50);
+    assert_eq!(world.scene, Scene::Forge);
+    let look = [
+        RobotPart::Body(RobotBody::Barrel),
+        RobotPart::Mover(Mover::Balloon),
+        RobotPart::Mover(Mover::Wheel),
+        RobotPart::Body(RobotBody::Thimble),
+        RobotPart::Tool(Kind::Oiler),
+        RobotPart::Tool(Kind::Picker),
+        RobotPart::Mover(Mover::Spring),
+    ];
+    for part in look {
+        let at = forge_place(part.index() as u32).center();
+        go(&mut world, point(at, false), 14);
+        go(&mut world, point(at, true), 3);
+        go(&mut world, point(at, false), 45);
+    }
+    // the picture takes a click for another color
+    let stage = vec2(210.0, 250.0);
+    for _ in 0..2 {
+        go(&mut world, point(stage, false), 14);
+        go(&mut world, point(stage, true), 3);
+    }
+    go(&mut world, point(stage, false), 40);
+    let at = forge_place(WELD_IT).center();
+    go(&mut world, point(at, false), 25);
+    go(&mut world, point(at, true), 3);
+    assert_eq!(world.scene, Scene::Weld);
+    for _ in 0..60 * 60 {
+        if world.scene != Scene::Weld {
+            break;
+        }
+        let input = common::weld(&world);
+        go(&mut world, input, 1);
+    }
+    go(&mut world, Input::NONE, 70);
+    if world.scene == Scene::Forge {
+        go(&mut world, B, 2);
+    }
+    go(&mut world, Input::NONE, 40);
+    assert_eq!(world.scene, Scene::Farm);
+    let start = Input {
+        start: true,
+        ..Input::NONE
+    };
+    go(&mut world, start, 2);
+    go(&mut world, Input::NONE, 60);
+    assert_eq!((world.scene, world.choice.0), (Scene::Orders, 4));
+    // pick what is ripe in the long row, and bring it to the blue crate
+    let blanks = world.robots[4].order.blanks(world.robots[4].trade());
+    let right = Input {
+        right: true,
+        ..Input::NONE
+    };
+    for blank in blanks {
+        let presses = match blank {
+            Blank::Field => 2,
+            Blank::Crate => 1,
+            _ => 0,
+        };
+        for _ in 0..presses {
+            go(&mut world, A, 2);
+            go(&mut world, Input::NONE, 28);
+        }
+        go(&mut world, right, 2);
+        go(&mut world, Input::NONE, 14);
+    }
+    go(&mut world, Input::NONE, 40);
+    go(&mut world, B, 2);
+    go(&mut world, Input::NONE, 20);
+    let order = world.robots[4].order;
+    assert_eq!((order.field, order.crate_), (2, 1));
+    // after it, to see it at work
+    for _ in 0..60 * 14 {
+        let to = world.robots[4].pos + vec2(-70.0, 30.0);
+        let input = Bot::toward(&world, to, 50.0).unwrap_or(Input::NONE);
+        go(&mut world, input, 1);
+    }
+    assert!(world.by_robots > 0);
+    let picked = |e: &&Event| matches!(e, Event::Picked { .. });
+    assert!(events.iter().filter(picked).count() > 0);
+    if let Ok(file) = std::env::var("RECORD") {
+        std::fs::write(file, script(&taken)).unwrap();
     }
 }

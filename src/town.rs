@@ -140,7 +140,7 @@ pub struct Town {
     pub met: [u32; 2],
     /// Turns taken at small talk.
     pub chats: u32,
-    /// Times a worn robot was oiled.
+    /// Times a worn robot was oiled, by the farmer or by one with an oil can.
     pub oiled: u32,
     /// Seconds left of a warm pie, and until Burr has a pan to mend.
     pub warm: f32,

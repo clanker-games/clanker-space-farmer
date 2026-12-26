@@ -171,6 +171,10 @@ impl World {
                 }
                 r.ordered = true;
             }
+            // what asked for an order has it
+            if matches!(self.news, Some((crate::News::Built(_), _))) {
+                self.news = None;
+            }
             self.scene = Scene::Farm;
             self.scene_age = 0;
             self.farmer.busy = self.farmer.busy.max(0.2);

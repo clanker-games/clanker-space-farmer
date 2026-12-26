@@ -141,6 +141,34 @@ The owner asked for a "biology" table to modify crops, and that some quests coul
 
 Four robots alone, in eight minutes: 117 plain melons, 168 big ones, 171 hasty, 262 both. A farm that never opens the table plays exactly as it did.
 
+## Robots from parts
+
+The owner chose "robots from parts": pick a body, a way to move and a tool, and weld them together. Everything else here is a proposal; the numbers are under "Robots built from parts" in `tuning.toml`.
+
+- A box stands past the tractor and opens once 90 crops are in the rocket. In it are parts for three robots. After that a part costs 2 to 5 cogs, so cogs from favors, the stall and the board turn into robots.
+- A robot is three parts, and each is good for something else:
+
+| Part | What it changes |
+|---|---|
+| Thimble | small and quick; waters 4 tiles, carries 4 crops, sows 1 tile at a time |
+| Tin | a bit of everything: 9, 9 and 2 |
+| Barrel | big and slow: 20, 20 and 3 |
+| Hose legs | the same pace everywhere, and 1.7 times as long between oilings |
+| Wheel | fast on open ground, slow in the beds |
+| Spring | slow on its way, quick at its job |
+| Balloon | straight over everything and fast, slow at its job |
+| Spout, gloves, seed drill, crate hooks | the four jobs there were |
+| Oil can | a new one: it oils the other robots |
+
+- No mix is the best everywhere. A barrel on a wheel hauls the most from the near crate, one on a balloon does as well from the far one, a thimble on a spring plants every field fastest, and a tin on legs waters best where the pond is a walk away. `tests/parts.rs` holds that, over fifteen places to work; `write_the_table` prints it.
+- What keeps the farm from filling up with robots is power: each needs one light. A planet has three, and up to five windmills on the bench's roof give one more each, for 10 cogs and up. The four robots that wake with the rocket need none and are as they were.
+- The weld is the tractor's, half as long. Nothing is paid before it holds, and whoever walks away has lost nothing. How clean it is says how long the robot goes between two oilings: half of what the first four do, or up to 1.6 times it. A poor weld wears a plaster.
+- Taken apart, a robot's parts lie in the drawers again and its load goes to a crate. Color and name are for the eye alone.
+- Its order is a sentence like everybody's. The page now shows four robots at a time. The oil can's reads "Oil whoever squeaks, the most worn first".
+- Songs, embers, curls, grease, Gasket's lever and the odd jobs count for built robots as they do for the rest. The bench and all of them come along to the next planet.
+- A farm that never builds one plays exactly as it did, and an older save opens with its robots and their orders as they were. A decoration that stood where the bench now is goes back in its box.
+- Left for later: robots in the cave. A robot knows what it is made of (`Robot::made`), so a body can stand for how much it takes and a tool for what it does there.
+
 ## Decorations
 
 The owner asked for decorations. What they are, how they are earned and what they cost was left open: all of this is a proposal, and the numbers are on the cards in `src/decor.rs`.
@@ -165,7 +193,7 @@ One planet holds 300 pieces, and one screen as many as can be drawn in good time
 
 ## Not in it
 
-Building robots from parts, an "only when" on an order, robots in the cave, orders for extractors.
+An "only when" on an order, robots in the cave, orders for extractors.
 
 ## How long it takes
 

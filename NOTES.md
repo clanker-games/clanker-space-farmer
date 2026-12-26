@@ -41,6 +41,10 @@ v0.3, dated today, and commits nothing. -->
 - Six quirks, two at a time: big crops count for two, hasty ones shoot up, thrifty ones hardly drink, glowing ones light up the night, singing ones hurry your robots along, and strolling ones walk to the crate by themselves. Four of the six are hidden in the odd things in your pocket.
 - Quirky seed goes in your hand, or in a robot's orders. Pies take after their filling, the market stall pays for the quirk everybody talks about, and a row of singing crops plays whatever tune you plant.
 - Seven favors can be done another way with a quirky crop, and Blip has a new one to ask: something weird.
+- Build robots of your own. The box past the tractor opens once 90 crops are in the rocket: pick one of three bodies, one of four ways to move and one of five tools, and weld them together.
+- No mix is best at everything. Barrels carry the most, thimbles are quick, a wheel is fast on open ground, a spring is quick at its job, and a balloon goes straight over everything.
+- A new job for a robot: with the oil can it keeps the others oiled, so you don't have to.
+- Windmills on the bench give power for more robots, up to eight. Take one apart and you have its parts back.
 - Decorate your farm: press E and set down fences, paths, lamps, seats, a fountain, a carousel and more, 46 kinds in six sets, turned and painted as you like. A first box comes once your farm gets going, more can be had for cogs or for ore from the caves, and six keepsakes come only for things you have done.
 - Neighbors come to look at what you set down. They try it, sit on it and have something to say about it, and two of them ask for something of their own.
 - Touch what you set down: ring the gong, play a tune, light the lamps, or sit down and swing your legs.

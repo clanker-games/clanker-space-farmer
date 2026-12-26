@@ -247,7 +247,7 @@ impl World {
                 | (OddJob::Trade, Event::Traded { .. })
                 | (OddJob::Pan, Event::PanMended { .. })
                 | (OddJob::Pick, Event::Picked { by_hand: true, .. })
-                | (OddJob::Oil, Event::Oiled { .. } | Event::OiledAll)
+                | (OddJob::Oil, Event::Oiled { .. } | Event::OiledAll | Event::Greased { .. })
                 | (OddJob::Order, Event::Turned) => 1,
                 // what goes by mail was not tipped in by hand
                 (OddJob::Load, Event::Delivered { n, by_hand: true }) if self.inside.is_none() => {
