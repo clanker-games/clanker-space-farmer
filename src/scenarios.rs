@@ -386,6 +386,8 @@ fn garden(world: &mut World) {
     robots(world);
     world.decor.begun = true;
     world.town.met[0] = 1;
+    // the mail and the cave are no news here
+    world.mine.visits = 1;
     world.town.told[Ask::MailRound as usize].stage = Stage::Done;
     world.town.cogs = 140;
     world.farmer.pos = vec2(20.2 * T, 15.6 * T);
@@ -473,6 +475,8 @@ fn boxes(world: &mut World) {
     robots(world);
     world.decor.begun = true;
     world.town.met[0] = 1;
+    // the mail and the cave are no news here
+    world.mine.visits = 1;
     world.town.told[Ask::MailRound as usize].stage = Stage::Done;
     world.town.cogs = 200;
     world.farmer.pos = vec2(23.4 * T, 15.2 * T);
