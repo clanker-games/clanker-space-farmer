@@ -1,15 +1,17 @@
-//! A cave of the mines, drawn ahead and not in the game yet. It is seen as the farm is, from
-//! above and in front, at the same size. Its shape is a plan of letters, a tile each, so
-//! another plan is another cave. `sheet:cave` and those after it show it.
+//! A cave of the mines: its shape, what stands in it and how it is lit. It is seen as the farm
+//! is, from above and in front, at the same size. Its shape is a plan of letters, a tile each,
+//! so another plan is another cave. `den.rs` is what happens in it, and `sheet:cave` and those
+//! after it show it.
 
 use crate::cave_art::{self as art, Ore};
 use crate::farmer_art::{Farmer, farmer};
-use crate::later_art::{Brutal, Extractor, brute, extractor};
+use crate::later_art::{Brutal, Extractor, extractor, walking};
 use crate::pen::{pal::*, *};
 use crate::planet::T;
 use crate::view::{VIEW, hash};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
+use std::sync::OnceLock;
 
 /// How high the walls stand.
 const WALL: f32 = 80.0;
@@ -17,28 +19,29 @@ const WALL: f32 = 80.0;
 /// What a letter of a plan is, but for `#`, rock, and `.`, bare floor.
 ///
 /// `m` mushrooms, `s` a stone tooth, `1` `2` `3` the three kinds of ore, `l` where a lamp
-/// goes, `B` where the brute waits, `D` where you come in, `e` somebody's hole in the wall
-/// over this tile, `t` a stone tooth that hangs over it, `w` somebody on a thread.
+/// goes, `B` where the brute waits, `e` somebody's hole in the wall
+/// over this tile, `t` a stone tooth that hangs over it, `w` somebody on a thread. The way in
+/// and out is the floor of the last row.
 pub const DEN: [&str; 19] = [
-    "################################",
-    "################################",
-    "################################",
+    "##########..####################",
+    "##########..####################",
+    "##########..####################",
     "####################....########",
     "########..e.#######......e.#####",
     "######...t.wt.###.1.......1.####",
     "#####.m........t.....B.......###",
     "####...................m......##",
-    "###..D..l......s............t.##",
+    "###.....l......s............t.##",
     "###............##...l.s....l.###",
     "####..........####.......3..####",
     "#####.........e..............###",
-    "....s.......2.........l.........",
-    "..........l...m.................",
+    "###.s.......2.........l.......##",
+    "####......l...m...............##",
     "#####............s..2......m####",
     "########.....#######......######",
-    "##########..#########....#######",
-    "##########..#########....#######",
-    "##########..#########....#######",
+    "##########..####################",
+    "##########..####################",
+    "##########..####################",
 ];
 
 /// A long hall, to show that another plan is another cave.
@@ -49,13 +52,13 @@ pub const HALL: [&str; 13] = [
     "####..e.####.t..####",
     "###.1.....e..2.l.###",
     "##...m.........s..##",
-    "##..l...###.......##",
+    "##..l...###..B....##",
     "##......###..3..m.##",
     "###.s...e.......####",
     "####....l.....######",
     "######......########",
-    "####################",
-    "####################",
+    "########..##########",
+    "########..##########",
 ];
 
 /// One light on the floor and the walls.
@@ -72,15 +75,144 @@ pub struct Scene<'a> {
     pub plan: &'a [&'a str],
     /// How far each lamp is on, in the plan's order; none before it is cleared.
     pub lamps: &'a [f32],
-    /// How full each extractor is, in the order of the ore; none before it is cleared.
-    pub works: &'a [f32],
-    pub brute: Option<(Vec2, Brutal, f32)>,
+    /// The extractors, in the order of the ore; none before it is cleared.
+    pub works: &'a [Rig],
+    pub brute: Option<Beast>,
     /// The farmer, where they stand and which way they face.
     pub farmer: Option<(Vec2, Vec2, Farmer)>,
+    /// The farmer was hurt a moment ago, and shows pale.
+    pub sore: bool,
     /// The middle of the view.
     pub cam: Vec2,
     /// How light it is with every lamp out: 0 in the dark, 1 once it is cleared.
     pub cleared: f32,
+}
+
+/// An extractor on its ore.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rig {
+    /// Turns of the wrench it has had: 0 and there is only the ore, fewer than it wants and it
+    /// stands there asleep.
+    pub bolts: u8,
+    pub runs: bool,
+    /// How full its glass is, 0 to 1.
+    pub full: f32,
+    /// Seconds since a wrench was last at it.
+    pub since: f32,
+}
+
+impl Rig {
+    pub fn at_work(full: f32) -> Rig {
+        Rig {
+            bolts: 3,
+            runs: true,
+            full,
+            since: 9.0,
+        }
+    }
+}
+
+/// The brute, and what he is at.
+#[derive(Clone, Copy, Debug)]
+pub struct Beast {
+    pub at: Vec2,
+    pub act: Brutal,
+    pub u: f32,
+    /// -1 mirrors him, so that he strikes with the other arm.
+    pub side: f32,
+    /// How far he goes in one turn of his walk.
+    pub stride: Vec2,
+    /// Seconds since he was hit.
+    pub stung: f32,
+}
+
+impl Beast {
+    pub fn new(at: Vec2, act: Brutal, u: f32) -> Beast {
+        Beast {
+            at,
+            act,
+            u,
+            side: 1.0,
+            stride: Vec2::ZERO,
+            stung: 9.0,
+        }
+    }
+}
+
+/// How wide and high a plan is.
+pub fn size(plan: &[&str]) -> (f32, f32) {
+    (plan[0].len() as f32 * T, plan.len() as f32 * T)
+}
+
+/// The middle of the way out, where the floor leaves the plan.
+pub fn door(plan: &[&str]) -> Vec2 {
+    let row = plan[plan.len() - 1];
+    let open: Vec<usize> = row
+        .char_indices()
+        .filter(|(_, c)| *c != '#')
+        .map(|(i, _)| i)
+        .collect();
+    let (Some(a), Some(b)) = (open.first(), open.last()) else {
+        return Vec2::ZERO;
+    };
+    vec2((a + b + 1) as f32 * 0.5 * T, (plan.len() as f32 - 0.6) * T)
+}
+
+/// The edges of a plan's floor, worked out once.
+fn outline(plan: &[&str]) -> &'static [Vec<Vec2>] {
+    static LINES: [OnceLock<Vec<Vec<Vec2>>>; 2] = [const { OnceLock::new() }; 2];
+    LINES[usize::from(plan.len() == HALL.len())].get_or_init(|| edges(plan))
+}
+
+/// The nearest place on the edge of the floor, up and down counting for more, how far it is,
+/// and whether `at` is on the floor.
+fn nearest(plan: &[&str], at: Vec2) -> (Vec2, f32, bool) {
+    let mut best = (at, f32::MAX);
+    let mut inside = false;
+    for line in outline(plan) {
+        for (i, &a) in line.iter().enumerate() {
+            let b = line[(i + 1) % line.len()];
+            if (a.y > at.y) != (b.y > at.y) && at.x < a.x + (at.y - a.y) / (b.y - a.y) * (b.x - a.x)
+            {
+                inside = !inside;
+            }
+            let way = b - a;
+            let k = ((at - a).dot(way) / way.dot(way).max(0.001)).clamp(0.0, 1.0);
+            let q = a + way * k;
+            let far = vec2(at.x - q.x, (at.y - q.y) * FLAT).length();
+            if far < best.1 {
+                best = (q, far);
+            }
+        }
+    }
+    (best.0, best.1, inside)
+}
+
+/// The floor is seen at a slant: a pixel up or down it is more than one along it.
+const FLAT: f32 = 1.5;
+
+/// Whether a place is on the floor.
+pub fn inside(plan: &[&str], at: Vec2) -> bool {
+    nearest(plan, at).2
+}
+
+/// Where somebody `r` wide ends up who goes from `from` to `to`: along the wall if it is in the
+/// way. Only the passage out may be left, by its open end.
+pub fn keep_in(plan: &[&str], from: Vec2, to: Vec2, r: f32) -> Vec2 {
+    let mut to = to;
+    for _ in 0..4 {
+        let (q, far, inside) = nearest(plan, to);
+        if inside && far >= r - 0.05 {
+            return to;
+        }
+        let e = if inside { to - q } else { q - to };
+        let e = vec2(e.x, e.y * FLAT);
+        let e = if e.length() < 0.01 { from - q } else { e }.normalized();
+        to = q + vec2(e.x * r, e.y * r / FLAT);
+    }
+    // a corner too narrow for that
+    let (_, far, inside) = nearest(plan, to);
+    if inside && far >= r * 0.7 { to } else { from }
 }
 
 /// Every place of a plan that holds one of these letters.
@@ -261,21 +393,27 @@ fn level(lights: &[Light], at: Vec2) -> f32 {
 enum Thing {
     Pillar(usize),
     Ore(Ore, u32),
-    Works(Ore, u32, f32),
+    Works(Ore, u32, Rig),
     Mushrooms(u32),
     Tooth(u32),
     Lamp(u32, f32),
-    Brute(Brutal, f32),
+    Brute(Beast),
     Farmer,
 }
 
-fn ore_of(c: char) -> Ore {
+/// The kind of ore a letter of a plan is.
+pub fn ore_of(c: char) -> Ore {
     Ore::ALL[(c as usize - '1' as usize).min(2)]
 }
 
 /// The lights of a scene.
 fn lights(s: &Scene, t: f32) -> Vec<Light> {
-    let mut out = Vec::new();
+    let mut out = vec![Light {
+        // daylight up the way in
+        at: door(s.plan) + vec2(0.0, 6.0),
+        reach: vec2(120.0, 92.0),
+        warm: true,
+    }];
     for (c, at) in spots(s.plan, "m123") {
         // what glows by itself: the ore a good deal, the mushrooms a little
         let breath = 1.0 + trig::sin(t * 1.3 + at.x) * 0.03;
@@ -326,13 +464,13 @@ pub fn draw(d: &mut DrawList, t: f32, s: &Scene) {
     let from = VIEW * 0.5 - vec2(s.cam.x.round(), s.cam.y.round());
     p.d.clear(stone.mass);
     let lights = lights(s, t);
-    let lines = edges(s.plan);
+    let lines = outline(s.plan);
     let seen = |at: Vec2, margin: f32| {
         let q = at + from;
         q.x > -margin && q.y > -margin && q.x < VIEW.x + margin && q.y < VIEW.y + margin
     };
     p.at(from.x, from.y, 0.0, 1.0, 1.0, |p| {
-        rock(p, s, &stone, &lights, &lines, &seen);
+        rock(p, s, &stone, &lights, lines, &seen);
         let mut things: Vec<(f32, Vec2, Thing)> = Vec::new();
         for (i, line) in lines.iter().enumerate().skip(1) {
             let low = line.iter().fold(f32::MIN, |y, q| y.max(q.y));
@@ -358,15 +496,15 @@ pub fn draw(d: &mut DrawList, t: f32, s: &Scene) {
                 _ => {
                     ores += 1;
                     match s.works.get(ores - 1) {
-                        Some(&full) => Thing::Works(ore_of(c), seed, full),
-                        None => Thing::Ore(ore_of(c), seed),
+                        Some(&rig) if rig.bolts > 0 => Thing::Works(ore_of(c), seed, rig),
+                        _ => Thing::Ore(ore_of(c), seed),
                     }
                 }
             };
             things.push((at.y, at, thing));
         }
-        if let Some((at, act, u)) = s.brute {
-            things.push((at.y, at, Thing::Brute(act, u)));
+        if let Some(beast) = s.brute {
+            things.push((beast.at.y, beast.at, Thing::Brute(beast)));
         }
         if let Some((at, _, _)) = s.farmer {
             things.push((at.y, at, Thing::Farmer));
@@ -383,7 +521,7 @@ pub fn draw(d: &mut DrawList, t: f32, s: &Scene) {
             ) {
                 continue;
             }
-            stand(p, s, &stone, &lights, &lines, *at, thing);
+            stand(p, s, &stone, &lights, lines, *at, thing);
         }
         if let Some((at, way, f)) = &s.farmer
             && f.lamp
@@ -400,7 +538,8 @@ pub fn draw(d: &mut DrawList, t: f32, s: &Scene) {
                     let (s, c) = trig::sin_cos((i as f32 / 16.0 - 0.5) * PI * 1.1);
                     end + vec2(c * way.x * 106.0, s * 70.0)
                 }));
-                p.fill_a(Color::hex(0xfff0b8), 0.2, &beam);
+                // it does not light the rock overhead
+                p.shade(Color::hex(0xfff0b8).with_alpha(51), &lines[0], &beam);
             }
         }
     });
@@ -687,28 +826,36 @@ fn stand(
             p.tag("ore", seed)
                 .at(at.x, at.y, 0.0, 1.0, 1.0, |p| art::ore(p, kind, seed));
         }
-        Thing::Works(kind, seed, full) => {
+        Thing::Works(kind, seed, rig) => {
             p.gloom.1 = 0.0;
             p.tag("ore", seed)
                 .at(at.x, at.y - 4.0, 0.0, 1.0, 0.62, |p| {
                     art::ore(p, kind, seed)
                 });
             p.gloom.1 = 0.3 * (1.0 - light);
-            p.tag("extractor", seed)
-                .at(at.x, at.y + 5.0, 0.0, 0.86, 0.86, |p| {
+            // each turn of the wrench drives it down, and it springs back up
+            let tall = 1.0 - wobble(rig.since / 0.5, 1.5) * 0.24;
+            p.tag("extractor", seed).at(
+                at.x,
+                at.y + 5.0,
+                0.0,
+                0.86 * (2.0 - tall),
+                0.86 * tall,
+                |p| {
                     // each on its own beat
                     let was = p.t;
                     p.t += seed as f32 * 0.11;
                     extractor(
                         p,
                         &Extractor {
-                            on: true,
-                            full,
+                            on: rig.runs,
+                            full: rig.full,
                             ore: kind.colors()[0],
                         },
                     );
                     p.t = was;
-                });
+                },
+            );
         }
         Thing::Mushrooms(seed) => {
             p.gloom.1 *= 0.3;
@@ -729,21 +876,33 @@ fn stand(
             p.tag("lamp", seed)
                 .at(at.x, at.y, 0.0, 1.0, 1.0, |p| art::lamp(p, on, seed));
         }
-        Thing::Brute(act, u) => {
+        Thing::Brute(b) => {
             // dark as he is, he has a rim of cold light, and is never quite out of sight
             p.gloom.1 *= 0.3;
-            p.tag("brute", 0).at(at.x, at.y, 0.0, BRUTE, BRUTE, |p| {
-                if s.cleared < 0.5 {
-                    p.rim = Some((Color::hex(0x9fe3e0), 2.4));
-                    brute(p, act, u);
+            let hit = b.stung < 0.12;
+            // a blow flattens him for a moment
+            let tall = 1.0 - wobble(b.stung / 0.4, 1.5) * 0.12;
+            let (wide, high) = (BRUTE * (2.0 - tall) * b.side, BRUTE * tall);
+            let stride = vec2(b.stride.x * b.side, b.stride.y) / BRUTE;
+            p.tag("brute", 0).at(at.x, at.y, 0.0, wide, high, |p| {
+                if s.cleared < 0.5 || hit {
+                    p.rim = Some(if hit {
+                        (GLOVE, 4.0)
+                    } else {
+                        (Color::hex(0x9fe3e0), 2.4)
+                    });
+                    walking(p, b.act, b.u, stride);
                     p.rim = None;
                 }
-                brute(p, act, u);
+                walking(p, b.act, b.u, stride);
             });
         }
         Thing::Farmer => {
             let Some((_, way, f)) = &s.farmer else { return };
             p.gloom.1 = if f.lamp { 0.0 } else { p.gloom.1 };
+            if s.sore {
+                p.gloom = (GLOVE, 0.5);
+            }
             let flip = if way.x < 0.0 { -1.0 } else { 1.0 };
             p.tag("farmer", 0)
                 .at(at.x, at.y, 0.0, flip, 1.0, |p| farmer(p, f));
@@ -757,7 +916,7 @@ pub const BRUTE: f32 = 1.3;
 
 /// Black but for a round hole at `at`, `r` wide: how a picture opens and shuts.
 pub fn iris(p: &mut Pen, at: Vec2, r: f32) {
-    let n = 40;
+    let n = 80;
     let mut out = vec![
         vec2(-9.0, -9.0),
         vec2(-9.0, VIEW.y + 9.0),

@@ -83,48 +83,6 @@ fn play(mut bot: Bot, seed: u64, minutes: u32) -> Played {
     out
 }
 
-/// The buttons of a run as `sim`'s inline script.
-fn script(inputs: &[Input]) -> String {
-    let token = |i: &Input| {
-        let held = [
-            (i.left, "left"),
-            (i.right, "right"),
-            (i.up, "up"),
-            (i.down, "down"),
-            (i.a, "a"),
-            (i.b, "b"),
-            (i.start, "start"),
-            (i.mouse_left, "mouse_left"),
-        ];
-        let mut out: String = held
-            .iter()
-            .filter(|h| h.0)
-            .map(|h| h.1)
-            .collect::<Vec<_>>()
-            .join("+");
-        if let Some((x, y)) = i.pointer {
-            out = format!("{}@{x},{y}", if out.is_empty() { "wait" } else { &out });
-        }
-        if out.is_empty() {
-            "wait".to_string()
-        } else {
-            out
-        }
-    };
-    let mut out: Vec<(String, u32)> = Vec::new();
-    for input in inputs {
-        let token = token(input);
-        match out.last_mut() {
-            Some(last) if last.0 == token => last.1 += 1,
-            _ => out.push((token, 1)),
-        }
-    }
-    out.iter()
-        .map(|(token, n)| format!("{token}:{n}"))
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
 #[test]
 fn a_whole_game_ends_in_a_launch() {
     let played = play(Bot::new(), 1, 40);

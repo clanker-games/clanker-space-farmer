@@ -162,7 +162,7 @@ fn lean_x(facing: Facing) -> f32 {
 }
 
 /// Radians of the walk in a second: two steps to a turn.
-const STEPS: f32 = 12.5;
+pub(crate) const STEPS: f32 = 12.5;
 
 /// What A would do, here and now.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -180,6 +180,8 @@ pub enum Chore {
     Launch,
     Talk(Who),
     Shop,
+    /// In at the mouth of the cave.
+    Enter,
 }
 
 /// What stops the nearest tile's chore, for the line that says so.
@@ -189,6 +191,8 @@ pub enum Stuck {
     BasketFull,
     CrateFull,
     Growing,
+    /// Nobody goes into the cave with empty hands.
+    NoWrench,
 }
 
 impl World {
@@ -236,6 +240,13 @@ impl World {
         }
         if f.carries() > 0 && far(HOPPER) < 58.0 {
             return Ok(Chore::Tip);
+        }
+        if self.mouth().is_some_and(|at| far(at) < 58.0) {
+            return if self.wrench() {
+                Ok(Chore::Enter)
+            } else {
+                Err(Some(Stuck::NoWrench))
+            };
         }
         for (c, &at) in self.map().crates.iter().enumerate() {
             let stock: u32 = self.crates[c].iter().sum();
@@ -465,7 +476,12 @@ impl World {
             Chore::Tip | Chore::Drop(_) => Act::Tip,
             Chore::Take(_) => Act::Load,
             Chore::Oil(_) => Act::Oil,
-            Chore::Weld | Chore::Drive | Chore::Launch | Chore::Talk(_) | Chore::Shop => Act::None,
+            Chore::Weld
+            | Chore::Drive
+            | Chore::Launch
+            | Chore::Talk(_)
+            | Chore::Shop
+            | Chore::Enter => Act::None,
         });
         self.farmer.tipped = self.farmer.basket;
         let flying = self.fx.len();
@@ -499,7 +515,7 @@ impl World {
                 });
             }
             Chore::Water(i) => {
-                self.tiles[i as usize].wet = self.tuning.wet;
+                self.tiles[i as usize].wet = self.stays_wet();
                 self.farmer.can -= 1;
                 let at = self.map().tile_at(i as usize);
                 self.splash(at, 0.14);
@@ -590,6 +606,10 @@ impl World {
             }
             Chore::Talk(who) => self.begin_talk(who, events),
             Chore::Shop => self.open_shop(events),
+            Chore::Enter => {
+                self.go_in();
+                events.push(Event::Entered);
+            }
             Chore::Launch => {
                 self.scene = Scene::Launch;
                 self.scene_age = 0;

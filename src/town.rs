@@ -172,7 +172,7 @@ pub fn lost(planet: u32) -> &'static [Vec2] {
     static LOST: [&[Vec2]; 2] = [
         &[
             vec2(2.2 * T, 13.2 * T),
-            vec2(25.6 * T, 5.4 * T),
+            vec2(24.0 * T, 4.6 * T),
             vec2(9.8 * T, 3.8 * T),
             vec2(25.6 * T, 15.4 * T),
             vec2(4.6 * T, 22.6 * T),

@@ -2,6 +2,7 @@
 
 use crate::asks::Ask;
 use crate::crop_art::Crop;
+use crate::den::Mine;
 use crate::farm::Tile;
 use crate::looks::LONG;
 use crate::orders::{EVERY, Order};
@@ -9,7 +10,7 @@ use crate::planet::*;
 use crate::robot_art::Kind;
 use crate::robots::Robot;
 use crate::town::{Good, Told, Town};
-use crate::{LESSONS, Scene, Tuning, World};
+use crate::{Scene, Tuning, World};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -36,6 +37,9 @@ pub struct Kept {
     /// A farm put away before there was a town finds one when it is taken up again.
     #[serde(default)]
     town: KeptTown,
+    /// A farm put away before its cave could be gone into has it still to clear.
+    #[serde(default)]
+    mine: Mine,
 }
 
 /// The asks by name, so one added later breaks no save.
@@ -146,6 +150,7 @@ impl World {
                 chats: self.town.chats,
                 oiled: self.town.oiled,
             },
+            mine: self.mine.clone(),
         }
     }
 
@@ -209,13 +214,21 @@ impl World {
         for (ask, told) in kept.town.told {
             w.town.told[ask as usize] = told;
         }
+        w.mine = if kept.mine.works.is_empty() {
+            Mine::new(w.planet)
+        } else {
+            kept.mine
+        };
         w.lessons = kept.lessons;
         // a lesson that is no longer given is no reason to lose a farm
-        w.lessons
-            .taken
-            .retain(|taken| LESSONS.iter().any(|l| l.name == taken.lesson));
+        w.lessons.taken.retain(|taken| {
+            crate::lessons::every()
+                .iter()
+                .any(|l| l.name == taken.lesson)
+        });
         w.check_farm()?;
         w.check_town()?;
+        w.check_mine()?;
         Ok(w)
     }
 
@@ -227,7 +240,7 @@ impl World {
 
     /// What must hold of a farm, whatever the tuning.
     pub(crate) fn check_farm(&self) -> Result<(), String> {
-        self.lessons.check(LESSONS)?;
+        self.lessons.check(&crate::lessons::every())?;
         if self.tiles.len() != TILES {
             return Err(format!("{} tiles, not {TILES}", self.tiles.len()));
         }

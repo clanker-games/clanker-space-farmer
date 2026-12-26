@@ -6,6 +6,8 @@ mod asks;
 mod cave;
 mod cave_art;
 mod crop_art;
+mod den;
+mod den_view;
 mod farm;
 mod farmer_art;
 mod folk_art;
@@ -35,9 +37,12 @@ mod weld;
 mod weld_art;
 
 pub use asks::Ask;
+pub use cave_art::Ore;
 pub use crop_art::{Crop, RIPE};
+pub use den::{BOLTS, Den, Foe, Job, Mine, Way, Work, ores, plan};
 pub use farm::{Chore, Facing, Farmer, Stuck, Tile, Tractor};
 pub use folk_art::Who;
+pub use later_art::Brutal;
 pub use lessons::LESSONS;
 pub use orders::{Blank, Order, Then, What};
 pub use planet::*;
@@ -92,6 +97,16 @@ pub struct Tuning {
     pub grease: f32,
     pub rods: f32,
     pub boards: u32,
+    pub hearts: u32,
+    pub brute_hits: [u32; 2],
+    pub brute_speed: f32,
+    pub brute_hears: f32,
+    pub pull: f32,
+    pub glass: u32,
+    pub boons: [u32; 3],
+    pub shard_wet: f32,
+    pub ember_pace: f32,
+    pub curl_pace: f32,
 }
 
 impl Default for Tuning {
@@ -226,9 +241,92 @@ pub enum Event {
     Refused,
     /// Dash has set out for the rocket.
     MailOut,
+    /// The first weld is done, and the farmer keeps the wrench.
+    Wrench,
+    /// In at the mouth of the cave. The places of what follows are places in it.
+    Entered,
+    Swung {
+        x: f32,
+        y: f32,
+    },
+    /// The wrench hits the brute, twice as hard while his claws stick.
+    Bonked {
+        hard: bool,
+        x: f32,
+        y: f32,
+    },
+    Roared {
+        x: f32,
+        y: f32,
+    },
+    Stomped {
+        x: f32,
+        y: f32,
+    },
+    /// He lifts his arm.
+    Wound {
+        x: f32,
+        y: f32,
+    },
+    Swiped {
+        x: f32,
+        y: f32,
+    },
+    Hurt {
+        x: f32,
+        y: f32,
+    },
+    Fell {
+        x: f32,
+        y: f32,
+    },
+    ThrownOut,
+    Beaten {
+        x: f32,
+        y: f32,
+    },
+    Cleared,
+    /// A turn of the wrench on an extractor.
+    Bolted {
+        x: f32,
+        y: f32,
+    },
+    /// The `n`th extractor of so many runs.
+    SetUp {
+        n: u32,
+        of: u32,
+    },
+    Emptied {
+        ore: Ore,
+        n: u32,
+        x: f32,
+        y: f32,
+    },
+    /// There is enough of an ore for what it does.
+    Boon {
+        ore: Ore,
+    },
 }
 
 impl Event {
+    /// Where in the cave it happened.
+    fn below(&self) -> Option<(f32, f32)> {
+        match *self {
+            Event::Swung { x, y }
+            | Event::Bonked { x, y, .. }
+            | Event::Roared { x, y }
+            | Event::Stomped { x, y }
+            | Event::Wound { x, y }
+            | Event::Swiped { x, y }
+            | Event::Hurt { x, y }
+            | Event::Fell { x, y }
+            | Event::Beaten { x, y }
+            | Event::Bolted { x, y }
+            | Event::Emptied { x, y, .. } => Some((x, y)),
+            _ => None,
+        }
+    }
+
     /// Where it happened, if it has a place.
     fn place(&mut self) -> Option<(&mut f32, &mut f32)> {
         match self {
@@ -264,6 +362,8 @@ pub enum Scene {
     Shop,
     /// The notebook of what was asked.
     Notes,
+    /// A visit to the cave, from its mouth and back to it.
+    Cave,
     /// A model sheet, for whoever draws the game.
     Sheet,
 }
@@ -383,6 +483,9 @@ pub struct World {
     pub talk: Option<Talk>,
     /// What is chosen on Burr's shelf.
     pub pick: u32,
+    pub mine: Mine,
+    /// Whoever is in the cave.
+    pub den: Option<Den>,
     pub lessons: Lessons,
 }
 
@@ -400,6 +503,10 @@ pub enum News {
     Found { n: u32, of: u32 },
     AskTaken(Ask),
     AskDone(Ask),
+    Wrench,
+    Cleared,
+    ThrownOut,
+    Boon(Ore),
 }
 
 impl World {
@@ -450,6 +557,8 @@ impl World {
             town: Town::new(0),
             talk: None,
             pick: 0,
+            mine: Mine::new(0),
+            den: None,
             lessons: Lessons::default(),
             tuning,
         }
@@ -489,6 +598,12 @@ impl World {
         self.planet = was.planet + 1;
         self.scene = Scene::Farm;
         self.move_town(was.town);
+        // the extractors stay behind, and what the ore did for the robots comes along
+        self.mine = Mine {
+            visits: was.mine.visits,
+            ore: was.mine.ore,
+            ..Mine::new(self.planet)
+        };
         self.farmer.seed = self.crops()[0];
         self.farmer.big_basket = was.farmer.big_basket;
         self.farmer.wave = 1.6;
@@ -614,17 +729,9 @@ impl World {
         self.park();
         robots::step(self, &blocks, events);
         self.step_town(&blocks, events);
-        let e = self
-            .tuning
-            .wrap
-            .delta(self.cam, self.farmer.pos + vec2(0.0, -30.0));
-        self.cam = self.tuning.wrap.norm(self.cam + e * 0.11);
-        if let Some((_, age)) = &mut self.news {
-            *age += 1;
-            if *age > 210 {
-                self.news = None;
-            }
-        }
+        self.extract();
+        self.follow();
+        self.tick_news();
         let pressed = input.newly_pressed(&self.prev);
         if self.scene == Scene::Farm && !self.robots.is_empty() && !self.farmer.driving {
             if pressed.start {
@@ -641,6 +748,24 @@ impl World {
             events.push(Event::PanelOpened);
         }
         Lessons::step_in(self, LESSONS, |w| &mut w.lessons);
+    }
+
+    /// The camera goes after the farmer.
+    pub(crate) fn follow(&mut self) {
+        let e = self
+            .tuning
+            .wrap
+            .delta(self.cam, self.farmer.pos + vec2(0.0, -30.0));
+        self.cam = self.tuning.wrap.norm(self.cam + e * 0.11);
+    }
+
+    pub(crate) fn tick_news(&mut self) {
+        if let Some((_, age)) = &mut self.news {
+            *age += 1;
+            if *age > 210 {
+                self.news = None;
+            }
+        }
     }
 
     /// The robot under the pointer, by its place in the list.
@@ -682,6 +807,9 @@ impl World {
         if leave {
             self.weld = None;
             self.go(Scene::Farm);
+            if self.tractor.welds == 1 && self.planet == 0 && self.mine.visits == 0 {
+                events.push(Event::Wrench);
+            }
             if self.tractor.strength > 0 {
                 self.tractor.glad = 0.0;
                 self.stars(self.tractor.pos + vec2(14.0, -40.0), 7, 0.1);
@@ -744,6 +872,7 @@ impl Game for World {
             Scene::Talk => self.step_talk(input, events),
             Scene::Shop => self.step_shop(input, events),
             Scene::Notes => self.step_notes(input),
+            Scene::Cave => self.step_cave(input, events),
             Scene::Sheet => {}
             Scene::End => {
                 let on = self.planet == 0 && !pressed.b;
@@ -775,6 +904,10 @@ impl Game for World {
                 Event::Found { n, of, .. } => News::Found { n, of },
                 Event::AskTaken { ask } => News::AskTaken(ask),
                 Event::AskDone { ask } => News::AskDone(ask),
+                Event::Wrench => News::Wrench,
+                Event::Cleared => News::Cleared,
+                Event::ThrownOut => News::ThrownOut,
+                Event::Boon { ore } => News::Boon(ore),
                 _ => continue,
             };
             self.news = Some((news, 0));
@@ -805,6 +938,7 @@ impl Game for World {
                 view::farm(self, d);
                 talk::draw_notes(self, d);
             }
+            Scene::Cave => den_view::draw(self, d),
             Scene::Weld => weld_art::draw(self, d),
             Scene::Sheet => sheet::draw(self, d),
             Scene::Launch | Scene::End => launch::draw(self, d),
@@ -838,6 +972,9 @@ impl Game for World {
                 | Event::LetterGiven { .. }
                 | Event::Found { .. }
                 | Event::Bought { .. }
+                | Event::Cleared
+                | Event::SetUp { .. }
+                | Event::Emptied { .. }
         )
     }
 
@@ -856,6 +993,7 @@ impl Game for World {
     fn check_invariants(&self) -> Result<(), String> {
         self.check_farm()?;
         self.check_town()?;
+        self.check_mine()?;
         if self.farmer.can > self.can_room() || self.farmer.carries() > self.basket_room() {
             return Err(format!(
                 "the farmer holds {} water and {} crops",
@@ -912,15 +1050,41 @@ impl Game for World {
             Event::LetterGiven { .. } => "letter",
             Event::Found { .. } => "found",
             Event::Refused => "refused",
+            Event::Wrench | Event::Cleared | Event::Boon { .. } => "news",
+            Event::Entered => "gulp",
+            Event::Swung { .. } => "swing",
+            Event::Bonked { hard, .. } => {
+                if *hard {
+                    "bonk_hard"
+                } else {
+                    "bonk"
+                }
+            }
+            Event::Roared { .. } => "bellow",
+            Event::Stomped { .. } => "stomp",
+            Event::Wound { .. } => "growl",
+            Event::Swiped { .. } => "swipe",
+            Event::Hurt { .. } => "hurt",
+            Event::Fell { .. } | Event::Beaten { .. } => "flop",
+            Event::ThrownOut => "gulp",
+            Event::Bolted { .. } => "clank",
+            Event::SetUp { .. } => "work",
+            Event::Emptied { .. } => "found",
         })
     }
 
     fn sound_at(event: &Event) -> Option<(f32, f32)> {
-        event.clone().place().map(|(x, y)| (*x, *y))
+        event
+            .below()
+            .or_else(|| event.clone().place().map(|(x, y)| (*x, *y)))
     }
 
     fn ear(&self, _seat: u32) -> Option<(f32, f32)> {
-        Some((self.cam.x, self.cam.y))
+        let cam = match &self.den {
+            Some(den) if !den.outside() => den.cam,
+            _ => self.cam,
+        };
+        Some((cam.x, cam.y))
     }
 
     fn voices(&self, _seat: u32, voices: &mut Voices) {
@@ -940,7 +1104,9 @@ impl Game for World {
     }
 
     fn goals(&self, goals: &mut Goals) {
-        self.lessons.goals(LESSONS, goals);
+        self.lessons.goals(&lessons::every(), goals);
+        goals.reach("cave_cleared", self.mine.cleared);
+        goals.reach("cave_works_all", self.mine.works.iter().all(Work::runs));
         goals.reach("rocket_full", self.full());
         goals.reach("furrow_round", self.round > 0);
         goals.reach("the_end", self.scene == Scene::End);

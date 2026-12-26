@@ -247,6 +247,16 @@ fn does(w: &World, p: &mut Pen) {
                     "{a} Look in Burr's book".into()
                 }
             }
+            Ok(Chore::Enter) => {
+                if w.mine.cleared {
+                    "{a} Go down to your extractors".into()
+                } else {
+                    "{a} Go into the cave".into()
+                }
+            }
+            Err(Some(Stuck::NoWrench)) => {
+                "It growls! Weld the tractor first, and bring the wrench".into()
+            }
             Err(Some(Stuck::CanEmpty)) => "Your can is empty".into(),
             Err(Some(Stuck::BasketFull)) => "Your basket is full".into(),
             Err(Some(Stuck::CrateFull)) => "This crate is full".into(),
@@ -259,19 +269,28 @@ fn does(w: &World, p: &mut Pen) {
             }
         }
     };
-    let width = letters::width(Face::Plain, &words, 26.0) + 44.0;
+    pill(p, &words);
+}
+
+/// The line at the foot of the picture.
+pub fn pill(p: &mut Pen, words: &str) {
+    let width = letters::width(Face::Plain, words, 26.0) + 44.0;
     p.tag("does", 0).sh1(
         CREAM,
         3.0,
         rr(640.0 - width / 2.0, 652.0, width, 48.0, 16.0),
     );
-    letters::centered(p.d, Face::Plain, 640.0, 685.0, 26.0, INK, &words);
+    letters::centered(p.d, Face::Plain, 640.0, 685.0, 26.0, INK, words);
 }
 
 fn lesson(w: &World, p: &mut Pen) {
-    let Some(now) = w.lessons.now(LESSONS) else {
-        return;
-    };
+    if let Some(now) = w.lessons.now(LESSONS) {
+        asked(p, &now);
+    }
+}
+
+/// A lesson's line, over the picture.
+pub fn asked(p: &mut Pen, now: &engine::lessons::Now<World>) {
     let words = now.step.text;
     let width = letters::width(Face::Plain, words, 26.0) + 52.0;
     // it drops in from above
@@ -282,7 +301,7 @@ fn lesson(w: &World, p: &mut Pen) {
     letters::text(p.d, Face::Plain, x + 26.0, y + 35.0, 26.0, INK, words);
 }
 
-fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
+pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
     let k = (age as f32 / 12.0)
         .min(1.0)
         .min((210 - age.min(210)) as f32 / 12.0);
@@ -314,6 +333,19 @@ fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
             "The furrow meets itself: 32 new tiles.",
         ),
         News::Cracked => ("The weld cracked".into(), "Weld it again where it stands."),
+        News::Wrench => (
+            "You kept the wrench!".into(),
+            "It's good for more than tractors.",
+        ),
+        News::Cleared => (
+            "The cave is yours!".into(),
+            "Now set up an extractor on every ore.",
+        ),
+        News::ThrownOut => (
+            "Out you go!".into(),
+            "Nothing is lost, but he gets his breath back too.",
+        ),
+        News::Boon(ore) => (format!("{} for the robots!", ore.does_to()), ore.does()),
         News::Full => ("The rocket is full!".into(), "Climb in at the door."),
         News::MailOut => (
             "The mail is here!".into(),
@@ -465,6 +497,12 @@ pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
     for robot in &w.robots {
         let color = [TEAL_L, RED_L, GOLD, PLUM][robot.kind as usize];
         dot(robot.pos, color, 2.2);
+    }
+    if let Some(at) = w.map().cave {
+        dot(at, ROCK, 3.6);
+        if w.brims() {
+            dot(at, GOLD, 2.6 + trig::sin(w.clock as f32 * 0.12) * 0.6);
+        }
     }
     // whoever has something for you, or wants to hear of something
     let beat = 3.0 + trig::sin(w.clock as f32 * 0.12) * 0.7;
