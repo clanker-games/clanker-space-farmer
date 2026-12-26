@@ -36,6 +36,8 @@ fn fruit(kind: Crop) -> (f32, f32) {
         Crop::Berry => (-8.0, -20.0),
         Crop::Vine => (4.0, -44.0),
         Crop::Root => (-1.0, -12.0),
+        Crop::Stalk => (1.0, -50.0),
+        Crop::Cloud => (0.0, -17.0),
     }
 }
 
@@ -60,7 +62,7 @@ pub fn under(p: &mut Pen, o: &Plant) {
 }
 
 /// Light round a place, with a few rays that turn slowly.
-fn glow(p: &mut Pen, x: f32, y: f32, r: f32) {
+pub(crate) fn glow(p: &mut Pen, x: f32, y: f32, r: f32) {
     p.fill_a(FLAME_L, 0.36, &ell(x, y, r * 1.25, r * 1.25));
     p.fill_a(FLAME_L, 0.6, &ell(x, y, r * 0.92, r * 0.92));
     for i in 0..8 {
@@ -147,7 +149,7 @@ pub fn face(p: &mut Pen, o: &Plant, f: &Face) {
     }
     let ripe = o.stage >= RIPE;
     if o.quirks.has(Quirk::Strolling) && ripe {
-        let hangs = matches!(o.kind, Crop::Berry | Crop::Vine);
+        let hangs = matches!(o.kind, Crop::Berry | Crop::Vine | Crop::Stalk);
         waiting_legs(p, f, hangs, o.seed);
     }
     if o.quirks.has(Quirk::Hasty) {
@@ -319,6 +321,8 @@ fn lying(kind: Crop) -> (f32, f32) {
         Crop::Berry => (-12.6, 12.6),
         Crop::Vine => (-10.5, 11.0),
         Crop::Root => (-11.0, 12.0),
+        Crop::Stalk => (-11.0, 13.0),
+        Crop::Cloud => (-10.0, 12.0),
     }
 }
 
@@ -1036,7 +1040,7 @@ fn stage(w: &World, p: &mut Pen, crop: Crop, quirks: Quirks) {
         ..Plant::ripe(crop, 4)
     };
     let s = if quirks.has(Quirk::Big) { 3.1 } else { 3.7 };
-    let s = if crop == Crop::Vine { s * 0.82 } else { s };
+    let s = if matches!(crop, Crop::Vine | Crop::Stalk) { s * 0.82 } else { s };
     p.at(c, y + 8.0, 0.0, s, s, |p| crop_art::crop(p, &plant));
     // how it is called
     let names: Vec<&str> = quirks.iter().map(Quirk::name).collect();
@@ -1351,7 +1355,7 @@ fn sprouting(p: &mut Pen, lens: &Lens) {
         ..Plant::ripe(lens.crop, 4)
     };
     let s = if lens.quirk == Quirk::Big { 3.6 } else { 4.4 };
-    let s = if lens.crop == Crop::Vine { s * 0.8 } else { s };
+    let s = if matches!(lens.crop, Crop::Vine | Crop::Stalk) { s * 0.8 } else { s };
     p.at(at.x, at.y + 8.0, 0.0, s, s, |p| crop_art::crop(p, &plant));
 }
 

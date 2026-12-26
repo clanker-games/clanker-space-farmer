@@ -66,7 +66,7 @@ const DUSK: Color = Color::hex(0x7d6796);
 const DUSK_S: Color = Color::hex(0x5d4b75);
 const FLAX: Color = Color::hex(0xcd8a4a);
 const FLAX_S: Color = Color::hex(0x95572d);
-const LIME: Color = Color::hex(0xb7d93c);
+pub const LIME: Color = Color::hex(0xb7d93c);
 const LIME_S: Color = Color::hex(0x7fa522);
 const WINE: Color = Color::hex(0xa9536a);
 const SHOOT: Color = Color::hex(0xc9cf6a);
@@ -494,6 +494,7 @@ fn cloudberry(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
             }
             if i == 4 {
                 eyes(p, o, x, y + 0.4, 3.9, 3.5);
+                crate::lab_art::face(p, o, &crate::lab_art::Face::at(x, y, s));
             }
         }
     });
@@ -643,6 +644,7 @@ fn limestalk(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
         );
         if i == 3 {
             eyes(p, o, x, y + 0.6, 4.0, 3.4);
+            crate::lab_art::face(p, o, &crate::lab_art::Face::at(x, y, r));
         }
     }
 }

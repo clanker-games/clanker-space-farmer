@@ -854,6 +854,11 @@ impl Placed {
     }
 }
 
+/// How far a piece reaches from its middle.
+pub(crate) fn foot_of(piece: Piece, turn: u8) -> Vec2 {
+    half(piece, turn)
+}
+
 fn half(piece: Piece, turn: u8) -> Vec2 {
     let (w, h) = piece.foot(turn);
     vec2(w as f32, h as f32) * (CELL / 2.0)
@@ -906,6 +911,10 @@ pub enum No {
     Many,
     /// One screen would hold more than can be drawn in good time.
     Crowd,
+    /// In the farmer's room: over its edge, on its furniture, or before its door.
+    Wall,
+    Furniture,
+    Door,
 }
 
 impl No {
@@ -920,6 +929,9 @@ impl No {
             No::Tractor => "The tractor is in the way",
             No::Many => "This planet is full of things",
             No::Crowd => "Too crowded here",
+            No::Wall => "That is the wall",
+            No::Furniture => "Something stands here",
+            No::Door => "Keep the way clear",
         }
     }
 }
@@ -974,13 +986,6 @@ impl Decor {
         self.store[piece as usize] += n;
         self.got[piece as usize] += n;
     }
-
-    /// Everything that stands about goes into the box again.
-    pub(crate) fn pack_up(&mut self) {
-        for placed in std::mem::take(&mut self.placed) {
-            self.store[placed.piece as usize] += 1;
-        }
-    }
 }
 
 /// What is in the first box.
@@ -993,7 +998,7 @@ const FIRST_BOX: [(Piece, u32); 5] = [
 ];
 
 /// How near the edge of a round thing a box comes: below 1 they touch.
-fn meets(e: Vec2, half: Vec2, r: Vec2) -> bool {
+pub(crate) fn meets(e: Vec2, half: Vec2, r: Vec2) -> bool {
     let near = vec2(
         (e.x.abs() - half.x).max(0.0) / r.x,
         (e.y.abs() - half.y).max(0.0) / r.y,
@@ -1071,6 +1076,9 @@ impl World {
     /// Whether a piece may be put down there now: where there is room, and nothing is parked or
     /// lies about.
     pub fn fits(&self, piece: Piece, turn: u8, cell: (u8, u8)) -> Result<(), No> {
+        if self.at_home() {
+            return self.has_room_inside(piece, turn, cell);
+        }
         self.has_room(piece, turn, cell)?;
         if piece.flat() {
             return Ok(());
@@ -1106,11 +1114,11 @@ impl World {
         let mut out = vec![
             (DOOR + vec2(0.0, 22.0), vec2(40.0, 30.0)),
             (HOPPER + vec2(6.0, 18.0), vec2(34.0, 24.0)),
-            (
-                crate::town::hatch(self.planet) + vec2(0.0, 10.0),
-                vec2(40.0, 20.0),
-            ),
         ];
+        out.extend(
+            map.hatch
+                .map(|at| (at + vec2(0.0, 10.0), vec2(40.0, 20.0))),
+        );
         out.extend(
             map.crates
                 .iter()
@@ -1128,16 +1136,14 @@ impl World {
             out.push((table + vec2(0.0, 18.0), vec2(54.0, 24.0)));
         }
         out.push((self.forge_at() + vec2(0.0, 18.0), vec2(66.0, 26.0)));
-        if self.planet == 0 {
-            out.push((crate::STALL, vec2(60.0, 24.0)));
-            out.push((crate::BOARD, vec2(46.0, 24.0)));
-        }
+        out.extend(self.stall().map(|at| (at, vec2(60.0, 24.0))));
+        out.extend(self.board().map(|at| (at, vec2(46.0, 24.0))));
         // the letters, and where everybody comes together of an evening
         out.push((crate::MAILBOX + vec2(0.0, 14.0), vec2(30.0, 22.0)));
         out.push((self.square() + vec2(0.0, 6.0), vec2(150.0, 62.0)));
         let (pond, r) = map.ponds[0];
         out.push((pond + vec2(0.0, r.y + 40.0), vec2(150.0, 32.0)));
-        let secret = crate::SECRET[self.planet as usize % 2];
+        let secret = crate::SECRET[crate::nth(self.planet)];
         out.push((secret + vec2(-46.0, 26.0), vec2(134.0, 54.0)));
         out
     }
@@ -1152,12 +1158,12 @@ impl World {
 
     /// The piece at a place, by its number: one that stands before one that lies.
     pub fn piece_at(&self, at: Vec2) -> Option<usize> {
-        let wrap = self.globe();
+        let wrap = self.ground();
         let covers = |p: &Placed| {
             let (e, r) = (wrap.delta(p.at(wrap), at), p.half());
             e.x.abs() <= r.x && e.y.abs() <= r.y
         };
-        let placed = &self.decor.placed;
+        let placed = self.laid_out();
         placed
             .iter()
             .position(|p| !p.piece.flat() && covers(p))
@@ -1187,8 +1193,8 @@ impl World {
             since: 0.0,
             touched: LONG,
         };
-        self.decor.placed.push(placed);
-        let at = placed.at(self.globe());
+        self.laid_out_mut().push(placed);
+        let at = placed.at(self.ground());
         events.push(Event::SetDown {
             piece,
             x: at.x,
@@ -1199,9 +1205,9 @@ impl World {
 
     /// Takes a piece up and into the box.
     pub fn take_up(&mut self, i: usize, events: &mut Vec<Event>) -> Placed {
-        let placed = self.decor.placed.remove(i);
+        let placed = self.laid_out_mut().remove(i);
         self.decor.store[placed.piece as usize] += 1;
-        let at = placed.at(self.globe());
+        let at = placed.at(self.ground());
         events.push(Event::TakenUp {
             piece: placed.piece,
             x: at.x,
@@ -1285,7 +1291,7 @@ impl World {
             Piece::StoneGrump => self.mine.cleared,
             Piece::Weathervane => self.robots.len() >= 4 && self.robots.iter().all(|r| r.ordered),
             Piece::Kite => self.town.told(Ask::Friend).stage == Stage::Done,
-            Piece::LittleRocket => self.planet > 0,
+            Piece::LittleRocket => self.planet > 0 || !self.away.is_empty(),
             _ => false,
         }
     }
@@ -1419,7 +1425,9 @@ impl World {
             return Err(format!("{} kinds of pieces put away", d.store.len()));
         }
         for piece in Piece::ALL {
-            let out = d.placed.iter().filter(|p| p.piece == piece).count() as u32;
+            let here = d.placed.iter().chain(&self.home.placed).map(|p| p.piece);
+            let there = self.away.iter().flat_map(crate::Left::pieces);
+            let out = here.chain(there).filter(|&p| p == piece).count() as u32;
             let (store, got) = (d.store[piece as usize], d.got[piece as usize]);
             if store + out != got {
                 return Err(format!(

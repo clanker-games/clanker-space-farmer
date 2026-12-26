@@ -13,6 +13,9 @@ use std::f32::consts::{PI, TAU};
 /// The last stage: ripe.
 pub const RIPE: u8 = 4;
 
+/// How many crops there are, all planets together.
+pub const CROPS: usize = 6;
+
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
 )]
@@ -24,11 +27,27 @@ pub enum Crop {
     Vine,
     /// It never needs water, and is slow.
     Root,
+    /// Two hang on each, and it drinks for two.
+    Stalk,
+    /// It glows, and grows by its own light after dark.
+    Cloud,
 }
 
 impl Crop {
     /// What grows on each planet.
-    pub const PAIRS: [[Crop; 2]; 2] = [[Crop::Melon, Crop::Berry], [Crop::Vine, Crop::Root]];
+    pub const PAIRS: [[Crop; 2]; crate::PLANETS] = [
+        [Crop::Melon, Crop::Berry],
+        [Crop::Vine, Crop::Root],
+        [Crop::Stalk, Crop::Cloud],
+    ];
+    pub const ALL: [Crop; CROPS] = [
+        Crop::Melon,
+        Crop::Berry,
+        Crop::Vine,
+        Crop::Root,
+        Crop::Stalk,
+        Crop::Cloud,
+    ];
     /// Its place in its planet's pair, and so in the cargo, a basket and a crate.
     pub fn index(self) -> usize {
         self as usize % 2
@@ -48,6 +67,8 @@ impl Crop {
             Crop::Berry => "droopberries",
             Crop::Vine => "bellvines",
             Crop::Root => "pinkroots",
+            Crop::Stalk => "limestalks",
+            Crop::Cloud => "cloudberries",
         }
     }
     /// Grown from seed off the biology table.
@@ -57,6 +78,8 @@ impl Crop {
             Crop::Berry => "quirky droopberries",
             Crop::Vine => "quirky bellvines",
             Crop::Root => "quirky pinkroots",
+            Crop::Stalk => "quirky limestalks",
+            Crop::Cloud => "quirky cloudberries",
         }
     }
     /// A single one.
@@ -66,6 +89,8 @@ impl Crop {
             Crop::Berry => "droopberry",
             Crop::Vine => "bellvine",
             Crop::Root => "pinkroot",
+            Crop::Stalk => "limestalk",
+            Crop::Cloud => "cloudberry",
         }
     }
     pub fn other(self) -> Crop {
@@ -78,6 +103,8 @@ impl Crop {
             Crop::Berry => BERRY,
             Crop::Vine => SKY,
             Crop::Root => PINK,
+            Crop::Stalk => later_art::LIME,
+            Crop::Cloud => PINK,
         }
     }
 }
@@ -227,6 +254,14 @@ fn any(p: &mut Pen, o: &Plant) {
         Crop::Berry => growing(p, o, BERRY_L, |p, b| grown(p, o, b)),
         Crop::Vine => later_art::crop(p, Later::Bellvine, o),
         Crop::Root => later_art::crop(p, Later::Pinkroot, o),
+        Crop::Stalk => later_art::crop(p, Later::Limestalk, o),
+        Crop::Cloud => {
+            if o.stage >= 3 {
+                let r = if o.stage >= RIPE { 30.0 } else { 20.0 };
+                lab_art::glow(p, 0.0, -18.0, r + trig::sin(p.t * 1.7 + o.seed as f32));
+            }
+            later_art::crop(p, Later::Cloudberry, o)
+        }
     }
 }
 
@@ -460,5 +495,7 @@ pub fn picked(p: &mut Pen, kind: Crop) {
         }
         Crop::Vine => later_art::picked_bell(p),
         Crop::Root => later_art::picked_root(p),
+        Crop::Stalk => later_art::picked(p, Later::Limestalk),
+        Crop::Cloud => later_art::picked(p, Later::Cloudberry),
     }
 }

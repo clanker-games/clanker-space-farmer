@@ -73,6 +73,8 @@ pub struct Crew {
     /// Trips made, and how the last one went.
     pub trips: u32,
     pub last: Option<Report>,
+    /// They were called out for a launch, and go back for ore once the farmer is here again.
+    pub goes_on: bool,
 }
 
 /// Why nobody sets off.
@@ -175,8 +177,8 @@ pub fn called(floor: u32) -> &'static str {
 
 impl World {
     /// Where one stands to ring the bell.
-    pub fn bell_front(&self) -> Vec2 {
-        self.map().bell + vec2(0.0, 20.0)
+    pub fn bell_front(&self) -> Option<Vec2> {
+        Some(self.map().bell? + vec2(0.0, 20.0))
     }
 
     /// A robot of this id, wherever it is.
@@ -593,9 +595,12 @@ impl World {
 
     /// The rocket waits for nobody: out of the cave with all of them, at once.
     pub(crate) fn crew_at_once(&mut self) {
+        self.crew.goes_on = false;
         let Some(trip) = self.crew.out.take() else {
             return;
         };
+        let plan = self.crew.plan;
+        self.crew.goes_on = plan.errand == Errand::Fetch && plan.again && !trip.called;
         let mut hands: Vec<Hand> = trip.between.into_iter().map(|b| b.hand).collect();
         for den in self.den.iter_mut().chain(&mut self.below) {
             hands.append(&mut den.crew);
@@ -606,6 +611,16 @@ impl World {
         }
         for r in &mut self.robots {
             r.trip = None;
+        }
+    }
+
+    /// The farmer is back: those who fetch ore again and again go on with it.
+    pub(crate) fn crew_goes_on(&mut self) {
+        if std::mem::take(&mut self.crew.goes_on) && self.goers().next().is_some() {
+            self.crew.out = Some(Trip {
+                rests: true,
+                ..Trip::new(&[0])
+            });
         }
     }
 

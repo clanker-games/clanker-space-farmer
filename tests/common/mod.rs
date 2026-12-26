@@ -14,8 +14,9 @@ pub struct Bot {
     pub idle: u64,
     /// It stops farming once all four robots have their orders and the furrow is round.
     pub rests: bool,
-    /// It flies on to the next planet.
+    /// It flies on once the rocket is full, and where to.
     pub flies_on: bool,
+    pub goes_to: u32,
     /// It does what the townsfolk ask, and spends its cogs.
     pub neighbor: bool,
     /// It has a word with everybody every day, gives them things, reads its letters, picks up
@@ -66,6 +67,7 @@ impl Bot {
             idle: 0,
             rests: false,
             flies_on: false,
+            goes_to: 1,
             neighbor: false,
             friendly: false,
             caves: false,
@@ -87,9 +89,23 @@ impl Bot {
         } else {
             w.farmer.pos
         };
-        let e = w.globe().delta(from, to);
+        let mut e = w.globe().delta(from, to);
         if e.length() <= near {
             return None;
+        }
+        // round a house in the way, where there is room to come at it from any side
+        if w.planet == 2 {
+            for &(middle, r) in w.map().blocks() {
+                let c = w.globe().delta(from, middle);
+                let r = r + vec2(16.0, 14.0);
+                let (a, way) = (vec2(c.x / r.x, c.y / r.y), vec2(e.x / r.x, e.y / r.y));
+                let k = (a.dot(way) / way.dot(way)).clamp(0.0, 1.0);
+                let there = (a - way).length() < 1.1;
+                if (a - way * k).length() < 1.0 && !there {
+                    e = w.globe().delta(from, corner(w, from, to));
+                    break;
+                }
+            }
         }
         let (x, y) = (
             e.x.abs() > 4.0 && e.x.abs() > e.y.abs() * 0.4,
@@ -115,6 +131,16 @@ impl Bot {
                 a: tap && (w.scene == Scene::Title || w.scene == Scene::End && self.flies_on),
                 ..Input::NONE
             },
+            Scene::Stars => {
+                let to = favors_on(w).filter(|_| self.neighbor);
+                let to = to.unwrap_or(self.goes_to);
+                let there = w.stars.as_ref().is_some_and(|s| s.to == to);
+                Input {
+                    right: tap && !there,
+                    a: tap && there,
+                    ..Input::NONE
+                }
+            }
             Scene::Orders => self.fill_in(w, tap),
             Scene::Talk if self.friendly => gives(w, tap),
             // yes to everything
@@ -147,12 +173,15 @@ impl Bot {
                     let walks = input.axis_x() != 0.0 || input.axis_y() != 0.0;
                     if walks && self.was.distance(w.farmer.pos) < 12.0 {
                         self.round_it = 45;
+                        // the way back up to here is no standing still
+                        self.was = vec2(-1000.0, 0.0);
+                    } else {
+                        self.was = w.farmer.pos;
                     }
-                    self.was = w.farmer.pos;
                 }
                 // a door holds whoever walks up to it: a step to the side leads round the house
                 if matches!(w.chore(), Ok(Chore::GoIn(_))) && input.up && !input.a {
-                    self.sidle = 30;
+                    self.sidle = if w.planet == 2 { 48 } else { 30 };
                 }
                 if self.sidle > 0 {
                     self.sidle -= 1;
@@ -284,6 +313,9 @@ impl Bot {
         let calls = calls.filter(|v| {
             let who = v.who;
             let brings = w.open_ask(who).is_some_and(|ask| {
+                if ask.card().pair != w.planet && ask.wants().is_some() {
+                    return wanted(w, ask) > 0;
+                }
                 let lacks = w.progress(ask).1 - w.progress(ask).0;
                 w.ready(ask) || wanted(w, ask) >= lacks.clamp(1, 6)
             });
@@ -304,11 +336,12 @@ impl Bot {
                 return Bot::toward(w, places[i], 6.0);
             }
         }
-        if Good::ALL
-            .iter()
-            .any(|&good| !w.town.owns(good) && w.town.cogs >= w.price(good))
+        if let Some(hatch) = w.map().hatch
+            && Good::ALL
+                .iter()
+                .any(|&good| !w.town.owns(good) && w.town.cogs >= w.price(good))
         {
-            return to(hatch(w.planet) + vec2(0.0, 8.0), 12.0);
+            return to(hatch + vec2(0.0, 8.0), 12.0);
         }
         for ask in w.open_asks() {
             if ask == Ask::Weird && w.quirky_seeds() == [false; 2] {
@@ -398,7 +431,7 @@ impl Bot {
         // who still has favors to do waits with the launch
         if w.full()
             && !(self.friendly && w.planet > 0)
-            && !(self.neighbor && tally(w).0 < tally(w).1)
+            && !(self.neighbor && busy_here(w))
         {
             return Bot::toward(w, DOOR + vec2(0.0, 20.0), 14.0).unwrap_or(press);
         }
@@ -416,6 +449,16 @@ impl Bot {
             && let Some(input) = self.errand(w, tap)
         {
             return input;
+        }
+        // on to where the next favor waits, with what it takes
+        if self.neighbor && w.has_flown() && w.scene == Scene::Farm && !busy_here(w) {
+            let next = favors_on(w);
+            if next.is_some_and(|to| packed(w, to)) {
+                if w.farmer.carries() > 0 {
+                    return Bot::toward(w, HOPPER + vec2(20.0, 24.0), 20.0).unwrap_or(hold);
+                }
+                return Bot::toward(w, DOOR + vec2(0.0, 20.0), 14.0).unwrap_or(press);
+            }
         }
         if self.caves
             && w.wrench()
@@ -576,9 +619,65 @@ fn wanted(w: &World, ask: Ask) -> u32 {
     }
     let Some(want) = ask.wants() else { return 0 };
     let given = w.town.told(ask).given;
+    let pair = ask.card().pair;
+    if pair != w.planet {
+        // from elsewhere: out of the store by the rocket
+        let crops = Crop::PAIRS[pair as usize];
+        return (0..2)
+            .map(|i| (want[i] - given[i]).min(w.stored(crops[i])))
+            .sum();
+    }
     (0..2)
         .map(|i| (want[i] - given[i]).min(w.farmer.basket[i]))
         .sum()
+}
+
+/// The corner to make for, looked up anew now and then: that takes a while.
+fn corner(w: &World, from: Vec2, to: Vec2) -> Vec2 {
+    thread_local! {
+        static LAST: std::cell::Cell<(Vec2, Vec2, u32)> = const { std::cell::Cell::new((Vec2::ZERO, Vec2::ZERO, 0)) };
+    }
+    let (was, at, left) = LAST.get();
+    let near = w.globe().distance(from, at) < 14.0;
+    let (at, left) = if was.distance(to) > 40.0 || left == 0 || near {
+        (w.corner(from, to), 40)
+    } else {
+        (at, left - 1)
+    };
+    LAST.set((if left == 40 { to } else { was }, at, left));
+    at
+}
+
+/// Whether there is a favor to do or to be asked for here that nothing from elsewhere is
+/// needed for.
+fn busy_here(w: &World) -> bool {
+    Ask::ALL.into_iter().any(|ask| {
+        let card = ask.card();
+        card.planet == w.planet
+            && match w.town.told(ask).stage {
+                Stage::Taken => card.pair == w.planet || ask.wants().is_none(),
+                Stage::Waiting => w.next_ask(card.who) == Some(ask),
+                Stage::Done => false,
+            }
+    })
+}
+
+/// The next planet round with favors left on it.
+fn favors_on(w: &World) -> Option<u32> {
+    let left = |p: u32| {
+        let mut asks = Ask::ALL.into_iter().filter(|a| a.card().planet == p);
+        asks.any(|a| w.town.told(a).stage != Stage::Done)
+    };
+    let n = PLANETS as u32;
+    // to the main planet first
+    (1..n).map(|i| (w.planet + n - i) % n).find(|&p| left(p))
+}
+
+/// Whether the store here holds what is asked for there, as much of it as grows here.
+fn packed(w: &World, to: u32) -> bool {
+    let load = w.usual_load(to);
+    let want = w.wanted_on(to);
+    w.crops().iter().all(|&c| load[c as usize] >= want[c as usize].min(w.hold() / 2))
 }
 
 /// Talks on, and hands over what is liked best of what there is.
@@ -857,4 +956,36 @@ pub fn script(inputs: &[Input]) -> String {
         .map(|(token, n)| format!("{token}:{n}"))
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// Fills the rocket if it never was, flies to a planet with buttons alone, and waits until the
+/// farmer stands there.
+pub fn fly(w: &mut World, to: u32) {
+    let mut events = Vec::new();
+    if w.has_flown() {
+        w.farmer.pos = DOOR + vec2(0.0, 20.0);
+        w.farmer.busy = 0.0;
+        w.farmer.driving = false;
+    } else {
+        w.cargo = [w.goal(); 2];
+        w.by_hand = w.goal() * 2 - w.by_robots;
+        w.scene = Scene::Launch;
+    }
+    for i in 0..60 * 60 {
+        let there = w.stars.as_ref().is_some_and(|s| s.to == to);
+        let tap = i % 20 == 0;
+        let input = Input {
+            a: tap && (w.scene != Scene::Stars || there),
+            right: tap && w.scene == Scene::Stars && !there,
+            ..Input::NONE
+        };
+        w.step(&input, &mut events);
+        w.check_invariants().unwrap();
+        if w.planet == to && w.landing == 0 {
+            // the button is let go
+            w.step(&Input::NONE, &mut events);
+            return;
+        }
+    }
+    panic!("never got to {to}: {:?} on {}", w.scene, w.planet);
 }

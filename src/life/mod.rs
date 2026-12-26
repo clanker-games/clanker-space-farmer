@@ -48,7 +48,8 @@ pub struct Life {
     pub pocket: [u32; Find::ALL.len()],
     pub known: u32,
     /// What lies about to be found on each planet.
-    pub lying: [Vec<(Find, Vec2)>; 2],
+    #[serde(deserialize_with = "crate::kept::padded")]
+    pub lying: [Vec<(Find, Vec2)>; crate::PLANETS],
     /// How far along Burr's secret is, and the day he last worked on it.
     pub secret: u32,
     /// The day, from 1, that the farmer last joined in an evening, and all of them so far.
@@ -71,7 +72,7 @@ impl Default for Life {
             post: Post::default(),
             pocket: [0; Find::ALL.len()],
             known: 0,
-            lying: [Vec::new(), Vec::new()],
+            lying: Default::default(),
             secret: 0,
             joined: 0,
             evenings: 0,

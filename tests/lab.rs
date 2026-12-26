@@ -58,7 +58,7 @@ fn bare() -> World {
     }
     world.lab.open = true;
     world.lab.known = Quirks::of(&Quirk::ALL);
-    world.lab.caught = [world.lab.known; 4];
+    world.lab.caught = [world.lab.known; CROPS];
     world
 }
 
@@ -159,7 +159,7 @@ fn the_box_opens_once_the_rocket_holds_enough() {
 #[test]
 fn a_quirk_is_caught_once_and_free_from_then_on() {
     let mut world = bare();
-    world.lab.caught = [Quirks::NONE; 4];
+    world.lab.caught = [Quirks::NONE; CROPS];
     to_the_table(&mut world);
     assert!(choose(&mut world, jar(Quirk::Big)).contains(&Event::LensOpened));
     let crop = Crop::Melon;
@@ -222,7 +222,7 @@ fn odd_things_from_the_pocket_fill_the_jars() {
     for find in Find::ALL {
         let mut world = bare();
         world.lab.known = Quirks::of(&[Quirk::Big, Quirk::Hasty]);
-        world.lab.caught = [Quirks::NONE; 4];
+        world.lab.caught = [Quirks::NONE; CROPS];
         world.town.life.pocket = [0; 8];
         to_the_table(&mut world);
         let place = FINDS + find as u32;
@@ -253,7 +253,7 @@ fn odd_things_from_the_pocket_fill_the_jars() {
 #[test]
 fn a_pinkroot_has_no_use_for_a_drink() {
     let mut world = at("moss_quirks");
-    world.lab.mix = [Quirks::NONE; 4];
+    world.lab.mix = [Quirks::NONE; CROPS];
     to_the_table(&mut world);
     choose(&mut world, 1);
     assert!(choose(&mut world, jar(Quirk::Thrifty)).contains(&Event::Refused));
@@ -576,13 +576,9 @@ fn quirky_crops_are_another_way_through() {
         ways += 1;
         let card = ask.card();
         let ready = |n: u32| {
-            let mut world = at(if card.planet == 0 {
-                "town"
-            } else {
-                "moss_quirks"
-            });
+            let mut world = at(["town", "moss_quirks", "main_town"][card.planet as usize]);
             world.robots.clear();
-            world.town.met = [0b11111; 2];
+            world.town.met = [0b11111; 3];
             for a in Ask::ALL {
                 world.town.told[a as usize].stage = Stage::Done;
             }
@@ -639,8 +635,13 @@ fn a_lamp_that_grows_and_crops_that_walk_count_too() {
 
 #[test]
 fn blip_wants_something_weird() {
-    let mut world = at("town");
+    let mut world = at("main_town");
     world.robots.clear();
+    for v in &mut world.town.folk {
+        if v.who != Who::Blip {
+            v.place = Where::Home;
+        }
+    }
     for a in Ask::ALL {
         world.town.told[a as usize].stage = Stage::Done;
     }
@@ -736,16 +737,7 @@ fn a_save_from_before_the_table_loads() {
 fn the_table_flies_along() {
     let mut world = at("quirks");
     let known = world.lab.known;
-    world.cargo = [world.goal(); 2];
-    world.scene = Scene::Launch;
-    for i in 0..60 * 60 {
-        let input = if i % 20 == 0 { A } else { Input::NONE };
-        world.step(&input, &mut Vec::new());
-        if world.planet == 1 {
-            break;
-        }
-    }
-    assert_eq!(world.planet, 1);
+    fly(&mut world, 1);
     hold(&mut world, Input::NONE, 30);
     assert_eq!(world.lab.known, known);
     assert!(world.lab.open && world.table().is_some());

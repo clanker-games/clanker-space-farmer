@@ -10,6 +10,7 @@ use crate::crop_art::{Crop, RIPE};
 use crate::farm::Tile;
 use crate::lens::Lens;
 use crate::life::{Find, Part};
+use crate::CROPS;
 use crate::looks::LONG;
 use crate::planet::*;
 use crate::{Event, Fly, Mote, Scene, World};
@@ -255,9 +256,11 @@ pub struct Lab {
     /// The quirks in the jars.
     pub known: Quirks,
     /// Those caught for each crop, by its place in `Crop`.
-    pub caught: [Quirks; 4],
+    #[serde(deserialize_with = "crate::kept::padded")]
+    pub caught: [Quirks; CROPS],
     /// Those in the quirky seed of each.
-    pub mix: [Quirks; 4],
+    #[serde(deserialize_with = "crate::kept::padded")]
+    pub mix: [Quirks; CROPS],
     /// Crops that walked to a crate by themselves.
     pub strolled: u32,
     /// Drops looked at under the lens, so no two are the same.

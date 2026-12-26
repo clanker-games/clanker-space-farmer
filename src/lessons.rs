@@ -215,7 +215,7 @@ fn settled(w: &World) -> bool {
 
 const NEXT_CROPS: Lesson<World> = Lesson::new(
     "next_crops",
-    |w| w.planet > 0,
+    |w| w.planet == 1,
     &[
         Step::new(
             "next_vine",
@@ -230,6 +230,42 @@ const NEXT_CROPS: Lesson<World> = Lesson::new(
         )
         .marker(|w| nearest(w, |i| w.tiles[i].tilled && w.tiles[i].crop.is_none())),
     ],
+);
+
+const MAIN_CROPS: Lesson<World> = Lesson::new(
+    "main_crops",
+    |w| w.planet == 2,
+    &[
+        Step::new(
+            "main_stalk",
+            "Limestalks drink for two, and two hang on each. Plant and water a row",
+            |w| of(w, crate::Crop::Stalk) >= 6 || settled(w) || planted_full(w),
+        )
+        .marker(|w| nearest(w, |i| w.tiles[i].tilled && w.tiles[i].crop.is_none())),
+        Step::new(
+            "main_cloud",
+            "Cloudberries grow twice as fast after dark. Press {b} and plant some",
+            |w| of(w, crate::Crop::Cloud) >= 6 || settled(w) || planted_full(w),
+        )
+        .marker(|w| nearest(w, |i| w.tiles[i].tilled && w.tiles[i].crop.is_none())),
+    ],
+);
+
+const MAIN_TOWN: Lesson<World> = Lesson::new(
+    "main_town",
+    |w| w.planet == 2 && w.robots.iter().all(|r| r.ordered),
+    &[Step::new(
+        "main_road",
+        "The town is down the road, past the windmill. Weld the tractor and ride there",
+        |w| w.globe().distance(w.farmer.pos, w.square()) < 700.0,
+    )
+    .marker(|w| {
+        // along the road: the first of its turns that is still ahead
+        let road = crate::roundabout::ROAD;
+        let far = |at: Vec2| w.globe().distance(w.farmer.pos, at);
+        let near = (0..road.len()).min_by(|&a, &b| far(road[a]).total_cmp(&far(road[b])))?;
+        Some(Marker::Over(road[(near + 1).min(road.len() - 1)]))
+    })],
 );
 
 /// The lessons of a farm whose rocket still stands there: a rocket is launched more than once.
@@ -257,7 +293,7 @@ fn planted_full(w: &World) -> bool {
 
 const NEXT_SHORT: Lesson<World> = Lesson::new(
     "next_short",
-    |w| w.planet > 0 && w.cargo[0] >= w.goal() && w.cargo[1] * 4 < w.goal() * 3,
+    |w| w.planet == 1 && w.cargo[0] >= w.goal() && w.cargo[1] * 4 < w.goal() * 3,
     &[Step::new(
         "next_roots",
         "That is enough bellvines. Press {start} and have only pinkroots planted",
@@ -356,7 +392,7 @@ const RING: Lesson<World> = Lesson::new(
         // who wants none of it is not asked for ever
         |w| w.crew.trips > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.bench_at + 170,
     )
-    .marker(|w| Some(Marker::Over(w.map().bell + vec2(0.0, -112.0))))],
+    .marker(|w| Some(Marker::Over(w.map().bell? + vec2(0.0, -112.0))))],
 );
 
 fn has_mixed(w: &World) -> bool {
@@ -498,6 +534,8 @@ pub const LESSONS: &[Lesson<World>] = &[
     FIRST,
     NEXT_ORDERS,
     NEXT_CROPS,
+    MAIN_CROPS,
+    MAIN_TOWN,
     NEXT_SHORT,
     THEN,
     TRACTOR_DAY,

@@ -6,6 +6,8 @@ wrap = "hexagon"           # how the planet's edges meet: "hexagon" or "square"
 # What fills the rocket: this many of each crop. It ends the game.
 goal = 120
 next_goal = 160            # the same on the second planet, where the robots work from the start
+main_goal = 200            # and on the main one
+hold = [40, 20]            # crops a flight takes along, and how many more for each further rocket filled
 # How many crops in the rocket wake the waterer, the picker, the planter and the hauler.
 wakes = [8, 24, 45, 70]
 

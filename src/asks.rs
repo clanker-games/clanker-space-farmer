@@ -29,13 +29,25 @@ pub enum Ask {
     Seat,
     Light,
     Weird,
+    // what one planet wants of another
+    OldSoup,
+    Doorbell,
+    NightLight,
+    Glue,
+    LimePie,
+    Chimes,
 }
+
+/// How many asks there are.
+pub const ASKS: usize = 23;
 
 /// What an ask waits for.
 pub enum Need {
-    /// Crops from the basket, a basketful at a time: how many of each of the planet's two.
+    /// Crops: how many of each of the two of `Card::pair`. What grows here comes out of the
+    /// basket, a basketful at a time, and what only grows elsewhere out of the store by the
+    /// rocket, as many as there are.
     Crops([u32; 2]),
-    /// A letter to everyone else in town.
+    /// A letter to everybody who stayed in the old street.
     Letters,
     /// This many things lost somewhere on the planet.
     Finds(u32),
@@ -66,7 +78,9 @@ pub struct Instead {
 /// An ask as it is written.
 pub struct Card {
     pub who: Who,
+    /// Where it is asked, and which planet's crops it wants if it wants any.
     pub planet: u32,
+    pub pair: u32,
     /// The ask of the same one's that comes before it.
     pub after: Option<Ask>,
     /// Whether it can be asked yet.
@@ -89,7 +103,7 @@ fn always(_: &World) -> bool {
 }
 
 impl Ask {
-    pub const ALL: [Ask; 17] = [
+    pub const ALL: [Ask; ASKS] = [
         Ask::MailRound,
         Ask::FirstPie,
         Ask::Jam,
@@ -107,6 +121,12 @@ impl Ask {
         Ask::Seat,
         Ask::Light,
         Ask::Weird,
+        Ask::OldSoup,
+        Ask::Doorbell,
+        Ask::NightLight,
+        Ask::Glue,
+        Ask::LimePie,
+        Ask::Chimes,
     ];
 
     pub fn card(self) -> &'static Card {
@@ -128,67 +148,74 @@ impl Ask {
 }
 
 /// In the order of `Ask::ALL`.
-static CARDS: [Card; 17] = [
+static CARDS: [Card; ASKS] = [
     Card {
         who: Who::Dash,
         planet: 0,
+        pair: 0,
         after: None,
         opens: |w| !w.robots.is_empty(),
         need: Need::Letters,
         pay: 15,
         title: "The mail round",
-        todo: "Bring everyone in town their letter.",
+        todo: "Bring Burr and Gasket their letters.",
         short: "Letters for town",
         offer: &[
-            "Four letters today, and town is SO far for somebody with one foot.",
-            "Could you drop them off for me? It's just past the long row.",
+            "Two letters today, and town is SO far for somebody with one foot.",
+            "One for Burr, one for Gasket. Could you? It's just past the long row.",
         ],
-        remind: "Town is straight down, past the long row. Look for the giant pie!",
-        thanks: &["All four already? I was still putting my cap on!"],
+        remind: "Town is straight down, past the long row. Look for the giant toolbox!",
+        thanks: &["Both already? I was still putting my cap on!"],
     },
     Card {
         who: Who::Crumb,
-        planet: 0,
+        planet: 2,
+        pair: 0,
         after: None,
         opens: always,
         need: Need::Crops([4, 0]),
         pay: 10,
         title: "A pie for the shelf",
-        todo: "Bring Auntie Crumb four gold melons.",
+        todo: "Fly four gold melons over from Pebble.",
         short: "Melons for Crumb",
-        offer: &["My oven's hot and my shelf is bare. Could you bring me four gold melons?"],
-        remind: "Four gold melons, dear, and I'll do the rest.",
+        offer: &[
+            "My oven's hot and my shelf is bare, and not a gold melon grows on this planet!",
+            "They only take to the sand on Pebble. Could you bring me four in that rocket?",
+        ],
+        remind: "Four gold melons off Pebble, dear. Fly them over, and I'll do the rest.",
         thanks: &["Oh, they're looking right at me! Well. In they go."],
     },
     Card {
         who: Who::Crumb,
-        planet: 0,
+        planet: 2,
+        pair: 0,
         after: Some(Ask::FirstPie),
         opens: always,
         need: Need::Crops([0, 8]),
         pay: 12,
         title: "Droopberry jam",
-        todo: "Bring Auntie Crumb eight droopberries.",
+        todo: "Fly eight droopberries over from Pebble.",
         short: "Berries for Crumb",
         offer: &["That pie was gone by noon! Next is droopberry jam. Eight berries fill the pot."],
-        remind: "Eight droopberries. Don't let them talk you out of it.",
+        remind: "Eight droopberries off Pebble. Don't let them talk you out of it.",
         thanks: &["They do pout so. It makes the jam sweeter."],
     },
     Card {
         who: Who::Crumb,
-        planet: 0,
+        planet: 2,
+        pair: 0,
         after: Some(Ask::Jam),
         opens: always,
         need: Need::Crops([8, 8]),
         pay: 20,
         title: "The street pie",
-        todo: "Bring Auntie Crumb eight of each crop.",
+        todo: "Fly over eight melons and eight droopberries.",
         short: "The street pie",
         offer: &[
             "I've had an idea the size of a planet. One pie for the whole street!",
-            "It takes eight melons and eight droopberries. A basket at a time is fine.",
+            "It takes eight melons and eight droopberries. Two flights are fine, dear.",
         ],
-        remind: "Eight of each for the street pie. Bring what you can carry.",
+        remind: "Eight melons and eight droopberries off Pebble, for the street pie.",
         thanks: &[
             "Would you look at that! It barely fits through the door.",
             "Flags up, everyone! There's pie!",
@@ -197,6 +224,7 @@ static CARDS: [Card; 17] = [
     Card {
         who: Who::Burr,
         planet: 0,
+        pair: 0,
         after: None,
         opens: always,
         need: Need::So(|w| w.tractor.welds > 0),
@@ -214,6 +242,7 @@ static CARDS: [Card; 17] = [
     Card {
         who: Who::Burr,
         planet: 0,
+        pair: 0,
         after: Some(Ask::Seam),
         opens: always,
         need: Need::So(|w| w.round > 0),
@@ -231,6 +260,7 @@ static CARDS: [Card; 17] = [
     Card {
         who: Who::Gasket,
         planet: 0,
+        pair: 0,
         after: None,
         opens: |w| {
             w.robots
@@ -256,6 +286,7 @@ static CARDS: [Card; 17] = [
     Card {
         who: Who::Gasket,
         planet: 0,
+        pair: 0,
         after: Some(Ask::EveryField),
         opens: |w| !w.robots.is_empty(),
         need: Need::More(|w| w.town.oiled, 2),
@@ -273,6 +304,7 @@ static CARDS: [Card; 17] = [
     Card {
         who: Who::Gasket,
         planet: 0,
+        pair: 0,
         after: Some(Ask::Oil),
         opens: |w| w.robots.len() >= 4,
         // whoever walks in by themselves saves everybody the trouble, three times over
@@ -290,33 +322,35 @@ static CARDS: [Card; 17] = [
     },
     Card {
         who: Who::Blip,
-        planet: 0,
+        planet: 2,
+        pair: 2,
         after: None,
         opens: always,
         need: Need::Finds(5),
         pay: 12,
         title: "Lost marbles",
-        todo: "Find Blip's five marbles, all round the planet.",
+        todo: "Find Blip's five marbles, by the big things to see.",
         short: "Blip's marbles",
         offer: &[
-            "I was rolling my marbles, and they rolled ALL the way round the planet!",
-            "There were five. Can you find them?",
+            "I was rolling my marbles, and they rolled ALL over the planet!",
+            "There were five. They like BIG things! Look by the BIG things!",
         ],
-        remind: "They're really shiny! They could be anywhere. It's a small anywhere.",
+        remind: "By the windmill, and the sleeping robot, and the kettle, and TWO MORE!",
         thanks: &["My marbles! One of them has been to SPACE! We're all in space!"],
     },
     Card {
         who: Who::Blip,
-        planet: 0,
+        planet: 2,
+        pair: 0,
         after: Some(Ask::Marbles),
         opens: always,
         need: Need::Crops([0, 1]),
         pay: 8,
         title: "A friend with eyes",
-        todo: "Bring Blip one droopberry, to keep.",
+        todo: "Fly one droopberry over, for Blip to keep.",
         short: "A berry for Blip",
         offer: &["I want a friend with eyes. Can I have one droopberry? To keep?"],
-        remind: "Just one droopberry. A nice one. With a good face.",
+        remind: "Just one droopberry, from Pebble. A nice one. With a good face.",
         thanks: &[
             "I'm calling it Professor Plum. It's going in my pot,",
             "and NOBODY is allowed to eat it.",
@@ -325,6 +359,7 @@ static CARDS: [Card; 17] = [
     Card {
         who: Who::Dash,
         planet: 1,
+        pair: 1,
         after: None,
         opens: always,
         need: Need::Crops([0, 6]),
@@ -342,6 +377,7 @@ static CARDS: [Card; 17] = [
     Card {
         who: Who::Dash,
         planet: 1,
+        pair: 1,
         after: Some(Ask::Soup),
         opens: always,
         need: Need::Finds(4),
@@ -359,6 +395,7 @@ static CARDS: [Card; 17] = [
     Card {
         who: Who::Blip,
         planet: 1,
+        pair: 1,
         after: None,
         opens: always,
         need: Need::Crops([6, 0]),
@@ -373,6 +410,7 @@ static CARDS: [Card; 17] = [
     Card {
         who: Who::Gasket,
         planet: 0,
+        pair: 0,
         after: None,
         opens: |w| w.decor.begun,
         need: Need::So(|w| has_out(w, Use::Seat)),
@@ -389,7 +427,8 @@ static CARDS: [Card; 17] = [
     },
     Card {
         who: Who::Blip,
-        planet: 0,
+        planet: 2,
+        pair: 2,
         after: None,
         opens: |w| w.decor.begun,
         need: Need::So(|w| has_out(w, Use::Light) || glows(w)),
@@ -406,7 +445,8 @@ static CARDS: [Card; 17] = [
     },
     Card {
         who: Who::Blip,
-        planet: 0,
+        planet: 2,
+        pair: 2,
         after: None,
         opens: |w| w.lab.open,
         need: Need::Quirky(1),
@@ -424,6 +464,111 @@ static CARDS: [Card; 17] = [
             "Auntie Crumb says it's just different. I said THAT'S WHAT I SAID.",
         ],
     },
+    Card {
+        who: Who::Gasket,
+        planet: 0,
+        pair: 1,
+        after: None,
+        opens: |w| w.flown != 0,
+        need: Need::Crops([0, 5]),
+        pay: 18,
+        title: "Soup like it was",
+        todo: "Fly five pinkroots over from Cushion.",
+        short: "Pinkroots for Gasket",
+        offer: &[
+            "When I was new, the crew cooked pinkroot soup. I only ever got the smell.",
+            "They grow on Cushion, in the moss. Five would make a pot. I'd like the smell again.",
+        ],
+        remind: "Five pinkroots off Cushion. No hurry. I've waited sixty years.",
+        thanks: &["There it is. That's the smell. I'll just sit here with it a while."],
+    },
+    Card {
+        who: Who::Burr,
+        planet: 0,
+        pair: 1,
+        after: None,
+        opens: |w| w.flown != 0,
+        need: Need::Crops([4, 0]),
+        pay: 16,
+        title: "A bell for the shop",
+        todo: "Fly four bellvines over from Cushion.",
+        short: "Bellvines for Burr",
+        offer: &[
+            "Street's quiet now. Half of it moved up. I never hear a customer come in.",
+            "Those bellvines on Cushion ring, don't they? Four over the door would do it.",
+        ],
+        remind: "Four bellvines, off Cushion. For over the door.",
+        thanks: &["Ding. Hm. Good and loud. Go out and come in again."],
+    },
+    Card {
+        who: Who::Blip,
+        planet: 1,
+        pair: 2,
+        after: None,
+        opens: |w| w.flown != 0,
+        need: Need::Crops([0, 4]),
+        pay: 16,
+        title: "A light under the bed",
+        todo: "Fly four cloudberries over from Roundabout.",
+        short: "Cloudberries for Blip",
+        offer: &[
+            "It's SO dark in the moss! I need something that GLOWS under my bed!",
+            "Cloudberries glow! They grow at HOME, on Roundabout! Can I have four?",
+        ],
+        remind: "Four cloudberries, from Roundabout! So the dark can see ME!",
+        thanks: &["They GLOW! Now the dark is scared of ME! Good night! It's not night yet!"],
+    },
+    Card {
+        who: Who::Dash,
+        planet: 1,
+        pair: 0,
+        after: Some(Ask::Postcards),
+        opens: |w| w.flown != 0,
+        need: Need::Crops([0, 6]),
+        pay: 16,
+        title: "Stamps that stick",
+        todo: "Fly six droopberries over from Pebble.",
+        short: "Droopberries for Dash",
+        offer: &[
+            "The moss gets into the glue, and every stamp falls off by noon!",
+            "Droopberry juice holds anything. Could you fly six over from Pebble?",
+        ],
+        remind: "Six droopberries from Pebble. I'm holding this one on with my foot.",
+        thanks: &["It sticks! It really sticks! It's stuck to me! Never mind!"],
+    },
+    Card {
+        who: Who::Crumb,
+        planet: 2,
+        pair: 2,
+        after: Some(Ask::FirstPie),
+        opens: always,
+        need: Need::Crops([8, 0]),
+        pay: 14,
+        title: "Something sharp",
+        todo: "Bring Auntie Crumb eight limestalks.",
+        short: "Limes for Crumb",
+        offer: &["Sweet, sweet, sweet! This town needs something sharp. Eight limestalks, dear?"],
+        remind: "Eight limestalks out of your own field, dear. The sharper the better.",
+        thanks: &["Oh! My whole face went in! Burr will ask for seconds, you'll see."],
+    },
+    Card {
+        who: Who::Dash,
+        planet: 2,
+        pair: 1,
+        after: None,
+        opens: always,
+        need: Need::Crops([5, 0]),
+        pay: 16,
+        title: "Bells for the post",
+        todo: "Fly five bellvines over from Cushion.",
+        short: "Bellvines for Dash",
+        offer: &[
+            "It's a big town now, and nobody hears me coming! By design, but still.",
+            "Bellvines ring, over on Cushion. Five on my bag, and they'd know it's the mail!",
+        ],
+        remind: "Five bellvines from Cushion. Then I'll be the LOUDEST snail on the route.",
+        thanks: &["Ding ding! Mail! Oh, that's GRAND. I've startled myself twice."],
+    },
 ];
 
 /// Asks that quirky crops are another way through. None needs them.
@@ -435,8 +580,8 @@ static INSTEAD: [(Ask, Instead); 7] = [
             crop: Some(1),
             n: 4,
             more: 0,
-            todo: "Or four big ones.",
-            hint: "Or bring big ones, off that table of yours. Four of those would fill the pot.",
+            todo: "Or four big cloudberries.",
+            hint: "Or big cloudberries, off that table of yours. Four of those would fill the pot.",
             thanks: &["Four, and the pot's full to the brim! What ARE you feeding them?"],
         },
     ),
@@ -447,8 +592,8 @@ static INSTEAD: [(Ask, Instead); 7] = [
             crop: None,
             n: 6,
             more: 4,
-            todo: "Or six glowing ones.",
-            hint: "Or, now, six that glow! A pie you can see from the big moon.",
+            todo: "Or six glowing ones from here.",
+            hint: "Or six of anything that glows, out of your own field! A pie to see from the moon.",
             thanks: &[
                 "Oh, look at it shine! We shan't need candles. We shan't need the SUN.",
                 "Flags up, everyone! Follow the pie!",
@@ -462,7 +607,7 @@ static INSTEAD: [(Ask, Instead); 7] = [
             crop: Some(1),
             n: 1,
             more: 6,
-            todo: "One that strolls is even better.",
+            todo: "A strolling cloudberry is even better.",
             hint: "Does your table do LEGS? A friend with eyes AND LEGS?",
             thanks: &[
                 "It's got LEGS! We can go for WALKS! I'm calling it Sir Strolls-a-Lot,",
@@ -490,7 +635,7 @@ static INSTEAD: [(Ask, Instead); 7] = [
             n: 0,
             more: 0,
             todo: "Or grow something that glows.",
-            hint: "Or a melon that GLOWS! Do you have one that glows? Grow one that GLOWS!",
+            hint: "Or a lime that GLOWS! Do you have one that glows? Grow one that GLOWS!",
             thanks: &[],
         },
     ),
@@ -540,6 +685,13 @@ pub fn hello(who: Who, planet: u32) -> &'static [&'static str] {
         (Who::Gasket, 1) => {
             &["They let me ride up for the day. I sat by the window. There's one window."]
         }
+        (Who::Burr, 2) => &["Hm. Big place. Somebody has to look at how it's screwed together."],
+        (Who::Dash, 2) => &["Welcome to Roundabout! My post office has a DOOR. And a clock across the way!"],
+        (Who::Gasket, 2) => &["I came for the day. I like the bench here. I like all the benches."],
+        (Who::Blip, 2) => &["You CAME! We live HERE now! There's a kettle as big as a HOUSE!"],
+        (Who::Crumb, 2) => {
+            &["There you are, dear! We moved up, oven and all. The town wanted room, and so did I."]
+        }
         (Who::Crumb, _) => &["You must be the farmer from the rocket! I'm Auntie Crumb. I bake."],
         (Who::Burr, _) => &["Name's Burr. I mend what's cracked, and I sell what isn't."],
         (Who::Dash, 0) => {
@@ -583,6 +735,8 @@ pub fn partly(who: Who) -> &'static str {
     match who {
         Who::Crumb => "Lovely! That's a start. Keep them coming, dear.",
         Who::Dash => "Into the bag with them! A few more, please.",
+        Who::Burr => "Good ones. A few more, when you can.",
+        Who::Gasket => "That's a start. I can wait. I'm good at it.",
         _ => "Ooh! More, please!",
     }
 }

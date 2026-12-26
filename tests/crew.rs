@@ -610,11 +610,11 @@ fn the_rocket_leaves_nobody_behind() {
                 ..Input::NONE
             };
             step(&mut world, input, &mut events);
-            if world.planet == 1 && world.scene == Scene::Farm {
+            if world.planet != 0 && world.scene == Scene::Farm {
                 break;
             }
         }
-        assert_eq!(world.planet, 1, "it never left: {:?}", world.scene);
+        assert_eq!(world.planet, 2, "it never left: {:?}", world.scene);
         assert_eq!((world.crew().count(), world.hands().count()), (n, 0));
         assert!(world.crew.out.is_none());
     }
@@ -633,7 +633,7 @@ fn the_page_takes_any_buttons() {
             let mut input = Input::NONE;
             if world.scene == Scene::Farm {
                 // back to the bell
-                world.farmer.pos = world.bell_front();
+                world.farmer.pos = world.bell_front().unwrap();
                 input.a = n % 8 == 0;
             } else if n % 3 == 0 {
                 match r % 9 {

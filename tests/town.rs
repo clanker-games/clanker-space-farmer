@@ -77,37 +77,47 @@ fn every_start_in_town_steps_and_draws() {
     }
 }
 
+/// Come to the main planet for the first time, with nothing asked yet.
+fn new_in_town() -> World {
+    let mut world = at("main");
+    world.town.told = at("farm").town.told;
+    world
+}
+
+/// The first of Crumb's: melons that grow only on the first planet, out of the store by the
+/// rocket. What does not grow here goes nowhere else.
 #[test]
 fn a_favor_is_asked_done_and_paid() {
-    let mut world = at("farm");
+    let mut world = new_in_town();
+    let melons = Crop::Melon as usize;
+    world.store[melons] = 0;
     greet(&mut world, Who::Crumb);
     let events = hear_out(&mut world, A);
     assert!(events.contains(&Event::AskTaken { ask: Ask::FirstPie }));
     assert_eq!(stage(&world, Ask::FirstPie), Stage::Taken);
-    // half of it, with berries she did not ask for
+    // half of it, and what is in the basket is not what was asked for
+    world.store[melons] = 2;
     world.farmer.basket = [2, 3];
     greet(&mut world, Who::Crumb);
-    assert_eq!(world.farmer.basket, [0, 3]);
+    assert_eq!((world.farmer.basket, world.store[melons]), ([2, 3], 0));
     assert_eq!(world.progress(Ask::FirstPie), (2, 4));
     hear_out(&mut world, A);
     assert_eq!(world.town.cogs, 0);
-    // the rest, and one more that stays in the basket
-    world.farmer.basket = [3, 0];
+    // the rest, and one more that stays where it is
+    world.store[melons] = 3;
     let events = greet(&mut world, Who::Crumb);
     assert!(events.contains(&Event::AskDone { ask: Ask::FirstPie }));
-    assert_eq!(world.farmer.basket, [1, 0]);
+    assert_eq!(world.store[melons], 1);
     hear_out(&mut world, A);
     assert_eq!(world.town.cogs, Ask::FirstPie.card().pay);
     // then the next, which is not given away with the first
     assert_eq!(stage(&world, Ask::Jam), Stage::Waiting);
     assert_eq!(world.next_ask(Who::Crumb), Some(Ask::Jam));
-    // none of it came out of the rocket
-    assert_eq!(world.cargo, [0, 0]);
 }
 
 #[test]
 fn a_favor_can_be_put_off() {
-    let mut world = at("farm");
+    let mut world = new_in_town();
     greet(&mut world, Who::Blip);
     // on to the question, which wants an answer
     for _ in 0..200 {
@@ -151,7 +161,7 @@ fn dash_brings_the_mail_and_the_letters_go_round() {
     assert!(world.globe().distance(dash, DOORSTEP) < 8.0);
     greet(&mut world, Who::Dash);
     hear_out(&mut world, A);
-    for who in [Who::Crumb, Who::Burr, Who::Gasket, Who::Blip] {
+    for who in [Who::Burr, Who::Gasket] {
         assert!(world.letter_for(who));
         let events = greet(&mut world, who);
         assert!(events.contains(&Event::LetterGiven { who }));
@@ -166,7 +176,7 @@ fn dash_brings_the_mail_and_the_letters_go_round() {
 
 #[test]
 fn lost_things_lie_about_only_once_asked_for() {
-    let mut world = at("farm");
+    let mut world = new_in_town();
     let places = world_finds(&world, Ask::Marbles);
     world.farmer.pos = places[0];
     hold(&mut world, Input::NONE, 2);
@@ -202,7 +212,7 @@ fn what_burr_sells_does_what_it_says() {
     let buy = |good: Good| {
         let mut world = at("robots");
         world.town.cogs = world.price(good);
-        world.farmer.pos = hatch(0) + vec2(0.0, 6.0);
+        world.farmer.pos = map(0).hatch.unwrap() + vec2(0.0, 6.0);
         world.farmer.facing = Facing::Up;
         hold(&mut world, Input::NONE, 1);
         assert_eq!(world.chore(), Ok(Chore::Shop));
@@ -301,7 +311,7 @@ fn the_notebook_opens_and_shuts_with_its_button() {
 /// The mouse says yes and no, and picks from the shelf.
 #[test]
 fn a_talk_can_be_clicked_through() {
-    let mut world = at("farm");
+    let mut world = new_in_town();
     greet(&mut world, Who::Crumb);
     let click = |at| Input {
         pointer: Some(at),
@@ -373,12 +383,14 @@ fn a_stroll_steps_as_far_as_it_goes() {
     world.farmer.pos = vec2(9.0 * T, 6.0 * T);
     let mut far = 0.0;
     let first = world.town.folk.clone();
+    // somebody who lives here
+    let who = Who::Burr as usize;
     for _ in 0..60 * 40 {
         let was: Vec<Vec2> = world.town.folk.iter().map(|v| v.pos).collect();
         hold(&mut world, Input::NONE, 1);
-        far += world.globe().distance(was[0], world.town.folk[0].pos);
+        far += world.globe().distance(was[who], world.town.folk[who].pos);
     }
-    let turned = (world.town.folk[0].phase - first[0].phase) * STRIDE;
+    let turned = (world.town.folk[who].phase - first[who].phase) * STRIDE;
     assert!(
         far > 60.0 && (turned - far).abs() < 1.0,
         "{far} px in {turned} px of steps"
@@ -450,7 +462,8 @@ fn the_town_leaves_the_farm_as_it_was() {
     assert_eq!(run(true), run(false));
 }
 
-/// Every favor can be done, on both planets, by the bot that says yes to all of them.
+/// Every favor can be done, on all the planets and with crops from the others, by the bot that
+/// says yes to all of them.
 #[test]
 fn a_good_neighbor_does_every_favor() {
     let mut bot = Bot::new();
@@ -459,52 +472,59 @@ fn a_good_neighbor_does_every_favor() {
     let mut world = at("title");
     let mut events = Vec::new();
     let mut done = Vec::new();
-    for step in 0..60 * 60 * 60 {
+    let mut clock = 0;
+    let mut flights = Vec::new();
+    for step in 0..60 * 60 * 90 {
         let was = world.planet;
         let input = bot.input(&world);
         events.clear();
         world.step(&input, &mut events);
+        clock += 1;
         if step % 30 == 0 {
             world.check_invariants().unwrap();
         }
         for event in &events {
             if let Event::AskDone { ask } = event {
-                done.push((*ask, world.planet, world.steps / 60));
+                done.push((*ask, world.planet, clock / 60));
             }
         }
-        if events.contains(&Event::FirstBox) {
-            // the bot has no eye for it: a seat and a lamp are set out for it
-            let wrap = world.globe();
-            for (piece, x) in [(Piece::Bench, 23.0), (Piece::Lantern, 25.0)] {
-                let cell = cell_for(wrap, piece, 0, vec2(x * T, 15.25 * T));
-                world.put(piece, 0, 0, cell, &mut Vec::new()).unwrap();
+        // the bot has no eye for it: a seat and a lamp are set out for it
+        for (ask, piece) in [(Ask::Seat, Piece::Bench), (Ask::Light, Piece::Lantern)] {
+            let new = events.contains(&Event::AskTaken { ask });
+            if new && world.decor.stored(piece) > 0 {
+                let wrap = world.globe();
+                let spots = (0..40).map(|i| vec2(22.0 + (i % 8) as f32, 15.25 + (i / 8) as f32));
+                let put = spots.map(|at| cell_for(wrap, piece, 0, at * T)).any(|cell| {
+                    world.put(piece, 0, 0, cell, &mut Vec::new()).is_ok()
+                });
+                assert!(put, "{piece:?} stands nowhere");
             }
         }
         if world.planet != was {
-            println!(
-                "home: {done:?} cogs {} owns {:?}",
-                world.town.cogs, world.town.owns
-            );
-            assert_eq!(done.len(), 14, "{done:?}");
-            assert_eq!(world.town.owns.len(), 5);
-            bot.orders = [
-                order(What::Either, 0, 0, 0, false, false),
-                order(What::Either, 3, 0, 0, false, false),
-                order(What::Berries, 1, 0, 0, false, false),
-                order(What::Either, 0, 0, 0, false, false),
-            ];
+            flights.push((world.planet, clock / 60));
+            bot.orders = match world.planet {
+                0 => Bot::new().orders,
+                _ => [
+                    order(What::Either, 0, 0, 0, false, false),
+                    order(What::Either, 3, 0, 0, false, false),
+                    order(What::Berries, 1, 0, 0, false, false),
+                    order(What::Either, 0, 0, 0, false, false),
+                ],
+            };
         }
-        if world.planet == 1 && world.scene == Scene::End {
+        if done.len() == Ask::ALL.len() {
             break;
         }
         if std::env::var("TRACE").is_ok() && step % 1800 == 0 {
             println!(
-                "{:4}s {:?} at {:?} chore {:?} cargo {:?} open {:?}",
-                world.steps / 60,
+                "{:4}s on {} {:?} at {:?} chore {:?} cargo {:?} store {:?} open {:?}",
+                clock / 60,
+                world.planet,
                 world.scene,
                 (world.farmer.pos.x / T, world.farmer.pos.y / T),
                 world.chore(),
                 world.cargo,
+                world.store,
                 world
                     .open_asks()
                     .map(|a| (a, world.progress(a)))
@@ -512,7 +532,8 @@ fn a_good_neighbor_does_every_favor() {
             );
         }
     }
-    println!("{done:?}  at the end {} s", world.steps / 60);
+    println!("{done:?}\nflights {flights:?}, {} s", clock / 60);
     assert_eq!(done.len(), Ask::ALL.len(), "{done:?}");
-    assert_eq!((world.planet, world.scene), (1, Scene::End));
+    assert_eq!(world.town.owns.len(), 5);
+    assert!(flights.len() >= 4, "{flights:?}");
 }

@@ -241,6 +241,8 @@ pub enum Chore {
     Drive,
     Oil(u32),
     Launch,
+    /// The rocket flies: the star map.
+    Fly,
     Talk(Who),
     /// A decoration, by its number.
     Touch(u32),
@@ -289,6 +291,8 @@ pub enum Stuck {
     Nailed(u32),
     /// Nobody was built yet who would come at the bell.
     NoCrew,
+    /// There is nothing yet to put about the room.
+    NoBox,
 }
 
 impl World {
@@ -357,6 +361,9 @@ impl World {
         }
         if f.carries() > 0 && far(HOPPER) < 58.0 {
             return Ok(Chore::Tip);
+        }
+        if self.has_flown() && far(DOOR) < 46.0 {
+            return Ok(Chore::Fly);
         }
         if self.mouth().is_some_and(|at| far(at) < 58.0) {
             return if self.wrench() {
@@ -435,7 +442,7 @@ impl World {
                 Err(Some(Stuck::Nailed(self.tuning.bench_at)))
             };
         }
-        if first(far(self.bell_front()), 50.0) {
+        if self.bell_front().is_some_and(|at| first(far(at), 50.0)) {
             // the wrench goes in before anybody else does
             return if self.crew().next().is_none() {
                 Err(Some(Stuck::NoCrew))
@@ -448,16 +455,14 @@ impl World {
         if self.has_letters() && first(far(crate::life::rounds::MAILBOX + vec2(0.0, 8.0)), 46.0) {
             return Ok(Chore::Mail);
         }
-        if self.planet == 0 {
-            if first(far(crate::stall::STALL), 52.0) {
-                return Ok(Chore::Stall);
-            }
-            if first(far(crate::board::BOARD), 46.0) {
-                return Ok(Chore::Board);
-            }
+        if self.stall().is_some_and(|at| first(far(at), 52.0)) {
+            return Ok(Chore::Stall);
+        }
+        if self.board().is_some_and(|at| first(far(at), 46.0)) {
+            return Ok(Chore::Board);
         }
         // somebody to talk to, or the hatch of the shop
-        if first(far(crate::town::hatch(self.planet)), 46.0) {
+        if (self.map().hatch).is_some_and(|at| first(far(at), 46.0)) {
             return Ok(Chore::Shop);
         }
         if let Some((_, who)) = folk {
@@ -535,6 +540,7 @@ impl World {
             let n = load[crop.index()];
             if n > 0 {
                 self.cargo[crop.index()] += n;
+                self.store[crop as usize] += n;
                 self.fly(crop, from, Fly::Rocket, n);
             }
         }
@@ -680,6 +686,7 @@ impl World {
             Chore::Weld
             | Chore::Drive
             | Chore::Launch
+            | Chore::Fly
             | Chore::Talk(_)
             | Chore::Touch(_)
             | Chore::Shop
@@ -845,6 +852,7 @@ impl World {
                 self.go_in();
                 events.push(Event::Entered);
             }
+            Chore::Fly => self.open_stars(false, events),
             Chore::Launch => {
                 self.crew_at_once();
                 self.scene = Scene::Launch;

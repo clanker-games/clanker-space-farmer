@@ -64,11 +64,7 @@ pub const UNVEILED: u32 = 6;
 impl World {
     /// The middle of town, where there is room.
     pub fn square(&self) -> Vec2 {
-        if self.planet.is_multiple_of(2) {
-            vec2(5.3 * T, 3.6 * T)
-        } else {
-            vec2(14.6 * T, 27.0 * T)
-        }
+        self.map().square
     }
 
     /// What everybody has come together for, if it is time.
@@ -115,7 +111,7 @@ impl World {
                 let (at, r) = self.map().ponds[0];
                 at + vec2(0.0, r.y + 34.0)
             }
-            Weekday::Weldsday => SECRET[self.planet as usize % 2] + vec2(-26.0, 20.0),
+            Weekday::Weldsday => SECRET[nth(self.planet)] + vec2(-26.0, 20.0),
             Weekday::Snoozeday => self.town.yard.as_ref().map_or(self.square(), |y| y.at),
             _ => self.square(),
         }
@@ -351,7 +347,7 @@ impl World {
     fn star_falls(&mut self, events: &mut Vec<Event>) {
         let life = &self.town.life;
         let night = life.time - Part::Night.begins() * self.tuning.day;
-        let planet = self.planet as usize % 2;
+        let planet = nth(self.planet);
         for k in 0..3 {
             let at = 6.0 + k as f32 * 11.0;
             if !(at..at + DT).contains(&night) {

@@ -18,7 +18,7 @@ use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
 
-pub const SHEETS: [&str; 48] = [
+pub const SHEETS: [&str; 49] = [
     "bouts",
     "bouts2",
     "rollers",
@@ -48,6 +48,7 @@ pub const SHEETS: [&str; 48] = [
     "folk",
     "folk2",
     "town",
+    "marks",
     "hall",
     "cave",
     "cleared",
@@ -455,6 +456,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
             }
         }
         "town" => buildings(world, d),
+        "marks" => marks(world, d),
         "farmer" => rows(
             d,
             0.95,
@@ -1485,6 +1487,33 @@ fn frames(d: &mut DrawList) {
     );
 }
 
+/// What there is to steer by on the larger planets, the farmer's house, and the middle of town.
+fn marks(world: &World, d: &mut DrawList) {
+    let mut p = Pen::new(d, (world.clock / 5) as f32 / 12.0);
+    let up = Stand {
+        flag: 1.0,
+        potted: true,
+        seed: 3,
+    };
+    p.at(150.0, 330.0, 0.0, 1.0, 1.0, |p| {
+        town_art::house(p, House::Home, &up)
+    });
+    for (i, what) in Prop::ALL.into_iter().skip(11).enumerate() {
+        let (x, y) = [
+            (330.0, 330.0),
+            (510.0, 330.0),
+            (690.0, 330.0),
+            (880.0, 330.0),
+            (1120.0, 330.0),
+            (160.0, 660.0),
+            (480.0, 660.0),
+            (800.0, 660.0),
+            (1100.0, 660.0),
+        ][i];
+        p.at(x, y, 0.0, 1.0, 1.0, |p| town_art::prop(p, what, 0, 0, 6));
+    }
+}
+
 /// The houses and shops, and below them what stands in a street, as large as in the game.
 fn buildings(world: &World, d: &mut DrawList) {
     let mut p = Pen::new(d, (world.clock / 5) as f32 / 12.0);
@@ -1493,13 +1522,13 @@ fn buildings(world: &World, d: &mut DrawList) {
         potted: true,
         seed: i as u32,
     };
-    for (i, what) in House::ALL.into_iter().enumerate() {
+    for (i, what) in House::ALL.into_iter().take(6).enumerate() {
         let x = [118.0, 336.0, 548.0, 770.0, 1000.0, 1186.0][i];
         p.at(x, 260.0, 0.0, 1.12, 1.12, |p| {
             town_art::house(p, what, &up(i))
         });
     }
-    for (i, what) in Prop::ALL.into_iter().enumerate() {
+    for (i, what) in Prop::ALL.into_iter().take(11).enumerate() {
         let x = [
             70.0, 175.0, 300.0, 440.0, 600.0, 740.0, 850.0, 950.0, 1060.0, 1240.0, 1165.0,
         ][i];

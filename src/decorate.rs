@@ -6,6 +6,7 @@ use crate::decor_art::{self, About, coat};
 use crate::letters::{self, Face};
 use crate::looks::LONG;
 use crate::pen::{pal::*, *};
+use crate::rooms::{FLOOR, ROOM};
 use crate::talk::purse;
 use crate::view::VIEW;
 use crate::{Event, Ore, Scene, World, planet::T};
@@ -79,6 +80,11 @@ fn knob(i: u32) -> Rect {
     )
 }
 
+/// Over the floor of the farmer's room, and no farther.
+fn indoors(at: Vec2) -> Vec2 {
+    vec2(at.x.clamp(60.0, 588.0), at.y.clamp(FLOOR + 12.0, 392.0))
+}
+
 impl World {
     /// The pieces the tray shows.
     fn tray_pieces(set: u32) -> Vec<Piece> {
@@ -91,7 +97,11 @@ impl World {
     }
 
     pub fn begin_decorating(&mut self, events: &mut Vec<Event>) {
-        let at = self.globe().norm(self.farmer.pos + vec2(0.0, 40.0));
+        let at = if self.at_home() {
+            vec2(ROOM.x * 0.5 + 6.0, 330.0)
+        } else {
+            self.globe().norm(self.farmer.pos + vec2(0.0, 40.0))
+        };
         self.hands = Some(Hands {
             at,
             held: None,
@@ -123,7 +133,7 @@ impl World {
     fn end_decorating(&mut self, events: &mut Vec<Event>) {
         self.hands = None;
         self.farmer.busy = self.farmer.busy.max(0.3);
-        self.go(Scene::Farm);
+        self.back();
         events.push(Event::Decorated);
     }
 
@@ -292,9 +302,13 @@ impl World {
     }
 
     fn move_hand(&mut self, h: &mut Hands, input: &Input, pointer: Option<Vec2>, arrows: Vec2) {
-        let wrap = self.globe();
+        let wrap = self.ground();
         if h.by_mouse {
             let Some(at) = pointer else { return };
+            if self.at_home() {
+                h.at = indoors(crate::room_art::in_room(at));
+                return;
+            }
             // the arrows and the window's edges move what is seen
             let mut pan = arrows * 8.0;
             if h.still < 240 {
@@ -320,7 +334,11 @@ impl World {
                 (h.at.x / CELL).floor() + 0.5 + arrows.x,
                 (h.at.y / CELL).floor() + 0.5 + arrows.y,
             );
-            h.at = wrap.norm(at * CELL);
+            h.at = if self.at_home() {
+                indoors(at * CELL)
+            } else {
+                wrap.norm(at * CELL)
+            };
         }
     }
 
@@ -362,7 +380,7 @@ impl World {
             });
             h.turn = placed.turn;
             h.paint = placed.paint;
-            h.at = placed.at(self.globe());
+            h.at = placed.at(self.ground());
             h.seen = h.at;
             h.since = 0.0;
         } else if pressed.mouse_right
@@ -379,7 +397,7 @@ impl World {
         if !piece.card().joins {
             return false;
         }
-        let e = self.globe().delta(was, self.lands(h, piece));
+        let e = self.ground().delta(was, self.lands(h, piece));
         let whole = |x: f32| {
             let n = x / T;
             (n - n.round()).abs() < 0.05
@@ -389,14 +407,14 @@ impl World {
 
     /// The middle of where a piece in the hand would stand.
     fn lands(&self, h: &Hands, piece: Piece) -> Vec2 {
-        self.would(h, piece).at(self.globe())
+        self.would(h, piece).at(self.ground())
     }
 
     fn would(&self, h: &Hands, piece: Piece) -> Placed {
         let turn = h.turn % piece.card().turns;
         Placed {
             piece,
-            cell: cell_for(self.globe(), piece, turn, h.at),
+            cell: cell_for(self.ground(), piece, turn, h.at),
             turn,
             paint: if piece.card().paints { h.paint } else { 0 },
             on: true,
@@ -409,8 +427,10 @@ impl World {
         let new = self.would(h, held.piece);
         match self.put(new.piece, new.turn, new.paint, new.cell, events) {
             Ok(()) => {
-                let at = new.at(self.globe());
-                self.dust(at + vec2(0.0, 2.0));
+                let at = new.at(self.ground());
+                if !self.at_home() {
+                    self.dust(at + vec2(0.0, 2.0));
+                }
                 h.laid = Some(at);
                 h.no = None;
                 if held.moved || self.decor.stored(held.piece) == 0 {
@@ -439,19 +459,22 @@ impl World {
                 events.push(Event::Turned);
             }
         } else if let Some(i) = self.piece_at(h.at) {
-            let mut p = self.decor.placed.remove(i);
+            let mut p = self.laid_out_mut().remove(i);
             let turns = p.piece.card().turns;
             // the next way that has room, about the same middle
             for k in 1..turns {
                 let turn = (p.turn + k) % turns;
-                let cell = cell_for(self.globe(), p.piece, turn, p.at(self.globe()));
+                let cell = cell_for(self.ground(), p.piece, turn, p.at(self.ground()));
                 if self.fits(p.piece, turn, cell).is_ok() {
                     (p.turn, p.cell, p.since) = (turn, cell, 0.0);
                     events.push(Event::Turned);
                     break;
                 }
             }
-            self.decor.placed.insert(i, p);
+            self.laid_out_mut().insert(i, p);
+        } else if self.at_home() {
+            self.home.boards = (self.home.boards + 1) % crate::room_art::BOARDS.len() as u8;
+            events.push(Event::Turned);
         }
     }
 
@@ -462,12 +485,15 @@ impl World {
                 events.push(Event::Painted);
             }
         } else if let Some(i) = self.piece_at(h.at) {
-            let p = &mut self.decor.placed[i];
+            let p = &mut self.laid_out_mut()[i];
             if p.piece.card().paints {
                 p.paint = (p.paint + 1) % PAINTS;
                 p.touched = 0.0;
                 events.push(Event::Painted);
             }
+        } else if self.at_home() {
+            self.home.paper = (self.home.paper + 1) % crate::room_art::PAPERS;
+            events.push(Event::Painted);
         }
     }
 
@@ -477,18 +503,18 @@ impl World {
             Some(held) => self.lands(h, held.piece),
             None => h.at,
         };
-        let step = self.globe().delta(h.seen, to) * 0.34;
-        h.seen = self.globe().norm(h.seen + step);
+        let step = self.ground().delta(h.seen, to) * 0.34;
+        h.seen = self.ground().norm(h.seen + step);
         h.swung += (-step.x * 1.1 - h.swing * 160.0 - h.swung * 9.0) * DT;
         h.swing = (h.swing + h.swung * DT).clamp(-0.6, 0.6);
     }
 
     /// The camera goes after the hand once it nears an edge.
     fn look_after(&mut self, h: &Hands) {
-        if h.by_mouse {
+        if h.by_mouse || self.at_home() {
             return;
         }
-        let wrap = self.globe();
+        let wrap = self.ground();
         // the tray hides the lower part of the farm
         let e = wrap.delta(self.cam + vec2(0.0, -70.0), h.at);
         let past = |x: f32, room: f32| x - x.clamp(-room, room);
@@ -512,7 +538,7 @@ impl World {
                 return format!("A keepsake. {words}");
             }
             if matches!(card.cost, Cost::Earned(_)) && self.decor.stored(piece) == 0 {
-                return format!("{}, out on the farm", card.name);
+                return format!("{}, out somewhere already", card.name);
             }
             return if self.decor.stored(piece) > 0 {
                 format!("{}    {{a}} Take one", card.name)
@@ -533,23 +559,34 @@ impl World {
         match self.piece_at(h.at) {
             Some(i) => format!(
                 "{}    {{a}} Take it up",
-                self.decor.placed[i].piece.card().name
+                self.laid_out()[i].piece.card().name
             ),
+            None if self.at_home() => {
+                "{start} Tray    {paint} New paper    {turn} New floor    {b} Done".into()
+            }
             None => "{start} The tray    {b} Done".into(),
         }
     }
 }
 
 pub fn draw(w: &World, d: &mut DrawList) {
-    crate::view::farm(w, d);
     let Some(h) = &w.hands else { return };
     let t = (w.clock / 5) as f32 / 12.0;
-    let mut p = Pen::new(d, t);
-    let cam = vec2(w.cam.x.round(), w.cam.y.round());
-    let on = |at: Vec2| w.globe().delta(cam, at) + VIEW * 0.5;
-    if !(h.tray && !h.by_mouse) {
-        hand(w, h, &mut p, &on);
+    let shows = !(h.tray && !h.by_mouse);
+    if w.at_home() {
+        crate::room_art::draw(w, d);
+        if shows {
+            crate::room_art::over(w, &mut Pen::new(d, t), |p| hand(w, h, p, &|at| at));
+        }
+    } else {
+        crate::view::farm(w, d);
+        let cam = vec2(w.cam.x.round(), w.cam.y.round());
+        let on = |at: Vec2| w.globe().delta(cam, at) + VIEW * 0.5;
+        if shows {
+            hand(w, h, &mut Pen::new(d, t), &on);
+        }
     }
+    let mut p = Pen::new(d, t);
     tray(w, h, &mut p);
     // what the buttons do, and what is there to spend
     let words = w.hand_says(h);
@@ -611,8 +648,8 @@ fn hand(w: &World, h: &Hands, p: &mut Pen, on: &dyn Fn(Vec2) -> Vec2) {
     let Some(held) = h.held else {
         let q = on(h.at);
         if let Some(i) = w.piece_at(h.at) {
-            let it = &w.decor.placed[i];
-            let at = on(it.at(w.globe()));
+            let it = &w.laid_out()[i];
+            let at = on(it.at(w.ground()));
             p.tag("mark", 1);
             corners(p, at, it.half(), GLOVE, 2.0 + beat * 1.5);
         }
@@ -624,7 +661,7 @@ fn hand(w: &World, h: &Hands, p: &mut Pen, on: &dyn Fn(Vec2) -> Vec2) {
     };
     let new = w.would(h, held.piece);
     let fits = w.fits(new.piece, new.turn, new.cell);
-    let at = on(new.at(w.globe()));
+    let at = on(new.at(w.ground()));
     p.tag("mark", 1);
     let color = if fits.is_ok() { LEAF } else { RED };
     p.fill_a(

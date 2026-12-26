@@ -293,7 +293,8 @@ fn orders_that_know_the_crops_do_better() {
                 planter,
                 order(either, 0, 0, 0, false, false),
             ],
-            8,
+            // it takes a while to show: they find the fields half grown
+            16,
         );
         println!("{cargo:?}");
         cargo[0].min(cargo[1])

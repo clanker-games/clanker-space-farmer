@@ -330,12 +330,12 @@ fn friendship_grows_and_never_falls() {
 #[test]
 fn a_day_counts_once() {
     let mut world = alone("robots");
-    greet(&mut world, Who::Blip);
+    greet(&mut world, Who::Gasket);
     hear_out(&mut world);
-    let once = world.town.life.bond(Who::Blip).points;
-    greet(&mut world, Who::Blip);
+    let once = world.town.life.bond(Who::Gasket).points;
+    greet(&mut world, Who::Gasket);
     hear_out(&mut world);
-    assert_eq!(world.town.life.bond(Who::Blip).points, once);
+    assert_eq!(world.town.life.bond(Who::Gasket).points, once);
 }
 
 #[test]
@@ -567,7 +567,7 @@ fn they_come_over_to_a_place_of_your_own() {
     for bond in &mut world.town.life.bonds {
         (bond.points, bond.level) = (12, 2);
     }
-    world.town.met = [31, 31];
+    world.town.met = [31, 31, 0];
     world.town.life.day = 6;
     world.town.life.time = 0.49 * world.tuning.day;
     assert_eq!(world.weekday(), Weekday::Snoozeday);
@@ -693,18 +693,12 @@ fn evenings_do_not_wait_for_the_mail() {
     assert!(world.kept_seat().is_some());
 }
 
-/// Off to the second planet, by way of the launch.
+/// Off to the second planet.
 fn flown(prepare: impl Fn(&mut World)) -> World {
     let mut world = at("launch");
     prepare(&mut world);
-    for step in 0..60 * 120 {
-        if world.planet == 1 && world.scene == Scene::Farm {
-            return world;
-        }
-        let a = step % 20 == 0;
-        world.step(&Input { a, ..Input::NONE }, &mut Vec::new());
-    }
-    panic!("{:?} on planet {}", world.scene, world.planet);
+    fly(&mut world, 1);
+    world
 }
 
 /// Dash brings letters on the second planet whatever was left undone on the first, and nobody
@@ -767,7 +761,7 @@ fn nobody_claims_to_have_helped_before() {
     }
     // nothing in the crates, no robots, a tractor that was never welded
     let mut world = alone("farm");
-    world.town.met = [31; 2];
+    world.town.met = [31; 3];
     for bond in &mut world.town.life.bonds {
         bond.level = 3;
     }

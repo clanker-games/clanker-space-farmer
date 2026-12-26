@@ -729,16 +729,7 @@ fn the_crew_flies_along() {
     let mut world = at("crew");
     let who: Vec<(Kind, Option<Make>)> = world.robots.iter().map(|r| (r.kind, r.made)).collect();
     let (mills, drawers) = (world.forge.mills, world.forge.drawers);
-    world.cargo = [world.goal(); 2];
-    world.scene = Scene::Launch;
-    for i in 0..60 * 60 {
-        let input = if i % 20 == 0 { A } else { Input::NONE };
-        world.step(&input, &mut Vec::new());
-        if world.planet == 1 {
-            break;
-        }
-    }
-    assert_eq!(world.planet, 1);
+    fly(&mut world, 1);
     hold(&mut world, Input::NONE, 60 * 20);
     let now: Vec<(Kind, Option<Make>)> = world.robots.iter().map(|r| (r.kind, r.made)).collect();
     assert_eq!(now, who);

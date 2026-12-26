@@ -21,10 +21,12 @@ mod farm;
 mod farmer_art;
 mod fight_art;
 mod folk_art;
+mod flight;
 mod forge;
 mod forge_art;
 mod glyphs;
 mod hands;
+mod home;
 mod hud;
 mod kept;
 mod lab;
@@ -39,6 +41,7 @@ mod letters;
 mod life;
 mod life_art;
 mod looks;
+mod mark_art;
 mod orders;
 mod panel;
 mod parts;
@@ -51,9 +54,11 @@ mod robot_art;
 mod robots;
 mod room_art;
 mod rooms;
+mod roundabout;
 mod scenarios;
 mod sheet;
 mod stall;
+mod stars_art;
 mod talk;
 mod town;
 mod town_art;
@@ -68,7 +73,7 @@ pub use board::{BOARD, Board, OddJob};
 pub use cave::{FLOORS, floor as floor_plan, hole, lairs, toward};
 pub use cave_art::Ore;
 pub use crew::{Crew, CrewPlan, EVERYWHERE, Errand, Leg, Refusal, Report, SEATS, Trip, Until};
-pub use crop_art::{Crop, RIPE};
+pub use crop_art::{CROPS, Crop, RIPE};
 pub use decor::{
     Body, CARDS, CELL, CROWD, Card, Cost, Decor, HEFT, MOST, No, PAINTS, Piece, Placed, Set, Use,
     cell_at, cell_for,
@@ -76,9 +81,12 @@ pub use decor::{
 pub use decorate::{Hands, Held};
 pub use den::{BOLTS, Den, Floor, Foe, Job, Mine, Way, Work, ores, plan};
 pub use farm::{Chore, Facing, Farmer, Stuck, Tile, Tractor};
+pub use flight::{CROSSING, LANDING, Stars};
 pub use folk_art::Who;
 pub use forge::{CREW, Draft, Forge, MILL, MOST as MOST_BUILT, Told as BenchSays, WELD as WELD_IT};
 pub use forge_art::place as forge_place;
+pub use kept::Left;
+pub use home::Home;
 pub use hands::{Doing, Hand, Pick, Stand, Ways};
 pub use lab::{
     Bench, EARSHOT, FINDS, JARS, Lab, Odd, Odds, PLACES, Quirk, Quirks, Said, Stroller, germ_in,
@@ -118,6 +126,8 @@ pub struct Tuning {
     pub wrap: Wrap,
     pub goal: u32,
     pub next_goal: u32,
+    pub main_goal: u32,
+    pub hold: [u32; 2],
     pub wakes: [u32; 4],
     pub then_at: u32,
     pub walk_speed: f32,
@@ -795,6 +805,8 @@ pub enum Scene {
     Forge,
     /// The page a crew is sent from.
     Crew,
+    /// The star map: where to fly, and what with.
+    Stars,
     /// A model sheet, for whoever draws the game.
     Sheet,
 }
@@ -945,6 +957,17 @@ pub struct World {
     /// Ripe crops on their way to a crate by themselves.
     pub strollers: Vec<Stroller>,
     pub lessons: Lessons,
+    /// The farmer's room on this planet.
+    pub home: Home,
+    /// What lies by the rocket here, of every crop there is.
+    pub store: [u32; CROPS],
+    /// The planets a rocket was filled on, a bit for each.
+    pub flown: u32,
+    /// The farms the farmer left, each as it was.
+    pub away: Vec<Left>,
+    pub stars: Option<Stars>,
+    /// Steps until the rocket is down.
+    pub landing: u32,
 }
 
 /// Steps the news stays on the screen.
@@ -988,6 +1011,8 @@ pub enum News {
     Built(u8),
     FloorCleared { floor: u32, cogs: u32 },
     CrewHome(Report),
+    /// Down on a planet.
+    At(u32),
 }
 
 impl News {
@@ -1066,21 +1091,27 @@ impl World {
             forge: Forge::default(),
             strollers: Vec::new(),
             lessons: Lessons::default(),
+            home: Home::default(),
+            store: [0; CROPS],
+            flown: 0,
+            away: Vec::new(),
+            stars: None,
+            landing: 0,
             tuning,
         }
     }
 
-    /// The rocket has all it needs.
+    /// The rocket has all it needs for the first time: from then on it is never empty.
     pub fn full(&self) -> bool {
-        self.cargo.iter().all(|&n| n >= self.goal())
+        !self.has_flown() && self.cargo.iter().all(|&n| n >= self.goal())
     }
 
     /// How many of each crop fill the rocket here.
     pub fn goal(&self) -> u32 {
-        if self.planet == 0 {
-            self.tuning.goal
-        } else {
-            self.tuning.next_goal
+        match self.planet {
+            0 => self.tuning.goal,
+            1 => self.tuning.next_goal,
+            _ => self.tuning.main_goal,
         }
     }
 
@@ -1096,72 +1127,14 @@ impl World {
 
     /// The two crops that grow here.
     pub fn crops(&self) -> [Crop; 2] {
-        Crop::PAIRS[self.planet as usize % 2]
-    }
-
-    /// Down on the next planet: bare fields, and the robots, what they learned and the tools
-    /// come along.
-    pub(crate) fn fly_on(&mut self) {
-        let was = std::mem::replace(self, World::blank(0, self.tuning.clone()));
-        self.rng = was.rng;
-        self.clock = was.clock;
-        self.lessons = lessons::landed(&was.lessons);
-        self.planet = was.planet + 1;
-        self.scene = Scene::Farm;
-        self.move_town(was.town);
-        // everything that stood about comes along in its box
-        self.decor = was.decor;
-        self.decor.pack_up();
-        // the extractors stay behind, and what the ore did for the robots comes along
-        self.mine = Mine {
-            visits: was.mine.visits,
-            ore: was.mine.ore,
-            ..Mine::new(self.planet)
-        };
-        self.farmer.seed = self.crops()[0];
-        // the table comes along, with all that is in its jars
-        self.lab = was.lab;
-        self.open_lab();
-        // and so does the bench, windmills and all
-        self.forge = was.forge;
-        self.open_forge();
-        self.farmer.big_basket = was.farmer.big_basket;
-        self.farmer.wave = 1.6;
-        // the robots come out to the left
-        self.farmer.pos = DOOR + vec2(74.0, 40.0);
-        self.cam = self.farmer.pos + vec2(0.0, -30.0);
-        if was.farmer.big_can {
-            self.give_big_can();
-        }
-        let place = |id: &u32| was.robots.iter().position(|r| r.id == *id);
-        let seats = was.crew.who.map(|id| id.as_ref().and_then(place));
-        for r in was.robots {
-            self.wake(r.kind);
-            if let Some(new) = self.robots.last_mut() {
-                new.made = r.made;
-                // it keeps its order, and asks if that still holds
-                new.order = r.order;
-                new.ways = r.ways;
-            }
-        }
-        // and the crew keeps its seats
-        self.crew = Crew {
-            plan: was.crew.plan,
-            trips: was.crew.trips,
-            ..Crew::default()
-        };
-        for (seat, i) in self.crew.who.iter_mut().zip(seats) {
-            *seat = i.and_then(|i| Some(self.robots.get(i)?.id));
-        }
-        if was.knows_then {
-            self.learn_then();
-        }
+        Crop::PAIRS[nth(self.planet)]
     }
 
     /// Back on the farm the rocket left, as a save of it would be: a new game is begun from the
     /// menu, which writes over no farm without asking.
-    fn stay(&mut self) {
+    pub(crate) fn stay(&mut self) {
         self.go(Scene::Farm);
+        self.crew_goes_on();
         self.lessons = lessons::before_launch(&self.lessons);
         self.farmer.pos = DOOR + vec2(74.0, 40.0);
         self.cam = self.farmer.pos + vec2(0.0, -30.0);
@@ -1453,6 +1426,7 @@ impl Game for World {
                     events.push(Event::Began);
                 }
             }
+            Scene::Farm if self.landing > 0 => self.come_down(events),
             Scene::Farm => self.step_farm(input, events),
             Scene::Orders => self.step_orders(input, events),
             Scene::Weld => self.step_weld(input, events),
@@ -1472,14 +1446,11 @@ impl Game for World {
             Scene::Forge => self.step_forge(input, events),
             Scene::Crew => self.step_crew_page(input, events),
             Scene::Sheet => {}
+            Scene::Stars => self.step_stars(input, events),
             Scene::End => {
-                let on = self.planet == 0 && !pressed.b;
-                if self.scene_age > 90 && on && (pressed.a || pressed.start) {
-                    self.fly_on();
-                    // the press that landed plants nothing
-                    self.farmer.busy = 0.3;
-                    events.push(Event::Landed);
-                } else if self.scene_age > 90 && (pressed.a || pressed.start || pressed.b) {
+                if self.scene_age > 90 && !pressed.b && (pressed.a || pressed.start) {
+                    self.open_stars(true, events);
+                } else if self.scene_age > 90 && pressed.b {
                     self.stay();
                 }
             }
@@ -1599,6 +1570,7 @@ impl Game for World {
             Scene::Decorate => decorate::draw(self, d),
             Scene::Sheet => sheet::draw(self, d),
             Scene::Launch | Scene::End => launch::draw(self, d),
+            Scene::Stars => stars_art::draw(self, d),
         }
     }
 
@@ -1682,6 +1654,7 @@ impl Game for World {
         self.check_mine()?;
         self.check_lab()?;
         self.check_forge()?;
+        self.check_away()?;
         if self.farmer.can > self.can_room() || self.farmer.carries() > self.basket_room() {
             return Err(format!(
                 "the farmer holds {} water and {} crops",

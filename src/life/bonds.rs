@@ -265,7 +265,7 @@ const LYING: usize = 4;
 
 /// Where finds lie on each planet, by turns.
 pub(crate) fn nooks(planet: u32) -> &'static [Vec2] {
-    static NOOKS: [&[Vec2]; 2] = [
+    static NOOKS: [&[Vec2]; PLANETS] = [
         &[
             vec2(5.2 * T, 4.2 * T),
             vec2(13.4 * T, 23.6 * T),
@@ -291,8 +291,24 @@ pub(crate) fn nooks(planet: u32) -> &'static [Vec2] {
             vec2(1.8 * T, 18.4 * T),
             vec2(9.0 * T, 1.0 * T),
         ],
+        // by the farm, along the road and about town, and a few where one has to go and look
+        &[
+            vec2(14.4 * T, 9.2 * T),
+            vec2(24.8 * T, 26.0 * T),
+            vec2(45.6 * T, 40.0 * T),
+            vec2(33.0 * T, 24.2 * T),
+            vec2(3.4 * T, 12.6 * T),
+            vec2(36.6 * T, 32.2 * T),
+            vec2(52.6 * T, 39.9 * T),
+            vec2(60.4 * T, 59.4 * T),
+            vec2(18.0 * T, 18.8 * T),
+            vec2(35.6 * T, 44.6 * T),
+            vec2(66.0 * T, 12.2 * T),
+            vec2(28.8 * T, 32.6 * T),
+            vec2(15.6 * T, 47.4 * T),
+        ],
     ];
-    NOOKS[planet as usize % 2]
+    NOOKS[nth(planet)]
 }
 
 impl World {
@@ -424,7 +440,7 @@ impl World {
 
     /// A morning's finds, where nothing lies yet.
     pub(crate) fn scatter(&mut self) {
-        let planet = self.planet as usize % 2;
+        let planet = nth(self.planet);
         let day = self.town.life.day;
         for k in 0..2 {
             let nooks = nooks(self.planet);
@@ -448,7 +464,7 @@ impl World {
 
     /// What lies on this planet to be picked up.
     pub fn lying(&self) -> &[(Find, Vec2)] {
-        &self.town.life.lying[self.planet as usize % 2]
+        &self.town.life.lying[nth(self.planet)]
     }
 
     pub(crate) fn pick_finds(&mut self, events: &mut Vec<Event>) {
@@ -456,7 +472,7 @@ impl World {
             return;
         }
         let (wrap, at) = (self.globe(), self.farmer.pos);
-        let planet = self.planet as usize % 2;
+        let planet = nth(self.planet);
         let near = |place: Vec2| wrap.distance(place, at) < 32.0;
         let lying = &mut self.town.life.lying[planet];
         let Some(i) = lying.iter().position(|&(_, place)| near(place)) else {
@@ -575,7 +591,7 @@ mod tests {
 
     #[test]
     fn finds_lie_in_the_open() {
-        for planet in 0..2 {
+        for planet in 0..PLANETS as u32 {
             let blocks = map(planet).blocks();
             let wrap = map(planet).globe(Wrap::Hexagon);
             for &at in nooks(planet) {

@@ -1,6 +1,8 @@
 //! Decorations: the hand that places them, where they may stand, and that they are never in
 //! the way of the farm.
 
+mod common;
+use common::fly;
 use engine::prelude::*;
 use space_farmer::*;
 
@@ -305,16 +307,24 @@ fn a_decorated_farm_is_kept_and_an_old_save_has_none() {
 }
 
 #[test]
-fn it_all_comes_along_to_the_next_planet() {
+fn what_stands_on_a_farm_stays_and_the_box_comes_along() {
     let mut w = at("end");
     rich(&mut w);
     scatter(&mut w, 8, 300);
     let got = w.decor.got.clone();
-    hold(&mut w, Input::NONE, 100);
-    press(&mut w, A);
-    assert_eq!(w.planet, 1);
+    let stood = w.decor.placed.clone();
+    let there = w.decor.store.clone();
+    fly(&mut w, 1);
     assert!(w.decor.placed.is_empty());
-    assert_eq!(w.decor.store, got);
+    // what stands on the farm stays there, and the box comes along
+    assert_eq!(w.decor.store, there);
+    assert_eq!(w.decor.got, got);
+    fly(&mut w, 0);
+    let look = |all: &[Placed]| -> Vec<_> {
+        all.iter().map(|p| (p.piece, p.cell, p.turn, p.paint, p.on)).collect()
+    };
+    assert_eq!(look(&w.decor.placed), look(&stood));
+    assert_eq!(w.decor.store, there);
 }
 
 /// Buttons and the mouse at random, on a farm full of things: nothing is lost, and no step

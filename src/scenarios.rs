@@ -28,16 +28,95 @@ pub fn build(world: &mut World, name: &str) {
             robots(world);
             world.farmer.big_can = true;
             world.learn_then();
-            world.fly_on();
+            world.flown |= 1;
+            world.fly_to(1, [0; crate::CROPS]);
+            world.news = None;
         }
-        "meadow" => {
-            world.planet = 1;
-            world.town = Town::new(1);
-            world.mine = Mine::new(1);
-            world.farmer.seed = world.crops()[0];
+        "meadow" => settled(world, 1),
+        // the main planet: its farm at work, the road to town on the tractor, and the town
+        "main" => {
+            settled(world, 2);
+            world.town.told[Ask::FirstPie as usize].stage = Stage::Taken;
+            world.store[..4].copy_from_slice(&[12, 9, 8, 6]);
+        }
+        "main_road" => {
+            settled(world, 2);
+            world.tractor.pos = crate::roundabout::ROAD[4];
+            world.farmer.driving = true;
+            world.farmer.pos = world.tractor.pos;
+        }
+        "main_town" | "main_night" => {
+            town(world);
+            settled(world, 2);
+            friends(world);
+            world.town.life.time = 0.16 * world.tuning.day;
+            if name == "main_night" {
+                world.town.life.day = 43;
+                world.town.life.time = (Part::Evening.begins() + 0.2) * world.tuning.day;
+            }
+            for v in &mut world.town.folk {
+                v.leg = 1;
+            }
+            world.settle_there();
+            world.farmer.pos = world.square() + vec2(-10.0, 86.0);
+            world.farmer.basket = [4, 3];
+        }
+        // one of the things to steer by, by its name
+        _ if name.starts_with("mark:") => {
+            settled(world, 2);
+            let marks = world.map().props.iter().filter(|p| p.0.is_a_mark());
+            let all: Vec<Vec2> = marks.map(|p| p.1).collect();
+            let i: usize = name[5..].parse().unwrap_or(0);
+            world.farmer.pos = all[i % all.len()] + vec2(-150.0, 60.0);
+        }
+        // down on it for the first time, with a load
+        "arrive" => {
             robots(world);
-            world.give_big_can();
+            world.farmer.big_can = true;
             world.learn_then();
+            world.flown |= 1;
+            let load = world.usual_load(2);
+            world.fly_to(2, load);
+            world.landing = crate::LANDING;
+        }
+        "stars" => {
+            robots(world);
+            world.flown |= 1;
+            world.open_stars(false, &mut Vec::new());
+            return;
+        }
+        "home" | "home_decorate" => {
+            garden(world);
+            world.home.paper = 1;
+            world.go_into(crate::House::Home, &mut Vec::new());
+            world.iris = 1000;
+            use crate::Piece::*;
+            for (piece, x, y, turn, paint) in [
+                (Checkers, 288.0, 336.0, 0, 2),
+                (Checkers, 336.0, 336.0, 0, 2),
+                (Bench, 264.0, 288.0, 0, 1),
+                (Gramophone, 372.0, 288.0, 0, 0),
+                (TinLamp, 432.0, 288.0, 0, 0),
+                (FlowerBox, 144.0, 372.0, 0, 1),
+                (GardenBot, 516.0, 372.0, 0, 0),
+            ] {
+                world.decor.add(piece, 1);
+                let ground = crate::home::INDOORS;
+                let cell = crate::cell_for(ground, piece, turn, vec2(x, y));
+                if let Err(no) = world.put(piece, turn, paint, cell, &mut Vec::new()) {
+                    eprintln!("{piece:?} at {x}, {y}: {no:?}");
+                }
+            }
+            for p in &mut world.home.placed {
+                p.since = LONG;
+            }
+            if let Some(inside) = &mut world.inside {
+                inside.pos = vec2(330.0, 350.0);
+            }
+            if name == "home_decorate" {
+                world.begin_decorating(&mut Vec::new());
+            }
+            return;
         }
         "orders" => {
             robots(world);
@@ -66,7 +145,7 @@ pub fn build(world: &mut World, name: &str) {
         }
         "shop" => {
             town(world);
-            world.farmer.pos = crate::town::hatch(0);
+            world.farmer.pos = crate::map(0).hatch.unwrap_or(HOME);
             world.cam = world.farmer.pos + vec2(0.0, -30.0);
             world.scene = Scene::Shop;
             return;
@@ -81,6 +160,7 @@ pub fn build(world: &mut World, name: &str) {
             robots(world);
             world.robots.truncate(1);
             world.cargo = [6, 4];
+            world.store = [6, 4, 0, 0, 0, 0];
             (world.by_hand, world.by_robots) = (10, 0);
             world.town.find_mut(Who::Dash).expect("Dash").pos = DOORSTEP + vec2(60.0, 120.0);
             world.farmer.pos = DOORSTEP + vec2(-110.0, 10.0);
@@ -89,7 +169,7 @@ pub fn build(world: &mut World, name: &str) {
             build(world, "meadow");
             world.town.told[Ask::Postcards as usize].stage = Stage::Taken;
             world.town.told[Ask::Soup as usize].stage = Stage::Done;
-            world.town.met = [0b11111, 0b100];
+            world.town.met = [0b11111, 0b100, 0];
             world.town.cogs = 41;
             world.farmer.pos = vec2(14.2 * T, 27.2 * T);
         }
@@ -103,6 +183,9 @@ pub fn build(world: &mut World, name: &str) {
                 .position(|n| *n == name)
                 .unwrap_or(0);
             let room = &crate::ROOMS[i];
+            if !world.map().houses.iter().any(|h| h.0 == room.house) {
+                settled(world, 2);
+            }
             world.go_into(room.house, &mut Vec::new());
             world.iris = 1000;
             if let Some(inside) = &mut world.inside {
@@ -137,6 +220,7 @@ pub fn build(world: &mut World, name: &str) {
         }
         "trunk" => {
             town(world);
+            settled(world, 2);
             world.go_into(crate::House::Melon, &mut Vec::new());
             world.town.trunk = vec![crate::Overalls::Barn];
             world.open_trunk(&mut Vec::new());
@@ -399,7 +483,7 @@ pub fn build(world: &mut World, name: &str) {
                     };
                 }
             }
-            world.farmer.pos = world.bell_front() + vec2(-30.0, 14.0);
+            world.farmer.pos = world.bell_front().unwrap_or(HOME) + vec2(-30.0, 14.0);
             world.cam = world.farmer.pos + vec2(0.0, -60.0);
             match name {
                 "bell_page" => {
@@ -450,6 +534,7 @@ pub fn build(world: &mut World, name: &str) {
             robots(world);
             fill(world);
             world.scene = Scene::End;
+            world.flown |= 1;
             world.steps = 14 * 3600 + 1200;
             return;
         }
@@ -465,6 +550,21 @@ pub fn build(world: &mut World, name: &str) {
     }
     world.scene = Scene::Farm;
     world.cam = world.farmer.pos + vec2(0.0, -30.0);
+}
+
+/// A farm at work on another planet, as if its farmer had flown there a while ago.
+fn settled(world: &mut World, planet: u32) {
+    world.planet = planet;
+    world.town.folk = Town::new(planet).folk;
+    world.mine = Mine::new(planet);
+    world.flown |= 1;
+    world.robots.clear();
+    world.farmer.seed = world.crops()[0];
+    world.farmer.basket = [0, 0];
+    world.store = [0; crate::CROPS];
+    robots(world);
+    world.give_big_can();
+    world.learn_then();
 }
 
 /// Two fields with something at every stage.
@@ -598,6 +698,8 @@ pub fn robots(world: &mut World) {
     world.robots[3].order.what = What::Either;
     world.crates = [[9, 6], [4, 0]];
     world.cargo = [41, 33];
+    world.store[one as usize] = 41;
+    world.store[two as usize] = 33;
     world.by_hand = 30;
     world.by_robots = 44;
     world.open_lab();
@@ -686,7 +788,7 @@ fn town(world: &mut World) {
         got: 0b10110,
         ..told(Stage::Taken)
     };
-    world.town.met = [0b11111, 0];
+    world.town.met = [0b11111, 0, 0];
     world.town.cogs = 57;
     world.farmer.basket = [3, 5];
     world.farmer.pos = vec2(15.0 * T, 27.2 * T);
@@ -728,6 +830,9 @@ fn speak(world: &mut World, who: Who) {
 
 fn fill(world: &mut World) {
     world.cargo = [world.goal(); 2];
+    for crop in world.crops() {
+        world.store[crop as usize] = world.goal();
+    }
     world.by_robots = world.goal() * 2 - world.by_hand;
     world.told_full = true;
     world.give_big_can();

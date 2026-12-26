@@ -430,4 +430,8 @@ impl World {
 pub(crate) const REACH: f32 = 62.0;
 
 /// The bench's foot on each planet.
-pub const FORGE: [Vec2; 2] = [vec2(25.6 * T, 14.0 * T), vec2(25.6 * T, 14.1 * T)];
+pub const FORGE: [Vec2; PLANETS] = [
+    vec2(25.6 * T, 14.0 * T),
+    vec2(25.6 * T, 14.1 * T),
+    vec2(9.4 * T, 13.6 * T),
+];

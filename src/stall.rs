@@ -56,10 +56,16 @@ fn only(i: usize, n: u32) -> [u32; 2] {
     out
 }
 
-/// Where the stall is traded at.
+/// Where the first planet's stall is traded at.
 pub const STALL: Vec2 = vec2(23.6 * crate::planet::T, 1.5 * crate::planet::T + 34.0);
 
 impl World {
+    /// Where the stall is traded at here, if there is one.
+    pub fn stall(&self) -> Option<Vec2> {
+        let at = self.map().prop(town_art::Prop::Stall)?;
+        Some(at + vec2(0.0, 34.0))
+    }
+
     /// The crop everybody wants just now, by its place in the pair, and the seconds until they
     /// want the other.
     pub fn wanted(&self) -> (usize, u32) {

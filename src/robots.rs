@@ -91,6 +91,8 @@ pub struct Robot {
     /// Its part in a trip to the cave, and what it is told to do there.
     pub trip: Option<crate::crew::Leg>,
     pub ways: Option<crate::hands::Ways>,
+    /// What it was told on the other planets, so that it goes on with that there.
+    pub past: Vec<(u32, Order)>,
 }
 
 impl Robot {
@@ -125,6 +127,7 @@ impl Robot {
             beside: 0.0,
             trip: None,
             ways: None,
+            past: Vec::new(),
         }
     }
 

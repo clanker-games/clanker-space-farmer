@@ -4,8 +4,10 @@
 //! A room is laid out in its own pixels, as large as the farm's, from the top left of its wall.
 //! `room_art.rs` draws it half as large again.
 
+use crate::decor::Placed;
 use crate::farm::{Chore, Facing, Stuck};
 use crate::folk_art::Who;
+use crate::home::INDOORS;
 use crate::looks::LONG;
 use crate::planet::{Globe, Wrap, walk};
 use crate::town::{HOUSE, Villager};
@@ -24,7 +26,7 @@ pub const MAT: Vec2 = vec2(317.0, 388.0);
 /// A room is far smaller than any planet, so no wrap ever shows in it.
 const NO_EDGE: Globe = Globe::new(Wrap::Square, (32, 28));
 /// A room is small, and nobody hurries in it.
-const INDOORS: f32 = 0.8;
+const SLOWER: f32 = 0.8;
 
 /// What stands in a room.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,11 +46,14 @@ pub enum Piece {
     Bed,
     Trunk,
     Blocks,
+    /// The farmer's bed, and the box their decorations come out of.
+    Cot,
+    Chest,
 }
 
 impl Piece {
     /// Half as wide as its foot, and as deep.
-    fn foot(self) -> Vec2 {
+    pub(crate) fn foot(self) -> Vec2 {
         match self {
             Piece::Oven => vec2(80.0, 22.0),
             Piece::Table => vec2(78.0, 22.0),
@@ -65,13 +70,16 @@ impl Piece {
             Piece::Bed => vec2(90.0, 26.0),
             Piece::Trunk => vec2(66.0, 20.0),
             Piece::Blocks => vec2(26.0, 12.0),
+            Piece::Cot => vec2(74.0, 22.0),
+            Piece::Chest => vec2(44.0, 18.0),
         }
     }
 }
 
 pub struct Room {
     pub house: House,
-    pub host: Who,
+    /// Nobody but the farmer lives in the farmer's own.
+    pub host: Option<Who>,
     /// Where the host stands, and how far to either side they stroll.
     home: (Vec2, f32),
     /// The first of them is the one that can be used.
@@ -82,10 +90,10 @@ pub struct Room {
     sides: (f32, f32),
 }
 
-pub static ROOMS: [Room; 5] = [
+pub static ROOMS: [Room; 6] = [
     Room {
         house: House::Pies,
-        host: Who::Crumb,
+        host: Some(Who::Crumb),
         home: (vec2(338.0, 296.0), 34.0),
         pieces: &[
             (Piece::Oven, vec2(158.0, 294.0)),
@@ -97,7 +105,7 @@ pub static ROOMS: [Room; 5] = [
     },
     Room {
         house: House::Tools,
-        host: Who::Burr,
+        host: Some(Who::Burr),
         home: (vec2(326.0, 294.0), 26.0),
         pieces: &[
             (Piece::Bench, vec2(156.0, 300.0)),
@@ -109,7 +117,7 @@ pub static ROOMS: [Room; 5] = [
     },
     Room {
         house: House::Post,
-        host: Who::Dash,
+        host: Some(Who::Dash),
         home: (vec2(350.0, 304.0), 40.0),
         pieces: &[
             (Piece::Tube, vec2(136.0, 296.0)),
@@ -121,7 +129,7 @@ pub static ROOMS: [Room; 5] = [
     },
     Room {
         house: House::Boiler,
-        host: Who::Gasket,
+        host: Some(Who::Gasket),
         home: (vec2(300.0, 300.0), 40.0),
         pieces: &[
             (Piece::Switchboard, vec2(470.0, 292.0)),
@@ -133,7 +141,7 @@ pub static ROOMS: [Room; 5] = [
     },
     Room {
         house: House::Melon,
-        host: Who::Blip,
+        host: Some(Who::Blip),
         home: (vec2(316.0, 306.0), 60.0),
         pieces: &[
             (Piece::Trunk, vec2(474.0, 298.0)),
@@ -142,6 +150,18 @@ pub static ROOMS: [Room; 5] = [
         ],
         spot: vec2(420.0, 330.0),
         sides: (98.0, 536.0),
+    },
+    // the farmer's own, with a bed and a box in it, and room for whatever they like
+    Room {
+        house: House::Home,
+        host: None,
+        home: (vec2(316.0, 320.0), 0.0),
+        pieces: &[
+            (Piece::Chest, vec2(532.0, 288.0)),
+            (Piece::Cot, vec2(116.0, 292.0)),
+        ],
+        spot: vec2(470.0, 318.0),
+        sides: (62.0, 572.0),
     },
 ];
 
@@ -162,6 +182,11 @@ impl Inside {
     }
 }
 
+/// The farmer's own.
+pub(crate) fn home_room() -> &'static Room {
+    &ROOMS[5]
+}
+
 /// Who lives in a house that can be gone into.
 pub fn room_of(house: House) -> Option<usize> {
     ROOMS.iter().position(|r| r.house == house)
@@ -177,10 +202,15 @@ pub fn doorstep(house: House, at: Vec2) -> Vec2 {
     at + vec2(x * HOUSE, 10.0)
 }
 
-fn blocks(room: &Room) -> Vec<(Vec2, Vec2)> {
+fn blocks(room: &Room, home: &[Placed]) -> Vec<(Vec2, Vec2)> {
     room.pieces
         .iter()
         .map(|&(piece, at)| (at + vec2(0.0, -4.0), piece.foot()))
+        .chain(
+            home.iter()
+                .filter(|p| room.house == House::Home && !p.piece.flat())
+                .map(|p| (p.at(INDOORS), p.half() * 0.94)),
+        )
         .collect()
 }
 
@@ -191,8 +221,8 @@ fn before((piece, at): (Piece, Vec2), from: Vec2) -> f32 {
 }
 
 /// A step inside four walls.
-fn pace(room: &Room, at: Vec2, step: Vec2) -> Vec2 {
-    let to = walk(NO_EDGE, &blocks(room), at, step);
+fn pace(room: &Room, home: &[Placed], at: Vec2, step: Vec2) -> Vec2 {
+    let to = walk(NO_EDGE, &blocks(room, home), at, step);
     vec2(
         to.x.clamp(room.sides.0, room.sides.1),
         to.y.clamp(FLOOR + 14.0, ROOM.y - 8.0),
@@ -221,11 +251,11 @@ impl World {
         let Some(i) = room_of(house) else { return };
         let room = &ROOMS[i];
         // whoever is off somewhere is not at home; whoever is near by comes in after you
-        let out = !self.hosts(room.host);
+        let host = room.host.filter(|&host| self.hosts(host));
         self.inside = Some(Inside {
             room: i as u32,
             pos: MAT,
-            host: (!out).then(|| Villager::new(room.host, room.home.0)),
+            host: host.map(|host| Villager::new(host, room.home.0)),
             used: LONG,
         });
         self.farmer.moving = 0.0;
@@ -277,8 +307,15 @@ impl World {
                 None => Ok(Chore::Use(room.house)),
             };
         }
-        if host < 56.0 {
-            return Ok(Chore::Talk(room.host));
+        if host < 56.0
+            && let Some(who) = room.host
+        {
+            return Ok(Chore::Talk(who));
+        }
+        if room.house == House::Home
+            && let Some(i) = self.to_touch_inside(inside.pos)
+        {
+            return Ok(Chore::Touch(i as u32));
         }
         Err(None)
     }
@@ -310,6 +347,7 @@ impl World {
                     short(k.oil_all)
                 }
             }
+            House::Home => (!self.can_decorate()).then_some(Stuck::NoBox),
             House::Melon | House::Stop => None,
         }
     }
@@ -380,6 +418,7 @@ impl World {
                 events.push(Event::OiledAll);
             }
             House::Melon => self.open_trunk(events),
+            House::Home => self.begin_decorating(events),
             House::Stop => {}
         }
     }
@@ -401,6 +440,7 @@ impl World {
         };
         let room = inside.room();
         inside.used = (inside.used + DT).min(LONG);
+        self.tick_home();
         if let Some(host) = &mut inside.host {
             let (home, reach) = room.home;
             host.potter(home, reach, inside.pos, self.tuning.folk_speed);
@@ -410,9 +450,9 @@ impl World {
         let on_mat = (inside.pos.x - MAT.x).abs() < 44.0 && inside.pos.y > MAT.y - 3.0;
         let leaves = pressed.b || way.y > 0.0 && on_mat && self.scene_age > 20;
         if way != Vec2::ZERO && self.farmer.busy <= 0.0 {
-            let speed = self.tuning.walk_speed * INDOORS;
-            self.farmer.stride_out(way, speed, INDOORS, events);
-            inside.pos = pace(room, inside.pos, way.normalized() * (speed * DT));
+            let speed = self.tuning.walk_speed * SLOWER;
+            self.farmer.stride_out(way, speed, SLOWER, events);
+            inside.pos = pace(room, &self.home.placed, inside.pos, way.normalized() * (speed * DT));
         } else {
             self.farmer.stand();
         }
@@ -430,6 +470,7 @@ impl World {
             Chore::Talk(who) => self.begin_talk(who, events),
             Chore::Shop => self.open_shop(events),
             Chore::Use(house) => self.use_house(house, events),
+            Chore::Touch(i) => self.touch_inside(i as usize, events),
             _ => {}
         }
     }
@@ -455,7 +496,7 @@ mod tests {
     #[test]
     fn everything_in_a_room_can_be_walked_to() {
         for room in &ROOMS {
-            let blocks = blocks(room);
+            let blocks = blocks(room, &[]);
             let clear = |at: Vec2, who: &str| {
                 for &(middle, r) in &blocks {
                     let e = at - middle;
@@ -480,7 +521,7 @@ mod tests {
                 if e.length() < 4.0 {
                     break;
                 }
-                at = pace(room, at, e.normalized() * 2.0);
+                at = pace(room, &[], at, e.normalized() * 2.0);
             }
             assert!(at.distance(room.spot) < 6.0, "{:?}: {at:?}", room.house);
         }
@@ -489,7 +530,7 @@ mod tests {
     #[test]
     fn each_of_the_townsfolk_is_at_home_somewhere() {
         for who in Who::ALL {
-            assert_eq!(ROOMS.iter().filter(|r| r.host == who).count(), 1);
+            assert_eq!(ROOMS.iter().filter(|r| r.host == Some(who)).count(), 1);
         }
     }
 }

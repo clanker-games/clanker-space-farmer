@@ -20,6 +20,9 @@ pub const HOUSE: f32 = 1.15;
 /// How near somebody has to be to be spoken to.
 const NEAR: f32 = 54.0;
 
+/// Who gets a letter on the mail round, a bit for each: those who live in the old street.
+const LETTERS: u32 = 1 << Who::Burr as u32 | 1 << Who::Gasket as u32;
+
 /// How far along an ask is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -137,7 +140,7 @@ pub struct Town {
     pub cogs: u32,
     pub owns: Vec<Good>,
     /// Who has said hello, a bit for each, on each planet.
-    pub met: [u32; 2],
+    pub met: [u32; PLANETS],
     /// Turns taken at small talk.
     pub chats: u32,
     /// Times a worn robot was oiled, by the farmer or by one with an oil can.
@@ -245,18 +248,9 @@ impl Villager {
 /// Where Dash waits by the rocket with the first mail.
 pub const DOORSTEP: Vec2 = vec2(19.0 * T, 15.2 * T);
 
-/// Where things are sold.
-pub fn hatch(planet: u32) -> Vec2 {
-    if planet == 0 {
-        vec2(9.1 * T, 26.3 * T)
-    } else {
-        vec2(14.0 * T, 25.7 * T)
-    }
-}
-
 /// What rolled or blew away on each planet.
 pub fn lost(planet: u32) -> &'static [Vec2] {
-    static LOST: [&[Vec2]; 2] = [
+    static LOST: [&[Vec2]; PLANETS] = [
         &[
             vec2(2.2 * T, 13.2 * T),
             vec2(24.0 * T, 4.6 * T),
@@ -270,8 +264,16 @@ pub fn lost(planet: u32) -> &'static [Vec2] {
             vec2(2.6 * T, 22.8 * T),
             vec2(16.6 * T, 1.8 * T),
         ],
+        // one by each thing to steer by
+        &[
+            vec2(38.6 * T, 23.8 * T),
+            vec2(24.6 * T, 30.6 * T),
+            vec2(60.2 * T, 57.6 * T),
+            vec2(66.6 * T, 14.4 * T),
+            vec2(12.0 * T, 49.4 * T),
+        ],
     ];
-    LOST[planet as usize % 2]
+    LOST[nth(planet)]
 }
 
 impl Town {
@@ -281,8 +283,8 @@ impl Town {
                 .into_iter()
                 .map(|who| {
                     let mut v = Villager::new(who, crate::life::rounds::home(who, planet));
-                    // on the second planet live only two of them
-                    if planet % 2 == 1 && !matches!(who, Who::Dash | Who::Blip) {
+                    // whoever lives elsewhere comes over by and by
+                    if !crate::life::rounds::lives(who, planet) {
                         v.place = Where::Away;
                         v.stay = 0.0;
                     }
@@ -292,7 +294,7 @@ impl Town {
             told: vec![Told::default(); Ask::ALL.len()],
             cogs: 0,
             owns: Vec::new(),
-            met: [0; 2],
+            met: [0; PLANETS],
             chats: 0,
             oiled: 0,
             warm: 0.0,
@@ -332,7 +334,7 @@ impl World {
     pub fn asks(&self) -> impl Iterator<Item = Ask> + '_ {
         Ask::ALL
             .into_iter()
-            .filter(|a| a.card().planet == self.planet % 2)
+            .filter(|a| a.card().planet == nth(self.planet) as u32)
     }
 
     /// The asks the farmer has taken on and not finished here.
@@ -346,7 +348,7 @@ impl World {
         let told = self.town.told(ask);
         let (n, of) = match ask.card().need {
             Need::Crops(crops) => (told.given[0] + told.given[1], crops[0] + crops[1]),
-            Need::Letters => (told.got.count_ones(), 4),
+            Need::Letters => (told.got.count_ones(), LETTERS.count_ones()),
             Need::Finds(n) => (told.got.count_ones(), n),
             Need::So(is) => (u32::from(is(self)), 1),
             Need::More(count, n) => (count(self).saturating_sub(told.from), n),
@@ -387,7 +389,7 @@ impl World {
     pub fn letter_for(&self, who: Who) -> bool {
         let told = self.town.told(Ask::MailRound);
         self.planet == 0
-            && who != Who::Dash
+            && LETTERS & (1 << who as u32) != 0
             && told.stage == Stage::Taken
             && told.got & (1 << who as u32) == 0
     }
@@ -522,12 +524,23 @@ impl World {
             return 0;
         };
         let mut all = 0;
-        for crop in self.crops() {
+        // what does not grow here waits by the rocket, and Dash's cart fetches it
+        let far = ask.card().pair != nth(self.planet) as u32;
+        for crop in crate::Crop::PAIRS[nth(ask.card().pair)] {
             let i = crop.index();
             let lacks = want[i] - self.town.told(ask).given[i];
-            let n = lacks.min(self.farmer.basket[i]);
+            let there = if far {
+                self.store[crop as usize]
+            } else {
+                self.farmer.basket[i]
+            };
+            let n = lacks.min(there);
             if n > 0 {
-                self.farmer.basket[i] -= n;
+                if far {
+                    self.store[crop as usize] -= n;
+                } else {
+                    self.farmer.basket[i] -= n;
+                }
                 self.town.told[ask as usize].given[i] += n;
                 let from = self.farmer.pos + vec2(0.0, -100.0);
                 self.fly(crop, from, crate::Fly::Folk(ask.card().who), n);
@@ -535,6 +548,23 @@ impl World {
             }
         }
         all
+    }
+
+    /// Whether there is anything to hand over of the crops an ask wants.
+    pub fn has_some(&self, ask: Ask) -> bool {
+        let Need::Crops(want) = ask.card().need else {
+            return false;
+        };
+        let (told, pair) = (self.town.told(ask), nth(ask.card().pair));
+        crate::Crop::PAIRS[pair].into_iter().any(|crop| {
+            let i = crop.index();
+            let there = if pair == nth(self.planet) {
+                self.farmer.basket[i]
+            } else {
+                self.stored(crop)
+            };
+            want[i] > told.given[i] && there > 0
+        })
     }
 
     /// The other way through an ask: the basket holds what does as well.
@@ -616,15 +646,6 @@ impl World {
         // the old farm's yard stays there, and nobody speaks of a rocket that has flown
         self.town.yard = None;
         self.town.life.memos.retain(|m| m.deed != crate::Deed::Full);
-        // a job from the board, which is at home, does too
-        self.town.board.taken = None;
-        self.town.board.n = 0;
-        // whatever else was asked at home stays there
-        for ask in Ask::ALL {
-            if ask.card().planet != self.planet % 2 && self.town.told(ask).stage == Stage::Taken {
-                self.town.told[ask as usize].stage = Stage::Waiting;
-            }
-        }
     }
 
     pub(crate) fn check_town(&self) -> Result<(), String> {
@@ -679,19 +700,28 @@ impl World {
 pub const STRIDE: f32 = 6.0;
 
 /// The street of each planet.
-pub static HOUSES: [&[(House, Vec2)]; 2] = [
+pub static HOUSES: [&[(House, Vec2)]; PLANETS] = [
     &[
-        (House::Pies, vec2(4.3 * T, 25.5 * T)),
         (House::Tools, vec2(9.7 * T, 25.5 * T)),
-        (House::Post, vec2(15.1 * T, 25.5 * T)),
+        (House::Stop, vec2(15.1 * T, 25.3 * T)),
         (House::Boiler, vec2(20.4 * T, 25.5 * T)),
-        (House::Melon, vec2(26.2 * T, 25.5 * T)),
+        (House::Home, vec2(26.2 * T, 25.5 * T)),
     ],
-    &[(House::Stop, vec2(14.0 * T, 25.0 * T))],
+    &[
+        (House::Stop, vec2(14.0 * T, 25.0 * T)),
+        (House::Home, vec2(35.4 * T, 13.4 * T)),
+    ],
+    &[
+        (House::Pies, vec2(38.6 * T, 37.4 * T)),
+        (House::Post, vec2(48.3 * T, 37.4 * T)),
+        (House::Melon, vec2(54.5 * T, 37.6 * T)),
+        (House::Home, vec2(8.6 * T, 17.6 * T)),
+    ],
 ];
 
-pub static PROPS: [&[(Prop, Vec2)]; 2] = [
+pub static PROPS: [&[(Prop, Vec2)]; PLANETS] = [
     &[
+        (Prop::Lot, vec2(4.3 * T, 25.3 * T)),
         (Prop::Signpost, vec2(20.9 * T, 18.2 * T)),
         (Prop::Lamp, vec2(6.75 * T, 25.6 * T)),
         (Prop::Lamp, vec2(17.35 * T, 25.6 * T)),
@@ -718,6 +748,36 @@ pub static PROPS: [&[(Prop, Vec2)]; 2] = [
         (Prop::Lab, vec2(10.2 * T, 11.4 * T)),
         (Prop::Pole, vec2(11.25 * T, 27.1 * T)),
         (Prop::Pole, vec2(17.95 * T, 27.1 * T)),
+        // in the new land, for whoever goes to look
+        (Prop::Caps, vec2(12.0 * T, 35.6 * T)),
+        (Prop::Lamp, vec2(32.4 * T, 14.6 * T)),
+    ],
+    &[
+        (Prop::Signpost, vec2(20.9 * T, 18.2 * T)),
+        (Prop::Mailbox, MAILBOX),
+        (Prop::Lab, vec2(23.3 * T, 10.0 * T)),
+        // along the road
+        (Prop::Windmill, vec2(36.4 * T, 23.6 * T)),
+        (Prop::Sleeper, vec2(24.0 * T, 28.9 * T)),
+        (Prop::Lamp, vec2(27.0 * T, 24.2 * T)),
+        (Prop::Lamp, vec2(39.4 * T, 31.4 * T)),
+        // in town
+        (Prop::Clock, vec2(44.6 * T, 36.8 * T)),
+        (Prop::Lamp, vec2(35.6 * T, 37.9 * T)),
+        (Prop::Lamp, vec2(51.1 * T, 37.7 * T)),
+        (Prop::Pump, vec2(34.6 * T, 40.0 * T)),
+        (Prop::Barrel, vec2(57.6 * T, 37.4 * T)),
+        (Prop::Stall, vec2(37.8 * T, 42.4 * T)),
+        (Prop::Board, vec2(41.4 * T, 45.2 * T)),
+        (Prop::Bench, vec2(46.2 * T, 45.8 * T)),
+        (Prop::Fountain, vec2(51.6 * T, 44.8 * T)),
+        (Prop::Secret, SECRET[2]),
+        (Prop::Pole, vec2(42.85 * T, 42.3 * T)),
+        (Prop::Pole, vec2(49.55 * T, 42.3 * T)),
+        // and farther off
+        (Prop::Kettle, vec2(63.0 * T, 56.8 * T)),
+        (Prop::Wreck, vec2(69.0 * T, 13.8 * T)),
+        (Prop::Chimes, vec2(12.0 * T, 47.4 * T)),
     ],
 ];
 

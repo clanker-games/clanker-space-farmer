@@ -85,7 +85,7 @@ pub struct Land {
     dust: Color,
 }
 
-const LANDS: [Land; 2] = [
+const LANDS: [Land; PLANETS] = [
     // sand
     Land {
         ground: GROUND,
@@ -122,10 +122,32 @@ const LANDS: [Land; 2] = [
         dashes: Color::hex(0x8fa883),
         dust: Color::hex(0xdbe7cd),
     },
+    // heather
+    Land {
+        ground: Color::hex(0xdccbdd),
+        dim: Color::hex(0xc6b1cb),
+        path: Color::hex(0xc9b2c4),
+        patches: [
+            Color::hex(0xd0bcd4),
+            Color::hex(0xe8dbe6),
+            Color::hex(0xd6c3c9),
+        ],
+        rim: Color::hex(0xb79fbd),
+        lip: Color::hex(0xefe5ee),
+        tuft: Color::hex(0x9c7fa8),
+        pebble: Color::hex(0xae97b4),
+        bank: Color::hex(0xb9a2be),
+        dashes: Color::hex(0xb196b8),
+        dust: Color::hex(0xe6d9e6),
+    },
 ];
 
 pub fn land(w: &World) -> &'static Land {
-    &LANDS[w.planet as usize % LANDS.len()]
+    land_of(w.planet)
+}
+
+pub fn land_of(planet: u32) -> &'static Land {
+    &LANDS[nth(planet)]
 }
 
 fn ground(look: &Look, p: &mut Pen) {
@@ -570,8 +592,8 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
     for (i, &(_, at)) in w.map().houses.iter().enumerate() {
         add(at, 250.0, 0.0, &|| Thing::House(i));
     }
-    for (i, &(_, at)) in w.map().props.iter().enumerate() {
-        add(at, 130.0, 0.0, &|| Thing::Prop(i));
+    for (i, &(what, at)) in w.map().props.iter().enumerate() {
+        add(at, what.tall(), 0.0, &|| Thing::Prop(i));
     }
     for (i, v) in w.town.folk.iter().enumerate() {
         if v.place == Where::Out {
@@ -623,7 +645,9 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
     for (i, at) in w.map().crates.into_iter().enumerate() {
         add(at, 60.0, 0.0, &|| Thing::Crate(i));
     }
-    add(w.map().bell, 90.0, 0.0, &|| Thing::Bell);
+    if let Some(at) = w.map().bell {
+        add(at, 90.0, 0.0, &|| Thing::Bell);
+    }
     add(w.tractor.pos, 170.0, 6.0, &|| Thing::Tractor);
     for (i, r) in w.robots.iter().enumerate().filter(|(_, r)| r.here()) {
         add(
@@ -1097,6 +1121,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                     town_art::Prop::Mailbox => w.town.life.post.waiting.len() as u32,
                     town_art::Prop::Secret => w.town.life.secret,
                     town_art::Prop::Lab => crate::lab_art::state(w),
+                    town_art::Prop::Clock => (w.town.life.share(w.tuning.day) * 1000.0) as u32,
                     _ => 0,
                 };
                 town_art::prop(p, what, i as u32, w.planet, state)
@@ -1543,6 +1568,7 @@ fn roof(house: House) -> f32 {
         House::Boiler => 130.0,
         House::Melon => 176.0,
         House::Stop => 118.0,
+        House::Home => 172.0,
     }
 }
 

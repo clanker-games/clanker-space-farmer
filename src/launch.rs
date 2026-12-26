@@ -20,7 +20,7 @@ impl World {
             let blocks = self.map().blocks();
             let mut unheard = Vec::new();
             self.grow(&mut unheard);
-            crate::robots::step(self, &blocks, &mut unheard);
+            crate::robots::step(self, blocks, &mut unheard);
         }
         if self.scene_age == CLIMB {
             events.push(Event::Away);
@@ -28,12 +28,19 @@ impl World {
         if self.scene_age >= CLIMB + SPACE {
             self.scene = Scene::End;
             self.scene_age = 0;
+            // from now on it flies wherever the farmer likes
+            self.flown |= 1 << crate::nth(self.planet);
             events.push(Event::Ended);
         }
     }
 
     /// How high the rocket is over the farm.
     pub(crate) fn height(&self) -> f32 {
+        if self.scene == Scene::Farm && self.landing > 0 {
+            // down quickly at first, and gently at the last
+            let u = self.landing as f32 / crate::LANDING as f32;
+            return u * u * 560.0;
+        }
         if self.scene != Scene::Launch {
             return 0.0;
         }
@@ -42,7 +49,7 @@ impl World {
     }
 
     pub(crate) fn lifting(&self) -> bool {
-        self.scene == Scene::Launch
+        self.scene == Scene::Launch || self.landing > 0
     }
 }
 
@@ -70,7 +77,7 @@ fn smooth(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
-fn stars(p: &mut Pen, drift: f32) {
+pub(crate) fn stars(p: &mut Pen, drift: f32) {
     p.tag("stars", 0);
     p.d.clear(NIGHT);
     for i in 0..90u32 {
@@ -227,10 +234,10 @@ fn card(world: &World, p: &mut Pen) {
         y + 482.0,
         24.0,
         BROWN_S,
-        if world.planet == 0 {
-            "The next planet is just over there."
+        if world.flown.count_ones() == 1 {
+            "From now on it flies wherever you like."
         } else {
-            "This is as far as the rocket goes, for now."
+            "Now it takes a bigger load."
         },
     );
     if world.scene_age > 90 {
@@ -241,11 +248,7 @@ fn card(world: &World, p: &mut Pen) {
             y + 526.0,
             25.0,
             INK,
-            if world.planet == 0 {
-                "{a} to fly on    {b} to stay a while"
-            } else {
-                "{a} to go back to the farm"
-            },
+            "{a} to choose where to    {b} to stay a while",
         );
     }
 }

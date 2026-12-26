@@ -569,7 +569,12 @@ impl World {
         // to stand beside whom it is at, on the side it is on already
         let beside = |at: Vec2, far: f32| {
             let side = if h.pos.x < at.x { -1.0 } else { 1.0 };
-            at + vec2(side * far, 3.0)
+            // the other side where there is rock on this one, or right up to them
+            [side, -side]
+                .map(|side| at + vec2(side * far, 3.0))
+                .into_iter()
+                .find(|&to| cave::inside(plan, to))
+                .unwrap_or(at)
         };
         let (to, near) = match next {
             Next::Stay => return Vec2::ZERO,

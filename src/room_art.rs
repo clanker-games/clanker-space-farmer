@@ -2,6 +2,8 @@
 //! shape, and what stands on the floor is drawn back to front with whoever is in.
 
 use crate::asks::Ask;
+use crate::decor_art::{self, About, Joins};
+use crate::home::INDOORS;
 use crate::crop_art::{self, BERRY, Crop, Plant, RUST, picked};
 use crate::farm::Facing;
 use crate::farmer_art::farmer;
@@ -28,9 +30,81 @@ const X: f32 = ROOM.x / 2.0;
 const PLANK: Color = Color::hex(0xb98a55);
 const PLANK_S: Color = Color::hex(0x9c7040);
 
+/// What the farmer's floor can be laid with.
+pub const BOARDS: [[Color; 2]; 5] = [
+    [PLANK, PLANK_S],
+    [Color::hex(0x8d5b42), Color::hex(0x6f4330)],
+    [Color::hex(0xdcc9a4), Color::hex(0xbda67c)],
+    [Color::hex(0x7fa7a4), Color::hex(0x5f8885)],
+    [Color::hex(0xc58a94), Color::hex(0xa36a76)],
+];
+/// How many papers there are for the walls.
+pub const PAPERS: u8 = 6;
+
+/// The ring, the wall and the board round it, for each of the farmer's papers.
+fn paper(k: u8) -> (Color, Color, Color) {
+    match k % PAPERS {
+        0 => (SUIT, Color::hex(0xf6e7c4), TEAL),
+        1 => (SUIT, Color::hex(0xbfe0d8), TEAL_S),
+        2 => (SUIT, Color::hex(0xf3c9b8), RED_S),
+        3 => (SUIT, Color::hex(0xd9cbe6), PLUM),
+        4 => (SUIT, NIGHT_2, GOLD_S),
+        _ => (SUIT, Color::hex(0xd6e2a8), BROWN),
+    }
+}
+
+/// What is printed on them.
+fn papered(p: &mut Pen, wall: &[Vec2], k: u8) {
+    for i in 0..60 {
+        let (across, down) = ((i % 12) as f32, (i / 12) as f32);
+        let x = 40.0 + across * 50.0 + if i / 12 % 2 == 1 { 25.0 } else { 0.0 };
+        let y = 34.0 + down * 48.0;
+        match k % PAPERS {
+            0 => {
+                if down == 0.0 {
+                    p.shade(Color::hex(0xecd6a4), &rr(x, 0.0, 14.0, 250.0, 0.0), wall);
+                }
+            }
+            1 => p.shade(Color::hex(0xa4d0c6), &ell(x, y, 8.0, 8.0), wall),
+            2 => {
+                for (dx, dy) in [(-5.0, 0.0), (5.0, 0.0), (0.0, -5.0), (0.0, 5.0)] {
+                    p.shade(RED_L, &ell(x + dx, y + dy, 4.0, 4.0), wall);
+                }
+                p.shade(GOLD_L, &ell(x, y, 3.4, 3.4), wall);
+            }
+            3 => {
+                let leaf = blob(&[(x, y - 12.0), (x + 7.0, y), (x, y + 12.0), (x - 7.0, y)], 0.2);
+                p.shade(Color::hex(0xbda9d2), &leaf, wall);
+            }
+            4 => {
+                let r = if i % 3 == 0 { 4.4 } else { 2.2 };
+                p.shade(if i % 4 == 0 { GOLD_L } else { CREAM }, &ell(x, y, r, r), wall);
+            }
+            _ => {
+                if down == 0.0 && across as u32 % 2 == 0 {
+                    p.shade(Color::hex(0xc0d088), &rr(x, 0.0, 44.0, 250.0, 0.0), wall);
+                }
+            }
+        }
+    }
+}
+
+/// How far up the farmer's room is moved while a tray lies under it.
+const UP: f32 = 92.0;
+
 /// Where a place in the room is on the canvas.
 fn on_canvas(at: Vec2) -> Vec2 {
     AT + at * K
+}
+
+/// The place in the farmer's room under one of the canvas, while they decorate it.
+pub fn in_room(at: Vec2) -> Vec2 {
+    (at - AT + vec2(0.0, UP)) * (1.0 / K)
+}
+
+/// Draws over the farmer's room in its own pixels, while they decorate it.
+pub fn over<'a>(_w: &World, p: &mut Pen<'a>, f: impl FnOnce(&mut Pen<'a>)) {
+    p.at(AT.x, AT.y - UP, 0.0, K, K, f);
 }
 
 /// Straight sides, large round corners above and small ones below.
@@ -67,6 +141,8 @@ fn wall(house: House) -> Out {
             out
         }
         House::Tools => tub(28.0, 18.0, 578.0, 378.0, 46.0, 14.0),
+        // under the dome, and under the hat
+        House::Home => tub(24.0, 14.0, 586.0, 382.0, 170.0, 20.0),
         House::Post => {
             let mut out = vec![vec2(596.0, 396.0), vec2(38.0, 396.0)];
             for i in 0..=44 {
@@ -209,6 +285,7 @@ fn shell(w: &World, p: &mut Pen, house: House) {
         House::Tools => (RED, Color::hex(0x8fa9ac), NIGHT_2),
         House::Post => (BLUE, Color::hex(0xdcebe4), BLUE_L),
         House::Boiler => (COPPER, COPPER_L, COPPER_S),
+        House::Home => paper(w.home.paper),
         House::Melon | House::Stop => (GOLD_L, Color::hex(0xfae4a8), GOLD),
     };
     p.tag("wall", house as u32);
@@ -264,6 +341,7 @@ fn shell(w: &World, p: &mut Pen, house: House) {
                 p.shade(Color::hex(0xcfe2dd), &wall, &stripe);
             }
         }
+        House::Home => papered(p, &wall, w.home.paper),
         House::Boiler => {
             for x in [118.0, 317.0, 516.0] {
                 p.shade(COPPER, &wall, &rr(x - 9.0, 30.0, 18.0, 234.0, 0.0));
@@ -321,6 +399,10 @@ fn shell(w: &World, p: &mut Pen, house: House) {
             p.line(&shine, 7.0, Color::hex(0xe0f0e4));
         }
         House::Boiler => boards_floor(p, &floor, PLANK, PLANK_S),
+        House::Home => {
+            let [color, dark] = BOARDS[w.home.boards as usize % BOARDS.len()];
+            boards_floor(p, &floor, color, dark)
+        }
         House::Melon | House::Stop => {
             p.fill(GOLD, &floor);
             p.sh1(TEAL, 2.6, ell(X, 332.0, 178.0, 48.0));
@@ -332,7 +414,7 @@ fn shell(w: &World, p: &mut Pen, house: House) {
     }
     p.shade(INK, &wall, &rr(0.0, FLOOR, ROOM.x, 2.6, 0.0));
     // the way out: a gap in the wall, and a mat before it
-    let sill = floor_color(house);
+    let sill = floor_color(w, house);
     p.fill(INK, &rr(MAT.x - 52.0, 394.0, 104.0, 24.0, 0.0));
     p.fill(sill, &rr(MAT.x - 48.0, 390.0, 96.0, 28.0, 0.0));
     let mat = p.sh1(RED, 2.4, rr(MAT.x - 42.0, 380.0, 84.0, 22.0, 5.0));
@@ -352,12 +434,13 @@ fn shell(w: &World, p: &mut Pen, house: House) {
     hung(w, p, house);
 }
 
-fn floor_color(house: House) -> Color {
+fn floor_color(w: &World, house: House) -> Color {
     match house {
         House::Pies => TEAL_L,
         House::Tools => PLANK_S,
         House::Post => Color::hex(0x9bb9b4),
         House::Boiler => PLANK,
+        House::Home => BOARDS[w.home.boards as usize % BOARDS.len()][0],
         House::Melon | House::Stop => GOLD,
     }
 }
@@ -556,6 +639,18 @@ fn hung(w: &World, p: &mut Pen, house: House) {
                 }
             }
         }
+        House::Home => {
+            // a round window on each side, and the hat they came in
+            window(p, 196.0, 128.0, 34.0, TEAL);
+            window(p, 438.0, 128.0, 34.0, TEAL);
+            p.path(&[vec2(317.0, 74.0), vec2(317.0, 86.0)], 6.0, INK);
+            p.at(317.0, 104.0, trig::sin(t * 0.9) * 0.05, 1.0, 1.0, |p| {
+                let hat = p.sh1(STRAW, 2.6, ell(0.0, 8.0, 44.0, 10.0));
+                p.shade(STRAW_S, &hat, &ell(6.0, 14.0, 40.0, 6.0));
+                p.sh1(STRAW, 2.4, rr(-23.0, -20.0, 46.0, 28.0, 13.0));
+                p.fill(RED, &rr(-22.0, -3.0, 44.0, 9.0, 2.0));
+            });
+        }
         House::Melon | House::Stop => {
             window(p, 296.0, 96.0, 28.0, CREAM);
             window(p, 556.0, 150.0, 22.0, CREAM);
@@ -651,6 +746,8 @@ fn piece(p: &mut Pen, what: Piece, u: &Use) {
         Piece::Bed => bed(p),
         Piece::Trunk => trunk(p),
         Piece::Blocks => blocks(p, u.w),
+        Piece::Cot => cot(p),
+        Piece::Chest => chest(p),
     }
 }
 
@@ -1325,6 +1422,47 @@ fn trunk(p: &mut Pen) {
     p.sh1(GLOVE, 2.0, ell(27.0, -12.0, 7.0, 6.0));
 }
 
+/// The farmer's bed, made as well as it ever is.
+fn cot(p: &mut Pen) {
+    p.shadow(4.0, 2.0, 80.0, 12.0);
+    for x in [-72.0, 66.0] {
+        p.path(&[vec2(x, 0.0), vec2(x, -58.0)], 11.0, INK);
+        p.path(&[vec2(x, 0.0), vec2(x, -58.0)], 6.0, WOOD);
+        p.sh1(GOLD, 2.0, ell(x, -60.0, 6.0, 6.0));
+    }
+    p.sh1(WOOD, 2.6, rr(-78.0, -50.0, 12.0, 38.0, 4.0));
+    let bed = p.sh1(GLOVE, 2.8, rr(-68.0, -38.0, 132.0, 30.0, 11.0));
+    p.sh1(CREAM, 2.4, ell(-46.0, -40.0, 21.0, 10.0));
+    // a quilt of old overalls
+    let quilt = p.sh1(DENIM, 2.8, rr(-24.0, -44.0, 91.0, 38.0, 11.0));
+    for (i, color) in [RED_L, GOLD_L, TEAL_L, DENIM_S, GOLD_L, RED_L].into_iter().enumerate() {
+        let (x, y) = (-16.0 + (i % 3) as f32 * 29.0, -42.0 + (i / 3) as f32 * 18.0);
+        p.shade(color, &quilt, &rr(x, y, 17.0, 13.0, 2.0));
+    }
+    p.shade(GLOVE_S, &bed, &rr(-70.0, -13.0, 140.0, 8.0, 0.0));
+}
+
+/// The box of decorations, its lid ajar.
+fn chest(p: &mut Pen) {
+    p.shadow(3.0, 2.0, 50.0, 10.0);
+    let lift = bounce(p.t * 0.4).abs() * 2.0;
+    p.at(-42.0, -44.0, -0.2 - lift * 0.02, 1.0, 1.0, |p| {
+        let lid = p.sh1(TEAL, 2.8, rr(0.0, -15.0, 86.0, 16.0, 6.0));
+        p.shade(TEAL_S, &lid, &rr(0.0, -5.0, 90.0, 8.0, 0.0));
+    });
+    // a lantern and a flag look out
+    p.path(&[vec2(-14.0, -40.0), vec2(-18.0, -70.0)], 5.0, INK);
+    p.sh1(RED_L, 2.0, poly(&[(-18.0, -70.0), (2.0, -63.0), (-17.0, -56.0)]));
+    p.sh1(FLAME_L, 2.0, ell(16.0, -52.0, 9.0, 10.0));
+    let tub = p.sh1(TEAL, 2.8, rr(-43.0, -44.0, 86.0, 44.0, 6.0));
+    p.shade(TEAL_S, &tub, &rr(-50.0, -10.0, 100.0, 14.0, 0.0));
+    for x in [-28.0, 28.0] {
+        p.shade(GOLD, &tub, &rr(x - 4.0, -50.0, 8.0, 54.0, 0.0));
+    }
+    p.sh1(GOLD, 2.0, rr(-8.0, -36.0, 16.0, 14.0, 4.0));
+    p.fill(INK, &ell(0.0, -29.0, 2.2, 3.0));
+}
+
 /// Blocks on the floor, and the marbles in their jar once they are home.
 fn blocks(p: &mut Pen, w: &World) {
     p.shadow(0.0, 0.0, 28.0, 6.0);
@@ -1365,15 +1503,22 @@ pub fn draw(w: &World, d: &mut DrawList) {
     d.clear(mix(INK, house.color(), 0.2));
     let t = (w.clock / 5) as f32 / 12.0;
     let mut p = Pen::new(d, t);
-    p.at(AT.x, AT.y, 0.0, K, K, |p| {
+    let up = if w.scene == crate::Scene::Decorate {
+        UP
+    } else {
+        0.0
+    };
+    p.at(AT.x, AT.y - up, 0.0, K, K, |p| {
         shell(w, p, house);
         keepsakes(w, p, inside.room());
         stand(w, p, inside);
     });
-    if inside.host.is_none() {
+    if inside.host.is_none()
+        && let Some(host) = inside.room().host
+    {
         // nobody home: a note says where to look
         let at = on_canvas(vec2(350.0, 300.0));
-        let words = match inside.room().host {
+        let words = match host {
             Who::Crumb => "Out. The oven knows what to do. Help yourself, dear.",
             Who::Burr => "Out. Bench is free. Put things back.",
             Who::Dash => "Out with the mail. Back slowly.",
@@ -1387,10 +1532,11 @@ pub fn draw(w: &World, d: &mut DrawList) {
 
 /// A plank on the wall with one of everything the farmer ever gave whoever lives here.
 fn keepsakes(w: &World, p: &mut Pen, room: &crate::rooms::Room) {
-    let bond = w.town.life.bond(room.host);
+    let Some(host) = room.host else { return };
+    let bond = w.town.life.bond(host);
     let given: Vec<Find> = Find::ALL
         .into_iter()
-        .filter(|&find| bond.knows(room.host, Thing::Find(find)).is_some())
+        .filter(|&find| bond.knows(host, Thing::Find(find)).is_some())
         .collect();
     if given.is_empty() {
         return;
@@ -1400,7 +1546,7 @@ fn keepsakes(w: &World, p: &mut Pen, room: &crate::rooms::Room) {
         House::Tools => (66.0, 264.0, 64.0),
         House::Post => (290.0, 494.0, 68.0),
         House::Boiler => (440.0, 590.0, 100.0),
-        House::Melon | House::Stop => (72.0, 240.0, 164.0),
+        House::Melon | House::Stop | House::Home => (72.0, 240.0, 164.0),
     };
     p.tag("keepsakes", 0);
     p.sh1(WOOD, 2.0, rr(from, y, to - from, 7.0, 2.6));
@@ -1413,9 +1559,54 @@ fn keepsakes(w: &World, p: &mut Pen, room: &crate::rooms::Room) {
     }
 }
 
+/// Where a fence or a path in the room goes on to the next of its kind.
+fn joins(w: &World, i: usize) -> Joins {
+    let it = &w.home.placed[i];
+    let mut out = Joins::NONE;
+    if !it.piece.card().joins {
+        return out;
+    }
+    for other in w.home.placed.iter().filter(|o| o.piece == it.piece) {
+        let e = other.at(INDOORS) - it.at(INDOORS);
+        let far = crate::planet::T;
+        if e.y.abs() < 1.0 && (e.x.abs() - far).abs() < 1.0 {
+            *(if e.x > 0.0 {
+                &mut out.right
+            } else {
+                &mut out.left
+            }) = far;
+        }
+        if e.x.abs() < 1.0 && (e.y.abs() - far).abs() < 1.0 {
+            *(if e.y > 0.0 { &mut out.down } else { &mut out.up }) = far;
+        }
+    }
+    out
+}
+
+/// What lies on the farmer's floor.
+fn rugs(w: &World, p: &mut Pen) {
+    let flat: Vec<usize> = (0..w.home.placed.len())
+        .filter(|&i| w.home.placed[i].piece.flat())
+        .collect();
+    for pass in 0..3 {
+        for &i in &flat {
+            let it = &w.home.placed[i];
+            let (at, joins) = (it.at(INDOORS), joins(w, i));
+            p.tag("path", i as u32).at(at.x, at.y, 0.0, 1.0, 1.0, |p| {
+                if pass < 2 {
+                    decor_art::flat_under(p, it, &joins, pass);
+                } else {
+                    decor_art::flat_top(p, it, &joins);
+                }
+            });
+        }
+    }
+}
+
 /// Everything on the floor, back to front.
 fn stand(w: &World, p: &mut Pen, inside: &Inside) {
     enum On {
+        Placed(usize),
         Piece(usize),
         Host,
         Farmer,
@@ -1429,6 +1620,14 @@ fn stand(w: &World, p: &mut Pen, inside: &Inside) {
     if let Some(host) = &inside.host {
         all.push((host.pos.y, On::Host));
     }
+    if w.at_home() {
+        rugs(w, p);
+        for (i, it) in w.home.placed.iter().enumerate() {
+            if !it.piece.flat() {
+                all.push((it.at(INDOORS).y, On::Placed(i)));
+            }
+        }
+    }
     all.push((inside.pos.y, On::Farmer));
     all.sort_by(|a, b| a.0.total_cmp(&b.0));
     let use_ = Use {
@@ -1438,6 +1637,21 @@ fn stand(w: &World, p: &mut Pen, inside: &Inside) {
     };
     for (_, on) in all {
         match on {
+            On::Placed(i) => {
+                let it = &w.home.placed[i];
+                let at = it.at(INDOORS);
+                let e = inside.pos - at;
+                let about = About {
+                    joins: joins(w, i),
+                    near: ((130.0 - e.length()) / 60.0).clamp(0.0, 1.0),
+                    look: (e.normalized().x * 0.9, e.normalized().y * 0.9),
+                    seed: i as u32,
+                    ..About::default()
+                };
+                p.tag("decor", i as u32).at(at.x, at.y, 0.0, 1.0, 1.0, |p| {
+                    decor_art::piece(p, it, &about)
+                });
+            }
             On::Piece(i) => {
                 let (what, at) = pieces[i];
                 p.tag("piece", i as u32)

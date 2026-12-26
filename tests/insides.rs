@@ -57,6 +57,12 @@ fn house(world: &World, house: House) -> Vec2 {
     doorstep(house, *at)
 }
 
+/// A farm with four robots on the planet where a house is.
+fn beside(what: House) -> World {
+    let here = map(0).houses.iter().any(|h| h.0 == what);
+    at(if here { "robots" } else { "main" })
+}
+
 /// Up to a house's door on foot, and in.
 fn enter(world: &mut World, what: House) {
     world.farmer.pos = house(world, what) + vec2(0.0, 40.0);
@@ -112,8 +118,8 @@ fn every_new_start_steps_and_draws() {
 /// Through every door on foot, about the room, and out over the mat to the same doorstep.
 #[test]
 fn every_house_can_be_gone_into_and_out_of() {
-    let mut world = at("robots");
     for what in HOUSES {
+        let mut world = beside(what);
         enter(&mut world, what);
         let stood = world.farmer.pos;
         hold(&mut world, UP, 60);
@@ -136,7 +142,7 @@ fn every_house_can_be_gone_into_and_out_of() {
 #[test]
 fn the_farm_goes_on_behind_a_shut_door() {
     let run = |inside: bool| {
-        let mut world = at("robots");
+        let mut world = beside(House::Pies);
         world.farmer.pos = house(&world, House::Pies) + vec2(0.0, 14.0);
         world.farmer.facing = Facing::Up;
         hold(&mut world, if inside { A } else { Input::NONE }, 1);
@@ -208,7 +214,7 @@ fn at_home_they_walk_the_way_they_face() {
 
 #[test]
 fn a_pie_takes_crops_and_makes_quick_gloves() {
-    let mut world = at("robots");
+    let mut world = beside(House::Pies);
     world.farmer.basket = [1, 5];
     enter(&mut world, House::Pies);
     assert_eq!(stuck(&mut world), Stuck::NoFilling);
@@ -283,7 +289,7 @@ fn a_pan_is_mended_for_cogs_and_the_next_takes_a_while() {
 
 #[test]
 fn the_mail_takes_every_crop_to_the_rocket() {
-    let mut world = at("robots");
+    let mut world = beside(House::Post);
     world.farmer.basket = [2, 3];
     enter(&mut world, House::Post);
     assert_eq!(stuck(&mut world), Stuck::Cogs(1));
@@ -299,14 +305,16 @@ fn the_mail_takes_every_crop_to_the_rocket() {
 }
 
 #[test]
-fn nobody_is_at_the_post_while_the_mail_is_out() {
-    let mut world = at("mail");
+fn whoever_brings_the_first_letters_sits_in_no_house() {
+    let world = at("mail");
     assert!(world.mail_is_out());
+    // the post is a planet away, and Dash is out at the rocket
+    assert!(world.map().houses.iter().all(|h| h.0 != House::Post));
+    assert_eq!(world.town.find(Who::Dash).unwrap().place, Where::Out);
+    let mut world = beside(House::Post);
     enter(&mut world, House::Post);
-    assert!(world.inside.as_ref().unwrap().host.is_none());
-    let mut list = DrawList::default();
-    world.draw(&mut list);
-    assert!(!list.is_empty());
+    let host = world.inside.as_ref().unwrap().host.as_ref();
+    assert_eq!(host.map(|v| v.who), Some(Who::Dash));
 }
 
 #[test]
@@ -333,7 +341,7 @@ fn the_switchboard_oils_every_robot() {
 
 #[test]
 fn overalls_are_paid_for_once() {
-    let mut world = at("robots");
+    let mut world = beside(House::Melon);
     world.town.cogs = 10;
     enter(&mut world, House::Melon);
     work(&mut world);
@@ -408,7 +416,7 @@ fn what_the_stall_wants_changes_by_turns() {
 }
 
 fn read(world: &mut World) {
-    world.farmer.pos = BOARD + vec2(0.0, 10.0);
+    world.farmer.pos = world.board().unwrap() + vec2(0.0, 10.0);
     world.farmer.facing = Facing::Up;
     world.farmer.busy = 0.0;
     hold(world, Input::NONE, 1);
@@ -564,7 +572,7 @@ fn every_job_can_be_done() {
 
 #[test]
 fn a_save_keeps_what_was_won_in_town_and_an_older_one_loads() {
-    let mut world = at("town");
+    let mut world = beside(House::Post);
     world.town.trunk = vec![Overalls::Plum];
     world.town.wears = Overalls::Plum;
     world.town.warm = 40.0;
@@ -757,19 +765,15 @@ impl Visitor {
 
 #[test]
 fn a_day_in_town_on_foot() {
-    let mut v = Visitor {
-        world: at("town"),
+    let visitor = |start: &str| Visitor {
+        world: at(start),
         taken: Vec::new(),
         events: Vec::new(),
     };
     let mark = |v: &Visitor, what: &str| println!("{:5} {what}", v.taken.len());
+    // the two houses on the first planet
+    let mut v = visitor("town");
     v.hold(Input::NONE, 20);
-    mark(&v, "pies");
-    v.go_in(House::Pies);
-    v.work();
-    v.hold(Input::NONE, 170);
-    v.go_out();
-    assert!(v.saw(|e| *e == Event::Baked));
     mark(&v, "pan");
     v.go_in(House::Tools);
     v.work();
@@ -780,8 +784,23 @@ fn a_day_in_town_on_foot() {
     v.hold(Input::NONE, 60);
     v.go_out();
     assert!(v.saw(|e| matches!(e, Event::PanMended { .. })));
+    mark(&v, "boiler");
+    v.go_in(House::Boiler);
+    v.work();
+    v.hold(Input::NONE, 130);
+    v.go_out();
+    assert!(v.saw(|e| *e == Event::OiledAll));
+    // and the rest of the town
+    let mut v = visitor("main_town");
+    v.hold(Input::NONE, 20);
+    mark(&v, "pies");
+    v.go_in(House::Pies);
+    v.work();
+    v.hold(Input::NONE, 170);
+    v.go_out();
+    assert!(v.saw(|e| *e == Event::Baked));
     mark(&v, "board");
-    v.walk(BOARD + vec2(0.0, 14.0), 10.0);
+    v.walk(v.world.board().unwrap() + vec2(0.0, 14.0), 10.0);
     v.press(UP);
     v.hold(Input::NONE, 20);
     v.press(A);
@@ -797,7 +816,11 @@ fn a_day_in_town_on_foot() {
     v.press(B);
     assert!(v.saw(|e| *e == Event::JobTaken { job }));
     mark(&v, "stall");
-    v.walk(STALL + vec2(0.0, 12.0), 10.0);
+    v.walk(v.world.stall().unwrap() + vec2(0.0, 12.0), 10.0);
+    // nobody to talk to in between
+    for v in &mut v.world.town.folk {
+        v.place = Where::Home;
+    }
     v.press(UP);
     v.hold(Input::NONE, 10);
     v.press(A);
@@ -825,12 +848,6 @@ fn a_day_in_town_on_foot() {
     v.hold(Input::NONE, 130);
     v.go_out();
     assert!(v.saw(|e| matches!(e, Event::Sent { .. })));
-    mark(&v, "boiler");
-    v.go_in(House::Boiler);
-    v.work();
-    v.hold(Input::NONE, 130);
-    v.go_out();
-    assert!(v.saw(|e| *e == Event::OiledAll));
     mark(&v, "melon");
     v.go_in(House::Melon);
     v.work();

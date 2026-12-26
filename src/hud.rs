@@ -38,6 +38,20 @@ pub fn draw(w: &World, d: &mut DrawList) {
 fn cargo(w: &World, p: &mut Pen) {
     p.tag("cargo", 0)
         .sh1(CREAM, 3.0, rr(18.0, 18.0, 272.0, 126.0, 18.0));
+    if w.has_flown() {
+        // no more to fill: what there is to load, or to hand over
+        let crops = w.crops().into_iter();
+        let far = w.loadable().into_iter();
+        let all = crops.chain(far.filter(|c| c.planet() != w.planet as usize));
+        for (i, crop) in all.take(6).enumerate() {
+            let (x, y) = (42.0 + (i % 3) as f32 * 84.0, 58.0 + (i / 3) as f32 * 38.0);
+            p.at(x, y, 0.0, 0.72, 0.72, |p| picked(p, crop));
+            let words = w.stored(crop).to_string();
+            letters::text(p.d, Face::Loud, x + 16.0, y - 3.0, 18.0, INK, &words);
+        }
+        letters::text(p.d, Face::Plain, 34.0, 130.0, 19.0, BROWN_S, "In store by the rocket");
+        return;
+    }
     for crop in w.crops() {
         let i = crop.index();
         let y = 34.0 + i as f32 * 36.0;
@@ -287,17 +301,14 @@ fn does(w: &World, p: &mut Pen) {
             Ok(Chore::Weld) => "{a} Weld the crack".into(),
             Ok(Chore::Drive) => "{a} Climb on".into(),
             Ok(Chore::Oil(_)) => "{a} Oil this worn robot".into(),
-            Ok(Chore::Launch) => match w.open_asks().count() {
-                0 => "{a} Climb in and launch".into(),
-                1 => "{a} Climb in and launch, with one favor still open".into(),
-                n => format!("{{a}} Climb in and launch, with {n} favors still open"),
-            },
+            Ok(Chore::Launch) => "{a} Climb in and launch".into(),
+            Ok(Chore::Fly) => "{a} Fly to another planet".into(),
             Ok(Chore::Talk(who)) => {
                 let brings = w.letter_for(who)
                     || w.open_ask(who).is_some_and(|ask| {
                         w.ready(ask)
                             || matches!(ask.card().need, crate::asks::Need::Crops(_))
-                                && w.farmer.carries() > 0
+                                && w.has_some(ask)
                             || matches!(ask.card().need, crate::asks::Need::Quirky(_))
                                 && w.farmer.odds.all() > 0
                     });
@@ -311,7 +322,7 @@ fn does(w: &World, p: &mut Pen) {
             }
             Ok(Chore::Touch(i)) => format!(
                 "{{a}} {}",
-                crate::decorate::touches(&w.decor.placed[i as usize])
+                crate::decorate::touches(&w.laid_out()[i as usize])
             ),
             Ok(Chore::Shop) => {
                 if w.planet == 0 {
@@ -335,6 +346,7 @@ fn does(w: &World, p: &mut Pen) {
                 let n = w.tuning.pie_crops;
                 format!("A pie takes {n} {one} and {n} {two}")
             }
+            Err(Some(Stuck::NoBox)) => "Your box of decorations hasn't come yet".into(),
             Err(Some(Stuck::NoPan)) => "Every pan is mended for now".into(),
             Err(Some(Stuck::NothingToSend)) => "Nothing picked to mail".into(),
             Err(Some(Stuck::NoRobots)) => "Four dials, and no robots yet".into(),
@@ -410,6 +422,7 @@ fn uses(w: &World, house: House) -> String {
             format!("Mail all {n} crops to the rocket: {} cog", k.postage)
         }
         House::Boiler => format!("Oil every robot: {} cogs", k.oil_all),
+        House::Home => "Decorate your room".into(),
         House::Melon | House::Stop => "Look in the dressing-up trunk".into(),
     }
 }
@@ -438,6 +451,14 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
         .min((crate::NEWS - age.min(crate::NEWS)) as f32 / 12.0);
     let y = 150.0 - 190.0 * (1.0 - k);
     let (big, small) = match news {
+        News::At(planet) => (
+            crate::planet_name(planet).to_string(),
+            match planet {
+                0 => "The old street, and the first field you ever plowed.",
+                1 => "Soft moss, bells on poles, and nobody in a hurry.",
+                _ => "The big one. Town is down the road, past the windmill.",
+            },
+        ),
         News::Day(day) => {
             let day = Weekday::of(day);
             (day.name().to_string(), w.plan_of(day))

@@ -3,6 +3,7 @@
 
 use crate::crop_art::{BERRY, Crop, picked};
 use crate::letters::{self, Face};
+use crate::mark_art;
 use crate::pen::{pal::*, *};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
@@ -19,16 +20,19 @@ pub enum House {
     Melon,
     /// A stop of the mail on the next planet, with a hatch to buy from Burr's book.
     Stop,
+    /// The farmer's own, one on each planet.
+    Home,
 }
 
 impl House {
-    pub const ALL: [House; 6] = [
+    pub const ALL: [House; 7] = [
         House::Pies,
         House::Tools,
         House::Post,
         House::Boiler,
         House::Melon,
         House::Stop,
+        House::Home,
     ];
     /// Half as wide as its foot, and as deep: what nobody walks through.
     pub fn foot(self) -> Vec2 {
@@ -39,6 +43,7 @@ impl House {
             House::Boiler => vec2(98.0, 26.0),
             House::Melon => vec2(84.0, 26.0),
             House::Stop => vec2(52.0, 20.0),
+            House::Home => vec2(84.0, 25.0),
         }
     }
     /// How its door is named.
@@ -50,6 +55,7 @@ impl House {
             House::Boiler => "Gasket's boiler",
             House::Melon => "Blip's melon",
             House::Stop => "the mail stop",
+            House::Home => "your own house",
         }
     }
     /// Its color where it is only a dot.
@@ -60,6 +66,7 @@ impl House {
             House::Post | House::Stop => BLUE,
             House::Boiler => COPPER,
             House::Melon => GOLD_L,
+            House::Home => STRAW,
         }
     }
 }
@@ -188,6 +195,7 @@ pub fn house(p: &mut Pen, what: House, o: &Stand) {
         House::Boiler => boiler(p),
         House::Melon => melon(p, o),
         House::Stop => stop(p, o),
+        House::Home => crate::mark_art::home(p),
     });
 }
 
@@ -875,13 +883,25 @@ pub enum Prop {
     Pole,
     /// The biology table, at first in its box.
     Lab,
+    /// Where the pie shop stood before it moved.
+    Lot,
+    Fountain,
+    Clock,
+    Windmill,
+    /// A giant robot asleep in the ground.
+    Sleeper,
+    Kettle,
+    Wreck,
+    Chimes,
+    /// Toadstools as high as a farmer, in a ring.
+    Caps,
 }
 
 /// How high a pole's string hangs.
 pub const POLE: f32 = 168.0;
 
 impl Prop {
-    pub const ALL: [Prop; 11] = [
+    pub const ALL: [Prop; 20] = [
         Prop::Signpost,
         Prop::Lamp,
         Prop::Board,
@@ -893,6 +913,15 @@ impl Prop {
         Prop::Secret,
         Prop::Pole,
         Prop::Lab,
+        Prop::Lot,
+        Prop::Fountain,
+        Prop::Clock,
+        Prop::Windmill,
+        Prop::Sleeper,
+        Prop::Kettle,
+        Prop::Wreck,
+        Prop::Chimes,
+        Prop::Caps,
     ];
     pub fn foot(self) -> Vec2 {
         match self {
@@ -905,7 +934,31 @@ impl Prop {
             Prop::Pump => vec2(24.0, 11.0),
             Prop::Mailbox | Prop::Pole => vec2(12.0, 8.0),
             Prop::Secret => vec2(30.0, 11.0),
+            Prop::Lot => vec2(32.0, 8.0),
+            Prop::Fountain => vec2(68.0, 18.0),
+            Prop::Clock => vec2(38.0, 13.0),
+            Prop::Windmill => vec2(58.0, 17.0),
+            Prop::Sleeper => vec2(108.0, 22.0),
+            Prop::Kettle => vec2(98.0, 22.0),
+            Prop::Wreck => vec2(86.0, 18.0),
+            Prop::Chimes => vec2(100.0, 24.0),
+            Prop::Caps => vec2(104.0, 30.0),
         }
+    }
+    /// How far it reaches from its foot, whichever way.
+    pub fn tall(self) -> f32 {
+        match self {
+            Prop::Windmill => crate::mark_art::MILL,
+            Prop::Kettle => crate::mark_art::STEAM,
+            Prop::Clock => 300.0,
+            Prop::Wreck | Prop::Sleeper => 240.0,
+            Prop::Chimes | Prop::Caps | Prop::Pole => 190.0,
+            _ => 130.0,
+        }
+    }
+    /// Whether it is one of those one steers by.
+    pub fn is_a_mark(self) -> bool {
+        self as u32 >= Prop::Windmill as u32
     }
 }
 
@@ -937,7 +990,7 @@ pub fn prop(p: &mut Pen, what: Prop, seed: u32, planet: u32, state: u32) {
                     5.2,
                     14.0,
                     INK,
-                    if planet == 0 { "TOWN" } else { "MAIL" },
+                    if planet == 1 { "MAIL" } else { "TOWN" },
                 );
             });
             p.at(0.0, -36.0, -nod, 1.0, 1.0, |p| {
@@ -1121,6 +1174,15 @@ pub fn prop(p: &mut Pen, what: Prop, seed: u32, planet: u32, state: u32) {
         }
         Prop::Mailbox => mailbox(p, state),
         Prop::Secret => secret(p, state),
+        Prop::Lot => mark_art::lot(p),
+        Prop::Fountain => mark_art::fountain(p),
+        Prop::Clock => mark_art::clock(p, state),
+        Prop::Windmill => mark_art::windmill(p),
+        Prop::Sleeper => mark_art::sleeper(p),
+        Prop::Kettle => mark_art::kettle(p),
+        Prop::Wreck => mark_art::wreck(p, seed),
+        Prop::Chimes => mark_art::chimes(p),
+        Prop::Caps => mark_art::caps(p),
     }
 }
 

@@ -190,7 +190,7 @@ fn keepsake(who: Who) -> Find {
 impl World {
     /// Speaks to somebody: what they say comes from how things stand between you.
     pub(crate) fn begin_talk(&mut self, who: Who, events: &mut Vec<Event>) {
-        let planet = self.planet as usize % 2;
+        let planet = crate::nth(self.planet);
         let mut beats = Vec::new();
         self.hush_up(8.0);
         self.has_talked(who);
@@ -1202,18 +1202,20 @@ fn neighbors(w: &World, p: &mut Pen) {
             letters::text(p.d, Face::Loud, right - wide, top + 66.0, 24.0, INK, &count);
         }
         // what is done, small, and what you know they love
+        let known = |find: &Find| bond.knows(v.who, Thing::Find(*find)) == Some(Taste::Loves);
+        let loves = Find::ALL.into_iter().filter(known).count() as f32;
+        let done = w.asks().filter(|&a| a.card().who == v.who);
+        let done: Vec<Ask> = done.filter(|&a| w.town.told(a).stage == Stage::Done).collect();
+        let size = title_size(done.iter().copied(), right - left - loves * 34.0);
         let mut x = left;
-        for ask in w.asks().filter(|a| a.card().who == v.who) {
-            if w.town.told(ask).stage != Stage::Done {
-                continue;
-            }
+        for ask in done {
             tick(p, x + 7.0, top + 88.0);
             x = letters::text(
                 p.d,
                 Face::Plain,
                 x + 20.0,
                 top + 94.0,
-                18.0,
+                size,
                 BROWN,
                 ask.card().title,
             ) + 18.0;
@@ -1229,6 +1231,14 @@ fn neighbors(w: &World, p: &mut Pen) {
             life_art::hearts(p, x + 2.0, top + 88.0, 7.0, 1, 1);
         }
     }
+}
+
+/// How large the names of what is done are written, so that they all fit in a row.
+fn title_size(asks: impl Iterator<Item = Ask> + Clone, room: f32) -> f32 {
+    let n = asks.clone().count() as f32;
+    let wide = asks.map(|a| letters::width(Face::Plain, a.card().title, 18.0));
+    let wide: f32 = wide.sum();
+    (18.0 * (room - n * 38.0) / wide.max(1.0)).clamp(11.0, 18.0)
 }
 
 /// What somebody waits for, how far along it is, and its color.
@@ -1450,17 +1460,19 @@ mod tests {
         }
     }
 
+    /// Everything a neighbor ever asked on a planet, done, in a row that can still be read.
     #[test]
-    fn what_is_done_fits_beside_a_name() {
+    fn what_is_done_fits_in_a_row() {
         for who in Who::ALL {
-            for planet in [0, 1] {
-                let mut x = 176.0 + letters::width(Face::Loud, who.name(), 21.0) + 22.0;
-                for ask in Ask::ALL {
-                    if ask.card().who == who && ask.card().planet == planet {
-                        x += 40.0 + letters::width(Face::Plain, ask.card().title, 18.0);
-                    }
-                }
-                assert!(x < NOTEBOOK.w - 20.0, "{who:?} ends at {x}");
+            for planet in 0..crate::PLANETS as u32 {
+                let asks = Ask::ALL.into_iter().filter(|a| {
+                    let card = a.card();
+                    card.who == who && card.planet == planet
+                });
+                // beside two things they love
+                let room = NOTEBOOK.w - 230.0 - 68.0;
+                let size = title_size(asks.clone(), room);
+                assert!(size >= 13.0, "{who:?} on {planet}: {size}");
             }
         }
     }

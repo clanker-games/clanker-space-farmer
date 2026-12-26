@@ -181,10 +181,16 @@ pub struct Board {
     pub done: u32,
 }
 
-/// Where the board is read.
+/// Where the first planet's board is read.
 pub const BOARD: Vec2 = vec2(5.0 * crate::planet::T, 0.9 * crate::planet::T + 24.0);
 
 impl World {
+    /// Where the board is read here, if there is one.
+    pub fn board(&self) -> Option<Vec2> {
+        let at = self.map().prop(crate::town_art::Prop::Board)?;
+        Some(at + vec2(0.0, 24.0))
+    }
+
     /// Pins up a new job wherever a pin is free.
     fn pin_up(&mut self) {
         for i in 0..3 {

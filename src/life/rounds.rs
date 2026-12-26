@@ -97,9 +97,17 @@ pub(crate) struct Stop {
 /// The mailbox by the rocket.
 pub const MAILBOX: Vec2 = vec2(HOME.x + 166.0, HOME.y + 20.0);
 /// Where Burr's secret stands, on the first planet.
-pub const SECRET: [Vec2; 2] = [vec2(30.7 * T, 1.35 * T), vec2(21.6 * T, 26.3 * T)];
+pub const SECRET: [Vec2; PLANETS] = [
+    vec2(30.7 * T, 1.35 * T),
+    vec2(21.6 * T, 26.3 * T),
+    vec2(56.4 * T, 42.0 * T),
+];
 /// Where the bench is on each planet.
-const BENCH: [Vec2; 2] = [vec2(1.2 * T, 1.0 * T), vec2(9.4 * T, 25.6 * T)];
+const BENCH: [Vec2; PLANETS] = [
+    vec2(1.2 * T, 1.0 * T),
+    vec2(9.4 * T, 25.6 * T),
+    vec2(46.2 * T, 45.8 * T),
+];
 
 /// Seconds between leaving, so that nobody sets off all at once.
 const STAGGER: f32 = 9.0;
@@ -107,17 +115,32 @@ const STAGGER: f32 = 9.0;
 /// Where somebody stands who is at their own door.
 pub(crate) fn home(who: Who, planet: u32) -> Vec2 {
     const STREET: f32 = 26.55 * T;
-    match (who, planet % 2) {
+    match (who, nth(planet)) {
         (Who::Crumb, 0) => vec2(6.6 * T, STREET),
         (Who::Burr, 0) => vec2(12.2 * T, STREET + 4.0),
         (Who::Dash, 0) => vec2(16.9 * T, STREET),
         (Who::Gasket, 0) => vec2(22.4 * T, STREET + 2.0),
         (Who::Blip, 0) => vec2(29.6 * T, STREET + 8.0),
+        (Who::Crumb, 2) => vec2(41.2 * T, 38.4 * T),
+        (Who::Burr, 2) => vec2(45.0 * T, 39.4 * T),
+        (Who::Dash, 2) => vec2(50.4 * T, 38.6 * T),
+        (Who::Gasket, 2) => vec2(36.6 * T, 39.8 * T),
+        (Who::Blip, 2) => vec2(57.2 * T, 39.2 * T),
         (Who::Dash, _) => vec2(16.6 * T, STREET - 24.0),
         (Who::Blip, _) => vec2(11.6 * T, STREET - 16.0),
         (Who::Crumb, _) => vec2(13.2 * T, STREET + 10.0),
         (Who::Burr, _) => vec2(15.6 * T, STREET + 14.0),
         (Who::Gasket, _) => vec2(12.4 * T, STREET + 6.0),
+    }
+}
+
+/// Whether somebody is on a planet every day, and not only for a visit. Burr and Gasket stay
+/// where they are old, Crumb and Blip moved up with the town, and Dash is wherever the mail is.
+pub fn lives(who: Who, planet: u32) -> bool {
+    match nth(planet) {
+        0 => matches!(who, Who::Burr | Who::Gasket | Who::Dash),
+        1 => matches!(who, Who::Dash | Who::Blip),
+        _ => matches!(who, Who::Crumb | Who::Blip | Who::Dash),
     }
 }
 
@@ -136,7 +159,7 @@ pub(crate) fn house_of(who: Who) -> House {
 fn habits(who: Who, planet: u32) -> &'static [(Spot, Act)] {
     use Act::*;
     use Spot::*;
-    if planet % 2 == 1 {
+    if nth(planet) == 1 {
         return match who {
             Who::Dash => &[
                 (Door, Own),
@@ -241,18 +264,19 @@ fn farm_round(who: Who, day: u32) -> [(Spot, Act); 3] {
 }
 
 impl World {
-    /// Whether somebody is on another planet today. On the second one Dash and Blip live, and
-    /// each day one of the others comes over with the mail; for the evening all of them do.
+    /// Whether somebody is on another planet today. Each day one of those who live elsewhere
+    /// comes over with the mail; for the evening all of them do.
     pub fn is_away(&self, who: Who) -> bool {
-        if self.planet == 0 || matches!(who, Who::Dash | Who::Blip) {
+        if lives(who, self.planet) {
             return false;
         }
         // on an evening with something on, the rest of them come over too
         if self.gathering().is_some() {
             return false;
         }
-        let guests = [Who::Crumb, Who::Burr, Who::Gasket];
-        guests[self.town.life.day as usize % 3] != who
+        let guests = Who::ALL.into_iter().filter(|&w| !lives(w, self.planet));
+        let n = guests.clone().count();
+        guests.clone().nth(self.town.life.day as usize % n) != Some(who)
     }
 
     /// Who drops by the farm in the morning and at midday: whoever has got to know you, by turns.
@@ -266,7 +290,9 @@ impl World {
         if n == 0 || life.weekday() == Weekday::Snoozeday {
             return [None, None];
         }
-        let first = life.day as usize * 2 % n;
+        // on by two each day, and by one more every other day, as the guests change too
+        let day = life.day as usize;
+        let first = (day * 2 + day / 2) % n;
         // the only friend comes every other morning
         if n == 1 {
             return [life.day.is_multiple_of(2).then_some(known[0]), None];
@@ -277,16 +303,16 @@ impl World {
     /// Where a spot is for somebody.
     fn stand(&self, who: Who, spot: Spot) -> Vec2 {
         let map = self.map();
-        let planet = self.planet as usize % 2;
+        let planet = nth(self.planet);
         // each a little to a side of their own
         let own = who as u32 as f32 - 2.0;
         match spot {
             Spot::Door | Spot::Gone => home(who, self.planet),
             Spot::Indoors => self.door_of(who),
-            Spot::Stall if planet == 0 => crate::stall::STALL + vec2(own * 26.0, 14.0),
-            Spot::Board if planet == 0 => crate::board::BOARD + vec2(own * 26.0, 6.0),
-            Spot::Pump if planet == 0 => {
-                vec2(23.3 * T + if own > 0.0 { 46.0 } else { -46.0 }, 26.0 * T)
+            Spot::Stall if let Some(at) = self.stall() => at + vec2(own * 26.0, 14.0),
+            Spot::Board if let Some(at) = self.board() => at + vec2(own * 26.0, 6.0),
+            Spot::Pump if let Some(at) = map.prop(crate::town_art::Prop::Pump) => {
+                at + vec2(if own > 0.0 { 46.0 } else { -46.0 }, 0.4 * T)
             }
             Spot::Secret => {
                 SECRET[planet]
@@ -348,7 +374,7 @@ impl World {
         };
         // where the other one sits, or is about to
         let at = other.path.first().copied().unwrap_or(other.pos);
-        let middle = BENCH[self.planet as usize % 2];
+        let middle = BENCH[nth(self.planet)];
         if self.globe().delta(middle, at).x < 0.0 {
             19.0
         } else {
@@ -361,13 +387,24 @@ impl World {
         self.town.folk.iter().filter(on).count() > 1
     }
 
+    /// The first corner on the way between two places, round whatever stands there.
+    pub fn corner(&self, from: Vec2, to: Vec2) -> Vec2 {
+        let way = super::paths::Grid::of(self.map(), self.globe().wrap).way(from, to);
+        let wrap = self.globe();
+        let ahead = way.into_iter().rev().find(|&at| wrap.distance(from, at) > 18.0);
+        ahead.unwrap_or(to)
+    }
+
     /// Before the door somebody goes in by.
     fn door_of(&self, who: Who) -> Vec2 {
         let own = house_of(who);
-        self.map()
-            .houses
+        let houses = self.map().houses;
+        // guests come and go with the mail
+        let mail = |house| matches!(house, House::Stop | House::Post);
+        houses
             .iter()
-            .find(|(house, _)| *house == own || *house == House::Stop)
+            .find(|(house, _)| *house == own)
+            .or_else(|| houses.iter().find(|&&(house, _)| mail(house)))
             .map_or(home(who, self.planet), |&(house, at)| {
                 doorstep(house, at) + vec2(0.0, 24.0)
             })
@@ -545,7 +582,7 @@ impl World {
                 v.path.clear();
             }
             // nobody leaves a guest standing in their house
-            let hosts = inside == Some(who) && v.place != Where::Away;
+            let hosts = inside == Some(Some(who)) && v.place != Where::Away;
             if hosts || v.busy_talking {
                 v.moving = (v.moving - DT * 5.0).max(0.0);
                 continue;
