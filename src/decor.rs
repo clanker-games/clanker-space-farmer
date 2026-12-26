@@ -203,7 +203,8 @@ pub static CARDS: [Card; 46] = [
         foot: (2, 1),
         tall: 44.0,
         turns: 2,
-        side: Some((1, 2)),
+        // as deep as leaves it in line with the fence before it and behind it
+        side: Some((2, 3)),
         paints: true,
         ..PLAIN
     },

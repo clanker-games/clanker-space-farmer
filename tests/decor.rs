@@ -503,3 +503,31 @@ fn each_keepsake_comes_once_when_what_it_is_for_is_done() {
     }
     assert!(w.earned(Piece::StoneGrump) && !w.earned(Piece::LittleRocket));
 }
+
+#[test]
+fn a_gate_fits_in_a_fence_either_way_round() {
+    let mut w = at("robots");
+    let mut none = Vec::new();
+    let at = vec2(26.0, 14.75) * 48.0;
+    w.give_pieces(Piece::Picket, 4, &mut none);
+    w.give_pieces(Piece::Gate, 2, &mut none);
+    let mut put = |piece, turn, off: Vec2| {
+        let cell = cell_for(w.tuning.wrap, piece, turn, at + off);
+        w.put(piece, turn, 0, cell, &mut none).unwrap();
+        w.pieces().last().unwrap().1
+    };
+    // across, and then towards you: every middle is a tile from the next
+    let across = [
+        put(Piece::Picket, 0, vec2(0.0, 0.0)),
+        put(Piece::Gate, 0, vec2(48.0, 0.0)),
+        put(Piece::Picket, 0, vec2(96.0, 0.0)),
+    ];
+    let down = [
+        put(Piece::Gate, 1, vec2(0.0, 48.0)),
+        put(Piece::Picket, 0, vec2(0.0, 96.0)),
+    ];
+    assert_eq!(across[1] - across[0], vec2(48.0, 0.0));
+    assert_eq!(across[2] - across[1], vec2(48.0, 0.0));
+    assert_eq!(down[0] - across[0], vec2(0.0, 48.0));
+    assert_eq!(down[1] - down[0], vec2(0.0, 48.0));
+}
