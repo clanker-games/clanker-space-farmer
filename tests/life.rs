@@ -506,3 +506,22 @@ fn write_a_diary() {
     std::fs::create_dir_all("out").unwrap();
     std::fs::write("out/diary.txt", out).unwrap();
 }
+
+/// The buttons of a friendly player from START for STEPS, as a script for `cargo sim run`, in
+/// out/day.txt: for clips.
+#[test]
+#[ignore]
+fn write_a_script() {
+    let var = |name: &str, or: &str| std::env::var(name).unwrap_or(or.into());
+    let mut world = at(&var("START", "visit"));
+    let mut bot = Bot::new();
+    (bot.neighbor, bot.friendly) = (true, true);
+    let mut inputs = Vec::new();
+    for _ in 0..var("STEPS", "3000").parse().unwrap() {
+        let input = bot.input(&world);
+        world.step(&input, &mut Vec::new());
+        inputs.push(input);
+    }
+    std::fs::create_dir_all("out").unwrap();
+    std::fs::write("out/day.txt", script(&inputs)).unwrap();
+}

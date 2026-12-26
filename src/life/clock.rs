@@ -19,7 +19,7 @@ pub enum Part {
 }
 
 /// The share of the day at which each part begins.
-const BEGINS: [f32; 4] = [0.0, 0.3, 0.55, 0.8];
+const BEGINS: [f32; 4] = [0.0, 0.28, 0.5, 0.82];
 
 impl Part {
     pub const ALL: [Part; 4] = [Part::Morning, Part::Noon, Part::Evening, Part::Night];
@@ -154,18 +154,18 @@ impl Life {
 /// far it goes, 1 for all of it.
 pub fn daylight(share: f32, night: f32) -> Color {
     const DAWN: Color = Color::hex(0xffcdb4);
-    const DUSK: Color = Color::hex(0xffb487);
+    const DUSK: Color = Color::hex(0xffc79c);
     const NIGHT: Color = Color::hex(0x6d7fc4);
     let light = if share < 0.03 {
         mix(NIGHT, DAWN, ease(share / 0.03))
     } else if share < 0.07 {
         mix(DAWN, Color::WHITE, ease((share - 0.03) / 0.04))
-    } else if share < 0.6 {
+    } else if share < 0.54 {
         Color::WHITE
-    } else if share < 0.74 {
-        mix(Color::WHITE, DUSK, ease((share - 0.6) / 0.14))
+    } else if share < 0.68 {
+        mix(Color::WHITE, DUSK, ease((share - 0.54) / 0.14))
     } else {
-        mix(DUSK, NIGHT, ease((share - 0.74) / 0.1))
+        mix(DUSK, NIGHT, ease((share - 0.72).max(0.0) / 0.12))
     };
     mix(Color::WHITE, light, night)
 }
@@ -178,7 +178,7 @@ mod tests {
     fn a_day_has_its_parts_in_order() {
         assert_eq!(Part::of(0.0), Part::Morning);
         assert_eq!(Part::of(0.31), Part::Noon);
-        assert_eq!(Part::of(0.79), Part::Evening);
+        assert_eq!(Part::of(0.81), Part::Evening);
         assert_eq!(Part::of(0.999), Part::Night);
         for part in Part::ALL {
             assert!(part.begins() < part.ends());

@@ -403,7 +403,8 @@ impl World {
         self.tuning.prices[good as usize]
     }
 
-    /// The nearest of the townsfolk in reach of a place.
+    /// The nearest of the townsfolk in reach of a place: whoever has something new to say goes
+    /// before the others.
     pub(crate) fn at_hand(&self, from: Vec2) -> Option<(f32, Who)> {
         let wrap = self.tuning.wrap;
         self.town
@@ -418,7 +419,10 @@ impl World {
                 (far, v.who)
             })
             .filter(|(far, _)| *far < NEAR)
-            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .min_by(|a, b| {
+                let news = |who| u32::from(!self.has_news(who));
+                (news(a.1).cmp(&news(b.1))).then(a.0.total_cmp(&b.0))
+            })
     }
 
     /// One step of the town while the farm runs.
