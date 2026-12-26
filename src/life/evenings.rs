@@ -403,7 +403,12 @@ impl World {
                 let script = &SCRIPTS[i];
                 let since = life.since(mark(script.lines[0].1)).unwrap_or(9_999) as u32;
                 // what belongs to the moment goes before what could be said any day
-                let apt = if script.when == When::Any { 0 } else { 400 };
+                let apt = match script.when {
+                    When::Any => 0,
+                    // a story is told from its beginning
+                    When::StoryOfYou => 900 - i as u32,
+                    _ => 400,
+                };
                 (
                     since + apt,
                     (hash(life.day + since, i as u32) * 1000.0) as u32,
@@ -421,6 +426,9 @@ impl World {
             When::Any => self.gathering().is_none(),
             When::Evening(day) => {
                 self.gathering() == Some(day) && !(self.is_unveiled() && day == Weekday::Weldsday)
+            }
+            When::StoryOfYou => {
+                self.gathering() == Some(Weekday::Bunday) && self.town.life.day >= 7
             }
             When::After => self.is_unveiled() && self.gathering() == Some(Weekday::Weldsday),
             When::In(part) => self.part() == part && self.gathering().is_none(),

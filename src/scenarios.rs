@@ -95,6 +95,7 @@ pub fn build(world: &mut World, name: &str) {
         // the insides, each as it is after a few favors, with the farmer at what is used there
         "pies" | "tools" | "post" | "boiler" | "melon" => {
             town(world);
+            friends(world);
             world.town.told[Ask::Marbles as usize].stage = Stage::Done;
             let i = ["pies", "tools", "post", "boiler", "melon"]
                 .iter()

@@ -147,10 +147,11 @@ pub struct Folk {
     pub seat: f32,
     /// Seen from the side as it walks right, and otherwise from the front.
     pub side: bool,
-    /// The walk, as the farmer's: radians, how much of one it is, and pixels in a radian.
+    /// The walk, as the farmer's: radians, how much of one it is, and pixels in a radian, ahead
+    /// and down.
     pub phase: f32,
     pub moving: f32,
-    pub stride: f32,
+    pub stride: Vec2,
     pub mood: Mood,
     /// Seconds into the mood.
     pub spent: f32,
@@ -167,7 +168,7 @@ impl Folk {
             side: false,
             phase: 0.0,
             moving: 0.0,
-            stride: 6.0,
+            stride: vec2(6.0, 0.0),
             mood: Mood::Own,
             spent: 9.0,
             talks: false,
@@ -519,8 +520,8 @@ fn walker(
             return (rest * if o.seat > 0.0 { 1.0 } else { 1.5 }, kick);
         }
         (
-            rest + if side { o_.ahead * o.stride * a } else { 0.0 },
-            (-o_.lift * 7.0 - tip) * a + jump * 0.9,
+            rest + if side { o_.ahead * o.stride.x * a } else { 0.0 },
+            (o_.ahead * o.stride.y - o_.lift * 7.0 - tip) * a + jump * 0.9,
         )
     });
     let hip = b.hip + bob * 0.8;
@@ -565,7 +566,7 @@ fn walker(
         } else {
             (
                 out * (b.sho.0 + long * 0.36),
-                sho + long * 0.85 + sg * 1.4,
+                sho + long * 0.85 + sg * 1.4 - swing.max(0.0) * 6.0 * a,
                 PI / 2.0 - out * 0.35,
                 Hand::Open,
             )
@@ -1278,7 +1279,7 @@ fn gasket(p: &mut Pen, o: &Folk) {
     let sag = trig::sin(t * 1.8);
     // both hands on the stick while it stands; it plants the stick as it walks
     let half = (o.phase / TAU).rem_euclid(1.0) * 2.0;
-    let far = o.stride * PI * 0.5;
+    let far = o.stride.x * PI * 0.5;
     // planted, it goes back under him just as fast as he goes on; lifted, it swings ahead
     let (reach, tick) = if half < 1.0 {
         (

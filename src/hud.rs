@@ -401,7 +401,7 @@ pub fn asked(p: &mut Pen, now: &engine::lessons::Now<World>) {
 pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
     let k = (age as f32 / 12.0)
         .min(1.0)
-        .min((210 - age.min(210)) as f32 / 12.0);
+        .min((crate::NEWS - age.min(crate::NEWS)) as f32 / 12.0);
     let y = 150.0 - 190.0 * (1.0 - k);
     let (big, small) = match news {
         News::Day(day) => {
@@ -461,7 +461,17 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
         News::Closer(who) => {
             let level = w.town.life.bond(who).level;
             (
-                format!("{}!", w.town.life.bond(who).name()),
+                format!(
+                    "{} is {}!",
+                    who.name(),
+                    [
+                        "a neighbor now",
+                        "a neighbor now",
+                        "a friend now",
+                        "a good friend",
+                        "an old friend",
+                    ][level.min(4) as usize]
+                ),
                 match level {
                     1 => "They will drop by the farm, now and then.",
                     2 => "There is something for you in your pocket.",
@@ -539,8 +549,25 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
         News::AskDone(ask) => (format!("+{} cogs", ask.card().pay), ask.card().title),
     };
     p.tag("news", 0);
-    letters::inked(p.d, Face::Loud, 777.0, y, 52.0, GOLD, 6.0, &big);
-    letters::inked(p.d, Face::Plain, 777.0, y + 42.0, 28.0, CREAM, 4.0, small);
+    let (size, under) = if news.is_small() {
+        (36.0, 24.0)
+    } else {
+        (52.0, 28.0)
+    };
+    // a long one is smaller, so that it stays clear of the cargo
+    let size = size.min(size * 900.0 / letters::width(Face::Loud, &big, size));
+    letters::inked(
+        p.d,
+        Face::Loud,
+        777.0,
+        y,
+        size,
+        GOLD,
+        5.0 + size / 52.0,
+        &big,
+    );
+    let y = y + size * 0.4 + 21.0;
+    letters::inked(p.d, Face::Plain, 777.0, y, under, CREAM, 4.0, small);
 }
 
 pub fn cursor(d: &mut DrawList, x: f32, y: f32) {

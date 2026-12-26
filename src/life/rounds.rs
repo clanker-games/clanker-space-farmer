@@ -584,6 +584,7 @@ impl World {
         if way.x.abs() > 6.0 {
             v.face = way.x.signum();
         }
+        v.heading += (way.normalized() - v.heading) * 0.2;
         let gained = way.length() - wrap.delta(v.pos, next).length();
         v.stuck = if gained < speed * DT * 0.3 {
             v.stuck + DT

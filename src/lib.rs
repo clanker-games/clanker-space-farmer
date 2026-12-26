@@ -614,6 +614,8 @@ pub struct World {
     pub round: u32,
     /// The news across the screen: what it is of, and steps since.
     pub news: Option<(News, u32)>,
+    /// Something smaller, to be told after it.
+    small_news: Option<News>,
     pub town: Town,
     pub talk: Option<Talk>,
     /// The letter that is open.
@@ -629,6 +631,9 @@ pub struct World {
     pub den: Option<Den>,
     pub lessons: Lessons,
 }
+
+/// Steps the news stays on the screen.
+pub(crate) const NEWS: u32 = 210;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -661,6 +666,16 @@ pub enum News {
     LentAHand(Who),
     Closer(Who),
     Unveiled,
+}
+
+impl News {
+    /// What comes every day is told in smaller letters, and after what does not.
+    pub(crate) fn is_small(self) -> bool {
+        matches!(
+            self,
+            News::Day(_) | News::Post(_) | News::LentAHand(_) | News::Kept(_)
+        )
+    }
 }
 
 impl World {
@@ -708,6 +723,7 @@ impl World {
             filled: 0,
             round: 0,
             news: None,
+            small_news: None,
             town: Town::new(0),
             talk: None,
             letter: None,
@@ -792,6 +808,7 @@ impl World {
         self.farmer.facing = Facing::Down;
         self.farmer.moving = 0.0;
         self.news = None;
+        self.small_news = None;
         // the press that chose this does no chore
         self.farmer.busy = 0.3;
         self.farmer.wave = 1.1;
@@ -925,8 +942,8 @@ impl World {
     pub(crate) fn tick_news(&mut self) {
         if let Some((_, age)) = &mut self.news {
             *age += 1;
-            if *age > 210 {
-                self.news = None;
+            if *age > NEWS {
+                self.news = self.small_news.take().map(|news| (news, 0));
             }
         }
     }
@@ -1098,7 +1115,12 @@ impl Game for World {
                 Event::Unveiled => News::Unveiled,
                 _ => continue,
             };
-            self.news = Some((news, 0));
+            // the day's small news waits for whatever is being told
+            if news.is_small() && self.news.is_some_and(|(now, _)| !now.is_small()) {
+                self.small_news = Some(news);
+            } else {
+                self.news = Some((news, 0));
+            }
         }
         self.prev = *input;
     }

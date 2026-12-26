@@ -19,6 +19,8 @@ pub enum When {
     Secret(u32, u32),
     /// It is a Weldsday evening, and the secret is out.
     After,
+    /// Story time, once the farmer has been here a week.
+    StoryOfYou,
     /// The farmer did it yesterday or today.
     Did(Deed),
 }
@@ -583,6 +585,45 @@ pub static SCRIPTS: &[Script] = &[
             (Burr, "One, two."),
             (Blip, "FASTER!"),
             (Burr, "One. Two."),
+        ],
+    ),
+    // the story, a week on: it is about you
+    say(
+        StoryOfYou,
+        &[
+            (Gasket, "Tonight's is a new one."),
+            (Blip, "Is there a monster in it?"),
+            (Gasket, "There's a farmer in it."),
+            (Blip, "Is it OUR farmer?"),
+            (Gasket, "You'll have to wait and see."),
+        ],
+    ),
+    say(
+        StoryOfYou,
+        &[
+            (Gasket, "One night, something fell out of the sky."),
+            (Blip, "A star?"),
+            (Gasket, "Bigger. It had a door."),
+            (Blip, "And then?"),
+            (Gasket, "And then somebody opened it."),
+            (Crumb, "...Oh, I like this one."),
+        ],
+    ),
+    say(
+        StoryOfYou,
+        &[
+            (Gasket, "And the farmer planted one seed."),
+            (Burr, "Two."),
+            (Gasket, "Who's telling it?"),
+            (Burr, "It was two."),
+        ],
+    ),
+    say(
+        StoryOfYou,
+        &[
+            (Dash, "Am I in it?"),
+            (Gasket, "You arrive near the end."),
+            (Dash, "That's EXACTLY what I'd do!"),
         ],
     ),
     // and once the secret is out

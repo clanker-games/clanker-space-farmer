@@ -853,7 +853,9 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 || w.town.hearing.is_some_and(|h| h.now().0 == v.who)
                 || w.town.hearing.is_none() && chatters(w, i);
             let near = w.tuning.wrap.delta(v.pos, w.farmer.pos);
-            let side = v.moving > 0.3;
+            // down the picture they come toward you
+            let toward = v.heading.y > 0.78 && v.who != Who::Dash;
+            let side = v.moving > 0.3 && !toward;
             // only Dash has a left and a right as it stands: the rest face you
             let face = if side || v.who == Who::Dash {
                 v.turn
@@ -872,7 +874,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 side,
                 phase: v.phase,
                 moving: v.moving,
-                stride: crate::STRIDE,
+                stride: vec2(v.heading.x.abs(), v.heading.y) * crate::STRIDE,
                 mood: v.mood,
                 spent: (v.spent * 24.0).floor() / 24.0,
                 talks: speaks,

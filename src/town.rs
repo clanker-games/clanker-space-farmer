@@ -116,6 +116,8 @@ pub struct Villager {
     trips: u32,
     pub phase: f32,
     pub moving: f32,
+    /// For the eye alone: which way it goes, as long as 1.
+    pub heading: Vec2,
     pub mood: Mood,
     pub spent: f32,
     /// Seconds until it waves again at who comes near.
@@ -184,6 +186,7 @@ impl Villager {
             mood: Mood::Own,
             spent: LONG,
             waved: 0.0,
+            heading: vec2(1.0, 0.0),
             turn: 1.0,
         }
     }

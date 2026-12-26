@@ -7,6 +7,7 @@ use crate::farm::Facing;
 use crate::farmer_art::farmer;
 use crate::folk_art::{Act, Folk, Who, folk, letter};
 use crate::letters::{self, Face};
+use crate::life::{Find, Thing};
 use crate::looks::width;
 use crate::pen::{pal::*, *};
 use crate::rooms::{FLOOR, Inside, MAT, Piece, ROOM};
@@ -1366,6 +1367,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
     let mut p = Pen::new(d, t);
     p.at(AT.x, AT.y, 0.0, K, K, |p| {
         shell(w, p, house);
+        keepsakes(w, p, inside.room());
         stand(w, p, inside);
     });
     if inside.host.is_none() {
@@ -1381,6 +1383,34 @@ pub fn draw(w: &World, d: &mut DrawList) {
         crate::view::bubble(&mut p, at.x, at.y, words);
     }
     opening(&mut p, on_canvas(inside.pos + vec2(0.0, -46.0)), w.iris);
+}
+
+/// A plank on the wall with one of everything the farmer ever gave whoever lives here.
+fn keepsakes(w: &World, p: &mut Pen, room: &crate::rooms::Room) {
+    let bond = w.town.life.bond(room.host);
+    let given: Vec<Find> = Find::ALL
+        .into_iter()
+        .filter(|&find| bond.knows(room.host, Thing::Find(find)).is_some())
+        .collect();
+    if given.is_empty() {
+        return;
+    }
+    let (from, to, y) = match room.house {
+        House::Pies => (399.0, 580.0, 130.0),
+        House::Tools => (66.0, 264.0, 64.0),
+        House::Post => (290.0, 494.0, 68.0),
+        House::Boiler => (440.0, 590.0, 100.0),
+        House::Melon | House::Stop => (72.0, 240.0, 164.0),
+    };
+    p.tag("keepsakes", 0);
+    p.sh1(WOOD, 2.0, rr(from, y, to - from, 7.0, 2.6));
+    let apart = (to - from) / Find::ALL.len() as f32;
+    for (i, find) in given.into_iter().enumerate() {
+        let x = from + (i as f32 + 0.5) * apart;
+        p.at(x, y - 1.0, 0.0, 0.72, 0.72, |p| {
+            crate::life_art::find(p, find)
+        });
+    }
 }
 
 /// Everything on the floor, back to front.
@@ -1432,7 +1462,7 @@ fn stand(w: &World, p: &mut Pen, inside: &Inside) {
                     side,
                     phase: v.phase,
                     moving: v.moving,
-                    stride: crate::STRIDE,
+                    stride: vec2(crate::STRIDE, 0.0),
                     mood,
                     spent: (spent * 24.0).floor() / 24.0,
                     talks: w.talk.is_some(),

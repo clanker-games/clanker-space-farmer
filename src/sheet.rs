@@ -1195,7 +1195,7 @@ fn townsfolk(world: &World, d: &mut DrawList) {
             side: true,
             phase: now * 7.6,
             moving: 1.0,
-            stride: 6.0,
+            stride: vec2(6.0, 0.0),
             ..Folk::still(who)
         };
         // a snail is long
