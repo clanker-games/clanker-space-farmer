@@ -256,8 +256,11 @@ pub fn draw(w: &World, d: &mut DrawList) {
     crate::launch::stars(&mut p, w.clock as f32 * 0.08);
     let land = crate::view::land_of(w.planet);
     // the farm's own ground, round as its planet is
-    p.tag("ground", 0)
-        .sh1(land.ground, 5.0, ell_n(740.0, 1130.0, 1080.0, 744.0, 0.0, 96));
+    p.tag("ground", 0).sh1(
+        land.ground,
+        5.0,
+        ell_n(740.0, 1130.0, 1080.0, 744.0, 0.0, 96),
+    );
     p.fill(land.dim, &ell_n(740.0, 1240.0, 1060.0, 720.0, 0.0, 96));
     for i in 0..7 {
         let x = 180.0 + i as f32 * 182.0;
@@ -265,8 +268,11 @@ pub fn draw(w: &World, d: &mut DrawList) {
         p.fill(land.path, &ell(x, y + 58.0, 15.0, 6.0));
     }
     // the way aboard
-    p.tag("deck", 0)
-        .sh1(STEEL, 3.6, rr(FIRST - 24.0, UP - 2.0, LAST - FIRST + 48.0, 22.0, 11.0));
+    p.tag("deck", 0).sh1(
+        STEEL,
+        3.6,
+        rr(FIRST - 24.0, UP - 2.0, LAST - FIRST + 48.0, 22.0, 11.0),
+    );
     p.fill(
         CREAM,
         &rr(FIRST - 12.0, UP + 2.0, LAST - FIRST + 24.0, 6.0, 3.0),
@@ -281,8 +287,16 @@ pub fn draw(w: &World, d: &mut DrawList) {
         6.0,
         &format!("Who stays on {}?", planet_name(w.planet)),
     );
-    label(&mut p, UP - 148.0, &format!("Coming along to {}", planet_name(s.to)));
-    label(&mut p, DOWN - 128.0, &format!("Staying on {}", planet_name(w.planet)));
+    label(
+        &mut p,
+        UP - 148.0,
+        &format!("Coming along to {}", planet_name(s.to)),
+    );
+    label(
+        &mut p,
+        DOWN - 128.0,
+        &format!("Staying on {}", planet_name(w.planet)),
+    );
     p.tag("rocket", 0).at(116.0, 148.0, 0.0, 0.42, 0.42, |p| {
         crate::place_art::rocket(
             p,
@@ -429,7 +443,12 @@ fn foot(w: &World, p: &mut Pen, s: &crate::Stars) {
     }
     letters::text(p.d, Face::Plain, 50.0, 621.0, 22.0, INK, w.stay_says());
     for (at, words, color, ink) in [
-        (stay_go(), format!("{{a}} To {}", planet_name(s.to)), LEAF, GLOVE),
+        (
+            stay_go(),
+            format!("{{a}} To {}", planet_name(s.to)),
+            LEAF,
+            GLOVE,
+        ),
         (back_button(), "{b} Back".to_string(), GLOVE_S, INK),
     ] {
         p.sh1(color, 2.8, rr(at.x, at.y, at.w, at.h, 14.0));

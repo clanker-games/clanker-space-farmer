@@ -4,8 +4,8 @@
 //! farmer is on (`World::trade_places`), so there is one set of rules and no second one to keep
 //! alike. What only shows is thrown away.
 //!
-//! What needs the farmer waits for them: a full rocket, a first order, a cave. Nothing here draws
-//! from `World::rng`, so the farm underfoot grows the same whatever the others do.
+//! What needs the farmer waits for them: a full rocket, a first order, a cave. `World::rng` is
+//! as it was after it, so the farm underfoot grows the same whatever the others do.
 
 use crate::crop_art::Crop;
 use crate::farm::Tile;
@@ -65,12 +65,12 @@ pub enum Fares {
     Works,
     /// Its rocket is full, and waits for somebody to fly it.
     Full,
-    Stopped(Stop),
+    Stopped(Lacks),
 }
 
 /// Why nobody there does anything.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Stop {
+pub enum Lacks {
     CratesFull,
     NobodyPicks,
     NobodyWaters,
@@ -86,11 +86,11 @@ impl Fares {
             Fares::Alone => "Nobody stayed",
             Fares::Works => "At work",
             Fares::Full => "Rocket full!",
-            Fares::Stopped(Stop::CratesFull) => "Crates full",
-            Fares::Stopped(Stop::NobodyPicks) => "Nobody picks",
-            Fares::Stopped(Stop::NobodyWaters) => "Nobody waters",
-            Fares::Stopped(Stop::NobodyPlants) => "Nobody plants",
-            Fares::Stopped(Stop::Orders) => "Out of orders",
+            Fares::Stopped(Lacks::CratesFull) => "Crates full",
+            Fares::Stopped(Lacks::NobodyPicks) => "Nobody picks",
+            Fares::Stopped(Lacks::NobodyWaters) => "Nobody waters",
+            Fares::Stopped(Lacks::NobodyPlants) => "Nobody plants",
+            Fares::Stopped(Lacks::Orders) => "Out of orders",
         }
     }
 }
@@ -124,7 +124,7 @@ impl Left {
 
 impl World {
     /// The farm underfoot and one that was left change places. Twice, and all is as it was.
-    fn trade_places(&mut self, left: &mut Left) {
+    pub(crate) fn trade_places(&mut self, left: &mut Left) {
         swap(&mut self.planet, &mut left.planet);
         swap(&mut self.steps, &mut left.steps);
         swap(&mut self.tiles, &mut left.tiles);
@@ -145,7 +145,9 @@ impl World {
         if self.away.is_empty() {
             return;
         }
-        // what only shows is of the farm underfoot, and stays as it is
+        // what only shows is of the farm underfoot, and stays as it is, as does the chance that
+        // drops and crops in the air are thrown by
+        let rng = self.rng.clone();
         let fx = std::mem::take(&mut self.fx);
         let (gulp, thuds) = (self.gulp, self.thuds);
         let mut away = std::mem::take(&mut self.away);
@@ -171,6 +173,7 @@ impl World {
         self.afar = false;
         self.away = away;
         self.fx = fx;
+        self.rng = rng;
         (self.gulp, self.thuds) = (gulp, thuds);
     }
 
@@ -232,23 +235,29 @@ impl World {
         if left.robots.is_empty() {
             return Fares::Alone;
         }
-        if left.quiet < QUIET {
-            return Fares::Works;
-        }
         let lacks = |kind: Kind| !left.robots.iter().any(|r| r.kind == kind);
         let any = |is: fn(&Tile) -> bool| left.tiles.iter().any(is);
         let brim = |c: &[u32; 2]| c.iter().sum::<u32>() >= self.crate_room();
-        Fares::Stopped(if lacks(Kind::Hauler) && left.crates.iter().any(brim) {
-            Stop::CratesFull
-        } else if lacks(Kind::Picker) && any(|t| t.ripe().is_some()) {
-            Stop::NobodyPicks
-        } else if lacks(Kind::Waterer) && any(|t| t.thirsty() && t.wet <= 0.0) {
-            Stop::NobodyWaters
-        } else if lacks(Kind::Planter) && any(|t| t.tilled && t.crop.is_none()) {
-            Stop::NobodyPlants
-        } else {
-            Stop::Orders
-        })
+        // these two keep everything from the store however busy the others are: fields that
+        // nobody picks sow themselves, and somebody waters them for good
+        if lacks(Kind::Hauler) && left.crates.iter().any(brim) {
+            return Fares::Stopped(Lacks::CratesFull);
+        }
+        if lacks(Kind::Picker) && any(|t| t.ripe().is_some()) {
+            return Fares::Stopped(Lacks::NobodyPicks);
+        }
+        if left.quiet < QUIET {
+            return Fares::Works;
+        }
+        Fares::Stopped(
+            if lacks(Kind::Waterer) && any(|t| t.thirsty() && t.wet <= 0.0) {
+                Lacks::NobodyWaters
+            } else if lacks(Kind::Planter) && any(|t| t.tilled && t.crop.is_none()) {
+                Lacks::NobodyPlants
+            } else {
+                Lacks::Orders
+            },
+        )
     }
 }
 

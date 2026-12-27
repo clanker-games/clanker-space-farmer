@@ -666,10 +666,11 @@ impl World {
         crate::robots::step(self, blocks, &mut told);
         self.step_water();
         self.step_quirks(blocks, &mut told);
+        // before the day goes on, so it is as late there as it is here
+        self.step_afar(&mut told);
         self.step_town(blocks, &mut told);
         self.extract();
         self.step_crew(&mut told);
-        self.step_afar(&mut told);
         self.step_pups(&mut told);
         events.extend(told.into_iter().filter(|event| {
             matches!(

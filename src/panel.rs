@@ -238,6 +238,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
             &poly(&[(x - 9.0, y - 5.0), (x + 9.0, y - 5.0), (x, y + 8.0)]),
         );
     }
+    let away = world.everybody().count() - world.robots.len();
     for i in first..first + ROWS {
         let top = ROW_TOP + ROW * (i - first) as f32;
         let here = world.robots.get(i);
@@ -257,7 +258,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
         );
         let Some(r) = here else {
             // nobody yet: the first four wake by themselves, and the rest are built
-            let Some(kind) = Kind::WOKEN.get(i) else {
+            let more = world.woken() + i - world.robots.len();
+            let Some(kind) = Kind::WOKEN.get(more) else {
                 letters::centered(p.d, Face::Loud, px, py + 16.0, 44.0, BROWN, "+");
                 letters::text(
                     p.d,
@@ -266,7 +268,12 @@ pub fn draw(world: &World, d: &mut DrawList) {
                     top + 66.0,
                     SIZE,
                     BROWN,
-                    "Room for one you build at the robot bench.",
+                    // the first empty line says where the others are
+                    &if away > 0 && i == world.robots.len() {
+                        format!("{away} more work on your other farms. Fly there to tell them.")
+                    } else {
+                        "Room for one you build at the robot bench.".to_string()
+                    },
                 );
                 continue;
             };
@@ -276,7 +283,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
             let words = format!(
                 "The {} wakes when {} crops are in the rocket.",
                 kind.name().to_lowercase(),
-                world.tuning.wakes[i]
+                world.tuning.wakes[more]
             );
             letters::text(
                 p.d,

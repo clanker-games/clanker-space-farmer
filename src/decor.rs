@@ -1286,7 +1286,9 @@ impl World {
             Piece::GoldPlow => self.round > 0,
             Piece::PieStand => self.street_is_glad(),
             Piece::StoneGrump => self.mine.cleared,
-            Piece::Weathervane => self.robots.len() >= 4 && self.robots.iter().all(|r| r.ordered),
+            Piece::Weathervane => {
+                self.everybody().count() >= 4 && self.everybody().all(|r| r.ordered)
+            }
             Piece::Kite => self.town.told(Ask::Friend).stage == Stage::Done,
             Piece::LittleRocket => self.planet > 0 || !self.away.is_empty(),
             _ => false,

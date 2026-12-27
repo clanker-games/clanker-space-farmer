@@ -386,7 +386,9 @@ impl World {
         if f.carries() > 0 && far(HOPPER) < 58.0 {
             return Ok(Chore::Tip);
         }
-        if self.has_flown() && far(DOOR) < 46.0 {
+        // once any rocket was filled it flies from everywhere, so nobody is ever stranded on a
+        // planet with the robots on another
+        if self.flown != 0 && far(DOOR) < 46.0 {
             return Ok(Chore::Fly);
         }
         if !self.pups.is_empty() && self.by_the_rings(from) {

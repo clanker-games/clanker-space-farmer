@@ -1,5 +1,6 @@
-//! Flying between the planets: a farm that is left stands still until its farmer is back, the
-//! crew, the robots and the tools come along, and an old save loads on any of them.
+//! Flying between the planets: what stands on a farm that is left stays as it was, the robots who
+//! were not told to stay and the tools come along, and an old save loads on any of them. How a
+//! farm goes on with nobody there is in `afar.rs`.
 
 mod common;
 use common::*;
@@ -64,8 +65,8 @@ fn map_open(world: &mut World) {
     hold(world, Input::NONE, 14);
 }
 
-/// What stands on a farm that no step may change while nobody is there. Seconds are left out:
-/// one or two steps go by between the landing and the look at it.
+/// All there is on a farm. Seconds are left out: one or two steps go by between the landing and
+/// the look at it.
 fn farm(w: &World) -> String {
     let look = |all: &[Placed]| -> Vec<_> {
         all.iter()
@@ -127,9 +128,10 @@ fn every_new_start_of_the_planets_steps_and_draws() {
     }
 }
 
-/// Away for a good while, on both of the other planets: the farm is as it was left.
+/// Away for a good while, on both of the other planets, with every robot along: crops grew and
+/// dropped their seeds, and all else is as it was left.
 #[test]
-fn a_farm_that_is_left_stands_still() {
+fn what_stands_on_a_farm_that_is_left_stays() {
     let all: Vec<_> = [
         "garden",
         "crew",
@@ -156,18 +158,22 @@ fn a_farm_that_is_left_stands_still() {
                 (r.load, r.odds) = ([0, 0], Odds::default());
             }
             let was = farm(&world);
-            let wet: Vec<f32> = world.tiles.iter().map(|t| t.wet).collect();
+            let grew = world.tiles.iter().filter(|t| t.crop.is_some()).count();
+            let walks = world.tiles.iter().any(|t| t.quirks.has(Quirk::Strolling));
             fly(&mut world, far);
             hold(&mut world, Input::NONE, 60 * 60);
             fly(&mut world, near);
             hold(&mut world, Input::NONE, 60 * 60);
             fly(&mut world, home);
             let is = farm(&world);
-            for (a, b) in was.lines().zip(is.lines()) {
+            // the tiles come first, and then the crates, where a crop that strolls may be by now
+            let from = if walks { 2 } else { 1 };
+            for (a, b) in was.lines().zip(is.lines()).skip(from) {
                 assert_eq!(a, b, "{start}");
             }
-            for (a, b) in wet.iter().zip(&world.tiles) {
-                assert!((a - b.wet).abs() < 0.3, "{start}: {a} s and {} s", b.wet);
+            if !walks {
+                let grows = world.tiles.iter().filter(|t| t.crop.is_some()).count();
+                assert!(grows >= grew, "{start}: {grew} crops, then {grows}");
             }
         })
     })

@@ -132,6 +132,11 @@ pub enum Bit {
 }
 
 impl Order {
+    /// Its own field, or the one it goes on to.
+    pub fn sees_to(&self, field: usize) -> bool {
+        self.in_field(field) || self.next_place().is_some_and(|f| f as usize == field)
+    }
+
     /// What a robot is offered to begin with.
     pub fn first(kind: Kind) -> Order {
         let what = if kind == Kind::Planter {

@@ -317,7 +317,7 @@ static CARDS: [Card; ASKS] = [
         planet: 0,
         pair: 0,
         after: Some(Ask::Oil),
-        opens: |w| w.robots.len() >= 4,
+        opens: |w| !w.robots.is_empty() && w.everybody().count() >= 4,
         // whoever walks in by themselves saves everybody the trouble, three times over
         need: Need::More(|w| w.by_robots + w.lab.strolled * 3, 40),
         pay: 14,

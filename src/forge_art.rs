@@ -176,7 +176,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
     let at = place(WELD);
     chosen(&mut p, at, w.pick == WELD);
     let costs = w.draft_costs();
-    let can = costs <= w.town.cogs && w.crew().count() < w.power() as usize;
+    let can = costs <= w.town.cogs && w.all_built() < w.power() as usize;
     p.sh1(
         if can { LEAF } else { GLOVE_S },
         2.6,
@@ -425,7 +425,7 @@ fn drawer(w: &World, p: &mut Pen, part: Part) {
 
 /// The lights: one for each robot there can be, lit for each there is, and the next windmill.
 fn power(w: &World, p: &mut Pen) {
-    let (all, used) = (w.power(), w.crew().count() as u32);
+    let (all, used) = (w.power(), w.all_built() as u32);
     p.tag("power", 0);
     letters::text(p.d, Type::Plain, 904.0, 112.0, 20.0, BROWN_S, "Power");
     for i in 0..all {
@@ -497,13 +497,22 @@ fn crew(w: &World, p: &mut Pen) {
             "Yours will stand here"
         },
     );
-    for i in 0..w.power().max(n) {
+    // those who stayed on other farms stand after the ones here, each before its own planet
+    let away = w.away.iter().flat_map(|l| {
+        let built = l.robots.iter().filter(|r| r.made.is_some());
+        built.map(|r| (r, l.planet))
+    });
+    let away: Vec<_> = away.collect();
+    for i in 0..w.power().max(n + away.len() as u32) {
         let at = place(CREW + i);
-        let robot = w.crew().nth(i as usize);
+        let gone = i.checked_sub(n).and_then(|k| away.get(k as usize));
+        let robot = w.crew().nth(i as usize).or(gone.map(|g| g.0));
         p.tag("crew", 1 + i);
         chosen(p, at, w.pick == CREW + i);
         p.sh1(
-            if robot.is_some() {
+            if let Some(&(_, planet)) = gone {
+                crate::view::land_of(planet).ground
+            } else if robot.is_some() {
                 Color::hex(0xcfe3d6)
             } else {
                 GLOVE_S

@@ -78,7 +78,7 @@ mod water_art;
 mod weld;
 mod weld_art;
 
-pub use afar::{Fares, Left, Stop};
+pub use afar::{Fares, Lacks, Left};
 pub use asks::Ask;
 pub use board::{BOARD, Board, OddJob};
 pub use cave::{FLOORS, floor as floor_plan, hole, lairs, toward};
@@ -119,8 +119,8 @@ pub use robot_art::Kind;
 pub use robots::{Nap, Robot};
 pub use rooms::{Inside, MAT, ROOMS, doorstep};
 pub use sheet::SHEETS;
-pub use stay::{Split, Staying, stay_go, stay_place, stay_split};
 pub use stall::{Deal, STALL};
+pub use stay::{Split, Staying, stay_go, stay_place, stay_split};
 pub use talk::{Beat, Talk};
 pub use town::*;
 pub use town_art::House;
@@ -1373,12 +1373,13 @@ impl World {
         robots::step(self, blocks, events);
         self.step_water();
         self.step_quirks(blocks, events);
+        // before the day goes on, so it is as late there as it is here
+        self.step_afar(events);
         self.step_town(blocks, events);
         self.step_decor(events);
         self.step_rest();
         self.extract();
         self.step_crew(events);
-        self.step_afar(events);
         self.meet_pups(events);
         self.step_pups(events);
         self.follow();

@@ -391,7 +391,7 @@ fn does(w: &World, p: &mut Pen) {
             Err(Some(Stuck::NoBox)) => "Your box of decorations hasn't come yet".into(),
             Err(Some(Stuck::NoPan)) => "Every pan is mended for now".into(),
             Err(Some(Stuck::NothingToSend)) => "Nothing picked to mail".into(),
-            Err(Some(Stuck::NoRobots)) => "Four dials, and no robots yet".into(),
+            Err(Some(Stuck::NoRobots)) => "Four dials, and no robots here".into(),
             Err(Some(Stuck::NoneWorn)) => "Every robot runs sweetly".into(),
             Err(Some(Stuck::Cogs(n))) => format!(
                 "It costs {n} {}, and you have {}",
@@ -820,6 +820,7 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
         &big,
     );
     let y = y + size * 0.4 + 21.0;
+    let under = under.min(under * 940.0 / letters::width(Face::Plain, small, under));
     letters::inked(p.d, Face::Plain, 777.0, y, under, CREAM, 4.0, small);
 }
 

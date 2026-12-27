@@ -139,6 +139,58 @@ pub fn build(world: &mut World, name: &str) {
         }
         // the rocket's pups on their routes, watched from Cushion or from the main planet, and
         // the page where they get them
+        // every farm at work, the farmer on one of them, the star map from there, the same with
+        // two farms that have stopped, a landing on one of the others, and the page that asks who
+        // stays
+        "away" | "away_main" | "away_stars" | "away_home" | "away_stuck" => {
+            farms(world, if name == "away_main" { MAIN } else { 1 }, 60 * 100);
+            match name {
+                "away_stuck" => {
+                    // one farm without its picker, another without its hauler
+                    for (left, lacks) in world.away.iter_mut().zip([Kind::Hauler, Kind::Picker]) {
+                        left.robots.retain(|r| r.kind != lacks);
+                    }
+                    for _ in 0..60 * 400 {
+                        world.step_afar(&mut Vec::new());
+                    }
+                    world.open_stars(false, &mut Vec::new());
+                    return;
+                }
+                "away_stars" => {
+                    world.open_stars(false, &mut Vec::new());
+                    return;
+                }
+                "away_home" => {
+                    world.fly_to(0, [0; crate::CROPS]);
+                    world.landing = crate::LANDING;
+                }
+                _ => {}
+            }
+        }
+        // by the rocket with eight robots, about to leave some behind for the first time
+        "away_first" => {
+            build(world, "crew");
+            world.flown |= 1;
+            world.robots.truncate(8);
+            world.farmer.pos = crate::DOOR + vec2(0.0, 20.0);
+            world.farmer.big_can = true;
+            for told in ["ring", "pups", "then"] {
+                world.lessons.skip(told);
+            }
+        }
+        "stay" | "stay_four" => {
+            build(world, if name == "stay" { "crew" } else { "robots" });
+            world.flown |= 1;
+            for i in [1, 4, 9] {
+                if let Some(r) = world.robots.get_mut(i) {
+                    r.stays = true;
+                }
+            }
+            world.farmer.pos = crate::DOOR + vec2(0.0, 20.0);
+            world.open_stars(false, &mut Vec::new());
+            world.open_stay(&mut Vec::new());
+            return;
+        }
         "route" | "main_route" | "routes" | "route_first" | "route_stars" => {
             let here = if name == "main_route" { 2 } else { 1 };
             pups(world, here);
@@ -891,15 +943,9 @@ fn quirky(world: &mut World) {
 
 /// All four robots at work, and the long row plowed.
 pub fn robots(world: &mut World) {
-    world.tiles = farm::field(world.map(), true);
-    growing(world);
+    fields(world);
+
     let [one, two] = world.crops();
-    for i in PLOT * 2..world.tiles.len() {
-        world.tiles[i].plant(if i % 4 < 2 { one } else { two });
-        world.tiles[i].stage = (i % 5) as u8;
-        world.tiles[i].since = LONG;
-        world.tiles[i].wet = (i * 7 % 18) as f32;
-    }
     let north = world.map().fields[0];
     for (i, kind) in Kind::WOKEN.into_iter().enumerate() {
         world.wake(kind);
@@ -932,6 +978,77 @@ pub fn robots(world: &mut World) {
     world.round = 1000;
     world.tractor.strength = 9;
     world.tractor.welds = 1;
+}
+
+/// Every tile plowed, and something at every stage on most of them.
+fn fields(world: &mut World) {
+    world.tiles = farm::field(world.map(), true);
+    growing(world);
+    let [one, two] = world.crops();
+    for i in PLOT * 2..world.tiles.len() {
+        world.tiles[i].plant(if i % 4 < 2 { one } else { two });
+        world.tiles[i].stage = (i % 5) as u8;
+        world.tiles[i].since = LONG;
+        world.tiles[i].wet = (i * 7 % 18) as f32;
+    }
+}
+
+/// Twelve robots on four planets, all of them at work, and the farmer on one of them. So many
+/// steps have gone by since the farmer was last on the others.
+fn farms(world: &mut World, here: u32, steps: u32) {
+    pups(world, here);
+    crew(world);
+    for r in &mut world.robots {
+        r.wear = 0.0;
+        r.load = [0, 0];
+    }
+    let mut all: Vec<Option<crate::Robot>> = std::mem::take(&mut world.robots)
+        .into_iter()
+        .map(Some)
+        .collect();
+    // by their place among the twelve: the farm underfoot has a picker short
+    let teams: [&[usize]; PLANETS] = [&[4, 6, 9, 7], &[0, 2, 10], &[5, 1, 3], &[8, 11]];
+    let runs = std::mem::take(&mut world.water.runs);
+    let mut away = std::mem::take(&mut world.away);
+    for left in &mut away {
+        world.trade_places(left);
+        fields(world);
+        if world.planet == DRY {
+            world.water.works.level = 70.0;
+            world.water.works.wheel = 3;
+            pipes(world, 14);
+        }
+        world.trade_places(left);
+    }
+    world.water.runs = runs;
+    for (k, i) in teams[..]
+        .iter()
+        .enumerate()
+        .flat_map(|(k, team)| team.iter().map(move |&i| (k, i)))
+    {
+        let Some(mut r) = all[i].take() else { continue };
+        r.order.field = crate::orders::EVERY;
+        r.order.crate_ = 0;
+        r.order.what = What::Either;
+        r.order.own = r.kind == Kind::Planter;
+        // each was told on every planet, once
+        let others = (0..PLANETS as u32).filter(|&p| p != k as u32);
+        r.past = others.map(|p| (p, r.order)).collect();
+        if k as u32 == here {
+            world.robots.push(r);
+        } else if let Some(left) = away.iter_mut().find(|l| l.planet == k as u32) {
+            r.stays = true;
+            r.ordered = true;
+            r.pos = crate::map(left.planet).fields[0] + vec2(i as f32 * 20.0, T);
+            left.robots.push(r);
+        }
+    }
+    world.away = away;
+    world.asked = 0b1111;
+    world.fx.clear();
+    for _ in 0..steps {
+        world.step_afar(&mut Vec::new());
+    }
 }
 
 /// Eight robots of parts at work beside the first four, no two alike, and five windmills.

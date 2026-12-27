@@ -345,7 +345,10 @@ impl World {
 
     /// A name nobody has, as long as there is one.
     fn next_name(&self) -> u8 {
-        let taken = |name: &u8| self.everybody().any(|r| r.made.is_some_and(|m| m.name == *name));
+        let taken = |name: &u8| {
+            self.everybody()
+                .any(|r| r.made.is_some_and(|m| m.name == *name))
+        };
         let first = (self.forge.built % u32::from(NAMED)) as u8;
         (0..NAMED)
             .map(|i| (first + i) % NAMED)

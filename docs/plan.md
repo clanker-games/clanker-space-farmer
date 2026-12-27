@@ -57,8 +57,8 @@ The owner asked for larger planets later in the game, so that it takes longer to
 - From the rocket on Roundabout to the town is 11 seconds on foot along a road, and 5.4 on the tractor, which is quick on it.
 - Filling a rocket the first time opens the star map, where the planets are seen from space and turn slowly, each farm a green patch that grows with what is planted. From then on the rocket flies wherever you like, back too, as often as you like, and nothing has to be full.
 - A flight takes 40 crops along, and 20 more for each further rocket filled. What another planet wants shows on the map.
-- A farm stands still while you are away. Nothing wilts, no robot wears out and nobody waits crossly.
-- Robots, tools, cogs, the biology table, the bench and the box of decorations fly along. Fields, stores, what stands on the farm and the home stay. Robots remember the orders they had on each planet.
+- A farm goes on while you are away, with the robots who stay on it (see "Farms that keep running").
+- Tools, cogs, the biology table, the bench and the box of decorations fly along, and so does every robot that is not told to stay. Fields, stores, what stands on the farm and the home stay. Robots remember the orders they had on each planet.
 - Limestalks bear two at a time and drink for two. Cloudberries grow twice as fast after dark.
 - Several favors want a crop from elsewhere, and the market buys four of one for 8 cogs. A bot does all 28 favors in just under an hour with thirteen flights.
 - On the way there is something to find: a windmill, a sleeping robot, a lake with ducks, a kettle as large as a house, a wrecked rocket, stones that sing, and a ring of toadstools on Cushion.
@@ -78,6 +78,21 @@ The owner asked for lots of automation and picked the dry planet as the next pie
 - To see there: a stone arch, a dry lake with a boat that hopes, cactuses with faces, tumbleweeds. The Thirstday picnic is by the lake all the same.
 - Five favors: a first row on the pipes, letters washed up round the lake, a mast of limestalks for the boat (it gets its sail), rusttips for Crumb's biscuits and tealbulbs for Burr's street pump.
 
+### Farms that keep running
+
+The owner picked this as the next piece, so that rocket routes always have something to carry: robots and pipes keep working on a farm you flew away from. Everything else here is a proposal.
+
+- Every farm takes the same steps, near or far. A farm whose robots look after all of it brings in exactly as much with you gone as with you standing idle on it, to the crop, which a test holds on all four planets.
+- Before the first flight from a farm a page asks who stays: up to come along, down to stay, or everybody at once in one press. It says which of the four jobs nobody sees to and what comes of that. After that the choice holds, and is changed from the star map.
+- There are no new robots: the four that wake with a rocket and up to eight built ones are shared out among the farms, and each built one takes a light wherever it works. That is the choice to make. Biscuit with its pipes needs the fewest.
+- A robot who stays belongs to its farm. It is there when you come back, and stays again until you take it along.
+- With nobody there to change orders, a robot sees to fields that nobody of its trade was told to, once its own want nothing. Otherwise four robots with a field each would stop within two minutes.
+- They wear out while you are gone, so an oil can pays off, but they have oiled each other by the time you land. Nothing else waits for you but ripe crops, if nobody picks.
+- A farm where nobody stayed still ripens, and drops its own seeds. Extractors fill their glasses.
+- What wants the farmer waits: a full rocket is told of and is yours to launch, robots wake and boxes open when you are there, and a crew farms until you are back.
+- Nobody is stranded: once a rocket has flown it flies from every planet, before the one there is full. Before this it did so only from a planet whose rocket had been filled.
+- How each farm does shows over its planet on the star map and in a sign in the corner: what came in since you left, or in red what stops it. As you land the robots say what they brought in.
+
 ### Rockets on a route
 
 The owner asked for "a simple automation system for the rocket ship so you can auto transfer between them", and picked it as the next piece. Everything else here is a proposal; the numbers are `pup_load`, `pup_flight` and `pup_until` in `tuning.toml`.
@@ -88,7 +103,7 @@ The owner asked for "a simple automation system for the rocket ship so you can a
 - It is told what to do at the landing rings by the rocket, or from the star map, and stopped by one press. A pup that is stopped lands what it carries first.
 - 20 crops a trip, 15 seconds a flight: about 37 crops a minute, a little more than four robots bring in.
 - It loads from the store by the rocket and unloads into the store by the other. Without enough for a load it waits there, and with enough at the other end it stops until there is room.
-- A farm stands still while the farmer is away, as before. So a route from there empties its store and then waits; one from the farm the farmer is on goes on for good. A farm that worked on by itself would be another game: it would need no farmer.
+- A route from a farm where robots stayed goes on for good, since they keep filling its store.
 - Where each load is shows on the farm, in a sign in its corner, on the star map and on the page.
 
 ## The town

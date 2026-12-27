@@ -4,8 +4,8 @@
 //! as often as they like, and takes a load of crops from the store beside it. Nothing here draws
 //! from `World::rng`.
 
-use crate::asks::Need;
 use crate::afar::Left;
+use crate::asks::Need;
 use crate::planet::*;
 use crate::robots::Robot;
 use crate::{CROPS, Crop, Event, News, Scene, Stage, World, lessons};
@@ -32,7 +32,7 @@ pub const LANDING: u32 = 96;
 const BY: u32 = 5;
 
 impl World {
-    /// Whether the rocket on this planet was ever filled: from then on it only flies.
+    /// Whether the rocket on this planet was ever filled: from then on nothing more is counted.
     pub fn has_flown(&self) -> bool {
         self.flown & (1 << nth(self.planet)) != 0
     }
@@ -349,10 +349,11 @@ impl World {
             had: self.cargo,
             quiet: 0,
         };
+        let ids: Vec<u32> = left.robots.iter().map(|r| r.id).collect();
         for r in &mut left.robots {
-            // whoever was never told anything goes by what the page says of it
+            // whoever was never told anything goes by the order it came with
             r.ordered = true;
-            r.mate = None;
+            r.mate = r.mate.filter(|mate| ids.contains(mate));
         }
         left
     }

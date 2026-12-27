@@ -169,7 +169,7 @@ fn fares(w: &World, p: &mut Pen, left: &crate::Left, at: Vec2) {
         _ => how.says().to_string(),
     };
     let n = left.robots.len();
-    let wide = letters::width(Face::Plain, &words, 20.0) + if n > 0 { 66.0 } else { 24.0 };
+    let wide = letters::width(Face::Plain, &words, 20.0) + if n > 0 { 84.0 } else { 24.0 };
     let x = at.x - wide / 2.0;
     p.tag("fares", left.planet)
         .sh1(CREAM, 2.6, rr(x, at.y - 15.0, wide, 31.0, 13.0));
@@ -181,9 +181,17 @@ fn fares(w: &World, p: &mut Pen, left: &crate::Left, at: Vec2) {
             asks: !matches!(how, Fares::Works | Fares::Full),
             ..Pose::STILL
         };
-        crate::view::small_figure(p, r, vec2(x + 19.0, at.y + 13.0), 27.0, &pose);
-        letters::text(p.d, Face::Loud, x + 32.0, at.y + 7.0, 17.0, BROWN_S, &n.to_string());
-        text = x + 32.0 + letters::width(Face::Loud, &n.to_string(), 17.0) + 9.0;
+        crate::view::small_figure(p, r, vec2(x + 24.0, at.y + 12.0), 25.0, &pose);
+        letters::text(
+            p.d,
+            Face::Loud,
+            x + 45.0,
+            at.y + 7.0,
+            17.0,
+            BROWN_S,
+            &n.to_string(),
+        );
+        text = x + 45.0 + letters::width(Face::Loud, &n.to_string(), 17.0) + 9.0;
     }
     let ink = match how {
         Fares::Works => LEAF,

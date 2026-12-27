@@ -318,8 +318,19 @@ fn least(
     best
 }
 
+/// A crate on a farm the farmer is not on that no hauler was told to empty.
+fn no_hauler_at(world: &World, c: u8) -> bool {
+    let told = |o: &Robot| {
+        o.kind == Kind::Hauler && (o.order.crate_ == c || o.order.next_place() == Some(c))
+    };
+    world.afar && !world.robots.iter().any(told)
+}
+
 /// The tile it is at or the next one: of its own field first, then of the one it goes on to.
 /// One waterer never gets a whole field wet enough to leave it, so it takes them in turns.
+///
+/// With the farmer on another planet there is nobody to tell it that a field is short of hands:
+/// once its own places want nothing, it helps out where nobody of its trade was told to be.
 fn find(
     world: &World,
     robot: usize,
@@ -328,9 +339,7 @@ fn find(
 ) -> Option<u32> {
     let r = &world.robots[robot];
     let (first, next) = (r.order.field, r.order.next_place());
-    let ours = |tile: usize| {
-        r.order.in_field(field_of(tile)) || next.is_some_and(|f| f as usize == field_of(tile))
-    };
+    let ours = |tile: usize| r.order.sees_to(field_of(tile)) || is_short(world, r, field_of(tile));
     let look = |field: u8| least(world, robot, field, &pass, &cost);
     // a job begun is a job done, wherever it is
     r.job
@@ -338,6 +347,16 @@ fn find(
         .or_else(|| next.filter(|_| r.second).and_then(look))
         .or_else(|| look(first))
         .or_else(|| next.and_then(look))
+        .or_else(|| {
+            let mut short = (0..EVERY).filter(|&f| is_short(world, r, f as usize));
+            short.find_map(look)
+        })
+}
+
+/// A field on a farm the farmer is not on that nobody of a robot's trade was told to look after.
+fn is_short(world: &World, r: &Robot, field: usize) -> bool {
+    let told = |o: &Robot| o.kind == r.kind && o.order.sees_to(field);
+    world.afar && !world.robots.iter().any(told)
 }
 
 fn far(world: &World, robot: usize, tile: usize) -> f32 {
@@ -450,8 +469,9 @@ fn plan(world: &mut World, i: usize) -> Do {
             };
             let enough = |c: u8| stock(c) >= if order.own { load } else { 1 };
             // the other crate only while its own has no load for it
-            let c = order
-                .next_place()
+            let next = order.next_place();
+            let c = next
+                .or(Some(1 - order.crate_).filter(|&c| no_hauler_at(world, c)))
                 .filter(|&c| !enough(order.crate_) && enough(c))
                 .unwrap_or(order.crate_);
             let there = stock(c);

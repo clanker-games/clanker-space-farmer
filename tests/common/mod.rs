@@ -131,6 +131,11 @@ impl Bot {
                 a: tap && (w.scene == Scene::Title || w.scene == Scene::End && self.flies_on),
                 ..Input::NONE
             },
+            // it came by the door with a job on its mind, and has a rocket to fill here
+            Scene::Stars if !w.has_flown() && w.stars.as_ref().is_some_and(|s| !s.up) => Input {
+                b: tap,
+                ..Input::NONE
+            },
             Scene::Stars => {
                 let to = favors_on(w).filter(|_| self.neighbor);
                 let to = to.unwrap_or(self.goes_to);

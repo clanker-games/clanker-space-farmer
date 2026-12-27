@@ -20,7 +20,9 @@ v0.3, dated today, and commits nothing. -->
 - Four planets: tiny Pebble, mossy Cushion, dry Biscuit, and Roundabout, the largest, where the town is a real walk down the road. Take the tractor.
 - Biscuit has no pond. A pump fills a water tower there, and you walk a hose from it to the head of a row: from then on that row waters itself. Go on from tap to tap until the whole farm does, and buy the pump a larger wheel when the tower runs low.
 - Tealbulbs and rusttips grow only on Biscuit. A tealbulb keeps its water for ages, and rusttips creep along a row by themselves.
-- Once a rocket is full, it flies wherever you like, there and back, as often as you like, with a load of crops. Every farm waits just as you left it.
+- Once a rocket is full, it flies wherever you like, there and back, as often as you like, with a load of crops.
+- Your farms keep running while you're on another planet. Pick which robots stay before you fly: they plant, water, pick and haul on their own, and Biscuit's pipes water as ever. The star map and a sign in the corner say how each farm is doing.
+- Robots who stay help out in fields nobody was told to look after, oil each other before you come home, and tell you what they brought in.
 - The star map shows the planets as they look from space, turning slowly: Pebble with its craters, Cushion under its clouds, Biscuit cracked and red, and Roundabout with its hills and the lamps of the town lit on the night side. Each farm is a green patch that grows as you plant.
 - Your rocket has pups! One small rocket comes along for each rocket you fill, and carries crops from planet to planet by itself while you farm. Give it a route by filling in a sentence, at its landing ring or on the star map.
 - Some crops grow on one planet only. Limestalks bear two and drink for two, cloudberries hurry after dark, and neighbors ask for what does not grow at home.
