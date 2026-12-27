@@ -308,8 +308,8 @@ impl World {
         );
         if dry && pup.route.from != self.planet {
             return [
-                "A farm stands still while you're away, so its store fills no further.",
-                "Fly there and farm, or give this one another route.",
+                "It carries what the robots there bring to the rocket, and waits for more.",
+                "No robots there, or too slow? Fly there and leave some behind.",
             ];
         }
         match self.route_blanks(i).get(at as usize) {
@@ -623,6 +623,14 @@ fn row(w: &World, p: &mut Pen, i: usize) {
     }
 }
 
+/// Where the sign of the routes begins, or would.
+pub fn chip_top(w: &World) -> f32 {
+    match w.pups.iter().filter(|p| p.on).count() {
+        0 => 500.0,
+        n => 500.0 - 10.0 - n as f32 * 32.0,
+    }
+}
+
 /// The routes in a corner of the farm: for each pup the planet it loads on, the one it brings it
 /// to, and the load or the empty pup between them.
 pub fn chip(w: &World, p: &mut Pen) {
@@ -632,7 +640,7 @@ pub fn chip(w: &World, p: &mut Pen) {
     }
     let high = 10.0 + on.len() as f32 * 32.0;
     let (x, wide) = (1108.0, 154.0);
-    let y = 500.0 - high;
+    let y = chip_top(w);
     p.tag("routes", 2)
         .sh1(CREAM, 3.0, rr(x, y, wide, high, 14.0));
     for (k, i) in on.into_iter().enumerate() {

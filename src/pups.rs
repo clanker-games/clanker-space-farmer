@@ -3,8 +3,8 @@
 //! always there to fly.
 //!
 //! A crop is in one place at a time: in a store or in a pup. It changes places in one step, on
-//! the ground, so nothing is lost or doubled whenever a save is written. Farms that are left stand
-//! still, and only their stores change. Nothing here draws from `World::rng`.
+//! the ground, so nothing is lost or doubled whenever a save is written. They load on farms the
+//! farmer is not on as on the one underfoot. Nothing here draws from `World::rng`.
 
 use crate::planet::*;
 use crate::{CROPS, Crop, Event, Fly, World};
@@ -185,9 +185,6 @@ impl World {
             return Some(&mut self.store);
         }
         let left = self.away.iter_mut().find(|l| l.planet == planet)?;
-        if left.store.len() < CROPS {
-            left.store.resize(CROPS, 0);
-        }
         Some(&mut left.store)
     }
 

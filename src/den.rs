@@ -65,6 +65,17 @@ pub struct Mine {
 }
 
 impl Mine {
+    /// One step of every extractor: a bit of ore in so many seconds, until the glass is full.
+    pub(crate) fn extract(&mut self, pull: f32, glass: u32) {
+        let deep = self.deep.iter_mut().flat_map(|f| &mut f.works);
+        for w in self.works.iter_mut().chain(deep) {
+            w.since = (w.since + DT).min(LONG);
+            if w.runs() {
+                w.glass = (w.glass + DT / pull).min(glass as f32);
+            }
+        }
+    }
+
     pub fn new(planet: u32) -> Mine {
         Mine {
             works: vec![Work::default(); ores(plan(planet)).len()],
@@ -568,14 +579,7 @@ impl World {
 
     /// The extractors work, wherever the farmer is.
     pub(crate) fn extract(&mut self) {
-        let room = self.tuning.glass as f32;
-        let deep = self.mine.deep.iter_mut().flat_map(|f| &mut f.works);
-        for w in self.mine.works.iter_mut().chain(deep) {
-            w.since = (w.since + DT).min(LONG);
-            if w.runs() {
-                w.glass = (w.glass + DT / self.tuning.pull).min(room);
-            }
-        }
+        self.mine.extract(self.tuning.pull, self.tuning.glass);
     }
 
     /// A floor with nobody on it yet.
@@ -660,9 +664,12 @@ impl World {
         self.grow(&mut told);
         self.park();
         crate::robots::step(self, blocks, &mut told);
+        self.step_water();
+        self.step_quirks(blocks, &mut told);
         self.step_town(blocks, &mut told);
         self.extract();
         self.step_crew(&mut told);
+        self.step_afar(&mut told);
         self.step_pups(&mut told);
         events.extend(told.into_iter().filter(|event| {
             matches!(
@@ -673,6 +680,7 @@ impl World {
                     | Event::BigBasket
                     | Event::Learned
                     | Event::Full
+                    | Event::FullAfar { .. }
                     | Event::MailOut
             ) || event.is_the_crews()
         }));

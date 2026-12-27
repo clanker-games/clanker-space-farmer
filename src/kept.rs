@@ -12,6 +12,7 @@ use crate::lab::{Lab, Odds, Quirk, Quirks, SILENT, Stroller};
 use crate::life::Life;
 use crate::looks::LONG;
 use crate::orders::{EVERY, Order};
+use crate::planet::Globe;
 use crate::parts::{Make, Part};
 use crate::pups::Pup;
 use crate::robot_art::Kind;
@@ -19,7 +20,7 @@ use crate::robots::Robot;
 use crate::town::{Good, Told, Town};
 use crate::trunk::Overalls;
 use crate::water::Works;
-use crate::{Scene, Tuning, World};
+use crate::{Left, Scene, Tuning, World};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -83,7 +84,7 @@ pub struct Kept {
     #[serde(default)]
     flown: Option<u32>,
     #[serde(default)]
-    away: Vec<Left>,
+    away: Vec<KeptLeft>,
     #[serde(default)]
     home: KeptHome,
     /// The pups with all that is aboard them, wherever they are on their way. In a save from
@@ -92,6 +93,9 @@ pub struct Kept {
     pups: Vec<Pup>,
     #[serde(default)]
     water: Works,
+    /// The planets the farmer was asked on who stays, a bit for each.
+    #[serde(default)]
+    asked: u32,
 }
 
 /// The farmer's own room on a planet.
@@ -103,53 +107,104 @@ pub(crate) struct KeptHome {
     pub boards: u8,
 }
 
-/// A planet nobody is on: its farm as it was left, which stands still until the farmer is back.
-/// What is here is what a flight leaves behind, and all else comes along.
+/// A planet the farmer is not on, in a save.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct Left {
-    pub planet: u32,
-    pub(crate) steps: u32,
-    pub(crate) tiles: Vec<KeptTile>,
-    pub(crate) crates: [[u32; 2]; 2],
-    pub(crate) crate_odds: [Odds; 2],
-    pub(crate) cargo: [u32; 2],
-    pub store: Vec<u32>,
-    pub(crate) fills: u32,
-    pub(crate) by_hand: u32,
-    pub(crate) by_robots: u32,
-    pub(crate) round: bool,
-    pub(crate) told_full: bool,
-    pub(crate) filled: u32,
-    pub(crate) tractor: (Vec2, u32, u32),
-    pub(crate) strollers: Vec<KeptStroller>,
-    pub placed: Vec<KeptPlaced>,
-    pub(crate) home: KeptHome,
-    /// Its cave, with no ore counted.
-    pub mine: Mine,
-    /// What its crew was told, and whether they go back for ore again and again.
-    pub(crate) plan: crate::crew::CrewPlan,
-    pub(crate) fetching: bool,
-    /// Its pump, tower and pipes.
-    pub water: Works,
+struct KeptLeft {
+    planet: u32,
+    steps: u32,
+    tiles: Vec<KeptTile>,
+    crates: [[u32; 2]; 2],
+    crate_odds: [Odds; 2],
+    cargo: [u32; 2],
+    #[serde(deserialize_with = "padded")]
+    store: [u32; crate::CROPS],
+    fills: u32,
+    by_hand: u32,
+    by_robots: u32,
+    round: bool,
+    told_full: bool,
+    filled: u32,
+    tractor: (Vec2, u32, u32),
+    strollers: Vec<KeptStroller>,
+    placed: Vec<KeptPlaced>,
+    home: KeptHome,
+    mine: Mine,
+    plan: crate::crew::CrewPlan,
+    fetching: bool,
+    water: Works,
+    /// Those who stayed: nobody, in a save from before anybody could.
+    robots: Vec<KeptRobot>,
+    /// What its rocket held as the farmer left. A farm put away before farms went on by
+    /// themselves has brought nothing in since.
+    had: Option<[u32; 2]>,
 }
 
-impl Left {
-    /// How many tiles something grows on, and how many there are.
-    pub(crate) fn planted(&self) -> (usize, usize) {
-        let n = self.tiles.iter().filter(|t| t.crop.is_some()).count();
-        (n, self.tiles.len())
+impl KeptLeft {
+    fn of(l: &Left) -> KeptLeft {
+        KeptLeft {
+            planet: l.planet,
+            steps: l.steps,
+            tiles: l.tiles.iter().map(KeptTile::of).collect(),
+            crates: l.crates,
+            crate_odds: l.crate_odds.clone(),
+            cargo: l.cargo,
+            store: l.store,
+            fills: l.fills,
+            by_hand: l.by_hand,
+            by_robots: l.by_robots,
+            round: l.round,
+            told_full: l.told_full,
+            filled: l.filled,
+            tractor: l.tractor,
+            strollers: l.strollers.iter().map(KeptStroller::of).collect(),
+            placed: l.placed.clone(),
+            home: l.home.clone(),
+            mine: l.mine.clone(),
+            plan: l.plan,
+            fetching: l.fetching,
+            water: l.water.clone(),
+            robots: l.robots.iter().map(KeptRobot::of).collect(),
+            had: Some(l.had),
+        }
     }
 
-    /// How many of a crop lie by its rocket.
-    pub fn stored(&self, crop: Crop) -> u32 {
-        self.store.get(crop as usize).copied().unwrap_or(0)
-    }
-
-    /// Every piece that stands there, outside and in.
-    pub(crate) fn pieces(&self) -> impl Iterator<Item = Piece> + '_ {
-        let all = self.placed.iter().chain(&self.home.placed);
-        all.map(|p| p.piece)
+    fn farm(self, ids: &mut Ids) -> Left {
+        let map = crate::map(crate::nth(self.planet) as u32);
+        Left {
+            planet: self.planet,
+            steps: self.steps,
+            tiles: tiles_of(self.tiles, map),
+            crates: self.crates,
+            crate_odds: self.crate_odds,
+            cargo: self.cargo,
+            store: self.store,
+            fills: self.fills,
+            by_hand: self.by_hand,
+            by_robots: self.by_robots,
+            round: self.round,
+            told_full: self.told_full,
+            filled: self.filled,
+            tractor: self.tractor,
+            strollers: self
+                .strollers
+                .into_iter()
+                .map(KeptStroller::stroller)
+                .collect(),
+            placed: self.placed,
+            home: self.home,
+            mine: self.mine,
+            plan: self.plan,
+            fetching: self.fetching,
+            water: self.water,
+            robots: self
+                .robots
+                .into_iter()
+                .map(|r| r.robot(ids.next_id()))
+                .collect(),
+            had: self.had.unwrap_or(self.cargo),
+            quiet: 0,
+        }
     }
 }
 
@@ -273,84 +328,121 @@ struct KeptRobot {
     /// What it was told on the other planets.
     #[serde(default)]
     past: Vec<(u32, Order)>,
+    /// It stays on its farm when the farmer flies.
+    #[serde(default)]
+    stays: bool,
+}
+
+impl KeptTile {
+    fn of(t: &Tile) -> KeptTile {
+        KeptTile {
+            tilled: t.tilled,
+            crop: t.crop,
+            stage: t.stage,
+            grown: t.grown,
+            wet: t.wet,
+            picks: t.picks,
+            quirks: t.quirks,
+        }
+    }
+}
+
+impl KeptStroller {
+    fn of(s: &Stroller) -> KeptStroller {
+        KeptStroller {
+            pos: s.pos,
+            crop: s.crop,
+            quirks: s.quirks,
+            n: s.n,
+            to: s.to,
+        }
+    }
+
+    fn stroller(self) -> Stroller {
+        Stroller {
+            pos: self.pos,
+            crop: self.crop,
+            quirks: self.quirks,
+            n: self.n,
+            to: self.to,
+            face: 1.0,
+            phase: 0.0,
+            stride: Vec2::ZERO,
+            age: 1.0,
+        }
+    }
+}
+
+impl KeptRobot {
+    fn of(r: &Robot) -> KeptRobot {
+        KeptRobot {
+            kind: r.kind,
+            pos: r.pos,
+            order: r.order,
+            ordered: r.ordered,
+            can: r.can,
+            load: r.load,
+            wear: r.wear,
+            age: r.age.min(1000),
+            odds: r.odds.clone(),
+            made: r.made,
+            ways: r.ways,
+            past: r.past.clone(),
+            stays: r.stays,
+        }
+    }
+
+    fn robot(self, id: u32) -> Robot {
+        Robot {
+            pos: self.pos,
+            order: self.order,
+            ordered: self.ordered,
+            can: self.can,
+            load: self.load,
+            wear: self.wear,
+            age: self.age,
+            odds: self.odds,
+            made: self.made,
+            ways: self.ways,
+            past: self.past,
+            stays: self.stays,
+            ..Robot::new(id, self.kind)
+        }
+    }
+}
+
+/// The tiles of a save, and bare ones where the planet has grown since.
+fn tiles_of(kept: Vec<KeptTile>, map: &crate::Places) -> Vec<Tile> {
+    let was = kept.len();
+    let mut tiles: Vec<Tile> = kept
+        .into_iter()
+        .map(|t| Tile {
+            tilled: t.tilled,
+            crop: t.crop,
+            stage: t.stage,
+            grown: t.grown,
+            wet: t.wet,
+            since: LONG,
+            picks: t.picks,
+            quirks: t.quirks,
+            sang: SILENT,
+        })
+        .collect();
+    // a planet's long row was once as long as the first one's
+    if was == crate::map(0).tiles() && was < map.tiles() {
+        let bare = crate::farm::field(map, false);
+        tiles.extend(bare.into_iter().skip(was));
+    }
+    tiles
 }
 
 impl World {
-    pub(crate) fn kept_tiles(&self) -> Vec<KeptTile> {
-        self.tiles
-            .iter()
-            .map(|t| KeptTile {
-                tilled: t.tilled,
-                crop: t.crop,
-                stage: t.stage,
-                grown: t.grown,
-                wet: t.wet,
-                picks: t.picks,
-                quirks: t.quirks,
-            })
-            .collect()
-    }
-
-    pub(crate) fn kept_strollers(&self) -> Vec<KeptStroller> {
-        self.strollers
-            .iter()
-            .map(|s| KeptStroller {
-                pos: s.pos,
-                crop: s.crop,
-                quirks: s.quirks,
-                n: s.n,
-                to: s.to,
-            })
-            .collect()
-    }
-
     pub(crate) fn kept_home(&self) -> KeptHome {
         KeptHome {
             placed: self.home.placed.iter().map(KeptPlaced::of).collect(),
             paper: self.home.paper,
             boards: self.home.boards,
         }
-    }
-
-    /// The tiles of a save, and bare ones where the planet has grown since.
-    pub(crate) fn take_tiles(&mut self, tiles: Vec<KeptTile>) {
-        let was = tiles.len();
-        self.tiles = tiles
-            .into_iter()
-            .map(|t| Tile {
-                tilled: t.tilled,
-                crop: t.crop,
-                stage: t.stage,
-                grown: t.grown,
-                wet: t.wet,
-                since: LONG,
-                picks: t.picks,
-                quirks: t.quirks,
-                sang: SILENT,
-            })
-            .collect();
-        // a planet's long row was once as long as the first one's
-        if was == crate::map(0).tiles() && was < self.map().tiles() {
-            let bare = crate::farm::field(self.map(), false);
-            self.tiles.extend(bare.into_iter().skip(was));
-        }
-    }
-
-    pub(crate) fn take_strollers(&mut self, kept: Vec<KeptStroller>) {
-        self.strollers = kept
-            .into_iter()
-            .map(|s| Stroller {
-                pos: s.pos,
-                crop: s.crop,
-                quirks: s.quirks,
-                n: s.n,
-                to: s.to,
-                face: 1.0,
-                phase: 0.0,
-                stride: Vec2::ZERO,
-                age: 1.0,
-            })
-            .collect();
     }
 
     /// Pieces out of the box to where they stood. Where something else has been built by now,
@@ -401,30 +493,13 @@ impl World {
                 quirky: f.quirky,
                 odds: f.odds.clone(),
             },
-            tiles: self.kept_tiles(),
+            tiles: self.tiles.iter().map(KeptTile::of).collect(),
             crates: self.crates,
             cargo: self.cargo,
             fills: self.fills,
             by_hand: self.by_hand,
             by_robots: self.by_robots,
-            robots: self
-                .robots
-                .iter()
-                .map(|r| KeptRobot {
-                    kind: r.kind,
-                    pos: r.pos,
-                    order: r.order,
-                    ordered: r.ordered,
-                    can: r.can,
-                    load: r.load,
-                    wear: r.wear,
-                    age: r.age.min(1000),
-                    odds: r.odds.clone(),
-                    made: r.made,
-                    ways: r.ways,
-                    past: r.past.clone(),
-                })
-                .collect(),
+            robots: self.robots.iter().map(KeptRobot::of).collect(),
             knows_then: self.knows_then,
             tractor: (self.tractor.pos, self.tractor.strength, self.tractor.welds),
             round: self.round > 0,
@@ -480,10 +555,11 @@ impl World {
             crew: self.kept_crew(),
             lab: self.lab.clone(),
             crate_odds: self.crate_odds.clone(),
-            strollers: self.kept_strollers(),
+            strollers: self.strollers.iter().map(KeptStroller::of).collect(),
             store: Some(self.store.to_vec()),
             flown: Some(self.flown),
-            away: self.away.clone(),
+            away: self.away.iter().map(KeptLeft::of).collect(),
+            asked: self.asked,
             pups: self.pups.clone(),
             water: self.water.works.clone(),
             home: self.kept_home(),
@@ -506,7 +582,7 @@ impl World {
         w.farmer.quirky = f.quirky;
         w.farmer.odds = f.odds;
         w.cam = w.globe().norm(f.pos + vec2(0.0, -30.0));
-        w.take_tiles(kept.tiles);
+        w.tiles = tiles_of(kept.tiles, w.map());
         w.crates = kept.crates;
         w.cargo = kept.cargo;
         w.fills = kept.fills;
@@ -514,20 +590,7 @@ impl World {
         w.by_robots = kept.by_robots;
         for r in kept.robots {
             let id = w.ids.next_id();
-            w.robots.push(Robot {
-                pos: r.pos,
-                order: r.order,
-                ordered: r.ordered,
-                can: r.can,
-                load: r.load,
-                wear: r.wear,
-                age: r.age,
-                odds: r.odds,
-                made: r.made,
-                ways: r.ways,
-                past: r.past,
-                ..Robot::new(id, r.kind)
-            });
+            w.robots.push(r.robot(id));
         }
         w.knows_then = kept.knows_then;
         (w.tractor.pos, w.tractor.strength, w.tractor.welds) = kept.tractor;
@@ -559,7 +622,12 @@ impl World {
         }
         w.home.paper = kept.home.paper;
         w.home.boards = kept.home.boards;
-        for left in &kept.away {
+        w.away = {
+            let ids = &mut w.ids;
+            kept.away.into_iter().map(|l| l.farm(ids)).collect()
+        };
+        w.asked = kept.asked;
+        for left in &w.away {
             for piece in left.pieces() {
                 w.decor.got[piece as usize] += 1;
             }
@@ -570,7 +638,6 @@ impl World {
             }
             w.take_placed(placed, indoors);
         }
-        w.away = kept.away;
         w.pups = kept.pups;
         w.take_works(kept.water);
         w.mine = if kept.mine.works.is_empty() {
@@ -595,7 +662,11 @@ impl World {
             w.open_forge();
         }
         w.crate_odds = kept.crate_odds;
-        w.take_strollers(kept.strollers);
+        w.strollers = kept
+            .strollers
+            .into_iter()
+            .map(KeptStroller::stroller)
+            .collect();
         w.flown = kept.flown.unwrap_or((1 << w.planet) - 1);
         match kept.store {
             Some(store) => {
@@ -644,25 +715,12 @@ impl World {
     /// What must hold of a farm, whatever the tuning.
     pub(crate) fn check_farm(&self) -> Result<(), String> {
         self.lessons.check(&crate::lessons::every())?;
-        let tiles = self.map().tiles();
-        if self.tiles.len() != tiles {
-            return Err(format!("{} tiles, not {tiles}", self.tiles.len()));
-        }
         if self.planet as usize >= Crop::PAIRS.len()
             || self.farmer.seed.planet() != self.planet as usize
         {
             return Err(format!("{:?} on planet {}", self.farmer.seed, self.planet));
         }
-        for (i, tile) in self.tiles.iter().enumerate() {
-            if tile.stage > crate::RIPE
-                || tile.crop.is_none() && tile.stage > 0
-                || tile
-                    .crop
-                    .is_some_and(|c| !tile.tilled || c.planet() != self.planet as usize)
-            {
-                return Err(format!("tile {i} is {tile:?}"));
-            }
-        }
+        check_tiles(&self.tiles, self.planet)?;
         let globe = self.globe();
         let on = |at: Vec2| globe.holds(at);
         if !on(self.farmer.pos) || !on(self.tractor.pos) || !on(self.cam) {
@@ -671,27 +729,11 @@ impl World {
                 self.farmer.pos, self.tractor.pos
             ));
         }
-        let came = self.robots.iter().filter(|r| r.made.is_none()).count();
+        let came = self.woken();
         if came > Kind::WOKEN.len() {
             return Err(format!("{came} robots that came with the rocket"));
         }
-        for robot in &self.robots {
-            if !on(robot.pos) {
-                return Err(format!(
-                    "robot {} is off the map at {:?}",
-                    robot.id, robot.pos
-                ));
-            }
-            let o = &robot.order;
-            let places = if robot.kind == Kind::Hauler { 2 } else { 3 };
-            if o.field > EVERY
-                || o.pond > 1
-                || o.crate_ > 1
-                || o.next_place().is_some_and(|place| place >= places)
-            {
-                return Err(format!("robot {} is told {o:?}", robot.id));
-            }
-        }
+        check_robots(&self.robots, globe)?;
         if self.by_hand + self.by_robots != self.cargo[0] + self.cargo[1] {
             return Err(format!(
                 "{} by hand and {} by robots are not {:?}",
@@ -700,6 +742,50 @@ impl World {
         }
         Ok(())
     }
+}
+
+/// Everybody stands on the map, and is told something there is.
+pub(crate) fn check_robots(robots: &[Robot], globe: Globe) -> Result<(), String> {
+    for robot in robots {
+        if !globe.holds(robot.pos) {
+            return Err(format!(
+                "robot {} is off the map at {:?}",
+                robot.id, robot.pos
+            ));
+        }
+        let o = &robot.order;
+        let places = if robot.kind == Kind::Hauler { 2 } else { 3 };
+        if o.field > EVERY
+            || o.pond > 1
+            || o.crate_ > 1
+            || o.next_place().is_some_and(|place| place >= places)
+        {
+            return Err(format!("robot {} is told {o:?}", robot.id));
+        }
+    }
+    Ok(())
+}
+
+/// A farm's tiles are as many as its planet has, and nothing grows on one that could not.
+pub(crate) fn check_tiles(all: &[Tile], planet: u32) -> Result<(), String> {
+    let tiles = crate::map(planet).tiles();
+    if all.len() != tiles {
+        return Err(format!(
+            "{} tiles on planet {planet}, not {tiles}",
+            all.len()
+        ));
+    }
+    for (i, tile) in all.iter().enumerate() {
+        if tile.stage > crate::RIPE
+            || tile.crop.is_none() && tile.stage > 0
+            || tile
+                .crop
+                .is_some_and(|c| !tile.tilled || c.planet() != planet as usize)
+        {
+            return Err(format!("tile {i} is {tile:?}"));
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

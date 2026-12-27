@@ -148,10 +148,13 @@ impl World {
         self.grow(events);
         self.park();
         crate::robots::step(self, blocks, events);
+        self.step_water();
+        self.step_quirks(blocks, events);
         self.step_town(blocks, events);
         self.step_decor(events);
         self.extract();
         self.step_crew(events);
+        self.step_afar(events);
         self.step_pups(events);
         self.tick_news();
     }

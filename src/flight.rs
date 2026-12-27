@@ -1,12 +1,13 @@
-//! Between the planets. A farm the farmer leaves stands still as it is until they are back, so
-//! nothing is ever lost or missed by going: `Left` in `kept.rs` is what stays, and all else
+//! Between the planets. A farm the farmer leaves goes on by itself (`afar.rs`) with the robots who
+//! stay there, and nothing is ever lost or missed by going: `Left` is what stays, and all else
 //! comes along. Once a rocket has been filled it flies wherever the farmer likes, both ways and
 //! as often as they like, and takes a load of crops from the store beside it. Nothing here draws
 //! from `World::rng`.
 
 use crate::asks::Need;
-use crate::kept::Left;
+use crate::afar::Left;
 use crate::planet::*;
+use crate::robots::Robot;
 use crate::{CROPS, Crop, Event, News, Scene, Stage, World, lessons};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -46,7 +47,7 @@ impl World {
         self.planet == planet || self.away.iter().any(|l| l.planet == planet)
     }
 
-    /// A farm the farmer left.
+    /// A farm the farmer is not on.
     pub fn left(&self, planet: u32) -> Option<&Left> {
         self.away.iter().find(|l| l.planet == planet)
     }
@@ -187,9 +188,11 @@ impl World {
         }
         let there: Vec<u32> = self.open_planets().collect();
         let crops = self.loadable();
-        // the last row leads to the pups' routes
+        // the last rows lead to the pups' routes, and to who stays
         let routes = crops.len() as u32 + 1;
-        let rows = routes + u32::from(!self.pups.is_empty() && !s.up);
+        let routed = !self.pups.is_empty() && !s.up;
+        let who = routes + u32::from(routed);
+        let rows = who + u32::from(!self.robots.is_empty());
         let was = (s.to, s.row, s.load);
         if pressed.down {
             s.row = (s.row + 1) % rows;
@@ -210,8 +213,9 @@ impl World {
             let crop = crops[s.row as usize - 1];
             s.load[crop as usize] = self.loads(&s.load, crop, way);
         }
-        let mut goes = pressed.a && s.row != routes;
-        let mut turns = pressed.a && s.row == routes;
+        let mut turns = pressed.a && routed && s.row == routes;
+        let mut asks = pressed.a && rows > who && s.row == who;
+        let mut goes = pressed.a && !turns && !asks;
         let mut leaves = pressed.b || pressed.start;
         if let Some((x, y)) = input.pointer
             && pressed.mouse_left
@@ -228,8 +232,10 @@ impl World {
                 goes = true;
             } else if art::back_button().contains(at) {
                 leaves = true;
-            } else if rows > routes && art::routes_button().contains(at) {
+            } else if routed && art::routes_button().contains(at) {
                 turns = true;
+            } else if rows > who && art::who_button().contains(at) {
+                asks = true;
             } else {
                 for (i, &crop) in crops.iter().enumerate() {
                     for (k, way) in [(0, -1), (1, 1)] {
@@ -245,19 +251,25 @@ impl World {
             events.push(Event::Chose);
         }
         if self.scene_age < 10 {
-            (goes, leaves, turns) = (false, false, false);
+            (goes, leaves, turns, asks) = (false, false, false, false);
         }
         if turns {
             self.open_routes(Some(s.to), events);
             return;
         }
+        if goes && !self.has_asked() {
+            // once on every farm it asks by itself
+            asks = true;
+        }
+        if asks {
+            self.stars = Some(s);
+            self.open_stay(events);
+            return;
+        }
         if goes {
-            if !s.up {
-                // up from here, with everybody aboard
-                self.crew_at_once();
-            }
-            s.flies = 1;
-            events.push(Event::Away);
+            self.stars = Some(s);
+            self.lift_off(events);
+            return;
         } else if leaves {
             if s.up {
                 self.stay();
@@ -269,6 +281,19 @@ impl World {
             return;
         }
         self.stars = Some(s);
+    }
+
+    /// Up from here with whoever comes along.
+    pub(crate) fn lift_off(&mut self, events: &mut Vec<Event>) {
+        let Some(mut s) = self.stars.take() else {
+            return;
+        };
+        if !s.up {
+            self.crew_at_once();
+        }
+        s.flies = 1;
+        self.stars = Some(s);
+        events.push(Event::Away);
     }
 
     /// How many of a crop come along after a press for more or fewer.
@@ -283,16 +308,20 @@ impl World {
         }
     }
 
-    /// The farm as it stays behind.
-    fn stays(&self) -> Left {
-        Left {
+    /// The farm as it stays behind, with whoever stays there.
+    fn stays(&mut self) -> Left {
+        let (robots, comes) = std::mem::take(&mut self.robots)
+            .into_iter()
+            .partition(|r: &Robot| r.stays);
+        self.robots = comes;
+        let mut left = Left {
             planet: self.planet,
             steps: self.steps,
-            tiles: self.kept_tiles(),
+            tiles: std::mem::take(&mut self.tiles),
             crates: self.crates,
             crate_odds: self.crate_odds.clone(),
             cargo: self.cargo,
-            store: self.store.to_vec(),
+            store: self.store,
             fills: self.fills,
             by_hand: self.by_hand,
             by_robots: self.by_robots,
@@ -300,7 +329,7 @@ impl World {
             told_full: self.told_full,
             filled: self.filled,
             tractor: (self.tractor.pos, self.tractor.strength, self.tractor.welds),
-            strollers: self.kept_strollers(),
+            strollers: std::mem::take(&mut self.strollers),
             placed: self
                 .decor
                 .placed
@@ -316,19 +345,26 @@ impl World {
             plan: self.crew.plan,
             fetching: self.crew.goes_on,
             water: self.water.works.clone(),
+            robots,
+            had: self.cargo,
+            quiet: 0,
+        };
+        for r in &mut left.robots {
+            // whoever was never told anything goes by what the page says of it
+            r.ordered = true;
+            r.mate = None;
         }
+        left
     }
 
     /// The farm as it was left, about the farmer again.
     fn back_on(&mut self, left: Left) {
         self.steps = left.steps;
-        self.take_tiles(left.tiles);
+        self.tiles = left.tiles;
         self.crates = left.crates;
         self.crate_odds = left.crate_odds;
         self.cargo = left.cargo;
-        for (n, was) in self.store.iter_mut().zip(left.store) {
-            *n = was;
-        }
+        self.store = left.store;
         self.fills = left.fills;
         self.by_hand = left.by_hand;
         self.by_robots = left.by_robots;
@@ -336,7 +372,12 @@ impl World {
         self.told_full = left.told_full;
         self.filled = left.filled;
         (self.tractor.pos, self.tractor.strength, self.tractor.welds) = left.tractor;
-        self.take_strollers(left.strollers);
+        self.strollers = left.strollers;
+        self.robots = left.robots;
+        for r in &mut self.robots {
+            // they have oiled each other for the day the farmer comes home
+            r.wear = 0.0;
+        }
         // they never left the count of what there is, only the box
         for p in left.placed.iter().chain(&left.home.placed) {
             self.decor.store[p.piece as usize] += 1;
@@ -356,12 +397,16 @@ impl World {
         self.take_works(left.water);
     }
 
-    /// Down on another planet with a load for its store. The farm that was left stands still,
-    /// and the robots, what they learned, the tools and the box of decorations come along.
+    /// Down on another planet with a load for its store. The farm that is left goes on with the
+    /// robots who stay, and the others, what they learned, the tools and the box of decorations
+    /// come along.
     pub(crate) fn fly_to(&mut self, to: u32, load: [u32; CROPS]) {
         self.crew_at_once();
         self.stow();
         for r in 0..self.robots.len() {
+            if self.robots[r].stays {
+                continue;
+            }
             // what it carries goes in a crate
             let c = self.crate_at(self.robots[r].pos);
             let r = &mut self.robots[r];
@@ -380,6 +425,9 @@ impl World {
         self.planet = nth(to) as u32;
         self.tiles = crate::farm::field(self.map(), false);
         self.rng = was.rng;
+        // nobody is numbered twice, whoever stays where
+        self.ids = was.ids;
+        self.asked = was.asked;
         self.clock = was.clock;
         self.flown = was.flown;
         self.scene = Scene::Farm;
@@ -402,8 +450,16 @@ impl World {
         self.farmer.seed = self.crops()[0];
         self.lessons = lessons::before_launch(&was.lessons);
         let back = self.away.iter().position(|l| l.planet == self.planet);
+        let mut news = News::At(self.planet);
         if let Some(i) = back {
             let left = self.away.remove(i);
+            if !left.robots.is_empty() {
+                news = News::Back {
+                    planet: left.planet,
+                    came: left.came_in(),
+                    robots: left.robots.len() as u32,
+                };
+            }
             self.back_on(left);
         } else {
             self.lessons = lessons::landed(&was.lessons);
@@ -426,16 +482,15 @@ impl World {
         if was.farmer.big_can {
             self.give_big_can();
         }
-        let place = |id: &u32| was.robots.iter().position(|r| r.id == *id);
-        let seats = was.crew.who.map(|id| id.as_ref().and_then(place));
         for r in was.robots {
-            self.wake(r.kind);
-            let Some(new) = self.robots.last_mut() else {
-                continue;
+            let mut new = Robot {
+                made: r.made,
+                ways: r.ways,
+                past: r.past,
+                ..Robot::new(r.id, r.kind)
             };
-            new.made = r.made;
-            new.ways = r.ways;
-            new.past = r.past;
+            self.steam(DOOR + vec2(0.0, -14.0), 5, 0.0);
+            self.stars(DOOR + vec2(0.0, -30.0), 5, 0.12);
             new.past.retain(|(p, _)| *p != from);
             if r.ordered {
                 new.past.push((from, r.order));
@@ -450,17 +505,16 @@ impl World {
                 // it keeps its order, and asks if that still holds
                 None => new.order = r.order,
             }
+            self.robots.push(new);
         }
-        // and the crew keeps its seats
-        for (seat, i) in self.crew.who.iter_mut().zip(seats) {
-            *seat = i.and_then(|i| Some(self.robots.get(i)?.id));
-        }
+        // the crew keeps its seats, also those of who is not here
+        self.crew.who = was.crew.who;
         self.crew_goes_on();
         if was.knows_then {
             self.learn_then();
         }
         self.fx.clear();
-        self.news = Some((News::At(self.planet), 0));
+        self.news = Some((news, 0));
         self.settle();
     }
 
@@ -491,10 +545,23 @@ impl World {
             if self.away[..i].iter().any(|l| l.planet == left.planet) {
                 return Err(format!("planet {} is left twice", left.planet));
             }
-            let (n, want) = (left.tiles.len(), map(left.planet).tiles());
-            if n != want && n != map(0).tiles() {
-                return Err(format!("{n} tiles on planet {}, not {want}", left.planet));
+            crate::kept::check_tiles(&left.tiles, left.planet)?;
+            let globe = map(left.planet).globe(self.tuning.wrap);
+            crate::kept::check_robots(&left.robots, globe)?;
+            if left.robots.iter().any(|r| !r.ordered || r.trip.is_some()) {
+                return Err(format!("somebody on planet {} is not at work", left.planet));
             }
+            if left.by_hand + left.by_robots != left.cargo[0] + left.cargo[1] {
+                return Err(format!("{:?} in the rocket on {}", left.cargo, left.planet));
+            }
+        }
+        let mut ids: Vec<u32> = self.everybody().map(|r| r.id).collect();
+        ids.sort_unstable();
+        if ids.windows(2).any(|w| w[0] == w[1]) {
+            return Err(format!("robots are numbered {ids:?}"));
+        }
+        if self.afar || self.scene == Scene::Stay && self.staying.is_none() {
+            return Err("a page or a farm that is half done".into());
         }
         if self.flown >> PLANETS != 0 {
             return Err(format!("flown from {:b}", self.flown));

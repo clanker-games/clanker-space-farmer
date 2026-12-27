@@ -93,6 +93,9 @@ pub struct Robot {
     pub ways: Option<crate::hands::Ways>,
     /// What it was told on the other planets, so that it goes on with that there.
     pub past: Vec<(u32, Order)>,
+    /// It belongs to its farm, and stays there when the farmer flies.
+    #[serde(default)]
+    pub stays: bool,
 }
 
 impl Robot {
@@ -128,6 +131,7 @@ impl Robot {
             trip: None,
             ways: None,
             past: Vec::new(),
+            stays: false,
         }
     }
 

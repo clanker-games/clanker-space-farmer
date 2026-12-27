@@ -442,7 +442,8 @@ impl World {
 
     /// What the warm pie inside the farmer takes after.
     pub fn taste(&self) -> Option<Quirk> {
-        self.town.flavor.filter(|_| self.town.warm > 0.0)
+        // it is the farmer's, and does nothing on a farm they are not on
+        (self.town.flavor).filter(|_| self.town.warm > 0.0 && !self.afar)
     }
 
     /// One step of what quirky crops do by themselves: some walk off, and some sing.
@@ -565,7 +566,7 @@ impl World {
     /// The crops near the farmer sing in turn, along their row: each has a note of its own, so
     /// what is planted where makes the tune.
     fn sing(&mut self, events: &mut Vec<Event>) {
-        if !self.steps.is_multiple_of(BEAT) || self.inside.is_some() {
+        if !self.steps.is_multiple_of(BEAT) || self.inside.is_some() || self.afar {
             return;
         }
         let mut sung = 0;

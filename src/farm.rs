@@ -598,6 +598,9 @@ impl World {
 
     /// Crops into the rocket.
     pub fn deliver(&mut self, load: [u32; 2], by_hand: bool, from: Vec2, events: &mut Vec<Event>) {
+        if self.afar {
+            return self.deliver_afar(load, events);
+        }
         for crop in self.crops() {
             let n = load[crop.index()];
             if n > 0 {
@@ -614,10 +617,11 @@ impl World {
         }
         self.gulp = 1.0;
         events.push(Event::Delivered { n, by_hand });
-        while self.robots.len() < 4
-            && self.cargo[0] + self.cargo[1] >= self.tuning.wakes[self.robots.len()]
+        // four in all come with the rocket, wherever they work by now
+        while let Some(&at) = self.tuning.wakes.get(self.woken())
+            && self.cargo[0] + self.cargo[1] >= at
         {
-            let kind = crate::robot_art::Kind::WOKEN[self.robots.len()];
+            let kind = crate::robot_art::Kind::WOKEN[self.woken()];
             self.wake(kind);
             events.push(Event::Woke { kind });
         }

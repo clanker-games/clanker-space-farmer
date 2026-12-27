@@ -331,7 +331,7 @@ pub(crate) fn planted(w: &World, planet: u32) -> f32 {
         let n = w.tiles.iter().filter(|t| t.crop.is_some()).count();
         (n, w.tiles.len())
     } else {
-        w.left(planet).map_or((0, 1), crate::kept::Left::planted)
+        w.left(planet).map_or((0, 1), crate::Left::planted)
     };
     n as f32 / all.max(1) as f32
 }

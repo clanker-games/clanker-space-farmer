@@ -141,6 +141,11 @@ impl Bot {
                     ..Input::NONE
                 }
             }
+            // everybody comes along, unless they were told otherwise
+            Scene::Stay => Input {
+                a: tap,
+                ..Input::NONE
+            },
             Scene::Orders => self.fill_in(w, tap),
             Scene::Talk if self.friendly => gives(w, tap),
             // yes to everything

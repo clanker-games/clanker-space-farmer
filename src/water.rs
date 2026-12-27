@@ -4,10 +4,9 @@
 //! A hose only stretches so far, so the far rows are reached from tap to tap. More rows drink
 //! more, and a larger wheel makes the pump quicker.
 
-use crate::kept::Left;
 use crate::lab::Quirk;
 use crate::planet::*;
-use crate::{Event, World};
+use crate::{Event, Left, World};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
@@ -314,8 +313,10 @@ impl World {
 
     /// One step of the pump and of every tap.
     pub(crate) fn step_water(&mut self) {
-        for run in &mut self.water.runs {
-            run.age = (run.age + DT).min(crate::looks::LONG);
+        if !self.afar {
+            for run in &mut self.water.runs {
+                run.age = (run.age + DT).min(crate::looks::LONG);
+            }
         }
         if self.map().well.is_none() {
             return;
@@ -345,7 +346,9 @@ impl World {
                 self.splash(at, 0.0);
             }
         }
-        self.step_hose();
+        if !self.afar {
+            self.step_hose();
+        }
     }
 
     /// The hose in hand trails after the farmer, and pulls straight where it can.

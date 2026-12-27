@@ -2,6 +2,7 @@
 //!
 //! `tuning.toml` holds the numbers. `docs/plan.md` says what this first playable is for.
 
+mod afar;
 mod asks;
 mod biscuit;
 mod board;
@@ -65,6 +66,7 @@ mod sheet;
 mod space_art;
 mod stall;
 mod stars_art;
+mod stay;
 mod talk;
 mod town;
 mod town_art;
@@ -76,6 +78,7 @@ mod water_art;
 mod weld;
 mod weld_art;
 
+pub use afar::{Fares, Left, Stop};
 pub use asks::Ask;
 pub use board::{BOARD, Board, OddJob};
 pub use cave::{FLOORS, floor as floor_plan, hole, lairs, toward};
@@ -95,7 +98,6 @@ pub use forge::{CREW, Draft, Forge, MILL, MOST as MOST_BUILT, Told as BenchSays,
 pub use forge_art::place as forge_place;
 pub use hands::{Doing, Hand, Pick, Stand, Ways};
 pub use home::{Home, INDOORS};
-pub use kept::Left;
 pub use lab::{
     Bench, EARSHOT, FINDS, JARS, Lab, Odd, Odds, PLACES, Quirk, Quirks, Said, Stroller, germ_in,
 };
@@ -117,6 +119,7 @@ pub use robot_art::Kind;
 pub use robots::{Nap, Robot};
 pub use rooms::{Inside, MAT, ROOMS, doorstep};
 pub use sheet::SHEETS;
+pub use stay::{Split, Staying, stay_go, stay_place, stay_split};
 pub use stall::{Deal, STALL};
 pub use talk::{Beat, Talk};
 pub use town::*;
@@ -352,6 +355,10 @@ pub enum Event {
     /// The furrow met its own start.
     Round,
     Full,
+    /// The rocket of a farm the farmer is not on has all it needs.
+    FullAfar {
+        planet: u32,
+    },
     Launched,
     Away,
     Ended,
@@ -868,6 +875,8 @@ pub enum Scene {
     Stars,
     /// The page where the pups get their routes.
     Routes,
+    /// The page that asks who stays on the farm, before a flight.
+    Stay,
     /// A model sheet, for whoever draws the game.
     Sheet,
 }
@@ -1026,8 +1035,16 @@ pub struct World {
     pub store: [u32; CROPS],
     /// The planets a rocket was filled on, a bit for each.
     pub flown: u32,
-    /// The farms the farmer left, each as it was.
+    /// The farms the farmer is not on, which go on by themselves, and whether one of them has its
+    /// step just now.
     pub away: Vec<Left>,
+    #[serde(default)]
+    pub(crate) afar: bool,
+    /// The page that asks who stays, and the planets it has asked on, a bit for each.
+    #[serde(default)]
+    pub staying: Option<Staying>,
+    #[serde(default)]
+    pub asked: u32,
     pub stars: Option<Stars>,
     /// Steps the star map or the page of routes has been open: how far the planets have turned.
     #[serde(default)]
@@ -1100,6 +1117,14 @@ pub enum News {
     CrewHome(Report),
     /// Down on a planet.
     At(u32),
+    /// Back on a farm that went on by itself: what came in meanwhile, and how many had stayed.
+    Back {
+        planet: u32,
+        came: [u32; 2],
+        robots: u32,
+    },
+    /// The rocket of a farm the farmer is not on.
+    FullAfar(u32),
     /// The rocket's `n`th pup.
     Pup(u32),
 }
@@ -1184,6 +1209,9 @@ impl World {
             store: [0; CROPS],
             flown: 0,
             away: Vec::new(),
+            afar: false,
+            staying: None,
+            asked: 0,
             stars: None,
             map_open: 0,
             pups: Vec::new(),
@@ -1201,7 +1229,11 @@ impl World {
 
     /// How many of each crop fill the rocket here.
     pub fn goal(&self) -> u32 {
-        match self.planet {
+        self.goal_of(self.planet)
+    }
+
+    pub fn goal_of(&self, planet: u32) -> u32 {
+        match planet {
             0 => self.tuning.goal,
             1 => self.tuning.next_goal,
             DRY => self.tuning.dry_goal,
@@ -1315,7 +1347,7 @@ impl World {
     }
 
     pub(crate) fn go(&mut self, scene: Scene) {
-        let maps = [Scene::Stars, Scene::Routes];
+        let maps = [Scene::Stars, Scene::Routes, Scene::Stay];
         if maps.contains(&scene) && !maps.contains(&self.scene) {
             // the farms face whoever opens it
             self.map_open = 0;
@@ -1346,6 +1378,7 @@ impl World {
         self.step_rest();
         self.extract();
         self.step_crew(events);
+        self.step_afar(events);
         self.meet_pups(events);
         self.step_pups(events);
         self.follow();
@@ -1553,6 +1586,7 @@ impl Game for World {
             Scene::Sheet => {}
             Scene::Stars => self.step_stars(input, events),
             Scene::Routes => self.step_routes(input, events),
+            Scene::Stay => self.step_stay(input, events),
             Scene::End => {
                 if self.scene_age > 90 && !pressed.b && (pressed.a || pressed.start) {
                     self.open_stars(true, events);
@@ -1582,6 +1616,7 @@ impl Game for World {
                 Event::Round => News::Round,
                 Event::Cracked { .. } => News::Cracked,
                 Event::Full => News::Full,
+                Event::FullAfar { planet } => News::FullAfar(planet),
                 Event::MailOut => News::MailOut,
                 Event::Found { n, of, .. } => News::Found { n, of },
                 Event::AskTaken { ask } => News::AskTaken(ask),
@@ -1681,6 +1716,7 @@ impl Game for World {
             Scene::Launch | Scene::End => launch::draw(self, d),
             Scene::Stars => stars_art::draw(self, d),
             Scene::Routes => pups_page::draw(self, d),
+            Scene::Stay => stay::draw(self, d),
         }
     }
 
@@ -1801,7 +1837,8 @@ impl Game for World {
             | Event::PupCame { .. }
             | Event::GotPiece { .. }
             | Event::AllPiped
-            | Event::Full => "news",
+            | Event::Full
+            | Event::FullAfar { .. } => "news",
             // what lands on another planet nobody hears
             Event::PupOff { here: false } | Event::PupDown { here: false, .. } => return None,
             Event::PupOff { .. } => "pup_off",

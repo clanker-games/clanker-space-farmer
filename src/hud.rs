@@ -34,6 +34,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
     crate::crew_page::chip(w, &mut p);
     if down {
         crate::pups_page::chip(w, &mut p);
+        crate::stay::chip(w, &mut p);
     }
     if let Some((news, age)) = w.news.filter(|_| w.landing == 0) {
         banner(w, &mut p, news, age);
@@ -104,11 +105,11 @@ fn cargo(w: &World, p: &mut Pen) {
     }
     let words = if w.full() {
         "The rocket is full".to_string()
-    } else if w.robots.len() < 4 {
-        let left = w.tuning.wakes[w.robots.len()].saturating_sub(w.cargo[0] + w.cargo[1]);
+    } else if w.woken() < 4 {
+        let left = w.tuning.wakes[w.woken()].saturating_sub(w.cargo[0] + w.cargo[1]);
         format!(
             "{left} more wake the {}",
-            Kind::WOKEN[w.robots.len()].name().to_lowercase()
+            Kind::WOKEN[w.woken()].name().to_lowercase()
         )
     } else if w.planet > 0 && !w.farmer.big_basket {
         let left = w
@@ -488,12 +489,44 @@ pub fn asked(p: &mut Pen, now: &engine::lessons::Now<World>) {
     letters::text(p.d, Face::Plain, x + 26.0, y + 35.0, 26.0, INK, words);
 }
 
+/// What the robots who stayed have to tell.
+pub fn while_away(planet: u32, came: [u32; 2], robots: u32) -> String {
+    let [one, two] = crate::Crop::PAIRS[nth(planet)].map(crate::Crop::plural);
+    let who = if robots == 1 {
+        "The robot who stayed"
+    } else {
+        "The robots who stayed"
+    };
+    match came {
+        [0, 0] => format!("{who} brought in nothing yet."),
+        [n, 0] => format!("{who} brought in {n} {one}."),
+        [0, n] => format!("{who} brought in {n} {two}."),
+        [n, m] => format!("{who} brought in {n} {one} and {m} {two}."),
+    }
+}
+
 pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
     let k = (age as f32 / 12.0)
         .min(1.0)
         .min((crate::NEWS - age.min(crate::NEWS)) as f32 / 12.0);
     let y = 150.0 - 190.0 * (1.0 - k);
+    let back = match news {
+        News::Back {
+            planet,
+            came,
+            robots,
+        } => while_away(planet, came, robots),
+        _ => String::new(),
+    };
     let (big, small) = match news {
+        News::Back { planet, .. } => (
+            format!("Home on {}", crate::planet_name(planet)),
+            back.as_str(),
+        ),
+        News::FullAfar(planet) => (
+            format!("{}'s rocket is full!", crate::planet_name(planet)),
+            "The robots there filled it by themselves. Go and fly it.",
+        ),
         News::At(planet) => (
             crate::planet_name(planet).to_string(),
             match planet {

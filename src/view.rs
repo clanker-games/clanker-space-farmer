@@ -869,6 +869,17 @@ pub(crate) fn figure(p: &mut Pen, r: &crate::Robot, pose: &Pose) {
     }
 }
 
+/// A robot no higher than so much, for a sign or a card.
+pub(crate) fn small_figure(p: &mut Pen, r: &crate::Robot, foot: Vec2, high: f32, pose: &Pose) {
+    let tall = match (&r.made, r.kind) {
+        (Some(make), _) => crate::build_art::tall(make),
+        (None, Kind::Hauler) => 116.0,
+        (None, _) => 78.0,
+    };
+    let k = high / tall;
+    p.at(foot.x, foot.y, 0.0, k, k, |p| figure(p, r, pose));
+}
+
 /// How high over a robot's foot there is room for a word.
 fn above(r: &crate::Robot) -> f32 {
     match &r.made {

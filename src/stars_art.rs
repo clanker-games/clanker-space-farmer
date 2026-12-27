@@ -7,7 +7,8 @@ use crate::letters::{self, Face};
 use crate::pen::{pal::*, *};
 use crate::place_art::Rocket;
 use crate::planet::*;
-use crate::{Crop, World};
+use crate::robot_art::Pose;
+use crate::{Crop, Fares, World};
 use engine::prelude::*;
 use std::f32::consts::PI;
 
@@ -40,6 +41,11 @@ pub fn go_button() -> Rect {
 /// To the page of the pups' routes.
 pub fn routes_button() -> Rect {
     Rect::new(CARD.right() - 214.0, CARD.y + 74.0, 190.0, 40.0)
+}
+
+/// To the page that asks who stays here.
+pub fn who_button() -> Rect {
+    Rect::new(CARD.right() - 214.0, CARD.y + 122.0, 190.0, 40.0)
 }
 
 pub fn back_button() -> Rect {
@@ -114,7 +120,9 @@ pub fn draw(w: &World, d: &mut DrawList) {
                 4.0,
                 "You are here",
             );
-        } else if !w.been(planet_) {
+        } else if let Some(left) = w.left(planet_) {
+            fares(w, &mut p, left, c - vec2(0.0, r + 34.0));
+        } else {
             letters::inked(
                 p.d,
                 Face::Plain,
@@ -138,12 +146,51 @@ pub fn draw(w: &World, d: &mut DrawList) {
         640.0,
         if s.row == 0 {
             "Arrows choose where to, and the load    {a} Fly    {b} Stay"
-        } else if s.row as usize > w.loadable().len() {
+        } else if s.row as usize == w.loadable().len() + 1 && !w.pups.is_empty() && !s.up {
             "{a} See your rocket pups' routes    {b} Stay"
+        } else if s.row as usize > w.loadable().len() {
+            "{a} Choose which robots stay here    {b} Stay"
         } else {
             "Arrows for fewer or more    {a} Fly    {b} Stay"
         },
     );
+}
+
+/// How a farm the farmer is not on fares, over its planet: who stayed, what came in since, and
+/// what stops it.
+fn fares(w: &World, p: &mut Pen, left: &crate::Left, at: Vec2) {
+    let how = w.fares(left);
+    if how == Fares::Alone {
+        return;
+    }
+    let came: u32 = left.came_in().iter().sum();
+    let words = match how {
+        Fares::Works => format!("+{came}"),
+        _ => how.says().to_string(),
+    };
+    let n = left.robots.len();
+    let wide = letters::width(Face::Plain, &words, 20.0) + if n > 0 { 66.0 } else { 24.0 };
+    let x = at.x - wide / 2.0;
+    p.tag("fares", left.planet)
+        .sh1(CREAM, 2.6, rr(x, at.y - 15.0, wide, 31.0, 13.0));
+    let mut text = x + 12.0;
+    if n > 0 {
+        // a small head, and how many of them there are
+        let r = &left.robots[(w.clock / 90) as usize % n];
+        let pose = Pose {
+            asks: !matches!(how, Fares::Works | Fares::Full),
+            ..Pose::STILL
+        };
+        crate::view::small_figure(p, r, vec2(x + 19.0, at.y + 13.0), 27.0, &pose);
+        letters::text(p.d, Face::Loud, x + 32.0, at.y + 7.0, 17.0, BROWN_S, &n.to_string());
+        text = x + 32.0 + letters::width(Face::Loud, &n.to_string(), 17.0) + 9.0;
+    }
+    let ink = match how {
+        Fares::Works => LEAF,
+        Fares::Full => GOLD_S,
+        _ => RED,
+    };
+    letters::text(p.d, Face::Plain, text, at.y + 7.0, 20.0, ink, &words);
 }
 
 /// From one planet to the other in a high curve, nose first.
@@ -221,7 +268,7 @@ fn load(w: &World, p: &mut Pen, s: &crate::Stars) {
     }
     if !w.pups.is_empty() && !s.up {
         let at = routes_button();
-        if s.row as usize > crops.len() {
+        if s.row as usize == crops.len() + 1 {
             p.sh1(
                 GOLD,
                 2.6,
@@ -239,6 +286,27 @@ fn load(w: &World, p: &mut Pen, s: &crate::Stars) {
             INK,
             "Pups' routes",
         );
+    }
+    if !w.robots.is_empty() {
+        let at = who_button();
+        if s.row > 0 && s.row as usize == crops.len() + 1 + usize::from(!w.pups.is_empty() && !s.up)
+        {
+            p.sh1(
+                GOLD,
+                2.6,
+                rr(at.x - 5.0, at.y - 5.0, at.w + 10.0, at.h + 10.0, 18.0),
+            );
+        }
+        p.tag("who", 0)
+            .sh1(TEAL_L, 2.6, rr(at.x, at.y, at.w, at.h, 14.0));
+        let stay = w.robots.iter().filter(|r| r.stays).count();
+        let words = match (stay, w.robots.len() - stay) {
+            (0, _) => "All robots come".to_string(),
+            (_, 0) => "All robots stay".to_string(),
+            (n, m) => format!("{n} stay, {m} come"),
+        };
+        let y = at.center().y + 8.0;
+        letters::centered(p.d, Face::Plain, at.center().x, y, 22.0, INK, &words);
     }
     let wanted = w.wanted_on(s.to);
     for (i, crop) in crops.into_iter().enumerate() {

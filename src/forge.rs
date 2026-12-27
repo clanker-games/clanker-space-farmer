@@ -304,7 +304,7 @@ impl World {
 
     fn begin_robot(&mut self, events: &mut Vec<Event>) {
         let costs = self.draft_costs();
-        if self.crew().count() as u32 >= self.power() {
+        if self.all_built() as u32 >= self.power() {
             self.say_forge(Some(Told::NoLight));
             events.push(Event::Refused);
         } else if costs > self.town.cogs {
@@ -345,7 +345,7 @@ impl World {
 
     /// A name nobody has, as long as there is one.
     fn next_name(&self) -> u8 {
-        let taken = |name: &u8| self.crew().any(|r| r.made.is_some_and(|m| m.name == *name));
+        let taken = |name: &u8| self.everybody().any(|r| r.made.is_some_and(|m| m.name == *name));
         let first = (self.forge.built % u32::from(NAMED)) as u8;
         (0..NAMED)
             .map(|i| (first + i) % NAMED)
@@ -405,14 +405,14 @@ impl World {
 
     /// What must hold of the bench and of what came off it.
     pub(crate) fn check_forge(&self) -> Result<(), String> {
-        if self.crew().count() > MOST || self.forge.mills > MOST as u32 {
+        if self.all_built() > MOST || self.forge.mills > MOST as u32 {
             return Err(format!(
                 "{} built robots and {} windmills",
-                self.crew().count(),
+                self.all_built(),
                 self.forge.mills
             ));
         }
-        for r in &self.robots {
+        for r in self.everybody() {
             let odd = match r.made {
                 Some(make) => make.coat >= COATS || !(0.0..=1.0).contains(&make.clean),
                 // nobody wakes with an oil can
