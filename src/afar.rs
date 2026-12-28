@@ -11,6 +11,7 @@ use crate::crop_art::Crop;
 use crate::farm::Tile;
 use crate::kept::{KeptHome, KeptPlaced};
 use crate::lab::{Odds, Stroller};
+use crate::lamps::Lights;
 use crate::looks::LONG;
 use crate::planet::*;
 use crate::robot_art::Kind;
@@ -49,6 +50,8 @@ pub struct Left {
     pub(crate) fetching: bool,
     /// Its pump, tower and pipes.
     pub water: Works,
+    /// Its lamps and its lighthouse.
+    pub lights: Lights,
     /// Those who stayed.
     pub robots: Vec<Robot>,
     /// What was in its rocket when the farmer left, so whatever is more came in since.
@@ -75,6 +78,8 @@ pub enum Lacks {
     NobodyPicks,
     NobodyWaters,
     NobodyPlants,
+    /// What grows there has no light.
+    Light,
     /// All of it is done, as far as their orders go.
     Orders,
 }
@@ -90,6 +95,7 @@ impl Fares {
             Fares::Stopped(Lacks::NobodyPicks) => "Nobody picks",
             Fares::Stopped(Lacks::NobodyWaters) => "Nobody waters",
             Fares::Stopped(Lacks::NobodyPlants) => "Nobody plants",
+            Fares::Stopped(Lacks::Light) => "In the dark",
             Fares::Stopped(Lacks::Orders) => "Out of orders",
         }
     }
@@ -137,6 +143,7 @@ impl World {
         swap(&mut self.filled, &mut left.filled);
         swap(&mut self.strollers, &mut left.strollers);
         swap(&mut self.water.works, &mut left.water);
+        swap(&mut self.night.works, &mut left.lights);
         swap(&mut self.robots, &mut left.robots);
     }
 
@@ -193,6 +200,7 @@ impl World {
         for tile in &mut self.tiles {
             tile.since = (tile.since + DT).min(LONG);
         }
+        self.step_lights();
         self.grow(told);
         crate::robots::step(self, blocks, told);
         self.step_water(told);
@@ -263,6 +271,8 @@ impl World {
                 Lacks::NobodyWaters
             } else if lacks(Kind::Planter) && any(|t| t.tilled && t.crop.is_none()) {
                 Lacks::NobodyPlants
+            } else if left.planet == DARK && any(|t| t.thirsty() && t.lit <= 0.0) {
+                Lacks::Light
             } else {
                 Lacks::Orders
             },

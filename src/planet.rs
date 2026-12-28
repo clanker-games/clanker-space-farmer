@@ -225,17 +225,20 @@ const CAVE: &[Vec2] = &[
 ];
 
 /// How many planets there are to land on.
-pub const PLANETS: usize = 4;
+pub const PLANETS: usize = 5;
 /// The main one, where the town moved to.
 pub const MAIN: u32 = 2;
 /// The dry one, with its pump and pipes.
 pub const DRY: u32 = 3;
+/// The one where it is always night.
+pub const DARK: u32 = 4;
 
 pub static MAPS: [Places; PLANETS] = [
     PEBBLE,
     CUSHION,
     crate::roundabout::PLACES,
     crate::biscuit::PLACES,
+    crate::nightcap::PLACES,
 ];
 
 /// The first planet, so small that a lap of it is a stroll.
@@ -469,7 +472,7 @@ pub fn map(planet: u32) -> &'static Places {
 
 /// What a planet is called.
 pub fn planet_name(planet: u32) -> &'static str {
-    ["Pebble", "Cushion", "Roundabout", "Biscuit"][nth(planet)]
+    ["Pebble", "Cushion", "Roundabout", "Biscuit", "Nightcap"][nth(planet)]
 }
 
 impl Places {

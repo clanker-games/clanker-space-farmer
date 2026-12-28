@@ -511,6 +511,16 @@ pub static VOICE: Voice = Voice {
             &["That pump has nodded at me for years. I nod back. It'd be rude not to."],
         ),
         Say(
+            On::Dark,
+            0,
+            &["Bedtime all day. I've nothing to add. That's the whole of it."],
+        ),
+        Say(
+            On::Dark,
+            1,
+            &["I wished that hill good night. It wished me one back, I think. It takes its time."],
+        ),
+        Say(
             On::DryPicnic,
             0,
             &["No water at all. Finest picnic by the water I've ever been to."],

@@ -18,7 +18,7 @@ use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
 
-pub const SHEETS: [&str; 52] = [
+pub const SHEETS: [&str; 50] = [
     "diggers",
     "hoppers",
     "mole",
@@ -36,10 +36,8 @@ pub const SHEETS: [&str; 52] = [
     "quirks",
     "pests",
     "strolls",
-    "dark",
-    "darklap",
     "darkcrop",
-    "darkfar",
+    "lamps",
     "lands",
     "decor",
     "every",
@@ -868,9 +866,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
         "mine" => mine(world, d),
         "hall" => hall(world, d),
         "walk" => stroll(world, d),
-        name if name.starts_with("dark") || name == "lands" => {
-            crate::lands::sheet(name, world.clock, d)
-        }
+        name @ ("lamps" | "darkcrop" | "lands") => crate::lands::sheet(name, world.clock, d),
         _ => cast(world, d),
     }
 }

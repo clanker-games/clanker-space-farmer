@@ -38,6 +38,8 @@ mod hud;
 mod kept;
 mod lab;
 mod lab_art;
+mod lamps;
+mod lamps_art;
 mod lands;
 mod lands_art;
 mod later_art;
@@ -49,6 +51,7 @@ mod life;
 mod life_art;
 mod looks;
 mod mark_art;
+mod nightcap;
 mod orders;
 mod panel;
 mod parts;
@@ -109,6 +112,7 @@ pub use home::{Home, INDOORS};
 pub use lab::{
     Bench, EARSHOT, FINDS, JARS, Lab, Odd, Odds, PLACES, Quirk, Quirks, Said, Stroller, germ_in,
 };
+pub use lamps::{HOP, LENSES, Lamp, Lights, MORE_LAMPS, Night, Pool};
 pub use later_art::Brutal;
 pub use lens::{Germ, Lens};
 pub use lessons::LESSONS;
@@ -150,6 +154,7 @@ pub struct Tuning {
     pub next_goal: u32,
     pub main_goal: u32,
     pub dry_goal: u32,
+    pub dark_goal: u32,
     pub hold: [u32; 2],
     pub pup_load: u32,
     pub pup_flight: f32,
@@ -175,6 +180,17 @@ pub struct Tuning {
     pub tower_holds: f32,
     pub pump: [f32; water::WHEELS],
     pub wheels: [u32; water::WHEELS - 1],
+    pub lamps: u32,
+    pub lamp_reach: [f32; 2],
+    pub lamp_prices: [u32; lamps::MORE_LAMPS],
+    pub lamp_stroll: f32,
+    pub lamp_speed: f32,
+    pub beam_round: f32,
+    pub beams: [f32; lamps::LENSES],
+    pub lenses: [u32; lamps::LENSES - 1],
+    pub leek_keeps: f32,
+    pub tip_two: f32,
+    pub own_light: f32,
     pub robot_speed: [f32; 4],
     pub robot_chore: f32,
     pub robot_can: u32,
@@ -830,6 +846,29 @@ pub enum Event {
     Wheeled {
         n: u32,
     },
+    /// A lamp in hand, hung up again, and stood on the ground or sent strolling from there.
+    LampTaken {
+        x: f32,
+        y: f32,
+    },
+    LampHung {
+        x: f32,
+        y: f32,
+    },
+    LampStood {
+        strolls: bool,
+        x: f32,
+        y: f32,
+    },
+    /// The `n`th lamp more, and the lighthouse's `n`th larger lens.
+    LampBought {
+        n: u32,
+    },
+    Lensed {
+        n: u32,
+    },
+    /// A farm full of crops, and none of them sleeps.
+    AllAwake,
     /// A crop sings its note.
     Sang {
         note: u8,
@@ -921,6 +960,9 @@ impl Event {
             | Event::Sang { x, y, .. }
             | Event::HoseTaken { x, y }
             | Event::HoseDropped { x, y }
+            | Event::LampTaken { x, y }
+            | Event::LampHung { x, y }
+            | Event::LampStood { x, y, .. }
             | Event::PipeLaid { x, y, .. }
             | Event::Plowed { x, y }
             | Event::SetDown { x, y, .. }
@@ -1155,6 +1197,9 @@ pub struct World {
     /// The pump, the tower, the pipes and the hose, where there is no pond.
     #[serde(default)]
     pub water: Water,
+    /// The lamps and the lighthouse, where it is always night.
+    #[serde(default)]
+    pub night: Night,
 }
 
 /// Steps the news stays on the screen.
@@ -1180,6 +1225,9 @@ pub enum News {
     },
     /// The pump's `n`th larger wheel.
     Wheeled(u32),
+    /// The lighthouse's `n`th larger lens, and nothing here asleep.
+    Lensed(u32),
+    AllAwake,
     Learned,
     Round,
     Cracked,
@@ -1321,6 +1369,7 @@ impl World {
             routes: Routes::default(),
             landing: 0,
             water: Water::default(),
+            night: Night::default(),
             tuning,
         }
     }
@@ -1340,6 +1389,7 @@ impl World {
             0 => self.tuning.goal,
             1 => self.tuning.next_goal,
             DRY => self.tuning.dry_goal,
+            DARK => self.tuning.dark_goal,
             _ => self.tuning.main_goal,
         }
     }
@@ -1466,6 +1516,7 @@ impl World {
             self.round = self.round.saturating_add(1);
         }
         self.tick_looks();
+        self.step_lights();
         self.grow(events);
         if self.inside.is_some() {
             self.step_inside(input, events);
@@ -1476,6 +1527,7 @@ impl World {
         robots::step(self, blocks, events);
         self.step_water(events);
         self.step_quirks(blocks, events);
+        self.step_awake(events);
         // before the day goes on, so it is as late there as it is here
         self.step_afar(events);
         self.step_town(blocks, events);
@@ -1717,6 +1769,8 @@ impl Game for World {
                 Event::LakeFull => News::LakeFull,
                 Event::Hauled { n } => News::Hauled { n },
                 Event::Wheeled { n } => News::Wheeled(n),
+                Event::Lensed { n } => News::Lensed(n),
+                Event::AllAwake => News::AllAwake,
                 Event::BigBasket => News::BigBasket,
                 Event::Learned => News::Learned,
                 Event::Round => News::Round,
@@ -1886,6 +1940,11 @@ impl Game for World {
                 | Event::Mixed { .. }
                 | Event::PipeLaid { .. }
                 | Event::Wheeled { .. }
+                | Event::LampStood { .. }
+                | Event::LampHung { .. }
+                | Event::LampBought { .. }
+                | Event::Lensed { .. }
+                | Event::AllAwake
         )
     }
 
@@ -1910,6 +1969,7 @@ impl Game for World {
         self.check_forge()?;
         self.check_away()?;
         self.check_water()?;
+        self.check_lights()?;
         self.check_pups()?;
         if self.farmer.can > self.can_room() || self.farmer.carries() > self.basket_room() {
             return Err(format!(
@@ -1943,6 +2003,7 @@ impl Game for World {
             | Event::PupCame { .. }
             | Event::GotPiece { .. }
             | Event::AllPiped
+            | Event::AllAwake
             | Event::Full
             | Event::FullAfar { .. } => "news",
             // what lands on another planet nobody hears
@@ -2094,6 +2155,12 @@ impl Game for World {
             Event::HoseTaken { .. } => "take_up",
             Event::HoseDropped { .. } => "put_away",
             Event::PipeLaid { .. } => "squirt",
+            Event::LampTaken { .. } => "take_up",
+            Event::LampHung { .. } => "light_off",
+            Event::LampStood { strolls: false, .. } => "light_on",
+            Event::LampStood { strolls: true, .. } => "hup",
+            Event::LampBought { .. } => "paid",
+            Event::Lensed { .. } => "closer",
             Event::TookApart => "clank",
             Event::Greased { .. } => "oil",
             Event::FoundOut { .. } | Event::Spliced { .. } => "closer",

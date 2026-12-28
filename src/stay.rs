@@ -483,7 +483,7 @@ pub fn chip(w: &World, p: &mut Pen) {
         let y = y + 20.0 + k as f32 * 30.0;
         let how = w.fares(left);
         p.tag("farms", 1 + left.planet);
-        let r = [8.0, 9.5, 12.0, 10.5][nth(left.planet)];
+        let r = [8.0, 9.5, 12.0, 10.5, 10.0][nth(left.planet)];
         p.sh1(
             crate::view::land_of(left.planet).ground,
             2.0,

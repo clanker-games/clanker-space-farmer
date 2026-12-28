@@ -323,6 +323,22 @@ impl Bot {
         if w.water.hose.is_some() {
             return to(w.next_tap()? + vec2(0.0, 10.0), 20.0);
         }
+        // a lamp in hand goes to a row, and the last of them for a walk
+        if w.night.held {
+            let n = w.night.works.lamps.len();
+            let field = w.map().fields[0];
+            let at = [
+                field + vec2(1.5 * T, 114.0),
+                field + vec2(4.5 * T, 114.0),
+                field + vec2(1.5 * T, 186.0),
+                vec2(12.0 * T, RING_Y + 40.0),
+            ][n % 4];
+            let hang = Input {
+                b: tap,
+                ..Input::NONE
+            };
+            return Some(Bot::toward(w, at, 8.0).unwrap_or(if n == 3 { hang } else { press }));
+        }
         // whoever has something new, is owed news, or gets what is in the basket
         let calls = w.town.folk.iter().filter(|v| v.place == Where::Out);
         let calls = calls.filter(|v| {
@@ -367,6 +383,9 @@ impl Bot {
                 && let Some(well) = w.map().well
             {
                 return to(well.tower + REEL + vec2(0.0, 14.0), 14.0);
+            }
+            if matches!(ask, Ask::Lamp | Ask::Stroll) && w.racked() > 0 {
+                return to(w.rack()? + vec2(0.0, 18.0), 14.0);
             }
             if ask == Ask::EveryField {
                 return Some(Input {

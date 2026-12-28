@@ -14,7 +14,7 @@ use std::f32::consts::{PI, TAU};
 pub const RIPE: u8 = 4;
 
 /// How many crops there are, all planets together.
-pub const CROPS: usize = 8;
+pub const CROPS: usize = 10;
 
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
@@ -35,6 +35,10 @@ pub enum Crop {
     Bulb,
     /// It dries fast, and creeps fast too: a ripe one soon seeds the tile beside it.
     Tip,
+    /// It grows as long as a lamp is on it, and nearly twice as fast under two.
+    Blue,
+    /// It soaks up light, and goes on growing by it for a while.
+    Leek,
 }
 
 impl Crop {
@@ -44,6 +48,7 @@ impl Crop {
         [Crop::Vine, Crop::Root],
         [Crop::Stalk, Crop::Cloud],
         [Crop::Bulb, Crop::Tip],
+        [Crop::Blue, Crop::Leek],
     ];
     pub const ALL: [Crop; CROPS] = [
         Crop::Melon,
@@ -54,6 +59,8 @@ impl Crop {
         Crop::Cloud,
         Crop::Bulb,
         Crop::Tip,
+        Crop::Blue,
+        Crop::Leek,
     ];
     /// Its place in its planet's pair, and so in the cargo, a basket and a crate.
     pub fn index(self) -> usize {
@@ -78,6 +85,8 @@ impl Crop {
             Crop::Cloud => "cloudberries",
             Crop::Bulb => "tealbulbs",
             Crop::Tip => "rusttips",
+            Crop::Blue => "bluetips",
+            Crop::Leek => "moonleeks",
         }
     }
     /// Grown from seed off the biology table.
@@ -91,6 +100,8 @@ impl Crop {
             Crop::Cloud => "quirky cloudberries",
             Crop::Bulb => "quirky tealbulbs",
             Crop::Tip => "quirky rusttips",
+            Crop::Blue => "quirky bluetips",
+            Crop::Leek => "quirky moonleeks",
         }
     }
     /// A single one.
@@ -104,6 +115,8 @@ impl Crop {
             Crop::Cloud => "cloudberry",
             Crop::Bulb => "tealbulb",
             Crop::Tip => "rusttip",
+            Crop::Blue => "bluetip",
+            Crop::Leek => "moonleek",
         }
     }
     pub fn other(self) -> Crop {
@@ -120,6 +133,8 @@ impl Crop {
             Crop::Cloud => PINK,
             Crop::Bulb => TEAL,
             Crop::Tip => later_art::RUSTY,
+            Crop::Blue => BLUE,
+            Crop::Leek => later_art::PALE,
         }
     }
 }
@@ -226,6 +241,8 @@ pub struct Plant {
     pub since: f32,
     /// It has had no water for a while.
     pub dry: bool,
+    /// It has no light, and its eyes are shut.
+    pub asleep: bool,
     pub seed: u32,
     /// Where its eyes go.
     pub look: (f32, f32),
@@ -243,6 +260,7 @@ impl Plant {
             into: 0.0,
             since: 5.0,
             dry: false,
+            asleep: false,
             seed,
             look: (0.0, 0.0),
             quirks: Quirks::NONE,
@@ -272,6 +290,8 @@ fn any(p: &mut Pen, o: &Plant) {
         Crop::Stalk => later_art::crop(p, Later::Limestalk, o),
         Crop::Bulb => later_art::crop(p, Later::Tealbulb, o),
         Crop::Tip => later_art::crop(p, Later::Rusttip, o),
+        Crop::Blue => later_art::crop(p, Later::Bluetip, o),
+        Crop::Leek => later_art::crop(p, Later::Moonleek, o),
         Crop::Cloud => {
             if o.stage >= 3 {
                 let r = if o.stage >= RIPE { 30.0 } else { 20.0 };
@@ -516,5 +536,7 @@ pub fn picked(p: &mut Pen, kind: Crop) {
         Crop::Cloud => later_art::picked(p, Later::Cloudberry),
         Crop::Bulb => later_art::picked(p, Later::Tealbulb),
         Crop::Tip => later_art::picked(p, Later::Rusttip),
+        Crop::Blue => later_art::picked(p, Later::Bluetip),
+        Crop::Leek => later_art::picked(p, Later::Moonleek),
     }
 }

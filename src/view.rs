@@ -8,6 +8,7 @@ use crate::farm::{Chore, Facing};
 use crate::farmer_art::{Act, Farmer, View, farmer};
 use crate::folk_art::{Act as Doing, Folk, Who, folk};
 use crate::ground::{Grounds, PAVED, ROAD, grounds, in_field, runs};
+use crate::lamps_art::{self, Lit};
 use crate::letters::{self, Face};
 use crate::life::{Spot, Where, daylight};
 use crate::looks::width;
@@ -65,9 +66,9 @@ pub struct Land {
     pub dim: Color,
     pub path: Color,
     /// Mixed with the ground already: a see-through patch this large costs more to draw.
-    patches: [Color; 3],
+    pub(crate) patches: [Color; 3],
     /// The edge of a bed, its soil, that soil wet, and the light on it.
-    soil: [Color; 4],
+    pub(crate) soil: [Color; 4],
     /// Round a crater, and the light on its lip.
     rim: Color,
     pub(crate) lip: Color,
@@ -161,6 +162,30 @@ const LANDS: [Land; PLANETS] = [
         dashes: Color::hex(0xc98660),
         dust: Color::hex(0xf9d3b0),
     },
+    // moss that never saw a morning
+    Land {
+        ground: Color::hex(0x323a68),
+        dim: Color::hex(0x262c52),
+        path: Color::hex(0x454d80),
+        patches: [
+            Color::hex(0x2c335d),
+            Color::hex(0x3a4376),
+            Color::hex(0x334a70),
+        ],
+        soil: [
+            Color::hex(0x3f3042),
+            Color::hex(0x5a4650),
+            Color::hex(0x44333f),
+            Color::hex(0x765e64),
+        ],
+        rim: Color::hex(0x262c52),
+        lip: Color::hex(0x5662a0),
+        tuft: Color::hex(0x5fa0b0),
+        pebble: Color::hex(0x505b94),
+        bank: Color::hex(0x454d80),
+        dashes: Color::hex(0x6370ae),
+        dust: Color::hex(0x6d79b4),
+    },
 ];
 
 pub fn land(w: &World) -> &'static Land {
@@ -171,8 +196,17 @@ pub fn land_of(planet: u32) -> &'static Land {
     &LANDS[nth(planet)]
 }
 
-fn ground(look: &Look, p: &mut Pen) {
+fn ground(look: &Look, p: &mut Pen, lights: &[Lit]) {
     let land = land(look.w);
+    let wrap = look.w.globe();
+    // by lamplight, each thing on the ground is as light as its place
+    let on = |color: Color, at: Vec2| {
+        if lights.is_empty() {
+            color
+        } else {
+            lamps_art::sandy(color, lamps_art::level(wrap, lights, at))
+        }
+    };
     let grounds = grounds(look.w.planet);
     let clear = p.lit(land.ground);
     p.d.clear(clear);
@@ -184,16 +218,18 @@ fn ground(look: &Look, p: &mut Pen) {
             p.at(q.x, q.y, 0.0, 1.0, 1.0, |p| p.fill(color, &out));
         });
     }
+    lamps_art::pools(look.w, p, look.cam, lights, land.ground);
+    p.tag("ground", 0);
     for s in &grounds.craters {
         let r = s.size;
         look.each(s.at, r * 1.5, |q| {
             p.at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
-                p.fill(land.rim, &ell(0.0, 0.0, r * 1.3, r * 0.72));
-                p.fill(land.path, &ell(1.5, r * 0.12, r * 1.12, r * 0.55));
+                p.fill(on(land.rim, s.at), &ell(0.0, 0.0, r * 1.3, r * 0.72));
+                p.fill(on(land.path, s.at), &ell(1.5, r * 0.12, r * 1.12, r * 0.55));
                 p.line(
                     &[(-r * 1.1, r * 0.42), (0.0, r * 0.74), (r * 1.1, r * 0.42)],
                     3.0,
-                    land.lip,
+                    on(land.lip, s.at),
                 );
             });
         });
@@ -206,16 +242,23 @@ fn ground(look: &Look, p: &mut Pen) {
                     p.path(
                         &[q + vec2(x * 0.5, 0.0), q + vec2(x, -7.0 + x.abs() * 0.4)],
                         2.0,
-                        land.tuft,
+                        on(land.tuft, s.at),
                     );
                 }
             } else {
-                p.fill(land.pebble, &ell(q.x, q.y, 3.0 + k * 3.0, 2.0 + k * 1.4));
+                p.fill(
+                    on(land.pebble, s.at),
+                    &ell(q.x, q.y, 3.0 + k * 3.0, 2.0 + k * 1.4),
+                );
             }
         });
     }
     for way in &grounds.ways {
-        worn(look, p, way, 28.0, land.path);
+        if look.w.is_dark() {
+            stepping(look, p, way, |at| on(land.path, at));
+        } else {
+            worn(look, p, way, 28.0, land.path);
+        }
     }
     if !grounds.roads.is_empty() {
         paving(look, p, grounds);
@@ -253,7 +296,15 @@ fn ground(look: &Look, p: &mut Pen) {
         });
     }
     for (i, &(at, r)) in look.w.map().ponds.iter().enumerate() {
-        look.each(at, r.x + 30.0, |q| pond(p, q, r, i == 0, land.bank));
+        look.each(at, r.x + 30.0, |q| {
+            if i == 0 && look.w.is_dark() {
+                p.tag("pond", 0).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
+                    lamps_art::moon_pond(p, r, on(land.bank, at))
+                });
+            } else {
+                pond(p, q, r, i == 0, on(land.bank, at));
+            }
+        });
     }
 }
 
@@ -273,6 +324,24 @@ fn worn(look: &Look, p: &mut Pen, way: &[Vec2], wide: f32, color: Color) {
             p.path(&points, wide, color);
         }
     });
+}
+
+/// Stones to step on, along a way in the dark.
+fn stepping(look: &Look, p: &mut Pen, way: &[Vec2], color: impl Fn(Vec2) -> Color) {
+    let mut late = 0.0;
+    let mut side = 3.0;
+    for pair in way.windows(2) {
+        let e = pair[1] - pair[0];
+        let long = e.length().max(0.01);
+        let mut far = late;
+        while far < long {
+            let at = pair[0] + e * (far / long) + vec2(0.0, side);
+            look.each(at, 14.0, |q| p.fill(color(at), &ell(q.x, q.y, 11.0, 7.0)));
+            side = -side;
+            far += 27.0;
+        }
+        late = far - long;
+    }
 }
 
 /// The road to town, the street and the square, which many feet have worn wide and somebody has
@@ -365,8 +434,9 @@ fn pond(p: &mut Pen, q: Vec2, r: Vec2, starry: bool, bank: Color) {
         });
 }
 
-fn soil(look: &Look, p: &mut Pen) {
+fn soil(look: &Look, p: &mut Pen, lights: &[Lit]) {
     let w = look.w;
+    let wrap = w.globe();
     let [edge, bed, wet, light] = land(w).soil;
     // one long bed for each row
     for f in 0..2 {
@@ -377,10 +447,9 @@ fn soil(look: &Look, p: &mut Pen) {
             look.each(middle, half + 10.0, |q| {
                 p.tag("bed", (f * ROWS + row) as u32);
                 p.fill(edge, &rr(q.x - half, q.y - 23.0, half * 2.0, 51.0, 17.0));
-                p.fill(
-                    bed,
-                    &rr(q.x - half + 3.0, q.y - 20.0, half * 2.0 - 6.0, 43.0, 14.0),
-                );
+                let body = rr(q.x - half + 3.0, q.y - 20.0, half * 2.0 - 6.0, 43.0, 14.0);
+                p.fill(bed, &body);
+                lamps_art::on_bed(w, p, lights, bed, &body, (middle, q, half));
             });
         }
     }
@@ -409,11 +478,37 @@ fn soil(look: &Look, p: &mut Pen) {
             p.fill(bed, &rr(q.x - l, q.y - 20.0, l + r, 43.0, round));
         });
     }
+    if !lights.is_empty() {
+        // light falls on as much of the long row at once as is plowed on end
+        let ring = w.map().ring();
+        let plowed = |k: usize| w.tiles[PLOT * 2 + k].tilled;
+        let mut k = 0;
+        while k < ring {
+            let n = (k..ring.min(k + 8)).take_while(|&k| plowed(k)).count();
+            if n > 0 {
+                let half = n as f32 * T / 2.0;
+                let middle = vec2(k as f32 * T + half, RING_Y);
+                look.each(middle, half + 10.0, |q| {
+                    p.tag("furrow", 0);
+                    let body = rr(q.x - half, q.y - 20.0, half * 2.0, 43.0, 0.0);
+                    lamps_art::on_bed(w, p, lights, bed, &body, (middle, q, half));
+                });
+            }
+            k += n.max(1);
+        }
+    }
     for (i, tile) in w.tiles.iter().enumerate() {
         if !tile.tilled {
             continue;
         }
-        look.each(w.map().tile_at(i), 40.0, |q| {
+        let at = w.map().tile_at(i);
+        look.each(at, 40.0, |q| {
+            let [wet, light] = if lights.is_empty() {
+                [wet, light]
+            } else {
+                let lit = lamps_art::level(wrap, lights, at);
+                [wet, light].map(|c| lamps_art::earthy(c, lit))
+            };
             p.tag("tile", i as u32);
             if tile.wet > 0.0 {
                 // it dries from its edges in
@@ -618,7 +713,36 @@ enum Thing {
     Weed(usize),
     /// One of the rocket's pups.
     Pup(usize),
+    /// A lamp of the dark planet's, and the moth about it.
+    Lamp(usize),
+    Moth(usize),
     Farmer,
+}
+
+impl Thing {
+    /// How far it goes toward the color of the night where no light falls.
+    fn darkens(&self, w: &World) -> f32 {
+        match *self {
+            // what glows for itself, and what must be seen
+            Thing::Tree(_)
+            | Thing::Rock(_)
+            | Thing::Flower(_)
+            | Thing::Lamp(_)
+            | Thing::Moth(_)
+            | Thing::Lost(_)
+            | Thing::Find(_)
+            | Thing::Seat
+            | Thing::Farmer => 0.0,
+            Thing::Crop(i) if w.tiles[i].quirks.has(crate::Quirk::Glowing) => 0.0,
+            Thing::Crop(_) | Thing::Stroller(_) => 0.5,
+            Thing::Prop(i) => match w.map().props[i].0 {
+                town_art::Prop::Lighthouse | town_art::Prop::Lamp => 0.1,
+                town_art::Prop::Dozer => 0.2,
+                _ => 0.34,
+            },
+            _ => 0.34,
+        }
+    }
 }
 
 fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
@@ -642,10 +766,11 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
         add(at, 120.0, 0.0, &|| Thing::Tree(i));
     }
     // on the dry planet it is twigs, all over it
-    let (n, wide) = if w.planet == DRY {
-        (90, vec2(w.globe().w, w.globe().h))
-    } else {
-        (30, vec2(W, H))
+    let whole = vec2(w.globe().w, w.globe().h);
+    let (n, wide) = match w.planet {
+        DRY => (90, whole),
+        DARK => (56, whole),
+        _ => (30, vec2(W, H)),
     };
     for i in 400..400 + n {
         let at = vec2(hash(i, 1) * wide.x, hash(i, 2) * wide.y);
@@ -731,6 +856,12 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
             let at = w.globe().norm(vec2(weed(w, i).0, y * T));
             add(at, 60.0, 0.0, &|| Thing::Weed(i));
         }
+    }
+    for (i, lamp) in w.night.works.lamps.iter().enumerate() {
+        let at = w.lamp_hops(lamp).0;
+        add(at, 110.0, 0.0, &|| Thing::Lamp(i));
+        let (e, ..) = lamps_art::moth(w.clock as f32 / 60.0, i as u32);
+        add(w.globe().norm(at + e), 110.0, 0.0, &|| Thing::Moth(i));
     }
     for (i, at) in w.map().crates.into_iter().enumerate() {
         add(at, 60.0, 0.0, &|| Thing::Crate(i));
@@ -827,7 +958,8 @@ pub(crate) fn farmer_pose(w: &World) -> Farmer {
         // a sit has no end: its seconds
         u: if act == Act::Sit { f.spent } else { u },
         idle: f.idle,
-        lamp: false,
+        lamp: w.is_dark(),
+        holds_lamp: w.night.held,
         big_can: f.big_can,
         ribbon: w.town.owns(crate::Good::Ribbon),
         overalls: w.town.wears.cloth(),
@@ -1039,7 +1171,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
             let at = w.map().tile_at(i);
             let ripe = tile.stage >= RIPE;
             let e = w.globe().delta(at, w.farmer.pos);
-            let look = if ripe && e.length() < 150.0 {
+            let look = if ripe && e.length() < 150.0 && !w.sleeps(i) {
                 // it watches the farmer come
                 let way = e.normalized();
                 (way.x * 0.9, way.y * 0.9)
@@ -1056,6 +1188,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 },
                 since: (tile.since * 24.0).floor() / 24.0,
                 dry: tile.wet <= 0.0 && tile.stage > 0 && tile.thirsty(),
+                asleep: w.sleeps(i),
                 seed: (i as u32 * 7) % 45,
                 look,
                 quirks: tile.quirks,
@@ -1070,6 +1203,20 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
             p.tag("crop", i as u32)
                 .at(q.x, q.y + 3.0, lean, 1.0, 1.0, |p| {
                     crop_art::crop(p, &plant)
+                });
+            if plant.asleep && i % 4 == 1 {
+                lamps_art::sleeps(p, q + vec2(8.0, -14.0 - 9.0 * tile.stage as f32), 1.0);
+            }
+        }
+        Thing::Lamp(i) => {
+            p.tag("lamp", i as u32)
+                .at(q.x, q.y, 0.0, 1.0, 1.0, |p| lamps_art::lamp(w, p, i));
+        }
+        Thing::Moth(i) => {
+            let (_, high, flap, face) = lamps_art::moth(w.clock as f32 / 60.0, i as u32);
+            p.tag("moth", i as u32)
+                .at(q.x, q.y - high, 0.0, 0.8, 0.8, |p| {
+                    crate::lands_art::moth(p, flap, face)
                 });
         }
         Thing::Stroller(i) => {
@@ -1099,13 +1246,12 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
         }
         Thing::Rock(i) => {
             let s = w.map().rocks[i].1;
-            p.tag("rock", i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
-                if w.planet == DRY {
-                    crate::lands_art::mesa(p, i as u32, s)
-                } else {
-                    place::rock(p, i as u32, s)
-                }
-            });
+            p.tag("rock", i as u32)
+                .at(q.x, q.y, 0.0, 1.0, 1.0, |p| match w.planet {
+                    DRY => crate::lands_art::mesa(p, i as u32, s),
+                    DARK => crate::lands_art::crystal(p, i as u32, s),
+                    _ => place::rock(p, i as u32, s),
+                });
         }
         Thing::Tree(i) => {
             let wind = gust(p.t, w.map().tree(i).x);
@@ -1113,16 +1259,20 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 .at(q.x, q.y, 0.0, 1.0, 1.0, |p| match (w.planet, i % 4) {
                     (DRY, 3) => crate::lands_art::barrel(p, i as u32),
                     (DRY, _) => crate::lands_art::cactus(p, i as u32, wind),
+                    (DARK, _) => {
+                        let i = i as u32;
+                        crate::lands_art::shroom(p, i, lamps_art::shroom_size(i))
+                    }
                     _ => place::curl_tree(p, i as u32, wind),
                 });
         }
         Thing::Flower(i) => {
             p.tag("flower", i).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
                 let wind = gust(p.t, hash(i, 1) * W);
-                if w.planet == DRY {
-                    crate::lands_art::twig(p, i, wind)
-                } else {
-                    place::star_flower(p, i, wind)
+                match w.planet {
+                    DRY => crate::lands_art::twig(p, i, wind),
+                    DARK => crate::lands_art::bellcup(p, i),
+                    _ => place::star_flower(p, i, wind),
                 }
             });
         }
@@ -1326,11 +1476,18 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                         let mast = w.town.told(crate::Ask::Mast).stage == crate::Stage::Done;
                         u32::from(mast) + 2 * u32::from(w.lake() > 0.6)
                     }
+                    town_art::Prop::Rack => w.racked(),
+                    town_art::Prop::Lighthouse => (w.beam().map_or(0.0, |b| b.0) * 1000.0) as u32,
                     town_art::Prop::Clock => (w.town.life.share(w.tuning.day) * 1000.0) as u32,
                     _ => 0,
                 };
                 town_art::prop(p, what, i as u32, w.planet, state)
             });
+            if what == town_art::Prop::Rack && w.racked() > 0 {
+                let words = w.racked().to_string();
+                p.sh1(CREAM, 2.0, rr(q.x - 17.0, q.y - 21.0, 34.0, 20.0, 8.0));
+                letters::centered(p.d, Face::Loud, q.x, q.y - 5.0, 16.0, INK, &words);
+            }
         }
         Thing::Folk(i) => {
             let v = &w.town.folk[i];
@@ -1420,6 +1577,8 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                         &ell_r(0.0, -9.0 - up, 3.0, 11.0, 0.6 + up * 0.1),
                     );
                     p.fill(GLOVE, &ell(-3.6, -13.0 - up, 2.2, 1.6));
+                } else if w.is_dark() {
+                    lamps_art::lost_bulb(p, up, i as u32);
                 } else {
                     crate::folk_art::letter(p, 0.0, -10.0 - up, trig::sin(p.t * 3.0) * 0.12, 1.0);
                 }
@@ -2053,30 +2212,47 @@ fn lit(w: &World, d: &mut DrawList, gloom: f32) {
     let mut p = Pen::new(d, t);
     p.gloom = (INK, gloom);
     // evening and night turn every color a little: nothing more is drawn for it
-    if !w.lifting() {
+    if !w.lifting() && !w.is_dark() {
         p.sun = daylight(w.town.life.share(w.tuning.day), w.tuning.night);
     }
-    ground(&look, &mut p);
-    soil(&look, &mut p);
+    let lights = lamps_art::lights(w, look.cam, t);
+    ground(&look, &mut p, &lights);
+    soil(&look, &mut p, &lights);
     laid(&look, &mut p);
     crate::water_art::on_ground(w, &mut p, look.cam);
+    let page = p.gloom;
+    if w.is_dark() {
+        let light = lamps_art::level(w.globe(), &lights, w.map().pad);
+        p.gloom = lamps_art::gloom(page, light, 0.4);
+    }
     look.each(w.map().pad, 90.0, |q| {
         p.tag("rings", 0).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
             crate::pup_art::rings(p, w.pups.len())
         });
     });
+    p.gloom = page;
     if !w.lifting() {
         mark(&look, &mut p);
+        lamps_art::spot(w, &mut p, look.cam);
     }
     let sun = p.sun;
     let lamps = lamps(w);
+    lamps_art::shaft(w, &mut p, look.cam, true);
     for (_, q, thing) in things(&look) {
         if sun != Color::WHITE {
             p.sun = near_a_lamp(&look, sun, &lamps, q);
         }
+        if w.is_dark() {
+            let at = look.cam + q - VIEW * 0.5;
+            let light = lamps_art::level(w.globe(), &lights, at);
+            p.gloom = lamps_art::gloom(page, light, thing.darkens(w));
+        }
         draw_thing(&look, &mut p, q, &thing);
     }
     p.sun = sun;
+    p.gloom = page;
+    lamps_art::shaft(w, &mut p, look.cam, false);
+    lamps_art::fireflies(w, &mut p, look.cam);
     flags(&look, &mut p);
     lanterns(&look, &mut p);
     strings(&look, &mut p);

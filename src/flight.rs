@@ -239,7 +239,7 @@ impl World {
             } else {
                 for (i, &crop) in crops.iter().enumerate() {
                     for (k, way) in [(0, -1), (1, 1)] {
-                        if art::knob(i as u32, k).contains(at) {
+                        if art::knob(i as u32, k, crops.len()).contains(at) {
                             s.row = i as u32 + 1;
                             s.load[crop as usize] = self.loads(&s.load, crop, way);
                         }
@@ -345,6 +345,7 @@ impl World {
             plan: self.crew.plan,
             fetching: self.crew.goes_on,
             water: self.water.works.clone(),
+            lights: self.leave_lights(),
             robots,
             had: self.cargo,
             quiet: 0,
@@ -396,6 +397,7 @@ impl World {
         self.crew.plan = left.plan;
         self.crew.goes_on = left.fetching;
         self.take_works(left.water);
+        self.take_lights(left.lights);
     }
 
     /// Down on another planet with a load for its store. The farm that is left goes on with the

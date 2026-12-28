@@ -848,13 +848,13 @@ pub fn shroom(p: &mut Pen, seed: u32, s: f32) {
             },
         );
         // spores rise off it
-        for i in 0..4 {
-            let u = (t * 0.16 + i as f32 / 4.0 + f * 0.13).fract();
+        for i in 0..3 {
+            let u = (t * 0.16 + i as f32 / 3.0 + f * 0.13).fract();
             let r = 2.8 * trig::sin(u * PI);
             p.fill(
                 cap,
                 &ell(
-                    (i as f32 - 1.5) * 21.0 + trig::sin(u * 7.0 + i as f32) * 7.0,
+                    (i as f32 - 1.0) * 25.0 + trig::sin(u * 7.0 + i as f32) * 7.0,
                     -h - 26.0 - u * 52.0,
                     r,
                     r,
@@ -867,8 +867,16 @@ pub fn shroom(p: &mut Pen, seed: u32, s: f32) {
 /// A mushroom's cap, `r` wide either side of the origin.
 fn hood(p: &mut Pen, r: f32, [cap, dark, spot]: [Color; 3]) {
     let ink = if r > 20.0 { 2.6 } else { 1.9 };
-    let under = p.sh1(dark, ink, ell(0.0, 2.0, r * 0.9, r * 0.3));
-    p.shade(spot, &under, &ell(0.0, 5.0, r * 0.62, r * 0.18));
+    let large = r > 20.0;
+    // a wood of them is a lot of caps, and a small one shows less
+    p.sh1(
+        if large { dark } else { spot },
+        ink,
+        ell(0.0, 2.0, r * 0.9, r * 0.3),
+    );
+    if large {
+        p.fill(spot, &ell(0.0, 5.0, r * 0.62, r * 0.18));
+    }
     let out = p.sh1(
         cap,
         ink,
@@ -886,17 +894,20 @@ fn hood(p: &mut Pen, r: f32, [cap, dark, spot]: [Color; 3]) {
             0.17,
         ),
     );
-    p.shade(
-        dark,
-        &out,
-        &ell_r(r * 0.86, -r * 0.2, r * 0.26, r * 0.8, 0.24),
-    );
-    for (x, y, k) in [
+    if large {
+        p.shade(
+            dark,
+            &out,
+            &ell_r(r * 0.86, -r * 0.2, r * 0.26, r * 0.8, 0.24),
+        );
+    }
+    let spots = [
         (-0.5, -0.46, 0.17),
-        (0.12, -0.66, 0.15),
-        (0.42, -0.3, 0.12),
-        (-0.12, -0.28, 0.09),
-    ] {
+        (0.3, -0.56, 0.16),
+        (-0.06, -0.3, 0.1),
+        (0.56, -0.2, 0.08),
+    ];
+    for (x, y, k) in spots.into_iter().take(if large { 4 } else { 2 }) {
         p.fill(spot, &ell(r * x, r * y, r * k * 1.25, r * k));
     }
 }

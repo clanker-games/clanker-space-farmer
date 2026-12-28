@@ -286,7 +286,7 @@ fn a_load_goes_from_store_to_store() {
     let mut world = at("robots");
     fly(&mut world, 2);
     fly(&mut world, 0);
-    world.store = [90, 33, 0, 0, 0, 0, 0, 0];
+    world.store = [90, 33, 0, 0, 0, 0, 0, 0, 0, 0];
     map_open(&mut world);
     let load = world.stars.as_ref().unwrap().load;
     let had = [Crop::Melon, Crop::Berry].map(|c| world.left(2).unwrap().stored(c));

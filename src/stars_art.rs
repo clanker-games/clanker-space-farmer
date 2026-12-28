@@ -13,25 +13,33 @@ use engine::prelude::*;
 use std::f32::consts::PI;
 
 const CARD: Rect = Rect::new(206.0, 350.0, 868.0, 288.0);
-const ROW: f32 = 34.0;
 
 /// Where a planet hangs on the map, and how large it is.
 pub fn ball(planet: u32) -> (Vec2, f32) {
     [
-        (vec2(186.0, 206.0), 47.0),
-        (vec2(410.0, 190.0), 69.0),
-        (vec2(700.0, 184.0), 101.0),
-        (vec2(1046.0, 192.0), 86.0),
+        (vec2(107.0, 206.0), 47.0),
+        (vec2(322.0, 190.0), 69.0),
+        (vec2(591.0, 184.0), 101.0),
+        (vec2(877.0, 192.0), 86.0),
+        (vec2(1140.0, 194.0), 78.0),
     ][nth(planet)]
 }
 
-fn row(i: u32) -> f32 {
-    CARD.y + 69.0 + i as f32 * (ROW - 7.0)
+/// How far apart the rows are, of `n`: closer once there is a crop from every planet.
+fn pitch(n: usize) -> f32 {
+    if n > 8 { 22.6 } else { 27.0 }
 }
 
-/// Fewer, and more, of the crop on a row.
-pub fn knob(i: u32, k: u32) -> Rect {
-    Rect::new(CARD.x + 412.0 + k as f32 * 116.0, row(i) - 13.0, 34.0, 27.0)
+/// The middle of a row, of `n`.
+fn row(i: u32, n: usize) -> f32 {
+    CARD.y + 55.5 + pitch(n) * 0.5 + i as f32 * pitch(n)
+}
+
+/// Fewer, and more, of the crop on a row, of `n`.
+pub fn knob(i: u32, k: u32, n: usize) -> Rect {
+    let high = pitch(n);
+    let x = CARD.x + 412.0 + k as f32 * 116.0;
+    Rect::new(x, row(i, n) - high * 0.5, 34.0, high)
 }
 
 pub fn go_button() -> Rect {
@@ -268,7 +276,7 @@ fn load(w: &World, p: &mut Pen, s: &crate::Stars) {
             p.d,
             Face::Plain,
             CARD.x + 28.0,
-            row(1),
+            row(1, 1),
             24.0,
             BROWN,
             "There are no crops here to take along.",
@@ -317,8 +325,9 @@ fn load(w: &World, p: &mut Pen, s: &crate::Stars) {
         letters::centered(p.d, Face::Plain, at.center().x, y, 22.0, INK, &words);
     }
     let wanted = w.wanted_on(s.to);
+    let n = crops.len();
     for (i, crop) in crops.into_iter().enumerate() {
-        line(w, p, s, i as u32, crop, wanted[crop as usize]);
+        line(w, p, s, (i as u32, n), crop, wanted[crop as usize]);
     }
     for (at, words, color, ink) in [
         (go_button(), "{a} Fly", LEAF, GLOVE),
@@ -330,17 +339,26 @@ fn load(w: &World, p: &mut Pen, s: &crate::Stars) {
     }
 }
 
-fn line(w: &World, p: &mut Pen, s: &crate::Stars, i: u32, crop: Crop, wanted: u32) {
-    let y = row(i);
+fn line(w: &World, p: &mut Pen, s: &crate::Stars, (i, n): (u32, usize), crop: Crop, wanted: u32) {
+    let (y, high) = (row(i, n), pitch(n));
     let here = s.row == i + 1;
     p.tag("line", i);
     if here {
-        p.fill(GOLD_L, &rr(CARD.x + 16.0, y - 15.0, 612.0, ROW - 5.0, 12.0));
+        p.fill(
+            GOLD_L,
+            &rr(CARD.x + 16.0, y - high * 0.5 - 1.0, 612.0, high + 2.0, 11.0),
+        );
     }
-    p.at(CARD.x + 42.0, y + 9.0, 0.0, 0.64, 0.64, |p| {
-        crate::crop_art::picked(p, crop)
-    });
-    let size = 21.0;
+    let small = high / 27.0;
+    p.at(
+        CARD.x + 42.0,
+        y + 9.0 * small,
+        0.0,
+        0.64 * small,
+        0.64 * small,
+        |p| crate::crop_art::picked(p, crop),
+    );
+    let size = 21.0 * small.sqrt();
     letters::text(
         p.d,
         Face::Plain,
@@ -366,14 +384,14 @@ fn line(w: &World, p: &mut Pen, s: &crate::Stars, i: u32, crop: Crop, wanted: u3
         letters::text(p.d, Face::Plain, CARD.x + 304.0, y + 7.0, size, RED, &words);
     }
     for (k, words) in [(0, "-"), (1, "+")] {
-        let at = knob(i, k);
+        let at = knob(i, k, n);
         p.sh1(GLOVE, 2.2, rr(at.x, at.y, at.w, at.h, 9.0));
         letters::centered(
             p.d,
             Face::Loud,
             at.center().x,
-            at.y + 21.0,
-            22.0,
+            at.center().y + 7.5,
+            22.0 * small,
             INK,
             words,
         );
@@ -381,9 +399,9 @@ fn line(w: &World, p: &mut Pen, s: &crate::Stars, i: u32, crop: Crop, wanted: u3
     letters::centered(
         p.d,
         Face::Loud,
-        (knob(i, 0).right() + knob(i, 1).x) / 2.0,
-        y + 8.0,
-        23.0,
+        (knob(i, 0, n).right() + knob(i, 1, n).x) / 2.0,
+        y + 8.0 * small,
+        23.0 * small,
         INK,
         &s.load[crop as usize].to_string(),
     );

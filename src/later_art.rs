@@ -1,7 +1,6 @@
-//! Eight crops for the later planets, and what waits in the caves of the mines. Six of them grow
-//! on Cushion, Roundabout and Biscuit; the bluetip and the moonleek are drawn ahead, on the dark
-//! planet of `lands.rs`, and not in the game yet. `sheet:later` and `sheet:mines` show them. The
-//! names are only names to work with.
+//! Eight crops for the later planets, and what waits in the caves of the mines. The crops grow
+//! two to a planet, on Cushion, Roundabout, Biscuit and Nightcap. `sheet:later` and
+//! `sheet:mines` show them.
 
 use crate::crop_art::{Plant, growing, leaf};
 use crate::pen::{pal::*, *};
@@ -73,7 +72,7 @@ pub const LIME: Color = Color::hex(0xb7d93c);
 const LIME_S: Color = Color::hex(0x7fa522);
 const WINE: Color = Color::hex(0xa9536a);
 const SHOOT: Color = Color::hex(0xc9cf6a);
-const PALE: Color = Color::hex(0xdfeadb);
+pub const PALE: Color = Color::hex(0xdfeadb);
 const PALE_S: Color = Color::hex(0xb0c8b4);
 const DEEP: Color = Color::hex(0x2f6d5c);
 
@@ -106,6 +105,7 @@ fn bladed(x: f32, lean: f32, h: f32, w: f32, curl: f32) -> Out {
 fn eyes(p: &mut Pen, o: &Plant, x: f32, y: f32, apart: f32, r: f32) {
     let open = match o.since {
         _ if o.stage < RIPE => return,
+        _ if o.asleep => 0.0,
         s if s < 0.12 => 0.0,
         s if s < 0.6 => 1.15,
         _ => blink(p.t, o.seed),
@@ -761,18 +761,15 @@ fn moonleek(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
         p.at(side * (w + 0.8), 4.0, side * 0.05 + sway, 1.0, 1.0, |p| {
             let after = trig::sin(p.t * TAU * 1.6 - 1.0 - i as f32 * 0.6)
                 * if stage == 4 { 0.06 } else { 0.02 };
-            for (j, (lean, l)) in [(-0.2, 30.0), (0.22, 29.0), (0.02, 34.0)]
-                .into_iter()
-                .enumerate()
-            {
-                let c = if j == 2 { TEAL } else { DEEP };
+            // a field of it is a lot of leaves, so there are two to a stalk
+            for (lean, l, c) in [(side * 0.3, 29.0, DEEP), (side * -0.08, 34.0, TEAL)] {
                 p.at(0.0, -h * 0.86, 0.0, 1.0, 1.0, |p| {
                     blade(
                         p,
                         lean * 6.0,
                         lean + side * 0.14 + after,
                         l * k,
-                        w * 0.62,
+                        w * 0.74,
                         (lean + side * 0.2) * 0.9,
                         c,
                     )
@@ -800,24 +797,12 @@ fn moonleek(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
                 &stalk,
                 &rr(w * 0.3, -h * 1.2, w * 2.0, h * 1.6, 0.0),
             );
-            if stage >= 2 {
-                p.line(
-                    &[(-w * 0.8, -h * 0.94), (0.0, -h * 0.8), (w * 0.8, -h * 0.94)],
-                    1.4,
-                    PALE_S,
-                );
+            // one of the two looks about
+            if i == 1 {
+                eyes(p, o, 0.0, -h * 0.52, 3.7, 3.3);
+                let face = crate::lab_art::Face::at(0.0, -h * 0.5, w * 1.1);
+                crate::lab_art::face(p, o, &face);
             }
-            eyes(
-                p,
-                &Plant {
-                    seed: o.seed + i as u32 * 13,
-                    ..*o
-                },
-                0.0,
-                -h * 0.52,
-                3.4,
-                3.0,
-            );
         });
     }
 }

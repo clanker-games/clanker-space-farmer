@@ -58,7 +58,8 @@ fn done_button() -> Rect {
 /// Where a planet hangs over the page, and how large it is.
 fn small(planet: u32) -> (Vec2, f32) {
     let (at, r) = ball(planet);
-    (vec2(at.x, 100.0 + at.y * 0.28), r * 0.72)
+    // a little closer together, as what lies on each is told beside it
+    (vec2(64.0 + at.x * 0.9, 100.0 + at.y * 0.28), r * 0.72)
 }
 
 impl World {
@@ -654,7 +655,7 @@ pub fn chip(w: &World, p: &mut Pen) {
             p.fill(COATS[i], &ell(q, y, 2.0, 2.0));
         }
         for (at, planet) in [(a, pup_.route.from), (b, pup_.route.to)] {
-            let r = [8.0, 9.5, 12.0, 10.5][nth(planet)];
+            let r = [8.0, 9.5, 12.0, 10.5, 10.0][nth(planet)];
             p.sh1(crate::view::land_of(planet).ground, 2.0, ell(at, y, r, r));
         }
         let (lo, hi) = (a + 13.0, b - 13.0);

@@ -1129,6 +1129,8 @@ fn whereabouts(w: &World, who: Who) -> &'static str {
         Spot::Robots => "With your robots",
         Spot::Pond(_) if w.planet == crate::DRY => "By the water tower",
         Spot::Pond(_) => "By the pond",
+        Spot::Lamps => "By your lamps",
+        Spot::Lighthouse => "At the lighthouse",
         Spot::Cave => "By the cave",
         Spot::Evening if w.comes_over() => "Over at your place",
         Spot::Evening => "Out for the evening",

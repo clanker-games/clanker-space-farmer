@@ -154,7 +154,15 @@ fn every_start_of_the_farms_steps_and_draws() {
 /// in no less.
 #[test]
 fn a_farm_brings_in_the_same_with_nobody_there() {
-    let starts = ["crew", "moss_crew", "main", "dry", "quirks", "robots"];
+    let starts = [
+        "crew",
+        "moss_crew",
+        "main",
+        "dry",
+        "dark",
+        "quirks",
+        "robots",
+    ];
     let all = starts.into_iter().flat_map(|s| [(s, true), (s, false)]);
     let all: Vec<_> = all
         .map(|(start, every)| {
@@ -168,8 +176,8 @@ fn a_farm_brings_in_the_same_with_nobody_there() {
                         r.order.then = Some(Then::Go(1));
                     }
                 }
-                here.asked = 0b1111;
-                here.flown = 0b1111;
+                here.asked = 0b11111;
+                here.flown = 0b11111;
                 here.farmer.pos = DOOR + vec2(0.0, 20.0);
                 hold(&mut here, Input::NONE, 2);
                 let mut gone = here.clone();
@@ -196,6 +204,7 @@ fn a_farm_brings_in_the_same_with_nobody_there() {
                 assert_eq!(left.cargo, here.cargo, "{start}");
                 assert_eq!(left.crates, here.crates, "{start}");
                 assert_eq!(left.water, here.water.works, "{start}");
+                assert_eq!(left.lights, here.night.works, "{start}");
                 let look = |tiles: &[Tile]| -> Vec<_> {
                     tiles.iter().map(|t| (t.crop, t.stage, t.picks)).collect()
                 };
@@ -565,6 +574,7 @@ fn a_farm_that_stops_says_why() {
         Fares::Stopped(Lacks::CratesFull),
         Fares::Stopped(Lacks::NobodyPicks),
         Fares::Works,
+        Fares::Alone,
     ];
     assert_eq!(said.collect::<Vec<_>>(), want);
     // and nobody at all is no fault

@@ -11,7 +11,7 @@ One tiny planet, about fifteen minutes, one question: is it fun to watch the rob
 - The word "then", once 150 crops are in the rocket: one more blank in each order, for where a robot goes on when its first place wants nothing.
 - A big can, once a hundred crops are in the rocket: it waters twelve tiles, not six. The owner, playing, wanted one by the end.
 - The weld: a clean one plows more tiles before the tractor cracks again.
-- The rocket takes 120 of each crop. Launching it opens the way to the other planets (see "Four planets").
+- The rocket takes 120 of each crop. Launching it opens the way to the other planets (see "Five planets").
 
 ## Choices that were left open, and what was taken
 
@@ -43,16 +43,16 @@ The end card never begins a new game, since that would save over the farm: it fl
 
 It takes 160 of each, and a big basket comes at 80 crops.
 
-## Four planets
+## Five planets
 
 The owner asked for larger planets later in the game, so that it takes longer to go round and the town is farther away, with a couple of neighbors on each planet and a main one that has more of the town, and for a home on each planet to decorate. He said that certain plants should grow only on certain planets, and that he wants to go back and forth. The names, sizes, crops of the large one, who lives where and every number are proposals.
 
-| | Pebble | Cushion | Roundabout, the main one | Biscuit, the dry one |
-|---|---|---|---|---|
-| Size in tiles | 32 by 28, as before | 48 by 42 | 80 by 70 | 64 by 56 |
-| Once round sideways, on foot | 8.3 s | 12.6 s | 20.9 s | 16.8 s |
-| Crops that grow only there | gold melons, droopberries | bellvines, pinkroots | limestalks, cloudberries | tealbulbs, rusttips |
-| Who lives there | Burr with his shop, Gasket | Dash's mail stop | Crumb, Blip, Dash and the post, the market, the notice board | Gasket's second boiler, Dash's mail stop |
+| | Pebble | Cushion | Roundabout, the main one | Biscuit, the dry one | Nightcap, the dark one |
+|---|---|---|---|---|---|
+| Size in tiles | 32 by 28, as before | 48 by 42 | 80 by 70 | 64 by 56 | 56 by 49 |
+| Once round sideways, on foot | 8.3 s | 12.6 s | 20.9 s | 16.8 s | 14.7 s |
+| Crops that grow only there | gold melons, droopberries | bellvines, pinkroots | limestalks, cloudberries | tealbulbs, rusttips | bluetips, moonleeks |
+| Who lives there | Burr with his shop, Gasket | Dash's mail stop | Crumb, Blip, Dash and the post, the market, the notice board | Gasket's second boiler, Dash's mail stop | Burr, who keeps the lighthouse, Dash's mail stop |
 
 - From the rocket on Roundabout to the town is 11 seconds on foot along a road, and 5.4 on the tractor, which is quick on it.
 - Filling a rocket the first time opens the star map, where the planets are seen from space and turn slowly, each farm a green patch that grows with what is planted. From then on the rocket flies wherever you like, back too, as often as you like, and nothing has to be full.
@@ -60,7 +60,7 @@ The owner asked for larger planets later in the game, so that it takes longer to
 - A farm goes on while you are away, with the robots who stay on it (see "Farms that keep running").
 - Tools, cogs, the biology table, the bench and the box of decorations fly along, and so does every robot that is not told to stay. Fields, stores, what stands on the farm and the home stay. Robots remember the orders they had on each planet.
 - Limestalks bear two at a time and drink for two. Cloudberries grow twice as fast after dark.
-- Several favors want a crop from elsewhere, and the market buys four of one for 8 cogs. A bot does all 28 favors in just under an hour with thirteen flights.
+- Several favors want a crop from elsewhere, and the market buys four of one for 8 cogs. A bot does all 34 favors in an hour and a quarter with eighteen flights.
 - On the way there is something to find: a windmill, a sleeping robot, a lake with ducks, a kettle as large as a house, a wrecked rocket, stones that sing, and a ring of toadstools on Cushion.
 - The home is a house under a hat with a bed and a chest. It is for decorating only: any piece can stand in it, with six papers and five floors to choose from, and each home keeps what is put there.
 - Saves from before open with their farm as it was.
@@ -78,11 +78,26 @@ The owner asked for lots of automation and picked the dry planet as the next pie
 - To see there: a stone arch, a dry lake with a boat that hopes, cactuses with faces, tumbleweeds. The Thirstday picnic is by the lake all the same.
 - Five favors: a first row on the pipes, letters washed up round the lake, a mast of limestalks for the boat (it gets its sail), rusttips for Crumb's biscuits and tealbulbs for Burr's street pump.
 
+### Farming by lamplight
+
+The owner said that some plants should grow only on some planets, had the dark planet drawn early, and picked it to be played next. His are the dark and the two crops. The rest is a proposal, the name too; the numbers begin at `lamps` in `tuning.toml`.
+
+- It is always night, and a crop grows only while light is on it. In the dark it sleeps: it doesn't grow, doesn't dry and is not lost, so a farm without lamps is slow and never punished.
+- Four lamps hang in a rack by the rocket. Take one, carry it to a row, and either stand it there or send it strolling: it hops up and down along the row on its three legs, and lights less of it at a time but all of it in turn. A ring on the ground shows how far it would shine and stroll before you let go. Ten more lamps cost 4 to 10 cogs each.
+- A lighthouse stands between the rocket and the street, and its light goes round every eleven seconds, over the second field. Three larger lenses, for 14, 26 and 42 cogs, light more at once.
+- Bluetips grow only while they are lit, and nearly twice as fast under two lamps: lamps stood close together are for them. Moonleeks soak light up and grow on by it for twelve seconds, so the lighthouse alone or a strolling lamp keeps a whole row of them awake.
+- Lit pieces of your own light crops too, so a garden of lanterns works, and a glowing crop off the biology table grows by its own light at half the pace. The farmer's hat has a lamp, which wakes whatever they stand by.
+- Robots need nothing new. With the four lamps out they bring in 100 crops in five minutes, and 57 with none. A farm left behind keeps its lamps and its lighthouse going.
+- Warm light is light to grow by. What glows teal, violet or orange is only pretty: mushrooms as tall as trees, crystals, small bell flowers.
+- To see there: a pond with the moon in it, a lighthouse with a face, and a hill that went to sleep with its cap on.
+- Six favors: a first lamp by a row, five bulbs that rolled off in the dark, a lamp sent for a stroll, cloudberries to light Dash's bag, moonleeks for a soup that puts Burr to sleep, and a mustache of bluetips for Blip.
+- It draws in 31 ms at its fullest at 1920x1080 on a machine where Biscuit takes 26, and in 25 elsewhere on it. Drawn ahead, with less on it, it took 32 to 37. What costs is the height of each shape, so each light has two rings and not three, a leek two leaves to a stalk, and nothing has a rim of light.
+
 ### Farms that keep running
 
 The owner picked this as the next piece, so that rocket routes always have something to carry: robots and pipes keep working on a farm you flew away from. Everything else here is a proposal.
 
-- Every farm takes the same steps, near or far. A farm whose robots look after all of it brings in exactly as much with you gone as with you standing idle on it, to the crop, which a test holds on all four planets.
+- Every farm takes the same steps, near or far. A farm whose robots look after all of it brings in exactly as much with you gone as with you standing idle on it, to the crop, which a test holds on all five planets.
 - Before the first flight from a farm a page asks who stays: up to come along, down to stay, or everybody at once in one press. It says which of the four jobs nobody sees to and what comes of that. After that the choice holds, and is changed from the star map.
 - There are no new robots: the four that wake with a rocket and up to eight built ones are shared out among the farms, and each built one takes a light wherever it works. That is the choice to make. Biscuit with its pipes needs the fewest.
 - A robot who stays belongs to its farm. It is there when you come back, and stays again until you take it along.
@@ -310,14 +325,4 @@ A bot that never hesitates fills the rocket in about ten minutes, one that rests
 
 - More of the mines: deeper floors, or caves whose rock has a trick of its own.
 - The first prototype's tractor has a long swept hood and handlebars, and its farmer a yellow helmet with a dark visor: a second tractor and a second suit, perhaps.
-- A dark planet, which the owner asked to have drawn along with the dry one. It is drawn in `src/lands.rs` and nobody can fly there yet. Everything about it but the dark and his crops is a proposal:
-
-  | | Dark |
-  |---|---|
-  | Crops as drawn, three to a planet; cloudberry now grows on Roundabout | cloudberry, bluetip, moonleek |
-  | The rule it changes | bluetips and moonleeks grow only by lamplight; cloudberries light themselves |
-  | Its landmarks | a lighthouse whose light goes round, a pond with the moon in it |
-  | What grows wild | mushrooms as tall as trees, crystals |
-
-  Before it is played on it wants a cheaper frame: at 1920x1080 it draws in about 34 ms on a machine where the farm takes 22. The dry one took 30 without anything over it and now takes 27 with everything: its rusttips, rocks and pipes are drawn with fewer and slimmer shapes. What costs is the height of each shape, and more than two edges in a row of pixels.
-- Crops for other planets, the owner's other old ones, six of which now grow on Cushion, Roundabout and Biscuit, and two drawn on the dark planet: a purple berry cluster, blue-tipped grass in green and in rust, a red stalk with lime fruit, a teal bulb with yellow shoots, and a pale leek with dark leaves.
+- Crops for other planets, the owner's other old ones, all of which now grow on Cushion, Roundabout, Biscuit and Nightcap: a purple berry cluster, blue-tipped grass in green and in rust, a red stalk with lime fruit, a teal bulb with yellow shoots, and a pale leek with dark leaves.
