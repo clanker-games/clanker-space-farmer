@@ -18,7 +18,13 @@ use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
 
-pub const SHEETS: [&str; 46] = [
+pub const SHEETS: [&str; 52] = [
+    "diggers",
+    "hoppers",
+    "mole",
+    "toad",
+    "cart",
+    "wet",
     "bouts",
     "bouts2",
     "rollers",
@@ -316,6 +322,182 @@ pub fn draw(world: &World, d: &mut DrawList) {
                             later_art::brute(p, Brutal::Doze, 0.0)
                         })
                     }),
+                ],
+            )
+        }
+        "diggers" | "hoppers" => {
+            let kind = if world.choice.0 == 0 {
+                Vermin::Digger
+            } else {
+                Vermin::Hopper
+            };
+            let one = |act| {
+                move |p: &mut Pen, u: f32| {
+                    // the share of a hop it is off the ground for
+                    let hop = trig::sin((u / 0.55).min(1.0) * PI);
+                    let roams = act == Antic::Roam;
+                    pest_art::critter(
+                        p,
+                        &Critter {
+                            kind,
+                            act,
+                            u,
+                            high: match (kind, act) {
+                                (_, Antic::Off) => 96.0 * u * (1.0 - u),
+                                (_, Antic::Out) => 50.0 * trig::sin(u * PI),
+                                (Vermin::Hopper, Antic::Dash) => 62.0 * trig::sin(u * PI),
+                                (Vermin::Hopper, Antic::Roam) => 26.0 * hop,
+                                _ => 0.0,
+                            },
+                            way: vec2(1.0, 0.0),
+                            walked: u,
+                            stride: if roams { vec2(34.0, 0.0) } else { Vec2::ZERO },
+                            seed: 0,
+                        },
+                    );
+                }
+            };
+            rows(
+                d,
+                1.1,
+                9,
+                &[
+                    ("Out", 0.8, &one(Antic::Out)),
+                    ("Roam", 0.6, &one(Antic::Roam)),
+                    ("Crouch", 0.7, &one(Antic::Crouch)),
+                    ("Dash", 0.5, &one(Antic::Dash)),
+                    ("Flat", 1.7, &one(Antic::Flat)),
+                    ("Off", 0.7, &one(Antic::Off)),
+                ],
+            )
+        }
+        "mole" => {
+            let one = |act, stride: Vec2| {
+                move |p: &mut Pen, u: f32| {
+                    crate::boss_art::mole(p, act, u, stride);
+                }
+            };
+            let still = Vec2::ZERO;
+            rows(
+                d,
+                0.56,
+                9,
+                &[
+                    ("Doze", 3.0, &one(Brutal::Doze, still)),
+                    ("Whistle", 1.5, &one(Brutal::Roar, still)),
+                    ("Under", 0.5, &one(Brutal::Stomp, vec2(160.0, 30.0))),
+                    ("Up", 1.2, &one(Brutal::Swipe, still)),
+                    ("Winded", 1.25, &one(Brutal::Winded, still)),
+                    ("Reel", 0.5, &one(Brutal::Reel, still)),
+                    ("Beaten", 2.0, &one(Brutal::Beaten, still)),
+                    ("Off home", 0.6, &one(Brutal::Sulk, vec2(-160.0, 60.0))),
+                ],
+            )
+        }
+        "cart" => {
+            use crate::pit_art::{self, Trolley};
+            let one = |way: Vec2, wild, load| {
+                move |p: &mut Pen, u: f32| {
+                    let cart = Trolley {
+                        at: Vec2::ZERO,
+                        way,
+                        s: u * 68.0,
+                        pace: 200.0,
+                        wild,
+                        load,
+                        since: if wild { u * 1.4 } else { 9.0 },
+                    };
+                    pit_art::cart(p, &cart);
+                }
+            };
+            let (over, down, up) = (vec2(1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0));
+            rows(
+                d,
+                0.86,
+                9,
+                &[
+                    ("Wild", 0.4, &one(over, true, [0; 3])),
+                    ("Loaded", 0.4, &one(over, false, [4, 3, 2])),
+                    ("Toward", 0.4, &one(down, true, [0; 3])),
+                    ("Away", 0.4, &one(up, false, [0, 3, 0])),
+                    ("Luggage", 1.0, &|p: &mut Pen, u| {
+                        pit_art::luggage(p, (u * 9.0) as u32);
+                    }),
+                    ("Frame", 1.0, &|p: &mut Pen, _| pit_art::frame(p, 80.0, 1)),
+                    ("Bin", 0.5, &|p: &mut Pen, u| {
+                        pit_art::bin(p, u > 0.3, u - 0.3)
+                    }),
+                ],
+            )
+        }
+        "wet" => {
+            use crate::pit_art;
+            use crate::spouts::Spout;
+            rows(
+                d,
+                0.7,
+                9,
+                &[
+                    ("Bubbles", 1.3, &|p: &mut Pen, u| {
+                        pit_art::spout(p, Spout::Bubbles(u), false);
+                    }),
+                    ("Blows", 0.9, &|p: &mut Pen, u| {
+                        pit_art::spout(p, Spout::Blows(u), false);
+                    }),
+                    ("Calm", 2.0, &|p: &mut Pen, _| {
+                        pit_art::spout(p, Spout::Still(0.0), true);
+                    }),
+                    ("Pool", 2.0, &|p: &mut Pen, u| {
+                        pit_art::pool(p, (u * 9.0) as u32)
+                    }),
+                    ("Fern", 2.0, &|p: &mut Pen, u| {
+                        pit_art::fern(p, (u * 9.0) as u32)
+                    }),
+                    ("Spring", 9.0, &|p: &mut Pen, u| {
+                        p.at(0.0, 0.0, 0.0, 0.55, 0.55, |p| {
+                            pit_art::basin(p);
+                            pit_art::spring(p, u * 1.4);
+                        });
+                    }),
+                ],
+            )
+        }
+        "toad" => {
+            use crate::boss_art::{Toad, toad};
+            use crate::bosses::{LANDS, LIFTS};
+            let one = |act: Brutal, lash: bool| {
+                move |p: &mut Pen, u: f32| {
+                    let k = ((u - LIFTS) / (LANDS - LIFTS)).clamp(0.0, 1.0);
+                    let high = match act {
+                        Brutal::Swipe if !lash => trig::sin(k * PI) * 60.0,
+                        Brutal::Sulk => trig::sin((u / 0.6).min(1.0) * PI) * 46.0,
+                        _ => 0.0,
+                    };
+                    let o = Toad {
+                        act,
+                        u,
+                        lash,
+                        reach: vec2(120.0, 26.0),
+                        high,
+                        way: 1.0,
+                    };
+                    toad(p, &o);
+                }
+            };
+            rows(
+                d,
+                0.5,
+                9,
+                &[
+                    ("Doze", 3.0, &one(Brutal::Doze, false)),
+                    ("Croak", 1.5, &one(Brutal::Roar, false)),
+                    ("Leap", 1.35, &one(Brutal::Swipe, false)),
+                    ("Flat out", 1.25, &one(Brutal::Winded, false)),
+                    ("Tongue", 1.35, &one(Brutal::Swipe, true)),
+                    ("Stuck", 1.25, &one(Brutal::Winded, true)),
+                    ("Reel", 0.5, &one(Brutal::Reel, false)),
+                    ("Beaten", 2.0, &one(Brutal::Beaten, false)),
+                    ("Off home", 0.6, &one(Brutal::Sulk, false)),
                 ],
             )
         }
@@ -1066,6 +1248,8 @@ fn den(world: &World, d: &mut DrawList, cleared: bool) {
         sore: false,
         cam: vec2(16.0 * 48.0, 8.6 * 48.0),
         cleared: if cleared { 1.0 } else { 0.0 },
+        cart: None,
+        tide: 0.0,
     };
     cave::draw(d, t, &scene);
 }
@@ -1098,6 +1282,8 @@ fn hall(world: &World, d: &mut DrawList) {
         sore: false,
         cam: vec2(480.0, 330.0),
         cleared: 0.0,
+        cart: None,
+        tide: 0.0,
     };
     cave::draw(d, t, &scene);
 }
@@ -1229,6 +1415,8 @@ fn mine(world: &World, d: &mut DrawList) {
             sore: false,
             cam: cam + vec2(0.0, thud),
             cleared: 0.0,
+            cart: None,
+            tide: 0.0,
         };
         cave::draw(d, t, &scene);
         let on_screen = |q: Vec2| q - cam + middle;
@@ -1269,6 +1457,8 @@ fn mine(world: &World, d: &mut DrawList) {
             sore: false,
             cam: vec2(896.0, 392.0),
             cleared: ease((s - 1.7) / 1.9),
+            cart: None,
+            tide: 0.0,
         };
         cave::draw(d, t, &scene);
         let at = lair() - vec2(256.0, 80.0) - vec2(0.0, 32.0);
@@ -1305,6 +1495,8 @@ fn mine(world: &World, d: &mut DrawList) {
             sore: false,
             cam: vec2(768.0, 392.0),
             cleared: 1.0,
+            cart: None,
+            tide: 0.0,
         };
         cave::draw(d, t, &scene);
         if s < 1.0 {

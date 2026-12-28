@@ -225,6 +225,8 @@ pub(crate) const STEPS: f32 = 12.5;
 
 /// The pump's place among the ponds.
 const PUMP: u32 = 9;
+/// And the lake's, once it is back.
+const LAKE: u32 = 8;
 
 /// What A would do, here and now.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -536,6 +538,10 @@ impl World {
                 if beside(self.map().water(0)) {
                     return Ok(Chore::Fill(0));
                 }
+                let shore = self.map().well.map(|well| well.lake);
+                if self.lake() >= 1.0 && shore.is_some_and(beside) {
+                    return Ok(Chore::Fill(LAKE));
+                }
                 if beside(self.map().water(1)) {
                     return if self.water.works.level >= 1.0 {
                         Ok(Chore::Fill(1))
@@ -830,6 +836,7 @@ impl World {
                 self.farmer.busy = 0.45;
                 let at = match self.pump() {
                     Some(at) if p == PUMP => at + vec2(-22.0, 2.0),
+                    _ if p == LAKE => from + vec2(16.0 * lean_x(self.farmer.facing), 4.0),
                     _ => bank(self, p as usize, from),
                 };
                 self.splash(at, 0.12);

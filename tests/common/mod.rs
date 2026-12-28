@@ -822,6 +822,16 @@ impl Bot {
             a: tap,
             ..Input::NONE
         };
+        // the cart, a spout, or a blow of the mole's or the toad's
+        if floors(w.planet) == 1
+            && !self.brave
+            && let Some(way) = w.hazard(den.pos)
+        {
+            let to = [way, way * -1.0]
+                .into_iter()
+                .find(|&way| w.stands_free(den.pos + way * 50.0));
+            return go(to.unwrap_or(way) * 60.0);
+        }
         if !w.quiet_on(den.floor) || den.rouse > 0.0 {
             // the next lot is asleep in a lair of its own
             if let Some(lair) = w.lair(den.floor)
@@ -837,7 +847,12 @@ impl Bot {
             let e = foe.pos - den.pos;
             let near = vec2(e.x / 92.0, e.y / 46.0).length() < 1.0;
             return match foe.act {
-                Brutal::Swipe if !self.brave && !foe.landed && e.length() < 190.0 => {
+                Brutal::Swipe
+                    if foe.who == Boss::Brute
+                        && !self.brave
+                        && !foe.landed
+                        && e.length() < 190.0 =>
+                {
                     // whichever way gets the farmer farthest from him
                     let ways = [
                         vec2(1.0, 0.0),
@@ -864,6 +879,8 @@ impl Bot {
                         .max_by(|&a, &b| after(a).total_cmp(&after(b)));
                     go(best.unwrap_or(ways[0]) * 40.0)
                 }
+                // under the ground or in the air: let them come
+                _ if foe.hidden() => Input::NONE,
                 _ if near => press,
                 _ => go(toward(plan, den.pos, foe.pos) - den.pos),
             };
@@ -913,6 +930,19 @@ impl Bot {
         {
             // across its way, to the side the farmer is on already, and off the wall
             let e = den.pos - p.pos;
+            if p.kind == Vermin::Digger {
+                return go(if e.length() < 80.0 {
+                    let e = if e.length() < 1.0 { vec2(1.0, 0.0) } else { e };
+                    let to = e.normalized() * 60.0;
+                    if w.stands_free(den.pos + to) {
+                        to
+                    } else {
+                        to * -1.0
+                    }
+                } else {
+                    Vec2::ZERO
+                });
+            }
             let side = vec2(-p.way.y, p.way.x);
             let mut to = side * if e.dot(side) < 0.0 { -1.0 } else { 1.0 };
             if !w.stands_free(den.pos + to * 60.0) {

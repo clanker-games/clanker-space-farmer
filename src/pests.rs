@@ -9,6 +9,8 @@ use crate::den::{Den, Mark, apart, slide, within};
 use crate::later_art::Brutal;
 use crate::looks::LONG;
 use crate::pest_art::{Antic, Critter, Vermin};
+use crate::planet::{DRY, MAIN};
+use crate::robot_art::Kind;
 use crate::view::hash;
 use crate::{Event, Way, World};
 use engine::prelude::*;
@@ -17,14 +19,30 @@ use serde::{Deserialize, Serialize};
 /// How many lots of them live in a planet's cave.
 pub const WAVES: u32 = 2;
 
-/// And on a floor of it: three in the cellar, two before the brute's bed.
-pub fn waves(floor: u32) -> u32 {
-    if floor == 1 { 3 } else { WAVES }
+/// And on a floor of it: three in the cellar, two before the brute's bed, and three in the old
+/// mine and in the wet cave.
+pub fn waves(planet: u32, floor: u32) -> u32 {
+    if floor == 1 || cave::floors(planet) == 1 {
+        3
+    } else {
+        WAVES
+    }
 }
 
 /// Who comes in the lot of this number on a planet's floor.
 pub fn lot(planet: u32, floor: u32, wave: u32) -> &'static [Vermin] {
-    use Vermin::{Flapper, Nipper, Roller};
+    use Vermin::{Digger, Flapper, Hopper, Nipper, Roller};
+    match (planet, wave) {
+        // the mole's pupils, and whoever moved in with them
+        (MAIN, 0) => return &[Digger, Digger, Nipper],
+        (MAIN, 1) => return &[Digger, Flapper, Digger, Flapper],
+        (MAIN, _) => return &[Digger, Roller, Digger, Nipper, Digger],
+        // the toad's children
+        (DRY, 0) => return &[Hopper, Nipper, Hopper],
+        (DRY, 1) => return &[Flapper, Hopper, Hopper, Flapper],
+        (DRY, _) => return &[Hopper, Nipper, Hopper, Flapper, Hopper],
+        _ => {}
+    }
     match (planet % 2, floor, wave) {
         (0, 0, 0) => &[Nipper, Nipper, Nipper],
         (0, 0, 1) => &[Nipper, Flapper, Nipper, Flapper],
@@ -91,17 +109,19 @@ impl Pest {
 
     /// Seconds an act lasts.
     fn lasts(&self) -> f32 {
-        let of = |nipper, flapper, roller| match self.kind {
+        let of = |nipper, flapper, roller, digger, hopper| match self.kind {
             Vermin::Nipper => nipper,
             Vermin::Flapper => flapper,
             Vermin::Roller => roller,
+            Vermin::Digger => digger,
+            Vermin::Hopper => hopper,
         };
         match self.act {
             Antic::Out => 0.8,
             Antic::Roam => LONG,
-            Antic::Crouch => of(0.6, 0.6, 0.8),
-            Antic::Dash => of(0.42, 0.85, 0.8),
-            Antic::Flat => of(1.8, 1.1, 2.3),
+            Antic::Crouch => of(0.6, 0.6, 0.8, 0.8, 0.6),
+            Antic::Dash => of(0.42, 0.85, 0.8, 0.45, 0.6),
+            Antic::Flat => of(1.8, 1.1, 2.3, 1.9, 1.6),
             Antic::Off => 0.7,
         }
     }
@@ -113,7 +133,18 @@ impl Pest {
 
     /// Whether the wrench can get at it.
     pub fn open(&self) -> bool {
-        self.about() && (self.act != Antic::Out || self.spent > 0.5)
+        self.about() && !self.under() && (self.act != Antic::Out || self.spent > 0.5)
+    }
+
+    /// Under the ground, where only a mound shows.
+    pub fn under(&self) -> bool {
+        self.kind == Vermin::Digger && matches!(self.act, Antic::Roam | Antic::Crouch)
+    }
+
+    /// Whether a robot's tool gets at it: water, a drill and a hook also get at who is under
+    /// the ground.
+    pub(crate) fn open_to(&self, kind: Kind) -> bool {
+        self.open() || self.under() && matches!(kind, Kind::Waterer | Kind::Planter | Kind::Hauler)
     }
 
     /// It has a shell no wrench gets through, but on its back.
@@ -161,7 +192,7 @@ impl World {
     }
 
     pub fn quiet_on(&self, floor: u32) -> bool {
-        self.mine.clear(floor) || self.mine.gone(floor) >= waves(floor)
+        self.mine.clear(floor) || self.mine.gone(floor) >= waves(self.planet, floor)
     }
 
     /// Whether a place on the floor the farmer is on is ground.
@@ -174,7 +205,7 @@ impl World {
     pub(crate) fn tally(&self, den: &Den) -> Vec<(Vermin, bool)> {
         let mut out = Vec::new();
         let lots = self.mine.gone(den.floor);
-        for wave in 0..waves(den.floor) {
+        for wave in 0..waves(self.planet, den.floor) {
             for (i, &kind) in lot(self.planet, den.floor, wave).iter().enumerate() {
                 let gone = wave < lots
                     || wave == lots
@@ -220,6 +251,8 @@ impl World {
                     Vermin::Nipper => self.tuning.nipper_hits,
                     Vermin::Flapper => self.tuning.flapper_hits,
                     Vermin::Roller => self.tuning.roller_hits,
+                    Vermin::Digger => 1,
+                    Vermin::Hopper => self.tuning.hopper_hits,
                 },
                 walked: 0.0,
                 stride: Vec2::ZERO,
@@ -264,7 +297,7 @@ impl World {
         den.rest = (den.rest - DT).max(0.0);
         let most = 1 + (marks.len() - 1) * 2 / 3;
         let mut busy = den.pests.iter().filter(|p| p.comes()).count();
-        let rests = self.tuning.pest_rest[self.planet as usize % 2]
+        let rests = self.tuning.pest_rest[self.planet as usize % 4]
             / (1.0 + (marks.len() - 1) as f32 * 0.3);
         let mut pests = std::mem::take(&mut den.pests);
         for i in 0..pests.len() {
@@ -319,16 +352,31 @@ impl World {
                         Vermin::Flapper => (172.0, 1.35),
                         Vermin::Nipper => (122.0, 1.0),
                         Vermin::Roller => (150.0, 0.62),
+                        Vermin::Digger => (84.0, 1.25),
+                        Vermin::Hopper => (150.0, 1.1),
                     };
                     if flies {
                         p.side += DT * 0.8;
                     }
                     let spot =
                         mark.at + vec2(trig::cos(p.side) * far, trig::sin(p.side) * far * 0.6);
+                    // round the rock that stands in the middle of a larger cave
+                    let spot = if cave::floors(self.planet) == 1 && e.length() > far {
+                        cave::toward(plan, p.pos, mark.at)
+                    } else {
+                        spot
+                    };
                     let go = spot - p.pos;
                     let pace = self.tuning.pest_speed * speed * DT;
+                    // a hopper goes only while it is off the ground
+                    let q = (p.spent * 1.7 + hash(p.seed, 23)).fract();
+                    let pace = match p.kind {
+                        Vermin::Hopper if q < HOPS => pace / HOPS,
+                        Vermin::Hopper => 0.0,
+                        _ => pace,
+                    };
                     let step = go.normalized() * go.length().min(pace) + off;
-                    let to = if flies {
+                    let to = if flies || p.under() {
                         p.pos + step
                     } else {
                         slide(&blocks, p.pos, step)
@@ -347,17 +395,24 @@ impl World {
                     } else {
                         0.0
                     };
-                    p.high += (to - p.high) * 0.14;
+                    if p.kind == Vermin::Hopper && q < HOPS {
+                        p.high = trig::sin(q / HOPS * std::f32::consts::PI) * 26.0;
+                    } else {
+                        p.high += (to - p.high) * 0.14;
+                    }
                     let near = match p.kind {
                         Vermin::Flapper => 260.0,
                         Vermin::Nipper => 175.0,
                         Vermin::Roller => 230.0,
+                        Vermin::Digger => 130.0,
+                        Vermin::Hopper => 270.0,
                     };
                     let gets = flies || !mark.flies;
                     if gets
                         && busy < most
                         && den.rest <= 0.0
                         && p.spent > 0.5
+                        && (p.kind != Vermin::Hopper || q >= HOPS)
                         && apart(mark.at, p.pos) < near
                     {
                         p.begin(Antic::Crouch);
@@ -380,8 +435,17 @@ impl World {
                             Vermin::Flapper => (e.length() * 2.0).clamp(250.0, 420.0),
                             Vermin::Nipper => 195.0,
                             Vermin::Roller => 330.0,
+                            Vermin::Digger => 0.0,
+                            // to where somebody stands, and no farther
+                            Vermin::Hopper => e.length().clamp(60.0, 300.0),
                         };
                         p.pace = far;
+                        if p.kind == Vermin::Digger {
+                            // under where somebody stands
+                            let step = e.normalized() * (300.0 * DT).min(e.length());
+                            p.pos = cave::keep_in(plan, p.pos, p.pos + step, 22.0);
+                            walk(p, step);
+                        }
                     }
                     if over {
                         p.begin(Antic::Dash);
@@ -392,7 +456,9 @@ impl World {
                 Antic::Dash => {
                     let u = (p.spent / p.lasts()).min(1.0);
                     let step = p.way * (p.pace * DT);
-                    let to = if flies {
+                    // over whatever stands there, until it has to come down
+                    let over_it = flies || p.kind == Vermin::Hopper && u < 0.75;
+                    let to = if over_it {
                         p.pos + step
                     } else {
                         slide(&blocks, p.pos, step)
@@ -404,13 +470,22 @@ impl World {
                         Vermin::Nipper => hop * 15.0,
                         // it rolls, and leaves the ground only where that has a bump
                         Vermin::Roller => (trig::sin(u * 9.0) * 5.0).max(0.0),
+                        Vermin::Digger => hop * 30.0,
+                        Vermin::Hopper => hop * 92.0,
                     };
                     p.walked += DT * 5.0;
-                    if p.high < 48.0 && !p.bit {
+                    let wide = match p.kind {
+                        Vermin::Digger => vec2(46.0, 29.0),
+                        Vermin::Hopper => vec2(42.0, 26.0),
+                        _ => vec2(38.0, 23.0),
+                    };
+                    // a hopper is felt only as it comes down
+                    let falls = p.kind != Vermin::Hopper || u > 0.7;
+                    if p.high < 48.0 && falls && !p.bit {
                         let from = p.pos - p.way * 20.0;
                         for m in &marks {
                             let gets = flies || !m.flies;
-                            if gets && !p.bit && within(m.at, p.pos, vec2(38.0, 23.0)) {
+                            if gets && !p.bit && within(m.at, p.pos, wide) {
                                 p.bit = self.strike(den, m.who, from, 300.0, events);
                             }
                         }
@@ -450,7 +525,7 @@ impl World {
         if den.pests.is_empty() {
             den.out = false;
             den.lull = 0.0;
-            if self.mine.beat_lot(den.floor) >= waves(den.floor) {
+            if self.mine.beat_lot(den.floor) >= waves(self.planet, den.floor) {
                 if den.foe.is_some() {
                     den.rouse = DT;
                 }
@@ -458,7 +533,7 @@ impl World {
                 if den.foe.is_none() {
                     self.clear_floor(den, events);
                 }
-            } else if den.floor > 0 && den.way == Way::Here {
+            } else if (den.floor > 0 || cave::floors(self.planet) == 1) && den.way == Way::Here {
                 // it is a long way down there
                 let was = den.hearts;
                 den.hearts = (den.hearts + 2).min(self.tuning.hearts);
@@ -490,11 +565,7 @@ impl World {
         if den.rouse > ROUSED {
             den.rouse = 0.0;
             if foe.act == Brutal::Doze {
-                foe.begin(Brutal::Roar);
-                events.push(Event::Roared {
-                    x: foe.pos.x,
-                    y: foe.pos.y,
-                });
+                events.push(foe.roars());
             }
         }
     }
@@ -563,6 +634,11 @@ impl World {
                 0 => (0, Antic::Off),
                 left => (left, Antic::Roam),
             },
+            // out of the ground with it, and it minds water no more than a frog does
+            Hit::Splash if p.under() => (p.left, Antic::Flat),
+            Hit::Splash if p.kind == Vermin::Hopper => {
+                (p.left, if flat { Antic::Flat } else { Antic::Roam })
+            }
             // wings do not dry in a moment
             Hit::Splash if flies && flat => (0, Antic::Off),
             Hit::Splash if flies => (p.left, Antic::Flat),
@@ -625,6 +701,9 @@ fn after(den: &Den, p: &mut Pest, marks: &[Mark]) -> Option<Mark> {
     p.prey = id(best);
     Some(*best)
 }
+
+/// The share of a hopper's hop that it is in the air for.
+const HOPS: f32 = 0.55;
 
 /// How high a flapper keeps.
 const HOVER: f32 = 70.0;

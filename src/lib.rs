@@ -6,7 +6,11 @@ mod afar;
 mod asks;
 mod biscuit;
 mod board;
+mod boss_art;
+mod bosses;
+mod brood_art;
 mod build_art;
+mod cart;
 mod cave;
 mod cave_art;
 mod crew;
@@ -51,6 +55,7 @@ mod parts;
 mod pen;
 mod pest_art;
 mod pests;
+mod pit_art;
 mod place_art;
 mod planet;
 mod pup_art;
@@ -64,6 +69,7 @@ mod roundabout;
 mod scenarios;
 mod sheet;
 mod space_art;
+mod spouts;
 mod stall;
 mod stars_art;
 mod stay;
@@ -81,7 +87,9 @@ mod weld_art;
 pub use afar::{Fares, Lacks, Left};
 pub use asks::Ask;
 pub use board::{BOARD, Board, OddJob};
-pub use cave::{FLOORS, floor as floor_plan, hole, lairs, toward};
+pub use bosses::{Boss, LANDS, LIFTS, boss};
+pub use cart::{BIN, Cart, Rails, rails};
+pub use cave::{FLOORS, floor as floor_plan, floors, hole, lairs, toward};
 pub use cave_art::Ore;
 pub use crew::{Crew, CrewPlan, EVERYWHERE, Errand, Leg, Refusal, Report, SEATS, Trip, Until};
 pub use crop_art::{CROPS, Crop, RIPE};
@@ -119,6 +127,7 @@ pub use robot_art::Kind;
 pub use robots::{Nap, Robot};
 pub use rooms::{Inside, MAT, ROOMS, doorstep};
 pub use sheet::SHEETS;
+pub use spouts::{Spout, spout, spouts};
 pub use stall::{Deal, STALL};
 pub use stay::{Split, Staying, stay_go, stay_place, stay_split};
 pub use talk::{Beat, Talk};
@@ -207,9 +216,19 @@ pub struct Tuning {
     pub nipper_hits: u32,
     pub flapper_hits: u32,
     pub roller_hits: u32,
+    pub hopper_hits: u32,
     pub pest_speed: f32,
-    pub pest_rest: [f32; 2],
-    pub brute_hits: [u32; 2],
+    pub pest_rest: [f32; 4],
+    pub brute_hits: [u32; 4],
+    pub mole_speed: f32,
+    pub ram: u32,
+    pub ram_holds: f32,
+    pub cart_speed: f32,
+    pub cart_calm: f32,
+    pub cart_room: u32,
+    pub cart_pile: u32,
+    pub spring: f32,
+    pub lake_fills: f32,
     pub brute_speed: f32,
     pub brute_hears: f32,
     pub pull: f32,
@@ -485,6 +504,16 @@ pub enum Event {
         x: f32,
         y: f32,
     },
+    /// The mole blows his whistle.
+    Whistled {
+        x: f32,
+        y: f32,
+    },
+    /// The toad has something to say.
+    Croaked {
+        x: f32,
+        y: f32,
+    },
     /// One of the small ones comes out of the wall.
     Crept {
         x: f32,
@@ -539,6 +568,62 @@ pub enum Event {
         x: f32,
         y: f32,
     },
+    /// The cart under Roundabout goes over a joint of its rails, and rings its bell.
+    Clacked {
+        x: f32,
+        y: f32,
+    },
+    Tolled {
+        x: f32,
+        y: f32,
+    },
+    /// And runs into somebody.
+    Rammed {
+        x: f32,
+        y: f32,
+    },
+    /// The mole comes up.
+    Burst {
+        x: f32,
+        y: f32,
+    },
+    /// He is on his way under the ground.
+    Dug {
+        x: f32,
+        y: f32,
+    },
+    /// The toad's tongue is out, or all of her comes down.
+    Lashed {
+        x: f32,
+        y: f32,
+    },
+    Flopped {
+        x: f32,
+        y: f32,
+    },
+    /// A spout under Biscuit is about to blow, blows, and tosses somebody.
+    Bubbled {
+        x: f32,
+        y: f32,
+    },
+    Spouted {
+        x: f32,
+        y: f32,
+    },
+    Tossed {
+        x: f32,
+        y: f32,
+    },
+    /// So much ore, up out of the cave by the cart.
+    Carted {
+        n: u32,
+    },
+    /// It brought up so much while the farmer was on another planet.
+    Hauled {
+        n: u32,
+    },
+    /// The lake on Biscuit is as full as it ever was.
+    LakeFull,
     Cleared,
     /// A turn of the wrench on an extractor.
     Bolted {
@@ -765,6 +850,7 @@ impl Event {
                 | Event::CrewTurns
                 | Event::CrewHome { .. }
                 | Event::Boon { .. }
+                | Event::Carted { .. }
         )
     }
 
@@ -774,6 +860,8 @@ impl Event {
             Event::Swung { x, y }
             | Event::Bonked { x, y, .. }
             | Event::Roared { x, y }
+            | Event::Whistled { x, y }
+            | Event::Croaked { x, y }
             | Event::Crept { x, y }
             | Event::Bristled { x, y }
             | Event::Dashed { x, y }
@@ -785,6 +873,16 @@ impl Event {
             | Event::Hurt { x, y }
             | Event::Fell { x, y }
             | Event::Beaten { x, y }
+            | Event::Clacked { x, y }
+            | Event::Tolled { x, y }
+            | Event::Rammed { x, y }
+            | Event::Burst { x, y }
+            | Event::Dug { x, y }
+            | Event::Lashed { x, y }
+            | Event::Flopped { x, y }
+            | Event::Bubbled { x, y }
+            | Event::Spouted { x, y }
+            | Event::Tossed { x, y }
             | Event::Bolted { x, y }
             | Event::Clanged { x, y }
             | Event::Squirted { x, y }
@@ -1075,6 +1173,11 @@ pub enum News {
     BigBasket,
     /// Every row waters itself.
     AllPiped,
+    LakeFull,
+    /// The cart of the old mine worked on while the farmer was on another planet.
+    Hauled {
+        n: u32,
+    },
     /// The pump's `n`th larger wheel.
     Wheeled(u32),
     Learned,
@@ -1371,14 +1474,14 @@ impl World {
         }
         self.park();
         robots::step(self, blocks, events);
-        self.step_water();
+        self.step_water(events);
         self.step_quirks(blocks, events);
         // before the day goes on, so it is as late there as it is here
         self.step_afar(events);
         self.step_town(blocks, events);
         self.step_decor(events);
         self.step_rest();
-        self.extract();
+        self.extract(events);
         self.step_crew(events);
         self.meet_pups(events);
         self.step_pups(events);
@@ -1611,6 +1714,8 @@ impl Game for World {
                 Event::GotPiece { piece, n } => News::GotPiece { piece, n },
                 Event::BigCan => News::BigCan,
                 Event::AllPiped => News::AllPiped,
+                Event::LakeFull => News::LakeFull,
+                Event::Hauled { n } => News::Hauled { n },
                 Event::Wheeled { n } => News::Wheeled(n),
                 Event::BigBasket => News::BigBasket,
                 Event::Learned => News::Learned,
@@ -1929,6 +2034,8 @@ impl Game for World {
                 }
             }
             Event::Roared { .. } => "bellow",
+            Event::Whistled { .. } => "whistle",
+            Event::Croaked { .. } => "croak",
             Event::Crept { .. } => "skitter",
             Event::Bristled { .. } => "snap",
             Event::Dashed { .. } => "dart",
@@ -1940,7 +2047,19 @@ impl Game for World {
             Event::Wound { .. } => "growl",
             Event::Swiped { .. } => "swipe",
             Event::Hurt { .. } => "hurt",
-            Event::Fell { .. } | Event::Beaten { .. } => "flop",
+            Event::Fell { .. } | Event::Beaten { .. } | Event::Flopped { .. } => "flop",
+            Event::Clacked { .. } => "clack",
+            Event::Tolled { .. } => "toll",
+            Event::Rammed { .. } => "rammed",
+            Event::Burst { .. } => "burst",
+            Event::Dug { .. } => "dug",
+            Event::Lashed { .. } => "lash",
+            Event::Bubbled { .. } => "bubble",
+            Event::Spouted { .. } => "spout",
+            Event::Tossed { .. } => "dart",
+            Event::Carted { .. } => "carted",
+            Event::Hauled { .. } => "news",
+            Event::LakeFull => "news",
             Event::ThrownOut | Event::ClimbedDown => "gulp",
             Event::FloorCleared { .. } | Event::CrewHome { .. } => "news",
             Event::Clanged { .. } => "clang",

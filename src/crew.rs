@@ -198,7 +198,7 @@ impl World {
     /// Floors there is ore to fetch from, by the crew's sentence.
     pub fn fetches(&self) -> Vec<u32> {
         let place = self.crew.plan.place;
-        (0..FLOORS)
+        (0..self.mine.floors())
             .filter(|&f| place == EVERYWHERE || u32::from(place) == f)
             .filter(|&f| self.mine.clear(f) && self.waits(f) > 0)
             .collect()
@@ -428,7 +428,8 @@ impl World {
         let floors = self.fetches();
         let ore: u32 = floors.iter().map(|&f| self.waits(f)).sum();
         let place = self.crew.plan.place;
-        let there = (0..FLOORS).filter(|&f| place == EVERYWHERE || u32::from(place) == f);
+        let there =
+            (0..self.mine.floors()).filter(|&f| place == EVERYWHERE || u32::from(place) == f);
         let rigs = there.map(|f| self.mine.rigs(f).iter().filter(|w| w.runs()).count() as u32);
         // all they can carry, or what the glasses hold if that is less
         let worth = self

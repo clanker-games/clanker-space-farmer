@@ -627,85 +627,94 @@ pub fn tap(p: &mut Pen, seed: u32, face: f32, tapped: Tapped) {
 }
 
 /// A boat, aground since the lake dried. It still hopes, and more so with a mast of
-/// limestalks and a sail.
-pub fn boat(p: &mut Pen, mast: bool) {
+/// limestalks and a sail. Once the lake is back it floats, and has nothing left to wish for.
+pub fn boat(p: &mut Pen, mast: bool, floats: bool) {
     let t = p.t;
-    p.shadow(4.0, 4.0, 74.0, 13.0);
-    p.at(
-        0.0,
-        0.0,
-        -0.09 + trig::sin(t * 0.8) * 0.012,
-        1.0,
-        1.0,
-        |p| {
-            // the inside, with its two seats
-            p.sh1(WOOD_S, 2.8, ell(0.0, -32.0, 66.0, 13.0));
-            for x in [-26.0, 20.0] {
-                p.sh1(WOOD, 2.0, rr(x - 8.0, -44.0, 16.0, 22.0, 3.0));
+    let (up, lean) = if floats {
+        for i in 0..2 {
+            // rings go out from it
+            let q = (t * 0.35 + i as f32 * 0.5).fract();
+            let ring = ell(0.0, 2.0, 74.0 + q * 34.0, 14.0 + q * 11.0);
+            let ring: Vec<Vec2> = ring.iter().chain(ring.first()).copied().collect();
+            p.path(&ring, 3.0 * (1.0 - q), Color::hex(0xe9f8fb));
+        }
+        (trig::sin(t * 1.5) * 3.0 - 2.0, trig::sin(t * 1.1) * 0.045)
+    } else {
+        p.shadow(4.0, 4.0, 74.0, 13.0);
+        (0.0, -0.09 + trig::sin(t * 0.8) * 0.012)
+    };
+    p.at(0.0, up, lean, 1.0, 1.0, |p| {
+        // the inside, with its two seats
+        p.sh1(WOOD_S, 2.8, ell(0.0, -32.0, 66.0, 13.0));
+        for x in [-26.0, 20.0] {
+            p.sh1(WOOD, 2.0, rr(x - 8.0, -44.0, 16.0, 22.0, 3.0));
+        }
+        if mast {
+            let puff = trig::sin(t * 1.3) * 2.5;
+            p.line(&[(-3.0, -30.0), (-3.0, -128.0)], 9.0, INK);
+            p.line(&[(-3.0, -30.0), (-3.0, -128.0)], 5.0, LIME);
+            for y in [-52.0, -92.0] {
+                p.line(&[(-5.6, y), (-0.4, y - 2.0)], 2.4, INK);
             }
-            if mast {
-                let puff = trig::sin(t * 1.3) * 2.5;
-                p.line(&[(-3.0, -30.0), (-3.0, -128.0)], 9.0, INK);
-                p.line(&[(-3.0, -30.0), (-3.0, -128.0)], 5.0, LIME);
-                for y in [-52.0, -92.0] {
-                    p.line(&[(-5.6, y), (-0.4, y - 2.0)], 2.4, INK);
-                }
-                let sail = p.sh1(
-                    CREAM,
-                    2.6,
-                    blob(
-                        &[
-                            (3.0, -122.0),
-                            (34.0 + puff, -92.0),
-                            (52.0 + puff, -58.0),
-                            (3.0, -54.0),
-                        ],
-                        0.12,
-                    ),
-                );
-                p.shade(RED, &sail, &rr(-10.0, -92.0, 80.0, 13.0, 0.0));
-                p.sh1(LIME, 2.4, ell(-3.0, -132.0, 8.0, 8.0));
-                p.fill(GOLD_L, &ell(-5.4, -134.6, 2.4, 2.0));
-            }
-            // an oar over the side
-            p.line(&[(-6.0, -60.0), (36.0, -18.0), (60.0, 5.0)], 7.4, INK);
-            p.line(&[(-6.0, -60.0), (36.0, -18.0), (60.0, 5.0)], 3.4, WOOD);
-            let hull = p.sh1(
+            let sail = p.sh1(
                 CREAM,
-                2.8,
+                2.6,
                 blob(
                     &[
-                        (-68.0, -34.0),
-                        (-40.0, -23.0),
-                        (0.0, -19.0),
-                        (40.0, -23.0),
-                        (70.0, -36.0),
-                        (60.0, -10.0),
-                        (38.0, 4.0),
-                        (0.0, 8.0),
-                        (-38.0, 4.0),
-                        (-58.0, -10.0),
+                        (3.0, -122.0),
+                        (34.0 + puff, -92.0),
+                        (52.0 + puff, -58.0),
+                        (3.0, -54.0),
                     ],
-                    0.13,
+                    0.12,
                 ),
             );
-            p.shade(TEAL, &hull, &rr(-90.0, -8.0, 180.0, 40.0, 0.0));
-            p.shade(GLOVE_S, &hull, &ell_r(62.0, -18.0, 12.0, 30.0, 0.5));
-            p.line(&[(-60.0, -9.0), (0.0, -7.0), (62.0, -10.0)], 2.2, INK);
-            // it looks up the way the rain would come from, and sighs
-            let look = (0.3, -0.9);
-            let open = blink(t, 11) * 0.86;
-            p.eye(-26.0, -9.0, 6.4, 8.4, look, open);
-            p.eye(-8.0, -8.0, 6.4, 8.4, look, open);
+            p.shade(RED, &sail, &rr(-10.0, -92.0, 80.0, 13.0, 0.0));
+            p.sh1(LIME, 2.4, ell(-3.0, -132.0, 8.0, 8.0));
+            p.fill(GOLD_L, &ell(-5.4, -134.6, 2.4, 2.0));
+        }
+        // an oar over the side
+        p.line(&[(-6.0, -60.0), (36.0, -18.0), (60.0, 5.0)], 7.4, INK);
+        p.line(&[(-6.0, -60.0), (36.0, -18.0), (60.0, 5.0)], 3.4, WOOD);
+        let hull = p.sh1(
+            CREAM,
+            2.8,
+            blob(
+                &[
+                    (-68.0, -34.0),
+                    (-40.0, -23.0),
+                    (0.0, -19.0),
+                    (40.0, -23.0),
+                    (70.0, -36.0),
+                    (60.0, -10.0),
+                    (38.0, 4.0),
+                    (0.0, 8.0),
+                    (-38.0, 4.0),
+                    (-58.0, -10.0),
+                ],
+                0.13,
+            ),
+        );
+        p.shade(TEAL, &hull, &rr(-90.0, -8.0, 180.0, 40.0, 0.0));
+        p.shade(GLOVE_S, &hull, &ell_r(62.0, -18.0, 12.0, 30.0, 0.5));
+        p.line(&[(-60.0, -9.0), (0.0, -7.0), (62.0, -10.0)], 2.2, INK);
+        // it looks up the way the rain would come from, and sighs
+        let look = if floats { (0.6, 0.0) } else { (0.3, -0.9) };
+        let open = blink(t, 11) * 0.86;
+        p.eye(-26.0, -9.0, 6.4, 8.4, look, open);
+        p.eye(-8.0, -8.0, 6.4, 8.4, look, open);
+        if floats {
+            p.grin(-17.0, 2.6, 8.0, 5.0);
+        } else {
             p.smile(-17.0, 4.4, 6.0, if mast { 3.0 } else { -3.0 });
-            // a patch
-            p.at(26.0, -4.0, 0.2, 1.0, 1.0, |p| {
-                p.sh1(WOOD, 1.7, rr(-7.0, -6.0, 14.0, 11.0, 2.0));
-                p.line(&[(-3.0, -3.0), (3.0, 2.0)], 1.5, INK);
-                p.line(&[(3.0, -3.0), (-3.0, 2.0)], 1.5, INK);
-            });
-        },
-    );
+        }
+        // a patch
+        p.at(26.0, -4.0, 0.2, 1.0, 1.0, |p| {
+            p.sh1(WOOD, 1.7, rr(-7.0, -6.0, 14.0, 11.0, 2.0));
+            p.line(&[(-3.0, -3.0), (3.0, 2.0)], 1.5, INK);
+            p.line(&[(3.0, -3.0), (-3.0, 2.0)], 1.5, INK);
+        });
+    });
 }
 
 /// A ball of dry stalks that rolls before the wind, to the right: `roll` in radians, and `up`

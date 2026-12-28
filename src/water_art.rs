@@ -264,6 +264,65 @@ pub fn mud(p: &mut Pen, seed: u32, r: Vec2, crack: Color, plate: Color) {
     }
 }
 
+/// The water in that bed, `full` of 1: first a puddle in its middle, and then all of it.
+pub fn lake(p: &mut Pen, r: Vec2, full: f32) {
+    if full <= 0.0 {
+        return;
+    }
+    let k = 0.2 + 0.8 * ease(full);
+    let (x, y) = ((r.x - 2.0) * k, (r.y - 2.0) * k);
+    let shore: Vec<(f32, f32)> = (0..16)
+        .map(|i| {
+            let (s, c) = trig::sin_cos(i as f32 * PI / 8.0);
+            // the shore is as crooked as the ground, until the bed is full
+            let k = 1.0 - (1.0 - full) * hash(i, 93) * 0.3;
+            (c * x * k, s * y * k)
+        })
+        .collect();
+    let deep = Color::hex(0x3f8fb2);
+    let water = p.sh1(deep, 3.0, blob(&shore, 0.17));
+    p.shade(
+        Color::hex(0x5cb3cd),
+        &water,
+        &ell(-4.0, 9.0, x * 0.93, y * 0.84),
+    );
+    p.shade(
+        Color::hex(0x86d0dd),
+        &water,
+        &ell_r(-x * 0.42, -y * 0.5, x * 0.2, 4.0, -0.04),
+    );
+    for i in 0..4 {
+        let q = (p.t * 0.28 + i as f32 * 0.25).fract();
+        let at = vec2(
+            (hash(i, 94) - 0.5) * x * 1.1,
+            (hash(i, 95) - 0.35) * y * 0.7,
+        );
+        let ring = ell(at.x, at.y, 8.0 + q * 34.0, 3.0 + q * 13.0);
+        let ring: Vec<Vec2> = ring.iter().chain(ring.first()).copied().collect();
+        p.path(&ring, 2.8 * (1.0 - q), Color::hex(0xe9f8fb));
+    }
+    if full >= 1.0 {
+        // something took root at once
+        for (i, (kx, ky)) in [(0.72, 0.38), (0.8, 0.12), (-0.78, 0.3), (-0.6, 0.62)]
+            .into_iter()
+            .enumerate()
+        {
+            let at = vec2(kx * x, ky * y + trig::sin(p.t * 1.4 + i as f32) * 1.0);
+            let pad = p.sh1(LEAF, 2.2, ell(at.x, at.y, 17.0, 8.4));
+            p.shade(
+                Color::hex(0x55842f),
+                &pad,
+                &ell(at.x + 5.0, at.y + 4.0, 14.0, 5.0),
+            );
+            p.path(&[at, at + vec2(14.0, -5.0)], 2.0, INK);
+            if i % 2 == 0 {
+                p.sh1(GLOVE, 1.8, ell(at.x - 4.0, at.y - 5.0, 6.4, 4.6));
+                p.fill(GOLD, &ell(at.x - 4.0, at.y - 5.6, 2.4, 2.0));
+            }
+        }
+    }
+}
+
 /// How full the tower is, over the purse: a tower no larger than a thumb, and how many waterings
 /// are in it.
 pub fn gauge(w: &World, p: &mut Pen) {

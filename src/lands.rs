@@ -1071,7 +1071,7 @@ fn pieces(d: &mut DrawList, now: f32) {
     on(120.0, 222.0, &|p| art::pump(p));
     on(390.0, 222.0, &|p| art::tower(p, 0.6));
     on(620.0, 236.0, &|p| art::arch(p));
-    on(860.0, 222.0, &|p| art::boat(p, false));
+    on(860.0, 222.0, &|p| art::boat(p, false, false));
     on(1010.0, 222.0, &|p| art::mesa(p, 2, 1.0));
     on(1110.0, 222.0, &|p| art::cactus(p, 3, 0.0));
     on(1210.0, 222.0, &|p| art::cactus(p, 4, 0.0));

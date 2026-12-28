@@ -73,6 +73,9 @@ pub struct Works {
     /// How many larger wheels the pump has had.
     pub wheel: u32,
     pub laid: Vec<Pipe>,
+    /// Nobody sits on the spring under the planet any more, and how full the lake over it is, 0 to 1.
+    pub spring: bool,
+    pub lake: f32,
 }
 
 /// All of it, with what is worked out from that and what is in hand.
@@ -154,7 +157,17 @@ impl World {
 
     /// How many waterings the pump lifts in a second.
     pub fn pump_lifts(&self) -> f32 {
-        self.tuning.pump[(self.water.works.wheel as usize).min(WHEELS - 1)]
+        let spring = if self.water.works.spring {
+            self.tuning.spring
+        } else {
+            0.0
+        };
+        self.tuning.pump[(self.water.works.wheel as usize).min(WHEELS - 1)] + spring
+    }
+
+    /// How full the lake is that was dry, 0 to 1.
+    pub fn lake(&self) -> f32 {
+        self.water.works.lake
     }
 
     /// The cogs for the next larger wheel, if there is one.
@@ -312,7 +325,7 @@ impl World {
     }
 
     /// One step of the pump and of every tap.
-    pub(crate) fn step_water(&mut self) {
+    pub(crate) fn step_water(&mut self, events: &mut Vec<Event>) {
         if !self.afar {
             for run in &mut self.water.runs {
                 run.age = (run.age + DT).min(crate::looks::LONG);
@@ -325,6 +338,12 @@ impl World {
         let lifts = self.pump_lifts() * DT;
         let works = &mut self.water.works;
         works.level = (works.level + lifts).min(holds);
+        if works.spring && works.lake < 1.0 {
+            works.lake = (works.lake + DT / self.tuning.lake_fills).min(1.0);
+            if works.lake >= 1.0 && !self.afar {
+                events.push(Event::LakeFull);
+            }
+        }
         // each tap lets water into its row plant by plant, so it runs along it
         for i in 0..self.water.works.laid.len() {
             let tap = self.water.works.laid[i].tap;
@@ -424,7 +443,10 @@ impl World {
                 }
                 seen.push(pipe.tap);
             }
-            if !(0.0..1e4).contains(&works.level) || works.wheel as usize >= WHEELS {
+            if !(0.0..1e4).contains(&works.level)
+                || !(0.0..=1.0).contains(&works.lake)
+                || works.wheel as usize >= WHEELS
+            {
                 return Err(format!("the tower and the pump are {works:?}"));
             }
         }
@@ -487,6 +509,9 @@ impl World {
             ((c.1 + SIDE) * (2 * SIDE + 1) + c.0 + SIDE) as usize * 4 + way
         };
         let mut best = vec![u32::MAX; ((2 * SIDE + 1) * (2 * SIDE + 1) * 4) as usize];
+        // each place is asked about many times, and costs a good deal to look at
+        let mut known: Vec<Option<bool>> = vec![None; best.len() / 4];
+        let mut shut = |c: (i32, i32)| *known[slot(c, 0) / 4].get_or_insert_with(|| shut(c));
         let mut back = vec![usize::MAX; best.len()];
         let mut open = BinaryHeap::new();
         for way in 0..4 {

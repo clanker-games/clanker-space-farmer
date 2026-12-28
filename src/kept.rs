@@ -193,7 +193,7 @@ impl KeptLeft {
                 .collect(),
             placed: self.placed,
             home: self.home,
-            mine: self.mine,
+            mine: self.mine.fitted(map.planet),
             plan: self.plan,
             fetching: self.fetching,
             water: self.water,
@@ -640,14 +640,7 @@ impl World {
         }
         w.pups = kept.pups;
         w.take_works(kept.water);
-        w.mine = if kept.mine.works.is_empty() {
-            Mine::new(w.planet)
-        } else {
-            kept.mine
-        };
-        if w.mine.deep.is_empty() {
-            w.mine.deep = Mine::floors(w.planet);
-        }
+        w.mine = kept.mine.fitted(w.planet);
         w.lab = kept.lab;
         if w.planet > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.lab_at {
             w.open_lab();

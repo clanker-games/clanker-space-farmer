@@ -1195,7 +1195,7 @@ pub fn prop(p: &mut Pen, what: Prop, seed: u32, planet: u32, state: u32) {
         Prop::Wreck => mark_art::wreck(p, seed),
         Prop::Chimes => mark_art::chimes(p),
         Prop::Caps => mark_art::caps(p),
-        Prop::Boat => crate::lands_art::boat(p, state > 0),
+        Prop::Boat => crate::lands_art::boat(p, state % 2 > 0, state > 1),
         Prop::Arch => crate::lands_art::arch(p),
     }
 }

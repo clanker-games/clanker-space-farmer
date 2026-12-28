@@ -4,7 +4,7 @@ use crate::farm::Farmer;
 use crate::folk_art::Who;
 use crate::planet::*;
 use crate::robot_art::Kind;
-use crate::{Ask, Scene, World};
+use crate::{Ask, Boss, Scene, World};
 use engine::prelude::*;
 
 type Step = LessonStep<World>;
@@ -414,6 +414,34 @@ const MINES: Lesson<World> = Lesson::new(
     .marker(|w| Some(Marker::Over(w.map().cave? + vec2(5.0, -126.0))))],
 );
 
+/// Who wants none of a cave is not asked for ever.
+fn leaves_it(w: &World) -> bool {
+    let been = w.den.is_some() || w.mine.cleared || w.mine.pests > 0;
+    been || w.crew.trips > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.then_at
+}
+
+const MAIN_MINE: Lesson<World> = Lesson::new(
+    "main_mine",
+    |w| w.wrench() && w.planet == MAIN && w.robots.iter().all(|r| r.ordered),
+    &[Step::new(
+        "main_mouth",
+        "A bell goes round and round in the big rock. Press {a} at its mouth",
+        leaves_it,
+    )
+    .marker(|w| Some(Marker::Over(w.map().cave? + vec2(5.0, -126.0))))],
+);
+
+const DRY_CAVE: Lesson<World> = Lesson::new(
+    "dry_cave",
+    |w| w.wrench() && w.planet == DRY && w.water.works.laid.len() >= 3,
+    &[Step::new(
+        "dry_mouth",
+        "It splashes in the big rock, on a planet with no lake! Press {a} at its mouth",
+        leaves_it,
+    )
+    .marker(|w| Some(Marker::Over(w.map().cave? + vec2(5.0, -126.0))))],
+);
+
 const QUIRKS: Lesson<World> = Lesson::new(
     "quirks",
     |w| w.lab.open && w.robots.iter().all(|r| r.ordered) && !w.full(),
@@ -524,11 +552,105 @@ fn swatted(w: &World) -> usize {
         .map_or(0, |d| w.tally(d).iter().filter(|t| t.1).count())
 }
 
+/// The farmer is in the cave of one of them, who has not had enough yet.
+fn fights(w: &World, who: Boss) -> bool {
+    w.den.is_some() && !w.mine.cleared && crate::boss(w.planet) == who
+}
+
+/// The farmer is in a cave with nobody left in it.
+fn cleared_out(w: &World) -> bool {
+    w.mine.cleared && w.den.as_ref().is_some_and(|d| d.foe.is_none())
+}
+
+/// The old mine: rails, and a mole.
+const OLD_MINE: Lesson<World> = Lesson::new(
+    "old_mine",
+    |w| fights(w, Boss::Mole),
+    &[
+        Step::new(
+            "mine_rails",
+            "A cart runs wild down here. When its bell rings, keep off the rails",
+            |w| w.quiet() || swatted(w) > 1,
+        ),
+        Step::new(
+            "mine_heap",
+            "A heap of earth that follows you is a digger. Step off as it stops",
+            crate::World::quiet,
+        ),
+        Step::new("mine_breath", "All quiet. Somebody snores up there", |w| {
+            w.mine.cleared || foe(w).is_some_and(crate::Foe::awake)
+        }),
+        Step::new(
+            "mine_mole",
+            "He comes up under you. Step aside, and hit him as he gropes for his glasses",
+            |w| w.mine.cleared || hits(w) >= 5,
+        ),
+        Step::new(
+            "mine_cart",
+            "Stand by the rails. Where he comes up after you, the cart does the rest",
+            |w| w.mine.cleared,
+        ),
+    ],
+);
+
+const MINE_WORKS: Lesson<World> = Lesson::new(
+    "mine_works",
+    |w| cleared_out(w) && crate::boss(w.planet) == Boss::Mole,
+    &[
+        Step::new(
+            "mine_bolt",
+            "Set up an extractor on the ore: three turns of the wrench, {a}",
+            |w| w.mine.works.iter().any(crate::Work::runs),
+        ),
+        Step::new(
+            "mine_haul",
+            "The cart stops by it now, and carries the ore up by itself",
+            |w| w.mine.cart.brought > 0,
+        ),
+    ],
+);
+
+/// The wet cave: spouts, and a toad.
+const WET_CAVE: Lesson<World> = Lesson::new(
+    "wet_cave",
+    |w| fights(w, Boss::Toad),
+    &[
+        Step::new(
+            "wet_spout",
+            "Where it bubbles, it blows. It only tosses you, but it lays them on their backs",
+            |w| w.quiet() || swatted(w) > 1,
+        ),
+        Step::new(
+            "wet_hop",
+            "When a young toad crouches, step aside. It lands on its belly",
+            crate::World::quiet,
+        ),
+        Step::new(
+            "wet_breath",
+            "All quiet. Somebody sits on the spring",
+            |w| w.mine.cleared || foe(w).is_some_and(crate::Foe::awake),
+        ),
+        Step::new(
+            "wet_tongue",
+            "Step aside of her tongue. It sticks to the floor, so hit her then!",
+            |w| w.mine.cleared || hits(w) >= 5,
+        ),
+        Step::new(
+            "wet_leap",
+            "She leaps to where you stand. Make it a spout that bubbles",
+            |w| w.mine.cleared,
+        ),
+    ],
+);
+
 /// What is told in the cave, and nowhere else.
 pub(crate) const CAVE: &[Lesson<World>] = &[
+    OLD_MINE,
+    MINE_WORKS,
+    WET_CAVE,
     Lesson::new(
         "cave_fight",
-        |w| w.den.is_some() && !w.mine.cleared,
+        |w| fights(w, Boss::Brute),
         &[
             Step::new("cave_in", "Your hat has a lamp. Somebody is home", |w| {
                 w.quiet() || w.den.as_ref().is_some_and(|d| d.out)
@@ -560,7 +682,7 @@ pub(crate) const CAVE: &[Lesson<World>] = &[
     ),
     Lesson::new(
         "cave_works",
-        |w| w.mine.cleared && w.den.as_ref().is_some_and(|d| d.foe.is_none()),
+        |w| cleared_out(w) && crate::boss(w.planet) != Boss::Mole,
         &[
             Step::new(
                 "cave_bolt",
@@ -576,12 +698,7 @@ pub(crate) const CAVE: &[Lesson<World>] = &[
     ),
     Lesson::new(
         "deep",
-        |w| {
-            let den = w.den.as_ref();
-            w.mine.cleared
-                && den.is_some_and(|d| d.foe.is_none())
-                && w.mine.works.iter().any(crate::Work::runs)
-        },
+        |w| cleared_out(w) && w.mine.floors() > 1 && w.mine.works.iter().any(crate::Work::runs),
         &[
             Step::new(
                 "deep_hole",
@@ -649,6 +766,8 @@ pub const LESSONS: &[Lesson<World>] = &[
     TRACTOR_DAY,
     MAIL,
     MINES,
+    MAIN_MINE,
+    DRY_CAVE,
     QUIRKS,
     BUILD,
     RING,

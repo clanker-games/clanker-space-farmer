@@ -632,6 +632,13 @@ impl Places {
             self.cave
                 .map(|at| (at + vec2(4.0, -22.0), vec2(178.0, 34.0))),
         );
+        if self.planet == MAIN {
+            // the bin that the cart of the old mine fills
+            out.extend(
+                self.cave
+                    .map(|at| (at + crate::cart::BIN, vec2(42.0, 13.0))),
+            );
+        }
         out
     }
 }

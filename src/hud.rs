@@ -566,7 +566,11 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
                 ),
                 Some(_) if day == Weekday::Thirstday && w.planet == DRY => (
                     "Picnic!",
-                    "Everybody is off to the lake. It is quite empty.",
+                    if w.lake() < 1.0 {
+                        "Everybody is off to the lake. It is quite empty."
+                    } else {
+                        "Everybody is off to the lake. It is quite full!"
+                    },
                 ),
                 Some(_) if day == Weekday::Weldsday && w.is_unveiled() => {
                     ("Rub, rub, rub!", "Burr is out with the polish.")
@@ -710,13 +714,42 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
             "You kept the wrench!".into(),
             "It's good for more than tractors.",
         ),
-        News::Cleared => (
-            "The cave is yours!".into(),
-            if w.raid().is_some() {
-                "Your crew sets up the extractors."
+        News::Cleared => {
+            let crewed = w.raid().is_some();
+            match crate::boss(w.planet) {
+                crate::Boss::Brute => (
+                    "The cave is yours!".into(),
+                    if crewed {
+                        "Your crew sets up the extractors."
+                    } else {
+                        "Now set up an extractor on every ore."
+                    },
+                ),
+                crate::Boss::Mole => (
+                    "The old mine is yours!".into(),
+                    if crewed {
+                        "Your crew sets up the extractors, and the cart carries the ore."
+                    } else {
+                        "Set up the extractors. The cart brings the ore out by itself."
+                    },
+                ),
+                crate::Boss::Toad => (
+                    "The spring runs free!".into(),
+                    "Your tower fills faster now, and so does the lake up there.",
+                ),
+            }
+        }
+        News::Hauled { n } => (
+            if n == 1 {
+                "1 bit of ore came up!".into()
             } else {
-                "Now set up an extractor on every ore."
+                format!("{n} bits of ore came up!")
             },
+            "The cart kept at it while you were away.",
+        ),
+        News::LakeFull => (
+            "The lake is back!".into(),
+            "And the boat floats. You can fill your can there, too.",
         ),
         News::FloorCleared { floor, cogs } => (
             format!("+{cogs} cogs!"),
@@ -935,10 +968,10 @@ pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
         }
     }
     if let Some(well) = w.map().well {
-        // the bed of the lake, dry as it is
+        // the bed of the lake, dry as it is, until it is not
         if let Some(q) = on(well.lake.0) {
             p.fill(
-                land.lip,
+                mix(land.lip, NIGHT_2, w.lake()),
                 &ell(q.x, q.y, well.lake.1.x * k, well.lake.1.y * k),
             );
         }

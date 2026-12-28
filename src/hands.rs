@@ -3,6 +3,7 @@
 //! the tool what it does to whom. `crew.rs` sends them and brings them home. Nothing here draws
 //! from `World::rng`.
 
+use crate::bosses::Boss;
 use crate::cave;
 use crate::cave_art::Ore;
 use crate::den::{Den, Mark, Way, apart, ores, slide, within};
@@ -706,18 +707,31 @@ impl World {
                 }
                 return Some(Vec2::ZERO);
             }
+            if matches!(p.kind, Vermin::Digger | Vermin::Hopper) {
+                // it comes up, or down, where one stands
+                let e = if e.length() < 1.0 { vec2(0.0, 1.0) } else { e };
+                if e.length() < 110.0 || p.kind == Vermin::Hopper {
+                    away = Some(if p.kind == Vermin::Digger {
+                        e.normalized()
+                    } else {
+                        let side = vec2(-p.way.y, p.way.x);
+                        side * if e.dot(side) < 0.0 { -1.0 } else { 1.0 }
+                    });
+                }
+                continue;
+            }
             let side = vec2(-p.way.y, p.way.x);
             away = Some(side * if e.dot(side) < 0.0 { -1.0 } else { 1.0 });
         }
-        if let Some(foe) = &den.foe
-            && foe.act == Brutal::Swipe
-            && !foe.landed
-        {
-            let middle = foe.pos + vec2(-foe.side * 30.0, 12.0);
-            if within(h.pos, middle, vec2(142.0, 88.0)) {
-                let e = h.pos - middle;
-                let e = if e.length() < 1.0 { vec2(0.0, 1.0) } else { e };
-                away = Some(vec2(e.x, e.y * 1.8).normalized());
+        // his blow, the cart, or a spout; who flies minds only the first
+        let threat = den.foe.as_ref().and_then(|foe| foe.threat(h.pos));
+        if let Some(way) = threat {
+            away = Some(way);
+        } else if away.is_none() && !h.flies() {
+            away = self.off_the_rails(h.pos, 1.0);
+            // a can has nothing against one
+            if away.is_none() && h.kind != Kind::Waterer {
+                away = self.off_the_spout(den, h.pos);
             }
         }
         if away.is_none() && h.dodges <= 0.0 {
@@ -795,13 +809,14 @@ impl World {
         let good = |j: &usize| {
             let p = &den.pests[*j];
             let drawn = apart(p.pos, leads.heart) < leash || apart(p.pos, h.pos) < 130.0;
-            p.open()
+            p.open_to(h.kind)
                 && drawn
                 // no use in a blow on a shell, a hook on who lies there, or water on a shell
                 && match h.kind {
                     Kind::Picker | Kind::Oiler => !p.shut(),
                     Kind::Hauler => p.act != Antic::Flat,
-                    Kind::Waterer => p.kind != Vermin::Roller,
+                    // and a frog likes it
+                    Kind::Waterer => !matches!(p.kind, Vermin::Roller | Vermin::Hopper),
                     Kind::Planter => true,
                 }
         };
@@ -867,13 +882,22 @@ impl World {
         }
         let keeps = match (h.kind, h.ways.stand) {
             // who squirts need not go near him
-            (Kind::Waterer, _) => 185.0,
+            (Kind::Waterer, _) if foe.who != Boss::Toad => 185.0,
             (_, Stand::Front) => 0.0,
             (_, Stand::Among) => 150.0,
             (_, Stand::Back) => 210.0,
         };
-        if h.kind == Kind::Waterer && far < 205.0 && h.charge >= 1.0 {
+        if h.kind == Kind::Waterer
+            && foe.who != Boss::Toad
+            && !foe.hidden()
+            && far < 205.0
+            && h.charge >= 1.0
+        {
             return Next::Brute;
+        }
+        if foe.hidden() {
+            // nobody to go for, or to keep away from
+            return Next::Stay;
         }
         if keeps == 0.0 {
             return Next::Brute;
@@ -975,7 +999,11 @@ impl World {
                 let Some(seed) = h.at else {
                     return self.hand_on_brute(den, h, events);
                 };
-                let Some(j) = den.pests.iter().position(|p| p.seed == seed && p.open()) else {
+                let Some(j) = den
+                    .pests
+                    .iter()
+                    .position(|p| p.seed == seed && p.open_to(h.kind))
+                else {
                     return;
                 };
                 let p = &den.pests[j];
@@ -1007,9 +1035,14 @@ impl World {
         if !within(h.pos, foe.pos, vec2(far, far.max(90.0) * 0.8)) {
             return;
         }
+        if foe.hidden() {
+            return;
+        }
         let sticks = foe.open();
         // up, and while his claws stick
         let hits = match h.kind {
+            // she likes it
+            Kind::Waterer if foe.who == Boss::Toad => [0, 1],
             Kind::Waterer => [1, 1],
             Kind::Picker => [1, 2],
             Kind::Planter => [1, 4],

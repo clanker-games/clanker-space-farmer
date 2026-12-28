@@ -67,6 +67,8 @@ fn with(words: &str, floor: u32, seed: u64) -> World {
                 "moss_bell",
                 "moss_deep",
                 "moss_bed",
+                "mine_bell",
+                "spring_bell",
             ][floor as usize]
                 .into(),
             ..Tuning::default()
@@ -119,7 +121,7 @@ fn mixes() {
         .into_iter()
         .map(|words| {
             std::thread::spawn(move || {
-                let floors: Vec<String> = (0..6)
+                let floors: Vec<String> = (0..8)
                     .map(|floor| {
                         let runs: Vec<_> = (1..=4).map(|s| alone(&words, floor, s)).collect();
                         let won = runs.iter().filter(|r| r.0).count();
@@ -143,7 +145,11 @@ fn mixes() {
 #[test]
 #[ignore = "a table to tune by"]
 fn odds() {
-    let floors: [u32; 3] = [1, 2, 3];
+    // FLOORS="6,7,1" for the old mine, the wet cave and the cellar
+    let floors: [u32; 3] = std::env::var("FLOORS").map_or([1, 2, 3], |of| {
+        let mut of = of.split(',').map(|f| f.trim().parse().unwrap());
+        [0; 3].map(|_| of.next().unwrap())
+    });
     let threads: Vec<_> = (0..4u32)
         .map(|t| {
             std::thread::spawn(move || {
@@ -232,7 +238,7 @@ fn delve(words: &str, floor: u32, seed: u64, brave: bool) -> (bool, f32, u32, u3
     let mut bot = Bot::new();
     bot.deep = true;
     bot.brave = brave;
-    let clear = floor % 3;
+    let clear = if floor < 6 { floor % 3 } else { 0 };
     for n in 0..60 * 60 * 5 {
         if world.mine.clear(clear) {
             let of = |f: fn(&Event) -> bool| events.iter().filter(|e| f(e)).count() as u32;
@@ -272,7 +278,7 @@ fn farmers() {
     .into_iter()
     .map(|(words, brave)| {
         std::thread::spawn(move || {
-            let floors: Vec<String> = (0..6)
+            let floors: Vec<String> = (0..8)
                 .map(|f| {
                     let runs: Vec<_> = (1..=2).map(|s| delve(words, f, s, brave)).collect();
                     let r = runs
@@ -670,5 +676,63 @@ fn the_page_takes_any_buttons() {
             }
         }
         assert!(sent > 0, "{start}: nobody was ever sent");
+    }
+}
+
+/// What goes on in a floor by the bot's hands, a line for every half second.
+#[test]
+#[ignore = "prints a log"]
+fn trace() {
+    let start = std::env::var("START").unwrap();
+    let mut world = at(&start);
+    let mut bot = Bot::new();
+    bot.leaves = false;
+    let mut events = Vec::new();
+    for n in 0..60 * 90 {
+        let input = bot.input(&world);
+        step(&mut world, input, &mut events);
+        let Some(den) = &world.den else { break };
+        if n % 30 == 0 {
+            let foe = den
+                .foe
+                .as_ref()
+                .map(|f| (f.act, f.left, f.pos.x as i32, f.pos.y as i32, f.held));
+            let pests: Vec<_> = den
+                .pests
+                .iter()
+                .map(|p| {
+                    format!(
+                        "{:?} {:?} {},{} h{:.0}",
+                        p.kind, p.act, p.pos.x as i32, p.pos.y as i32, p.high
+                    )
+                })
+                .collect();
+            let told: Vec<_> = events
+                .drain(..)
+                .filter(|e| {
+                    matches!(
+                        e,
+                        Event::Hurt { .. }
+                            | Event::Rammed { .. }
+                            | Event::Burst { .. }
+                            | Event::Tossed { .. }
+                            | Event::Swatted { .. }
+                            | Event::Lashed { .. }
+                            | Event::Flopped { .. }
+                            | Event::Cleared
+                    )
+                })
+                .map(|e| format!("{e:?}").split(' ').next().unwrap().to_string())
+                .collect();
+            println!(
+                "{:5.1} at {},{} h{} job {:?} cart {:?} foe {foe:?} {pests:?} {told:?}",
+                n as f32 / 60.0,
+                den.pos.x as i32,
+                den.pos.y as i32,
+                den.hearts,
+                world.job(),
+                world.cart().map(|c| (c.0.x as i32, c.0.y as i32))
+            );
+        }
     }
 }

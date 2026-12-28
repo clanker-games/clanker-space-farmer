@@ -248,6 +248,7 @@ fn ground(look: &Look, p: &mut Pen) {
                 p.fill(land.rim, &ell(0.0, 0.0, r.x + 8.0, r.y + 7.0));
                 let (crack, plate) = (Color::hex(0xb5694f), Color::hex(0xdfa07a));
                 crate::water_art::mud(p, 7, r, crack, plate);
+                crate::water_art::lake(p, r, look.w.lake());
             });
         });
     }
@@ -607,6 +608,8 @@ enum Thing {
     Cave,
     Forge,
     Bell,
+    /// Where the cart of the old mine tips its ore.
+    Bin,
     /// The pump over the well, the tower, the reel by it, a tap, and a tumbleweed.
     Nodder,
     Tower,
@@ -734,6 +737,9 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
     }
     if let Some(at) = w.map().bell {
         add(at, 90.0, 0.0, &|| Thing::Bell);
+    }
+    if let Some(at) = w.bin() {
+        add(at, 70.0, 0.0, &|| Thing::Bin);
     }
     for i in 0..w.pups.len() {
         if let Some(up) = crate::pup_art::height(w, i) {
@@ -1004,6 +1010,14 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
             let up = trig::sin((gone / 74.0).fract() * PI) * 20.0;
             p.tag("weed", i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
                 crate::lands_art::weed(p, gone / 16.0, up)
+            });
+        }
+        Thing::Bin => {
+            let cart = &w.mine.cart;
+            // it only hops when a load comes up, and not when one is taken on below
+            let tipped = if cart.loaded() == 0 { cart.since } else { 9.0 };
+            p.tag("bin", 0).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
+                crate::pit_art::bin(p, w.mine.cleared && cart.brought > 0, tipped)
             });
         }
         Thing::Bell => {
@@ -1309,7 +1323,8 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                     town_art::Prop::Secret => w.town.life.secret,
                     town_art::Prop::Lab => crate::lab_art::state(w),
                     town_art::Prop::Boat => {
-                        u32::from(w.town.told(crate::Ask::Mast).stage == crate::Stage::Done)
+                        let mast = w.town.told(crate::Ask::Mast).stage == crate::Stage::Done;
+                        u32::from(mast) + 2 * u32::from(w.lake() > 0.6)
                     }
                     town_art::Prop::Clock => (w.town.life.share(w.tuning.day) * 1000.0) as u32,
                     _ => 0,

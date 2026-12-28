@@ -13,6 +13,7 @@ use crate::hud;
 use crate::letters::{self, Face};
 use crate::pen::{pal::*, *};
 use crate::pest_art;
+use crate::pit_art::Trolley;
 use crate::robot_art::{Kind, Pose};
 use crate::view::{SMALL, VIEW, farmer_pose, speck};
 use engine::prelude::*;
@@ -109,6 +110,10 @@ fn inside(w: &World, den: &Den, d: &mut DrawList, t: f32, cam: Vec2) {
             side: b.side,
             stride: b.stride,
             stung: b.stung,
+            who: b.who,
+            reach: b.aim - b.pos,
+            lash: b.lash,
+            high: b.high,
         }),
         farmer: Some((
             den.pos,
@@ -124,6 +129,19 @@ fn inside(w: &World, den: &Den, d: &mut DrawList, t: f32, cam: Vec2) {
         sore: den.safe > 0.0 && f.act != Act::Down && (w.clock / 5).is_multiple_of(2),
         cam,
         cleared: den.light(),
+        cart: w.cart().map(|(at, way, pace)| {
+            let cart = &w.mine.cart;
+            Trolley {
+                at,
+                way,
+                s: cart.s,
+                pace,
+                wild: !cleared,
+                load: cart.load,
+                since: cart.since,
+            }
+        }),
+        tide: den.tide,
     };
     cave::draw(d, t, &scene);
     let mut p = Pen::new(d, t);
@@ -152,6 +170,7 @@ fn inside(w: &World, den: &Den, d: &mut DrawList, t: f32, cam: Vec2) {
     if let Some(foe) = &den.foe
         && foe.awake()
         && foe.fights()
+        && !foe.hidden()
     {
         let of = w.brute_hits(den.floor);
         let at = foe.pos + from + vec2(0.0, -186.0);

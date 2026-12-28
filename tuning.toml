@@ -123,10 +123,22 @@ hearts = 5                 # blows the farmer can take before he throws them out
 nipper_hits = 2            # hits a crab from the walls takes; on its back one is enough
 flapper_hits = 1           # and a bat
 pest_speed = 105.0         # how fast the crabs come; the bats a third faster
-pest_rest = [1.1, 0.95]    # seconds on each planet from one going for you to the next
-brute_hits = [30, 36]      # hits the brute can take on each planet; one while his claws stick counts for two
+hopper_hits = 2            # hits a young toad takes; on its belly one is enough, and a digger has to come up first
+pest_rest = [1.1, 0.95, 0.9, 0.9] # seconds on each planet from one going for you to the next
+# Hits the brute can take on Pebble and Cushion, the mole on Roundabout and the toad on Biscuit. One
+# while his claws stick, he is up or she lies there counts for two.
+brute_hits = [30, 36, 36, 40]
 brute_speed = 80.0         # how fast he comes; past half his hits a third faster
 brute_hears = 330.0        # how near he lets you come before he wakes
+mole_speed = 165.0         # how fast the mole goes under the ground; past half his hits a third faster
+ram = 8                    # hits the cart does to the mole, and a spout to the toad
+ram_holds = 1.6            # and seconds they then lie there longer
+cart_speed = 300.0         # how fast the cart runs until the old mine is cleared
+cart_calm = 105.0          # and how fast once it carries ore
+cart_room = 10             # ore it carries at a time
+cart_pile = 60             # ore it piles up by the rock at most while you're on another planet
+spring = 2.5               # waterings a second the spring adds to Biscuit's tower once it runs free
+lake_fills = 45.0          # seconds the lake there then needs to fill
 pull = 5.0                 # seconds an extractor needs for one ore
 glass = 10                 # ore its glass holds
 boons = [12, 12, 8]        # shards, embers and curls that have to be carried out for what each does

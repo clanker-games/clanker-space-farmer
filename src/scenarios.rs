@@ -546,6 +546,78 @@ pub fn build(world: &mut World, name: &str) {
             world.farmer.facing = crate::Facing::Up;
             return;
         }
+        // the caves of the larger planets, the old mine and the wet one: outside, just in, whoever
+        // sleeps there awake, all of it at work, and by the bell or in there with a crew
+        "mine" | "mine_boss" | "mine_works" | "mine_mouth" | "mine_bell" | "mine_raid"
+        | "spring" | "spring_boss" | "spring_works" | "spring_mouth" | "spring_bell"
+        | "spring_raid" | "spring_lake" => {
+            let wet = name.starts_with("spring");
+            settled(world, if wet { DRY } else { MAIN });
+            seen(world);
+            world.town.cogs = 60;
+            world.lessons.skip("then");
+            if wet {
+                world.town.met[DRY as usize] = 1 << Who::Gasket as u32;
+                world.water.works.level = 30.0;
+                pipes(world, 6);
+            }
+            if name.ends_with("bell") || name.ends_with("raid") {
+                world.open_forge();
+                crew(world);
+                ready(world);
+            }
+            world.farmer.pos = world.mouth().expect("a cave") + vec2(-96.0, 56.0);
+            match name {
+                "mine_mouth" | "spring_mouth" => {}
+                "mine_bell" | "spring_bell" => {
+                    world.farmer.pos = world.bell_front().unwrap_or(HOME) + vec2(-30.0, 14.0);
+                }
+                "spring_lake" => {
+                    world.mine.visits = 1;
+                    world.mine.cleared = true;
+                    world.water.works.spring = true;
+                    world.water.works.lake = 1.0;
+                    if let Some(well) = world.map().well {
+                        world.farmer.pos = well.lake.0 + vec2(-120.0, 110.0);
+                        world.town.told[Ask::Mast as usize].stage = Stage::Done;
+                    }
+                }
+                _ => {
+                    if name.ends_with("works") {
+                        world.mine.cleared = true;
+                        world.water.works.spring = wet;
+                        for (i, work) in world.mine.works.iter_mut().enumerate() {
+                            *work = Work {
+                                bolts: BOLTS,
+                                glass: [4.4, 7.0, 2.2, 5.0, 3.1][i % 5],
+                                since: LONG,
+                            };
+                        }
+                        world.mine.ore = [7, 12, 4];
+                    }
+                    if name.ends_with("boss") {
+                        world.mine.pests = crate::waves(world.planet, 0);
+                    }
+                    if name.ends_with("raid") {
+                        world.send_crew(&mut Vec::new());
+                        world.crew_at_the_door();
+                    }
+                    world.mine.visits = 1;
+                    world.farmer.pos = world.mouth().expect("a cave");
+                    let door = crate::cave::door(crate::cave::floor(world.planet, 0));
+                    world.enter(0, Way::Here, 0, door + vec2(0.0, -200.0));
+                    if name.ends_with("boss")
+                        && let Some(den) = &mut world.den
+                    {
+                        den.pos = crate::cave::spots(crate::cave::floor(world.planet, 0), "B")[0].1
+                            + vec2(10.0, 170.0);
+                    }
+                    world.go(Scene::Cave);
+                    world.farmer.facing = crate::Facing::Up;
+                    return;
+                }
+            }
+        }
         // the biology table: by it with things to try, its page, and a drop under its lens
         "lab" | "bench" | "lens" => {
             lab(world);
@@ -619,14 +691,7 @@ pub fn build(world: &mut World, name: &str) {
                     "crew"
                 },
             );
-            let first = world.robots.len() - 8;
-            let ids: Vec<u32> = world.robots[first..].iter().map(|r| r.id).collect();
-            for r in &mut world.robots {
-                r.wear = 0.0;
-            }
-            for (seat, i) in world.crew.who.iter_mut().zip([2, 5, 1, 6]) {
-                *seat = Some(ids[i]);
-            }
+            ready(world);
             for name in ["ring", "deep", "cave_fight", "cave_works"] {
                 world.lessons.skip(name);
             }
@@ -1096,6 +1161,18 @@ fn crew(world: &mut World) {
             r.load = [3, 1];
         }
         world.robots.push(r);
+    }
+}
+
+/// Four of those eight, oiled and with their seats on the crew's page.
+fn ready(world: &mut World) {
+    let first = world.robots.len() - 8;
+    let ids: Vec<u32> = world.robots[first..].iter().map(|r| r.id).collect();
+    for r in &mut world.robots {
+        r.wear = 0.0;
+    }
+    for (seat, i) in world.crew.who.iter_mut().zip([2, 5, 1, 6]) {
+        *seat = Some(ids[i]);
     }
 }
 

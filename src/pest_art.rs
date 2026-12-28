@@ -1,5 +1,6 @@
 //! The small ones who live in the cave's walls: a crab under a pebble, and a bat.
 
+use crate::brood_art;
 use crate::pen::{pal::*, *};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -14,6 +15,11 @@ pub enum Vermin {
     Flapper,
     /// A pill bug in a shell. It rolls up and at you, and lies there kicking if it misses.
     Roller,
+    /// A mole's pupil in a pot of a helmet. It digs, comes up where you stood, and cannot see a
+    /// thing in the light.
+    Digger,
+    /// A young toad. It jumps where you stood, and lands on its belly.
+    Hopper,
 }
 
 /// What one of them is at.
@@ -65,10 +71,12 @@ pub fn critter(p: &mut Pen, o: &Critter) {
         Vermin::Nipper => nipper(p, o),
         Vermin::Flapper => flapper(p, o),
         Vermin::Roller => roller(p, o),
+        Vermin::Digger => crate::brood_art::digger(p, o),
+        Vermin::Hopper => crate::brood_art::hopper(p, o),
     }
 }
 
-fn crosses(p: &mut Pen, x: f32, y: f32, r: f32) {
+pub(crate) fn crosses(p: &mut Pen, x: f32, y: f32, r: f32) {
     for d in [-1.0, 1.0] {
         p.path(&[vec2(x - r, y - r * d), vec2(x + r, y + r * d)], 2.6, INK);
     }
@@ -588,6 +596,8 @@ pub fn face(p: &mut Pen, kind: Vermin, gone: bool) {
         Vermin::Nipper => (MOSS, MOSS_S),
         Vermin::Flapper => (FUR, FUR_S),
         Vermin::Roller => (SHELL, SHELL_S),
+        Vermin::Digger => (brood_art::MOLE, brood_art::MOLE_S),
+        Vermin::Hopper => (brood_art::TOAD, brood_art::TOAD_S),
     };
     if kind == Vermin::Flapper {
         for f in [-1.0, 1.0] {

@@ -607,13 +607,13 @@ static CARDS: [Card; ASKS] = [
         need: Need::Finds(4),
         pay: 14,
         title: "Letters by lake",
-        todo: "Find four letters that washed up round the dry lake.",
+        todo: "Find four letters that washed up round the lake.",
         short: "Washed up letters",
         offer: &[
             "Four letters came in by lake, once! Then the lake went, and they didn't.",
             "They're sixty years late. That's not me! That's before me! Could you look for them?",
         ],
-        remind: "Four letters, round the dry lake. One of them got as far as the street!",
+        remind: "Four letters, round the lake. One of them got as far as the street!",
         thanks: &["This one says \"send water\". I'll put it right at the top of the bag!"],
     },
     Card {

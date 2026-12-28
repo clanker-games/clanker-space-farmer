@@ -114,7 +114,12 @@ impl World {
                 vec![
                     errand("Fetch the ore"),
                     say("from"),
-                    fill(place, Blank::Place),
+                    // there is something to choose only where there are floors
+                    if self.mine.floors() > 1 {
+                        fill(place, Blank::Place)
+                    } else {
+                        say(called(0))
+                    },
                     say(","),
                     fill(
                         if plan.again {
@@ -273,7 +278,7 @@ impl World {
                 plan.until = next(&[Until::Two, Until::One, Until::Done], plan.until, turn);
             }
             Blank::Place => {
-                let clear = (0..crate::FLOORS).filter(|&f| self.mine.clear(f));
+                let clear = (0..self.mine.floors()).filter(|&f| self.mine.clear(f));
                 let mut all: Vec<u8> = clear.map(|f| f as u8).collect();
                 all.push(EVERYWHERE);
                 plan.place = next(&all, plan.place, turn);

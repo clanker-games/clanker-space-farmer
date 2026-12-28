@@ -169,6 +169,15 @@ impl World {
             }
             told.clear();
             left.mine.extract(self.tuning.pull, self.tuning.glass);
+            // what the cart brings up waits by the rock
+            let k = &self.tuning;
+            let got = left.mine.haul(left.planet, k.cart_room, k.cart_calm);
+            let mut room = (k.cart_pile).saturating_sub(left.mine.cart.pile.iter().sum());
+            for (there, n) in left.mine.cart.pile.iter_mut().zip(got) {
+                let n = n.min(room);
+                *there += n;
+                room -= n;
+            }
         }
         self.afar = false;
         self.away = away;
@@ -186,7 +195,7 @@ impl World {
         }
         self.grow(told);
         crate::robots::step(self, blocks, told);
-        self.step_water();
+        self.step_water(told);
         self.step_quirks(blocks, told);
         self.trim_odds();
         self.fx.clear();

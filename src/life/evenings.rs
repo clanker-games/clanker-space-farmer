@@ -105,8 +105,10 @@ impl World {
     }
 
     /// A picnic by the water, where there is none.
+    /// The picnic at the lake there was, as long as it is not back.
     pub(crate) fn is_dry_picnic(&self) -> bool {
         self.planet == DRY
+            && self.lake() < 1.0
             && self.birthday().is_none()
             && self.gathering() == Some(Weekday::Thirstday)
     }
@@ -411,7 +413,11 @@ impl World {
         } else if day == Weekday::Weldsday && self.is_unveiled() {
             "Burr polishes his statue this evening."
         } else if day == Weekday::Thirstday && self.planet == DRY {
-            "A picnic at the dry lake this evening."
+            if self.lake() < 1.0 {
+                "A picnic at the dry lake this evening."
+            } else {
+                "A picnic at the lake this evening."
+            }
         } else {
             day.plan()
         }

@@ -3,8 +3,9 @@
 //! this is what happens in it. Nothing here draws from `World::rng`, so a farm grows the same
 //! whether or not anybody goes in.
 
+use crate::bosses::{Boss, boss};
+use crate::cart::Cart;
 use crate::cave;
-use crate::cave::FLOORS;
 use crate::cave_art::Ore;
 use crate::farm::{Facing, STEPS};
 use crate::farmer_art::Act;
@@ -62,6 +63,9 @@ pub struct Mine {
     /// The floors below it, the first of them right under the cave. An old save has none yet.
     #[serde(default)]
     pub deep: Vec<Floor>,
+    /// The cart on the rails under Roundabout.
+    #[serde(default)]
+    pub cart: Cart,
 }
 
 impl Mine {
@@ -79,18 +83,42 @@ impl Mine {
     pub fn new(planet: u32) -> Mine {
         Mine {
             works: vec![Work::default(); ores(plan(planet)).len()],
-            deep: Mine::floors(planet),
+            deep: Mine::bare(planet),
             ..Mine::default()
         }
     }
 
     /// The lower floors as nobody has been there yet.
-    pub(crate) fn floors(planet: u32) -> Vec<Floor> {
+    fn bare(planet: u32) -> Vec<Floor> {
         let bare = |floor| Floor {
             works: vec![Work::default(); ores(cave::floor(planet, floor)).len()],
             ..Floor::default()
         };
-        (1..FLOORS).map(bare).collect()
+        (1..cave::floors(planet)).map(bare).collect()
+    }
+
+    /// How many floors it has, the cave itself the first.
+    pub fn floors(&self) -> u32 {
+        self.deep.len() as u32 + 1
+    }
+
+    /// What a save says of a planet's cave, or a fresh one with its ore and visits: there were
+    /// planets that had none yet, and what was written down for them fits no cave.
+    pub(crate) fn fitted(self, planet: u32) -> Mine {
+        let new = Mine::new(planet);
+        if self.works.len() != new.works.len() {
+            return Mine {
+                ore: self.ore,
+                visits: self.visits,
+                ..new
+            };
+        }
+        let deep = if self.deep.len() == new.deep.len() {
+            self.deep
+        } else {
+            new.deep
+        };
+        Mine { deep, ..self }
     }
 
     fn below(&self, floor: u32) -> Option<&Floor> {
@@ -137,12 +165,12 @@ impl Mine {
 
     /// Whether a floor can be got to: the one over it is cleared.
     pub fn reached(&self, floor: u32) -> bool {
-        floor == 0 || floor < FLOORS && self.clear(floor - 1)
+        floor == 0 || floor < self.floors() && self.clear(floor - 1)
     }
 
     /// The first floor somebody still has to clear.
     pub fn next(&self) -> Option<u32> {
-        (0..FLOORS).find(|&f| !self.clear(f))
+        (0..self.floors()).find(|&f| !self.clear(f))
     }
 }
 
@@ -195,8 +223,17 @@ pub struct Foe {
     pub took: u32,
     /// Beaten, he has got up and is on his way out.
     pub leaves: bool,
-    /// Seconds a robot's hook still holds his claws where they stick.
+    /// Seconds a robot's hook still holds his claws where they stick, or he lies there after
+    /// something larger hit him.
     pub held: f32,
+    /// Who it is, and what only the mole and the toad need: where a blow comes down and where
+    /// it began, how high she is, whether it is her tongue, and how many blows there were.
+    pub who: Boss,
+    pub aim: Vec2,
+    pub from: Vec2,
+    pub high: f32,
+    pub lash: bool,
+    pub turns: u32,
     /// Steps he has got nowhere, and the way he goes round what is in his way until it is 0.
     stuck: u32,
     round: i32,
@@ -239,6 +276,8 @@ pub struct Den {
     /// How hard the ground shakes, and steps for which all holds still after a blow.
     pub shake: f32,
     pub hush: u32,
+    /// Seconds the spouts have had since somebody came: each blows on a beat of it.
+    pub tide: f32,
 }
 
 /// What A would do in the cave, here and now.
@@ -305,8 +344,14 @@ pub(crate) fn within(at: Vec2, middle: Vec2, r: Vec2) -> bool {
 }
 
 impl Foe {
-    pub(crate) fn new(pos: Vec2, left: u32) -> Foe {
+    pub(crate) fn new(who: Boss, pos: Vec2, left: u32) -> Foe {
         Foe {
+            who,
+            aim: pos,
+            from: pos,
+            high: 0.0,
+            lash: false,
+            turns: 0,
             pos,
             act: Brutal::Doze,
             spent: 0.0,
@@ -338,6 +383,7 @@ impl Foe {
         let quick = if self.mad { 0.82 } else { 1.0 };
         match self.act {
             Brutal::Roar => 1.5,
+            Brutal::Swipe if self.who == Boss::Toad => 1.35 * quick,
             Brutal::Swipe => 1.2 * quick,
             Brutal::Winded => 1.25 * quick,
             Brutal::Reel => 0.5,
@@ -357,6 +403,17 @@ impl Foe {
 
     pub fn awake(&self) -> bool {
         self.act != Brutal::Doze
+    }
+
+    /// He gets up on his hind legs and says so, or whistles, or croaks.
+    pub(crate) fn roars(&mut self) -> Event {
+        self.begin(Brutal::Roar);
+        let (x, y) = (self.pos.x, self.pos.y);
+        match self.who {
+            Boss::Brute => Event::Roared { x, y },
+            Boss::Mole => Event::Whistled { x, y },
+            Boss::Toad => Event::Croaked { x, y },
+        }
     }
 
     /// His claws are stuck, and a hit counts for two.
@@ -510,8 +567,12 @@ impl World {
     /// How many hits the brute of a floor can take.
     pub fn brute_hits(&self, floor: u32) -> u32 {
         let k = &self.tuning;
-        let hits = if floor == 0 { k.brute_hits } else { k.bed_hits };
-        hits[self.planet as usize % 2]
+        let hits: &[u32] = if floor == 0 {
+            &k.brute_hits
+        } else {
+            &k.bed_hits
+        };
+        hits[self.planet as usize % hits.len()]
     }
 
     /// The floor the farmer is on, 0 outside too.
@@ -578,8 +639,22 @@ impl World {
     }
 
     /// The extractors work, wherever the farmer is.
-    pub(crate) fn extract(&mut self) {
+    pub(crate) fn extract(&mut self, events: &mut Vec<Event>) {
         self.mine.extract(self.tuning.pull, self.tuning.glass);
+        if self.den.is_none() && self.below.is_none() {
+            self.mine.cart.halts = false;
+        }
+        let k = &self.tuning;
+        let got = self.mine.haul(self.planet, k.cart_room, k.cart_calm);
+        self.take_haul(got, events);
+        let pile = self.mine.cart.pile;
+        let n: u32 = pile.iter().sum();
+        if n > 0 && self.landing == 0 && self.news.is_none() {
+            // what waited in the bin for the farmer to come home
+            self.mine.cart.pile = [0; 3];
+            self.take_haul(pile, events);
+            events.push(Event::Hauled { n });
+        }
     }
 
     /// A floor with nobody on it yet.
@@ -606,12 +681,13 @@ impl World {
             foe: cave::spots(plan, "B")
                 .first()
                 .filter(|_| !cleared)
-                .map(|&(_, at)| Foe::new(at, left)),
+                .map(|&(_, at)| Foe::new(boss(self.planet), at, left)),
             lit: if cleared { LONG } else { 0.0 },
             cam: Vec2::ZERO,
             fx: Vec::new(),
             shake: 0.0,
             hush: 0,
+            tide: 0.0,
         }
     }
 
@@ -664,12 +740,12 @@ impl World {
         self.grow(&mut told);
         self.park();
         crate::robots::step(self, blocks, &mut told);
-        self.step_water();
+        self.step_water(&mut told);
         self.step_quirks(blocks, &mut told);
         // before the day goes on, so it is as late there as it is here
         self.step_afar(&mut told);
         self.step_town(blocks, &mut told);
-        self.extract();
+        self.extract(&mut told);
         self.step_crew(&mut told);
         self.step_pups(&mut told);
         events.extend(told.into_iter().filter(|event| {
@@ -740,11 +816,7 @@ impl World {
                     foe.spent += DT;
                     foe.stung = (foe.stung + DT).min(LONG);
                     if foe.act != Brutal::Roar && foe.spent >= foe.lasts().min(1.0) {
-                        foe.begin(Brutal::Roar);
-                        events.push(Event::Roared {
-                            x: foe.pos.x,
-                            y: foe.pos.y,
-                        });
+                        events.push(foe.roars());
                     }
                 }
                 if den.age >= LIES {
@@ -891,9 +963,9 @@ impl World {
                 .map(|(_, at)| (at + BED.0, BED.1 * more)),
         );
         let stands = if self.mine.clear(den.floor) {
-            "sl"
+            "skl"
         } else {
-            "s"
+            "sk"
         };
         out.extend(
             cave::spots(plan, stands)
@@ -903,6 +975,7 @@ impl World {
         if let Some(foe) = &den.foe
             && !his
             && !foe.leaves
+            && !foe.hidden()
         {
             out.push((foe.pos + vec2(0.0, -6.0), vec2(60.0, 25.0)));
         }
@@ -1035,6 +1108,8 @@ impl World {
         if den.foe.is_none() && self.mine.clear(den.floor) || den.lit > 0.0 {
             den.lit = (den.lit + DT).min(LONG);
         }
+        self.step_cart(den, events);
+        self.step_spouts(den, events);
         self.step_hands(den, plan, events);
         self.step_pests(den, plan, events);
         self.step_foe(den, plan, events);
@@ -1169,7 +1244,7 @@ impl World {
         let sound = !self.quiet_on(den.floor) || den.rouse > 0.0;
         let half = self.brute_hits(den.floor) / 2;
         let foe = den.foe.as_mut()?;
-        if sound || !foe.fights() {
+        if sound || !foe.fights() || foe.hidden() {
             return None;
         }
         let open = foe.open();
@@ -1184,11 +1259,9 @@ impl World {
         } else if !foe.mad && foe.left <= half {
             foe.mad = true;
             foe.held = 0.0;
-            foe.begin(Brutal::Roar);
-            events.push(Event::Roared { x, y });
+            events.push(foe.roars());
         } else if foe.act == Brutal::Doze {
-            foe.begin(Brutal::Roar);
-            events.push(Event::Roared { x, y });
+            events.push(foe.roars());
         } else if open {
             foe.took += 1;
             if foe.took == 3 && foe.held <= 0.0 {
@@ -1209,6 +1282,10 @@ impl World {
         }
         den.lit = DT;
         den.shake = 9.0;
+        if boss(self.planet) == Boss::Toad {
+            // nobody sits on the spring any more
+            self.water.works.spring = true;
+        }
         if den.floor == 0 {
             events.push(Event::Cleared);
         } else {
@@ -1244,6 +1321,12 @@ impl World {
         let near = near.map(|m| m.at);
         let e = near.map_or(vec2(0.0, 200.0), |at| at - foe.pos);
         let (x, y) = (foe.pos.x, foe.pos.y);
+        if self.step_other(den, &mut foe, plan, &marks, near, over, events) {
+            if foe.pos.y <= cave::size(plan).1 + 170.0 {
+                den.foe = Some(foe);
+            }
+            return;
+        }
         match foe.act {
             Brutal::Idle | Brutal::Doze => {
                 // through the small ones he sleeps, and a little longer
@@ -1251,8 +1334,7 @@ impl World {
                     && den.rouse <= 0.0
                     && near.is_some_and(|at| apart(at, foe.pos) < self.tuning.brute_hears)
                 {
-                    foe.begin(Brutal::Roar);
-                    events.push(Event::Roared { x, y });
+                    events.push(foe.roars());
                 }
             }
             Brutal::Roar => {
@@ -1486,16 +1568,16 @@ const BED: (Vec2, Vec2) = (vec2(0.0, -6.0), vec2(96.0, 34.0));
 
 impl World {
     pub(crate) fn check_mine(&self) -> Result<(), String> {
-        if self.mine.deep.len() as u32 + 1 != FLOORS {
+        if self.mine.floors() != cave::floors(self.planet) {
             return Err(format!("{} lower floors", self.mine.deep.len()));
         }
-        for floor in 0..FLOORS {
+        for floor in 0..self.mine.floors() {
             let (rigs, cleared) = (self.mine.rigs(floor), self.mine.clear(floor));
             let want = ores(cave::floor(self.planet, floor)).len();
             if rigs.len() != want {
                 return Err(format!("{} works on floor {floor}, not {want}", rigs.len()));
             }
-            if self.mine.gone(floor) > waves(floor) {
+            if self.mine.gone(floor) > waves(self.planet, floor) {
                 return Err(format!(
                     "{} lots of small ones gone from floor {floor}",
                     self.mine.gone(floor)
