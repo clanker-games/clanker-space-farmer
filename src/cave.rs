@@ -904,7 +904,9 @@ pub fn draw(d: &mut DrawList, t: f32, s: &Scene) {
             things.push((cart.at.y, cart.at, Thing::Cart(cart)));
         }
         if let Some(beast) = s.brute {
-            things.push((beast.at.y, beast.at, Thing::Brute(beast)));
+            // up in the air she is over whatever she leaps
+            let y = beast.at.y + beast.high * 4.0;
+            things.push((y, beast.at, Thing::Brute(beast)));
         }
         for (i, (at, _, _)) in s.pests.iter().enumerate() {
             things.push((at.y, *at, Thing::Pest(i)));

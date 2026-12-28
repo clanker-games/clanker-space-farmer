@@ -304,7 +304,11 @@ fn the_cart_carries_the_ore_out_by_itself() {
     let gained: u32 = world.mine.ore.iter().sum::<u32>() - ore.iter().sum::<u32>();
     assert_eq!((brought, brought), (gained, world.mine.cart.brought));
     assert!(loads.len() >= 4, "{loads:?}");
-    assert!(loads.iter().all(|&n| (1..=world.tuning.cart_room).contains(&n)));
+    assert!(
+        loads
+            .iter()
+            .all(|&n| (1..=world.tuning.cart_room).contains(&n))
+    );
     // a farmer who stands on the rails is in no danger now, and only holds it up
     let mut world = at("mine_works");
     let ring = rails(MAIN).unwrap();

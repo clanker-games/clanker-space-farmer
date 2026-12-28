@@ -210,6 +210,22 @@ The owner said caves are to be cleared both ways, by fighting himself and by sen
 
 Played by the bot: a careful farmer alone clears each floor in under a minute and a half without being thrown out. One that only stands and swings never gets past the cellar alone, and does with a crew along. Out of 180 crews of four dealt at random, nine in ten clear a given floor by themselves; four waterers in balloons never do, and one robot alone seldom gets past him. No part is in all the best crews. A trip takes a minute to a minute and a half.
 
+## The caves of Roundabout and Biscuit
+
+The owner chose more caves as a next piece. What is in them was not said: everything here is a proposal, names and numbers too. Each is one large floor in place of three, and in each the place itself is the best weapon.
+
+- **The old mine**, under Roundabout. A railway goes round a great rock in the middle, and the last cart on it never learned to stop. Its bell rings as it comes. Whoever is on the rails is bowled over: you, a robot, a crab.
+- Diggers live there beside crabs, bats and shells: a pot for a helmet, a candle on it, and a heap of earth that goes where you go. Nothing gets at one under the floor. It comes up where you stood, and is stuck there for a moment.
+- At the end of the platform sleeps the night porter, a mole in a cap, glasses and a waistcoat. He blows his whistle, goes under, and comes up below you. Step aside and he gropes for his glasses, where every hit counts for two. If he comes up on the rails, the cart does eight hits at once, and he lies there longer.
+- Once it is cleared the cart is calm. It stops by each extractor, takes ten at a time and tips them into a bin by the rock, so nobody has to go down for the ore. It goes on while the farmer is on another planet, up to 60.
+- **The wet cave**, under Biscuit. Seven spouts in its floor bubble for a second and then blow, each on a beat of its own. They toss you and robots about and do no harm. A robot with a spout has a full can after. Whoever lives there lands on the back.
+- Young toads hop, crouch and jump at where you stood. Water is nothing to them.
+- Madam Toad sits on the spring, in a bath cap and pearls. Her tongue comes for you, and sticks to the floor if you stepped aside. Every other time she leaps to where you stand, and lies there flat. Have her land on a spout as it bubbles, and that is eight hits.
+- With her gone the spring runs free: Biscuit's tower gets two and a half waterings a second more, and within a minute the dry lake is full. The boat floats, and the can can be filled there.
+- Each has a bell, so crews go in as they do elsewhere. The ore is the same three kinds and does the same.
+
+Played by the bot: a careful farmer alone clears the mine in 58 seconds and the wet cave in 63 without being thrown out, a mixed crew of four alone in about 45. Of 180 crews dealt at random 97 in a hundred clear either. One who only stands and swings clears neither alone.
+
 ## The biology table
 
 The owner asked for a "biology" table to modify crops, and that some quests could have it as an option. Everything else here is a proposal; the numbers are at the end of `tuning.toml`.

@@ -351,6 +351,7 @@ fn a_mixed_crew_clears_every_floor_by_itself_and_comes_home() {
             std::thread::spawn(move || {
                 let mut world = with(GOOD, floor, 1);
                 let (robots, steps) = (world.robots.len(), world.steps);
+                let visits = world.mine.visits;
                 assert!(world.rings(&mut Vec::new()));
                 let events = until_home(&mut world, 5 * MINUTE);
                 let report = world.crew.last.unwrap();
@@ -367,7 +368,7 @@ fn a_mixed_crew_clears_every_floor_by_itself_and_comes_home() {
                 assert!(world.steps > steps);
                 assert!(events.iter().any(|e| matches!(e, Event::Picked { .. })));
                 // the farmer never went in
-                assert_eq!((world.mine.visits, world.scene), (1, Scene::Farm));
+                assert_eq!((world.mine.visits, world.scene), (visits, Scene::Farm));
             })
         })
         .collect();

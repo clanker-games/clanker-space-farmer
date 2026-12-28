@@ -610,7 +610,11 @@ pub fn build(world: &mut World, name: &str) {
                         && let Some(den) = &mut world.den
                     {
                         den.pos = crate::cave::spots(crate::cave::floor(world.planet, 0), "B")[0].1
-                            + if wet { vec2(10.0, 170.0) } else { vec2(-150.0, -6.0) };
+                            + if wet {
+                                vec2(10.0, 170.0)
+                            } else {
+                                vec2(-150.0, -6.0)
+                            };
                     }
                     world.go(Scene::Cave);
                     world.farmer.facing = crate::Facing::Up;

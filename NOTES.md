@@ -48,6 +48,10 @@ v0.3, dated today, and commits nothing. -->
 - A cave: once the tractor is welded you keep the wrench, and the sleeping rock north of the rocket opens its mouth. Somebody with big claws sleeps in there, and small ones live in the walls: crabs that run at you and bats that swoop.
 - Clear the cave and set up extractors on its ore. What they dig up makes the robots faster and the fields stay wet longer.
 - The second planet has a cave of its own.
+- Roundabout has a cave too, an old mine. A runaway cart goes round and round in it and bowls over whoever is on the rails. Its bell rings before it comes. Diggers come up out of the floor where you stood, and so does the night porter, a large mole.
+- Get the mole to come up on the rails, and the cart does more to him than any wrench. Once the mine is yours the cart calms down, collects what the extractors dig up and tips it into a bin by the rock, also while you are on another planet.
+- Biscuit has one as well, and it is wet. Spouts in its floor bubble and then blow: they toss you and your robots about, and lay whoever lives there on their backs. Young toads jump at you, and Madam sits on the spring in her bath cap.
+- With her off the spring, Biscuit's tower fills faster by itself, and the lake comes back: the boat floats again, and you can fill your can there.
 - Send robots into the cave. Ring the bell by the sleeping rock, pick up to four you have built, and tell each where to stand and whom to go for. Go in with them, or farm on while they do it.
 - Every part counts down there: barrels take the most blows, balloons float over crabs, drills go through shells, hooks turn anybody on their back, and an oil can mends the others and you.
 - There is a hole where the brute slept. Two more floors lie under each cave, with new shells that roll at you, ten more extractors to set up, and his bed.

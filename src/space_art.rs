@@ -339,11 +339,23 @@ pub(crate) fn planted(w: &World, planet: u32) -> f32 {
 /// A planet from outside.
 pub(crate) fn planet(p: &mut Pen, w: &World, planet: u32, c: Vec2, r: f32) {
     let farm = w.been(planet).then(|| planted(w, planet));
-    globe(p, planet, c, r, w.map_open as f32 / 60.0, farm);
+    let left = w.away.iter().find(|l| l.planet == planet);
+    let lake = left.map_or(w.lake(), |l| l.water.lake);
+    let wet = planet == crate::planet::DRY && lake >= 1.0;
+    globe(p, planet, c, r, w.map_open as f32 / 60.0, farm, wet);
 }
 
-/// The same, `t` seconds after the map opened, with a farm that is planted so far.
-pub(crate) fn globe(p: &mut Pen, planet: u32, c: Vec2, r: f32, t: f32, farm: Option<f32>) {
+/// The same, `t` seconds after the map opened, with a farm that is planted so far, and with the
+/// lake on Biscuit back if it is `wet`.
+pub(crate) fn globe(
+    p: &mut Pen,
+    planet: u32,
+    c: Vec2,
+    r: f32,
+    t: f32,
+    farm: Option<f32>,
+    wet: bool,
+) {
     let k = nth(planet);
     let ball = Ball {
         c,
@@ -361,7 +373,7 @@ pub(crate) fn globe(p: &mut Pen, planet: u32, c: Vec2, r: f32, t: f32, farm: Opt
         0 => sand(p, &ball),
         1 => moss(p, &ball),
         2 => heather(p, &ball),
-        _ => clay(p, &ball),
+        _ => clay(p, &ball, wet),
     }
     if let Some(full) = farm {
         field(p, &ball, FARM[k], full);
@@ -512,7 +524,7 @@ fn clouds(p: &mut Pen, ball: &Ball, t: f32, before: bool) {
 }
 
 /// Baked ground: broad stains, cracks right across it, an empty lake, and table rocks.
-fn clay(p: &mut Pen, ball: &Ball) {
+fn clay(p: &mut Pen, ball: &Ball, wet: bool) {
     let land = crate::view::land_of(DRY);
     for (i, (at, wide)) in [
         ((0.7, 0.2), 0.5),
@@ -545,10 +557,10 @@ fn clay(p: &mut Pen, ball: &Ball) {
     if !shore.is_empty() {
         p.sh1(Color::hex(0xc67c5a), 1.4, shore);
         p.fill(
-            Color::hex(0xf9dcbb),
+            if wet { WATER } else { Color::hex(0xf9dcbb) },
             &ball.round(LAKEBED, 22, |a| 0.165 * (1.0 + 0.3 * trig::cos(a * 2.0))),
         );
-        for a in [0.4f32, 2.5, 4.4] {
+        for a in [0.4f32, 2.5, 4.4].into_iter().filter(|_| !wet) {
             let (s, c) = trig::sin_cos(a);
             let to = (LAKEBED.0 + s * 0.14, LAKEBED.1 + c * 0.2);
             for line in ball.line(&[LAKEBED, to]) {
@@ -750,6 +762,7 @@ mod tests {
             120.0,
             t,
             farm,
+            false,
         );
         d
     }
