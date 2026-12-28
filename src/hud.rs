@@ -31,6 +31,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
     }
     warm(w, &mut p);
     crate::water_art::gauge(w, &mut p);
+    crate::lamps_art::gauge(w, &mut p);
     crate::crew_page::chip(w, &mut p);
     if down {
         crate::pups_page::chip(w, &mut p);
@@ -335,6 +336,16 @@ fn does(w: &World, p: &mut Pen) {
             Ok(Chore::Wheel(n)) => format!("{{a}} A larger wheel for the pump: {n} cogs"),
             Err(Some(Stuck::Hosing)) => "Walk the hose to a tap    {b} Let go of it".into(),
             Err(Some(Stuck::TowerDry)) => "The tower is dry. The well never is".into(),
+            Ok(Chore::Unhook) => "{a} Take a lamp".into(),
+            Ok(Chore::Lift(_)) => "{a} Pick up this lamp".into(),
+            Ok(Chore::Stand) => "{a} Stand it here    {b} Send it strolling".into(),
+            Ok(Chore::Hang) => "{a} Hang it back on the rack".into(),
+            Ok(Chore::MoreLamp(n)) => format!("{{a}} One more lamp: {n} cogs"),
+            Ok(Chore::Lens(n)) => format!("{{a}} A larger lens for the lighthouse: {n} cogs"),
+            Err(Some(Stuck::NoStand)) => "No room for a lamp here. Try beside a row".into(),
+            Err(Some(Stuck::AllLamps)) => "Every lamp there is, and all of them out".into(),
+            Err(Some(Stuck::BestLens)) => "The largest lens there is. It sees everything".into(),
+            Err(Some(Stuck::Asleep)) => "It's asleep. It wants light to grow by".into(),
             Err(Some(Stuck::BestWheel)) => "The largest wheel there is, and going round".into(),
             Ok(Chore::Tip) => "{a} Tip it into the rocket".into(),
             Ok(Chore::Drop(c)) => format!("{{a}} Put it in the {} crate", crate_name(c)),
@@ -533,6 +544,7 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
                 0 => "The old street, and the first field you ever plowed.",
                 1 => "Soft moss, bells on poles, and nobody in a hurry.",
                 DRY => "Baked hard and red. One well, one pump, and a lot of hose.",
+                DARK => "Always bedtime. Crops grow by lamplight, and the rest sleep.",
                 _ => "The big one. Town is down the road, past the windmill.",
             },
         ),
@@ -692,6 +704,18 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
                 "A larger wheel!".into()
             },
             "The pump lifts more, and more rows can drink.",
+        ),
+        News::Lensed(n) => (
+            if n as usize + 1 < crate::LENSES {
+                "A larger lens!".into()
+            } else {
+                "The largest lens there is!".into()
+            },
+            "The lighthouse sees further, and more crops wake as it does.",
+        ),
+        News::AllAwake => (
+            "Everything is awake!".into(),
+            "There's a light on every crop you have here.",
         ),
         News::BigBasket => (
             "A bigger basket!".into(),
@@ -857,7 +881,9 @@ fn hour(w: &World, p: &mut Pen, c: Vec2, r: f32) {
     };
     let (s, co) = trig::sin_cos(PI + PI * u);
     p.tag("hour", 0);
-    crate::life_art::sky(p, c.x + co * r, c.y + s * r, 11.0, night);
+    // on the dark planet it is the moon all day
+    let sky = night || w.is_dark();
+    crate::life_art::sky(p, c.x + co * r, c.y + s * r, 11.0, sky);
     if !w.town_is_known() {
         return;
     }
@@ -943,6 +969,15 @@ pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
             );
         }
     }
+    if w.is_dark() {
+        // where light falls that crops grow by
+        for pool in w.pools() {
+            if let Some(q) = on(pool.at) {
+                let r = pool.reach * (k * 1.25);
+                p.fill(crate::lamps_art::WARM[0], &ell(q.x, q.y, r.x, r.y));
+            }
+        }
+    }
     for field in w.map().fields {
         let middle = field + vec2(2.5 * T, ROW_PITCH);
         if let Some(q) = on(middle) {
@@ -994,6 +1029,13 @@ pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
         for pipe in &w.water.works.laid {
             dot(w.source(pipe.tap), WATER, 1.3);
         }
+    }
+    for lamp in &w.night.works.lamps {
+        dot(w.lamp_at(lamp).0, FLAME_L, 2.2);
+    }
+    if let (Some(rack), Some(tower)) = (w.rack(), w.lighthouse()) {
+        dot(rack, TEAL_L, 2.6);
+        dot(tower, CREAM, 3.4);
     }
     if let Some(at) = w.map().cave {
         dot(at, ROCK, 3.6);

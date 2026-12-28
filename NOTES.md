@@ -17,21 +17,23 @@ v0.3, dated today, and commits nothing. -->
 - Late in the game the rocket gives you a big gold watering can, which waters twice as many tiles before it runs dry.
 - Weld the cracked tractor, and plow a furrow that meets its own start.
 - Fill the rocket with both crops and lift off.
-- Four planets: tiny Pebble, mossy Cushion, dry Biscuit, and Roundabout, the largest, where the town is a real walk down the road. Take the tractor.
+- Five planets: tiny Pebble, mossy Cushion, dry Biscuit, dark Nightcap, and Roundabout, the largest, where the town is a real walk down the road. Take the tractor.
 - Biscuit has no pond. A pump fills a water tower there, and you walk a hose from it to the head of a row: from then on that row waters itself. Go on from tap to tap until the whole farm does, and buy the pump a larger wheel when the tower runs low.
 - Tealbulbs and rusttips grow only on Biscuit. A tealbulb keeps its water for ages, and rusttips creep along a row by themselves.
+- It is always night on Nightcap, and crops grow only by lamplight. The rest sleep where they stand, and nothing is lost. Take lamps off a rack and stand them by your rows, or send one strolling along a row on its three legs. A lighthouse looks round over one of the fields by itself, and larger lenses light more of it.
+- Bluetips and moonleeks grow only on Nightcap. A bluetip hurries under two lamps, and a moonleek soaks light up and grows on by it for a while.
 - Once a rocket is full, it flies wherever you like, there and back, as often as you like, with a load of crops.
 - Your farms keep running while you're on another planet. Pick which robots stay before you fly: they plant, water, pick and haul on their own, and Biscuit's pipes water as ever. The star map and a sign in the corner say how each farm is doing.
 - Robots who stay help out in fields nobody was told to look after, oil each other before you come home, and tell you what they brought in.
-- The star map shows the planets as they look from space, turning slowly: Pebble with its craters, Cushion under its clouds, Biscuit cracked and red, and Roundabout with its hills and the lamps of the town lit on the night side. Each farm is a green patch that grows as you plant.
+- The star map shows the planets as they look from space, turning slowly: Pebble with its craters, Cushion under its clouds, Biscuit cracked and red, Nightcap with its glowing mushrooms and a striped cap on, and Roundabout with its hills and the lamps of the town lit on the night side. Each farm is a green patch that grows as you plant.
 - Your rocket has pups! One small rocket comes along for each rocket you fill, and carries crops from planet to planet by itself while you farm. Give it a route by filling in a sentence, at its landing ring or on the star map.
 - Some crops grow on one planet only. Limestalks bear two and drink for two, cloudberries hurry after dark, and neighbors ask for what does not grow at home.
 - A home of your own on each planet, under a big hat. Decorate each its own way, and pick the paper and the floor.
-- Things to find on the way: a windmill, a robot fast asleep, a lake with ducks, a giant kettle, singing stones, a stone arch, a boat on a dry lake and more.
+- Things to find on the way: a windmill, a robot fast asleep, a lake with ducks, a giant kettle, singing stones, a stone arch, a boat on a dry lake, a hill asleep in a nightcap and more.
 - Cushion is laid out its own way. Bellvines there grow back after a picking, pinkroots never need water, and your robots want new orders for both.
 - A big basket is waiting on whichever planet you fill next.
 - There is a town on the largest planet, and neighbors on every one: Auntie Crumb bakes, Burr mends and sells, Dash brings the mail, Gasket is retired, and Blip lives in a melon.
-- They ask for favors, twenty eight in all on four planets, and pay in cogs. Burr's shelf has springy boots, good grease, strong rods, crate boards and a blue ribbon.
+- They ask for favors, thirty four in all on five planets, and pay in cogs. Burr's shelf has springy boots, good grease, strong rods, crate boards and a blue ribbon.
 - The town has days now, a little over three minutes each, and they stand still while you're away. Everybody has rounds of their own: they open shop, call on each other, sit in the sun, and drop by your farm once they know you.
 - Seven kinds of evening, and a place kept for you at each: a story on Bunday, the band on Tunesday, Burr's secret on Weldsday, a picnic on Thirstday, one long supper on Fryday and falling stars on Starday. Snoozeday is for nothing, until your farm has a place to sit: then they all come over to yours.
 - Birthdays, with cake and paper hats. A present counts twice.

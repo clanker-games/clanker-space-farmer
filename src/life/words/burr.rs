@@ -460,6 +460,21 @@ pub static VOICE: Voice = Voice {
             &["Met a cactus. Says nothing, stands up straight. We got on."],
         ),
         Say(
+            On::Dark,
+            0,
+            &["Up at noon, wind the light. Up at midnight, wind the light. Suits me."],
+        ),
+        Say(
+            On::Dark,
+            0,
+            &["That lens is ground from a jam jar. Don't tell Crumb which."],
+        ),
+        Say(
+            On::Dark,
+            1,
+            &["It never got dark here. It just is. I find that restful."],
+        ),
+        Say(
             On::DryPicnic,
             0,
             &["Sat in the boat. Doesn't leak. Nothing to leak."],

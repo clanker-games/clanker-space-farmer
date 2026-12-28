@@ -51,6 +51,9 @@ pub enum Spot {
     Tractor,
     Robots,
     Pond(u8),
+    /// Where the lamps hang, and at the foot of the lighthouse.
+    Lamps,
+    Lighthouse,
     /// Before the way into the cave.
     Cave,
     /// At one of the farmer's decorations.
@@ -75,6 +78,8 @@ impl Spot {
                 | Spot::Tractor
                 | Spot::Robots
                 | Spot::Pond(_)
+                | Spot::Lamps
+                | Spot::Lighthouse
                 | Spot::Cave
                 | Spot::Yard
                 | Spot::Doorstep
@@ -102,6 +107,7 @@ pub const SECRET: [Vec2; PLANETS] = [
     vec2(21.6 * T, 26.3 * T),
     vec2(56.4 * T, 42.0 * T),
     vec2(10.8 * T, 27.6 * T),
+    vec2(10.4 * T, 27.3 * T),
 ];
 /// Where the bench is on each planet.
 const BENCH: [Vec2; PLANETS] = [
@@ -109,6 +115,7 @@ const BENCH: [Vec2; PLANETS] = [
     vec2(9.4 * T, 25.6 * T),
     vec2(46.2 * T, 45.8 * T),
     vec2(25.9 * T, 26.2 * T),
+    vec2(28.6 * T, 26.2 * T),
 ];
 
 /// Seconds between leaving, so that nobody sets off all at once.
@@ -133,6 +140,11 @@ pub(crate) fn home(who: Who, planet: u32) -> Vec2 {
         (Who::Dash, 3) => vec2(17.3 * T, 26.8 * T),
         (Who::Gasket, 3) => vec2(20.4 * T, 26.9 * T),
         (Who::Blip, 3) => vec2(15.0 * T, 27.6 * T),
+        (Who::Crumb, 4) => vec2(12.0 * T, 28.3 * T),
+        (Who::Burr, 4) => vec2(25.2 * T, 26.9 * T),
+        (Who::Dash, 4) => vec2(16.3 * T, 26.8 * T),
+        (Who::Gasket, 4) => vec2(20.6 * T, 27.2 * T),
+        (Who::Blip, 4) => vec2(14.4 * T, 27.4 * T),
         (Who::Dash, _) => vec2(16.6 * T, STREET - 24.0),
         (Who::Blip, _) => vec2(11.6 * T, STREET - 16.0),
         (Who::Crumb, _) => vec2(13.2 * T, STREET + 10.0),
@@ -143,12 +155,14 @@ pub(crate) fn home(who: Who, planet: u32) -> Vec2 {
 
 /// Whether somebody is on a planet every day, and not only for a visit. Burr and Gasket stay
 /// where they are old, Crumb and Blip moved up with the town, and Dash is wherever the mail is.
-/// On the dry planet Gasket keeps a second boiler, for the good of his joints.
+/// On the dry planet Gasket keeps a second boiler, for the good of his joints, and on the dark
+/// one Burr keeps the lighthouse.
 pub fn lives(who: Who, planet: u32) -> bool {
     match planet {
         0 => matches!(who, Who::Burr | Who::Gasket | Who::Dash),
         1 => matches!(who, Who::Dash | Who::Blip),
         DRY => matches!(who, Who::Dash | Who::Gasket),
+        DARK => matches!(who, Who::Dash | Who::Burr),
         _ => matches!(who, Who::Crumb | Who::Blip | Who::Dash),
     }
 }
@@ -237,6 +251,43 @@ fn habits(who: Who, planet: u32) -> &'static [(Spot, Act)] {
                 (Pond(1), Splash),
                 (Bench, Sit),
                 (Rocket, Look),
+            ],
+        };
+    }
+    if planet == DARK {
+        return match who {
+            Who::Dash => &[
+                (Door, Own),
+                (By(Who::Burr), Own),
+                (Pond(0), Look),
+                (Bench, Own),
+            ],
+            Who::Burr => &[
+                (Lighthouse, Work),
+                (Door, Own),
+                (Lamps, Look),
+                (Lighthouse, Look),
+                (Bench, Sit),
+                (By(Who::Dash), Own),
+            ],
+            Who::Crumb => &[
+                (Door, Own),
+                (By(Who::Burr), Eat),
+                (Field(0), Look),
+                (Bench, Sit),
+            ],
+            Who::Gasket => &[
+                (Bench, Nap),
+                (Door, Nap),
+                (By(Who::Burr), Own),
+                (Pond(0), Look),
+            ],
+            Who::Blip => &[
+                (Lamps, Dance),
+                (By(Who::Burr), Own),
+                (Pond(1), Splash),
+                (Bench, Sit),
+                (Lighthouse, Look),
             ],
         };
     }
@@ -405,6 +456,8 @@ impl World {
                 let (at, r) = map.water(i as usize);
                 at + vec2(own * 30.0, r.y + 30.0)
             }
+            Spot::Lamps => self.rack().unwrap_or(HOME) + vec2(-84.0 - own * 14.0, 30.0),
+            Spot::Lighthouse => self.lighthouse().unwrap_or(HOME) + vec2(own * 24.0 - 14.0, 38.0),
             Spot::Cave => map.cave.unwrap_or(HOME) + vec2(own * 12.0 - 70.0, 52.0),
             Spot::Evening => self.evening_place(who).0,
             // each time another: `plan` says which

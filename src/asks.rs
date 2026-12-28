@@ -42,10 +42,17 @@ pub enum Ask {
     Mast,
     Biscuits,
     Washers,
+    // the dark planet, and what others want of it
+    Lamp,
+    Bulbs,
+    Stroll,
+    Bedlight,
+    MoonSoup,
+    Mustache,
 }
 
 /// How many asks there are.
-pub const ASKS: usize = 28;
+pub const ASKS: usize = 34;
 
 /// What an ask waits for.
 pub enum Need {
@@ -138,6 +145,12 @@ impl Ask {
         Ask::Mast,
         Ask::Biscuits,
         Ask::Washers,
+        Ask::Lamp,
+        Ask::Bulbs,
+        Ask::Stroll,
+        Ask::Bedlight,
+        Ask::MoonSoup,
+        Ask::Mustache,
     ];
 
     pub fn card(self) -> &'static Card {
@@ -186,7 +199,7 @@ static CARDS: [Card; ASKS] = [
         opens: always,
         need: Need::Crops([4, 0]),
         pay: 10,
-        title: "A pie for the shelf",
+        title: "A first pie",
         todo: "Fly four gold melons over from Pebble.",
         short: "Melons for Crumb",
         offer: &[
@@ -670,6 +683,114 @@ static CARDS: [Card; ASKS] = [
         remind: "Four tealbulbs, off Biscuit. For the pump.",
         thanks: &["Quiet. Hm. Drips teal. I'll allow it."],
     },
+    Card {
+        who: Who::Burr,
+        planet: 4,
+        pair: 4,
+        after: None,
+        opens: always,
+        need: Need::So(|w| w.by_lamplight() >= 4),
+        pay: 12,
+        title: "Something to grow by",
+        todo: "Stand a lamp so that four crops are in its light.",
+        short: "Lamp by a row",
+        offer: &[
+            "Lamps on that rack are mine. Made four. Nobody's got a use for them.",
+            "Stand one by a row that's planted. I want to see a crop get up.",
+        ],
+        remind: "Lamp off the rack. Stand it by a row with something in it.",
+        thanks: &["Look at that. Got up and stretched. Hm. Good lamp."],
+    },
+    Card {
+        who: Who::Burr,
+        planet: 4,
+        pair: 4,
+        after: Some(Ask::Lamp),
+        opens: always,
+        need: Need::Finds(5),
+        pay: 14,
+        title: "Five spare bulbs",
+        todo: "Find the five bulbs that rolled off in the dark.",
+        short: "Burr's bulbs",
+        offer: &[
+            "Dropped a box of bulbs. In the dark. Heard five of them roll.",
+            "They blink now and then. That's how you'll know.",
+        ],
+        remind: "Five bulbs. They blink. One went a good long way.",
+        thanks: &["Five. Not a scratch. I'd been walking very carefully."],
+    },
+    Card {
+        who: Who::Burr,
+        planet: 4,
+        pair: 4,
+        after: Some(Ask::Lamp),
+        opens: always,
+        need: Need::So(|w| w.night.works.lamps.iter().any(|l| l.strolls)),
+        pay: 12,
+        title: "A lamp with legs",
+        todo: "Take a lamp, and send it strolling along a row.",
+        short: "A strolling lamp",
+        offer: &[
+            "Gave those lamps three legs each. Know why? So they'd stand.",
+            "Turns out they walk. Send one along a row. Let's see how far it gets.",
+        ],
+        remind: "Take a lamp and send it off. It comes back. They all come back.",
+        thanks: &["Up and down. Up and down. Better worker than most."],
+    },
+    Card {
+        who: Who::Dash,
+        planet: 4,
+        pair: 2,
+        after: None,
+        opens: |w| w.flown != 0,
+        need: Need::Crops([0, 4]),
+        pay: 18,
+        title: "A light for the bag",
+        todo: "Fly four cloudberries over from Roundabout.",
+        short: "Cloudberries for Dash",
+        offer: &[
+            "I can't read one address in here! I've been delivering by SMELL!",
+            "Cloudberries glow, over on Roundabout. Four in my bag, and I'm a lantern!",
+        ],
+        remind: "Four cloudberries from Roundabout! Somebody just got Gasket's catalog!",
+        thanks: &["I can SEE! Oh. Oh no. I've been past this mushroom nine times."],
+    },
+    Card {
+        who: Who::Crumb,
+        planet: 2,
+        pair: 4,
+        after: Some(Ask::FirstPie),
+        opens: |w| w.flown != 0,
+        need: Need::Crops([0, 6]),
+        pay: 20,
+        title: "Moon soup",
+        todo: "Fly six moonleeks over from Nightcap.",
+        short: "Moonleeks for Crumb",
+        offer: &[
+            "Half this town can't sleep, dear, and the other half can't get up.",
+            "Moonleeks off Nightcap would see to the first half. Six make a proper soup.",
+        ],
+        remind: "Six moonleeks off Nightcap. They only grow where a lamp goes by.",
+        thanks: &["One spoonful, and Burr sat down. BURR. I shall make it again on Snoozeday."],
+    },
+    Card {
+        who: Who::Blip,
+        planet: 2,
+        pair: 4,
+        after: Some(Ask::Marbles),
+        opens: |w| w.flown != 0,
+        need: Need::Crops([4, 0]),
+        pay: 18,
+        title: "A mustache for Blip",
+        todo: "Fly four bluetips over from Nightcap.",
+        short: "Bluetips for Blip",
+        offer: &[
+            "I'm growing a MUSTACHE! It's not going WELL! I need a BLUE one!",
+            "Bluetips are the RIGHT SHAPE! They're on the SLEEPY planet! I need FOUR!",
+        ],
+        remind: "Four bluetips! From Nightcap! Two for me and two for SPARE!",
+        thanks: &["How do I LOOK? I look like a CAPTAIN! Hello! I'm CAPTAIN GOOD MORNING!"],
+    },
 ];
 
 /// Asks that quirky crops are another way through. None needs them.
@@ -806,6 +927,15 @@ pub fn hello(who: Who, planet: u32) -> &'static [&'static str] {
             &["I keep a boiler here, for the dry air. It's good for the joints. Mind the cactus."]
         }
         (Who::Blip, 3) => &["It's a BISCUIT! A whole one! And NOBODY'S bitten it!"],
+        (Who::Crumb, 4) => {
+            &["I can hardly see you, dear! Come here into the light. There. You look thin."]
+        }
+        (Who::Burr, 4) => &["Hm. You found it. I mind the light here. Quiet work. Mostly up."],
+        (Who::Dash, 4) => {
+            &["Is that you? It's me! I've got mail for you! I think! It might be a leaf!"]
+        }
+        (Who::Gasket, 4) => &["Night all day long. I've waited sixty years for a place like this."],
+        (Who::Blip, 4) => &["It's ALWAYS past my bedtime here! And I'm still UP!"],
         (Who::Crumb, _) => &["You must be the farmer from the rocket! I'm Auntie Crumb. I bake."],
         (Who::Burr, _) => &["Name's Burr. I mend what's cracked, and I sell what isn't."],
         (Who::Dash, 0) => {

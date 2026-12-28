@@ -569,7 +569,7 @@ impl World {
                 self.gathering() == Some(Weekday::Bunday) && self.town.life.day >= 7
             }
             When::After => self.is_unveiled() && self.gathering() == Some(Weekday::Weldsday),
-            When::In(part) => self.part() == part && self.gathering().is_none(),
+            When::In(part) => self.part() == part && self.gathering().is_none() && !self.is_dark(),
             When::On(day) => {
                 self.weekday() == day
                     && self.gathering().is_none()
@@ -578,6 +578,7 @@ impl World {
             When::Moss => self.planet == 1 && self.gathering().is_none(),
             When::Dry => self.planet == DRY && self.gathering().is_none(),
             When::DryPicnic => self.is_dry_picnic(),
+            When::Dark => self.is_dark() && self.gathering().is_none(),
             When::Secret(from, to) => (from..=to).contains(&self.town.life.secret),
             When::Did(deed) => {
                 let day = self.town.life.day;

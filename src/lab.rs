@@ -419,7 +419,7 @@ impl World {
     /// grow by with no water.
     pub(crate) fn pace_of(&self, tile: &Tile) -> (f32, bool) {
         let dries = 1.0 / self.holds_water(tile);
-        let lit = tile.quirks.has(Quirk::Glowing) && self.part() == Part::Night;
+        let lit = tile.quirks.has(Quirk::Glowing) && (self.is_dark() || self.part() == Part::Night);
         (dries, lit)
     }
 

@@ -887,6 +887,8 @@ pub enum Prop {
     Lot,
     Fountain,
     Clock,
+    /// Where lamps hang, on the dark planet.
+    Rack,
     Windmill,
     /// A giant robot asleep in the ground.
     Sleeper,
@@ -899,13 +901,17 @@ pub enum Prop {
     Boat,
     /// Rock that the wind has worn through, wide enough to walk under.
     Arch,
+    /// It has nothing to warn of here, and turns its light over the beds.
+    Lighthouse,
+    /// A hill that went to sleep with its cap on.
+    Dozer,
 }
 
 /// How high a pole's string hangs.
 pub const POLE: f32 = 168.0;
 
 impl Prop {
-    pub const ALL: [Prop; 22] = [
+    pub const ALL: [Prop; 25] = [
         Prop::Signpost,
         Prop::Lamp,
         Prop::Board,
@@ -920,6 +926,7 @@ impl Prop {
         Prop::Lot,
         Prop::Fountain,
         Prop::Clock,
+        Prop::Rack,
         Prop::Windmill,
         Prop::Sleeper,
         Prop::Kettle,
@@ -928,6 +935,8 @@ impl Prop {
         Prop::Caps,
         Prop::Boat,
         Prop::Arch,
+        Prop::Lighthouse,
+        Prop::Dozer,
     ];
     pub fn foot(self) -> Vec2 {
         match self {
@@ -951,6 +960,9 @@ impl Prop {
             Prop::Caps => vec2(104.0, 30.0),
             Prop::Boat => vec2(70.0, 16.0),
             Prop::Arch => vec2(130.0, 16.0),
+            Prop::Rack => vec2(46.0, 10.0),
+            Prop::Lighthouse => vec2(48.0, 16.0),
+            Prop::Dozer => vec2(118.0, 24.0),
         }
     }
     /// How far it reaches from its foot, whichever way.
@@ -959,7 +971,8 @@ impl Prop {
             Prop::Windmill => crate::mark_art::MILL,
             Prop::Kettle => crate::mark_art::STEAM,
             Prop::Clock => 300.0,
-            Prop::Wreck | Prop::Sleeper => 240.0,
+            Prop::Wreck | Prop::Sleeper | Prop::Lighthouse => 250.0,
+            Prop::Dozer => 230.0,
             Prop::Chimes | Prop::Caps | Prop::Pole | Prop::Arch | Prop::Boat => 190.0,
             _ => 130.0,
         }
@@ -998,7 +1011,7 @@ pub fn prop(p: &mut Pen, what: Prop, seed: u32, planet: u32, state: u32) {
                     5.2,
                     14.0,
                     INK,
-                    if matches!(planet, 1 | crate::DRY) {
+                    if matches!(planet, 1 | crate::DRY | crate::DARK) {
                         "MAIL"
                     } else {
                         "TOWN"
@@ -1197,6 +1210,9 @@ pub fn prop(p: &mut Pen, what: Prop, seed: u32, planet: u32, state: u32) {
         Prop::Caps => mark_art::caps(p),
         Prop::Boat => crate::lands_art::boat(p, state > 0),
         Prop::Arch => crate::lands_art::arch(p),
+        Prop::Rack => crate::lamps_art::rack(p, state),
+        Prop::Lighthouse => crate::lands_art::lighthouse(p, state as f32 / 1000.0),
+        Prop::Dozer => crate::lamps_art::dozer(p),
     }
 }
 

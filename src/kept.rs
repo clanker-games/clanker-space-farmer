@@ -9,6 +9,7 @@ use crate::den::Mine;
 use crate::farm::Tile;
 use crate::hands::Ways;
 use crate::lab::{Lab, Odds, Quirk, Quirks, SILENT, Stroller};
+use crate::lamps::Lights;
 use crate::life::Life;
 use crate::looks::LONG;
 use crate::orders::{EVERY, Order};
@@ -93,6 +94,8 @@ pub struct Kept {
     pups: Vec<Pup>,
     #[serde(default)]
     water: Works,
+    #[serde(default)]
+    lights: Lights,
     /// The planets the farmer was asked on who stays, a bit for each.
     #[serde(default)]
     asked: u32,
@@ -133,6 +136,7 @@ struct KeptLeft {
     plan: crate::crew::CrewPlan,
     fetching: bool,
     water: Works,
+    lights: Lights,
     /// Those who stayed: nobody, in a save from before anybody could.
     robots: Vec<KeptRobot>,
     /// What its rocket held as the farmer left. A farm put away before farms went on by
@@ -164,6 +168,7 @@ impl KeptLeft {
             plan: l.plan,
             fetching: l.fetching,
             water: l.water.clone(),
+            lights: l.lights.clone(),
             robots: l.robots.iter().map(KeptRobot::of).collect(),
             had: Some(l.had),
         }
@@ -197,6 +202,7 @@ impl KeptLeft {
             plan: self.plan,
             fetching: self.fetching,
             water: self.water,
+            lights: self.lights,
             robots: self
                 .robots
                 .into_iter()
@@ -304,6 +310,8 @@ pub(crate) struct KeptTile {
     picks: u32,
     #[serde(default)]
     quirks: Quirks,
+    #[serde(default)]
+    lit: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -343,6 +351,7 @@ impl KeptTile {
             wet: t.wet,
             picks: t.picks,
             quirks: t.quirks,
+            lit: t.lit,
         }
     }
 }
@@ -426,6 +435,7 @@ fn tiles_of(kept: Vec<KeptTile>, map: &crate::Places) -> Vec<Tile> {
             picks: t.picks,
             quirks: t.quirks,
             sang: SILENT,
+            lit: t.lit,
         })
         .collect();
     // a planet's long row was once as long as the first one's
@@ -562,6 +572,7 @@ impl World {
             asked: self.asked,
             pups: self.pups.clone(),
             water: self.water.works.clone(),
+            lights: self.night.works.clone(),
             home: self.kept_home(),
         }
     }
@@ -640,6 +651,7 @@ impl World {
         }
         w.pups = kept.pups;
         w.take_works(kept.water);
+        w.take_lights(kept.lights);
         w.mine = if kept.mine.works.is_empty() {
             Mine::new(w.planet)
         } else {
@@ -698,6 +710,7 @@ impl World {
         w.check_forge()?;
         w.check_away()?;
         w.check_water()?;
+        w.check_lights()?;
         w.check_pups()?;
         Ok(w)
     }

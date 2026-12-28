@@ -80,6 +80,8 @@ pub enum On {
     /// On the dry planet, and at the picnic there.
     Dry,
     DryPicnic,
+    /// On the dark planet.
+    Dark,
     /// At the farmer's place, by a piece of this set, or this very one.
     Sees(Set),
     By(Piece),
@@ -292,7 +294,8 @@ impl World {
         let quiet = if evening { 4 } else { 1 };
         match on {
             On::Any => 100 / quiet,
-            On::In(at) => yes(at == part && !evening, 240),
+            // where it is always night nobody speaks of the sun
+            On::In(at) => yes(at == part && !evening && !self.is_dark(), 240),
             On::Day(day) => yes(
                 day == life.weekday()
                     && !evening
@@ -364,6 +367,7 @@ impl World {
             On::Main => yes(self.planet == 2, 330),
             On::Dry => yes(self.planet == crate::DRY && !evening, 330),
             On::DryPicnic => yes(evening && self.is_dry_picnic(), 700),
+            On::Dark => yes(self.is_dark() && !evening, 330),
             On::Sees(set) => yes(self.piece_by(who).is_some_and(|p| p.card().set == set), 720),
             On::By(piece) => yes(self.piece_by(who) == Some(piece), 860),
             On::Yard(n) => {

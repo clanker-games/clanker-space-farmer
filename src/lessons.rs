@@ -336,6 +336,66 @@ const DRY_CROPS: Lesson<World> = Lesson::new(
     ],
 );
 
+/// Crops that light falls on, wherever it comes from.
+fn lit_crops(w: &World) -> usize {
+    (0..w.tiles.len())
+        .filter(|&i| w.tiles[i].crop.is_some() && !w.sleeps(i))
+        .count()
+}
+
+const DARK_LAMPS: Lesson<World> = Lesson::new(
+    "dark_lamps",
+    |w| w.is_dark(),
+    &[
+        Step::new(
+            "dark_take",
+            "Nothing grows in the dark. Take a lamp off the rack with {a}",
+            |w| w.night.held || !w.night.works.lamps.is_empty(),
+        )
+        .marker(|w| Some(Marker::Over(w.rack()? + vec2(0.0, -118.0)))),
+        Step::new(
+            "dark_stand",
+            "Carry it to a row and press {a} to stand it there",
+            |w| !w.night.works.lamps.is_empty(),
+        )
+        .marker(|w| nearest(w, |i| w.tiles[i].tilled)),
+        Step::new(
+            "dark_plant",
+            "Plant and water where its light falls. The rest only sleeps",
+            |w| lit_crops(w) >= 4 || planted_full(w),
+        )
+        .marker(|w| {
+            nearest(w, |i| {
+                w.tiles[i].tilled && w.tiles[i].crop.is_none() && w.is_lit(i)
+            })
+        }),
+    ],
+);
+
+const DARK_CROPS: Lesson<World> = Lesson::new(
+    "dark_crops",
+    |w| w.is_dark() && !w.night.works.lamps.is_empty() && lit_crops(w) >= 4,
+    &[
+        Step::new(
+            "dark_leek",
+            "Moonleeks soak light up. Press {b} and plant some where the lighthouse looks",
+            |w| of(w, crate::Crop::Leek) >= 6 || settled(w) || planted_full(w),
+        )
+        .marker(|w| {
+            // the field that the beam goes over
+            let open = |i: &usize| w.tiles[*i].tilled && w.tiles[*i].crop.is_none();
+            let i = (PLOT..PLOT * 2).find(open)?;
+            Some(Marker::Over(w.map().tile_at(i) + vec2(0.0, -34.0)))
+        }),
+        Step::new(
+            "dark_stroll",
+            "Take another lamp, and press {b} to send it strolling along a row",
+            |w| w.night.works.lamps.iter().any(|l| l.strolls) || settled(w),
+        )
+        .marker(|w| Some(Marker::Over(w.rack()? + vec2(0.0, -118.0)))),
+    ],
+);
+
 const MAIN_TOWN: Lesson<World> = Lesson::new(
     "main_town",
     |w| w.planet == 2 && w.robots.iter().all(|r| r.ordered),
@@ -644,6 +704,8 @@ pub const LESSONS: &[Lesson<World>] = &[
     MAIN_TOWN,
     DRY_WATER,
     DRY_CROPS,
+    DARK_LAMPS,
+    DARK_CROPS,
     NEXT_SHORT,
     THEN,
     TRACTOR_DAY,

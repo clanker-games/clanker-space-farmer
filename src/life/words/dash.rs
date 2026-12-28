@@ -487,6 +487,21 @@ pub static VOICE: Voice = Voice {
             &["A pipe could take water all the way to a row! Could it take a letter? A thin one?"],
         ),
         Say(
+            On::Dark,
+            0,
+            &["I put a letter in a mushroom today! It had a face! It looked like a mailbox!"],
+        ),
+        Say(
+            On::Dark,
+            0,
+            &["Nobody can see how slow I am here! I could be going REALLY fast!"],
+        ),
+        Say(
+            On::Dark,
+            1,
+            &["The light goes round once, and I've gone this far! Look! This far!"],
+        ),
+        Say(
             On::DryPicnic,
             0,
             &["I can swim here! I've been to the middle and back! On foot!"],

@@ -39,7 +39,8 @@ fn fruit(kind: Crop) -> (f32, f32) {
         Crop::Stalk => (1.0, -50.0),
         Crop::Cloud => (0.0, -17.0),
         Crop::Bulb => (0.0, -11.0),
-        Crop::Tip => (12.0, -49.0),
+        Crop::Tip | Crop::Blue => (12.0, -49.0),
+        Crop::Leek => (9.0, -20.0),
     }
 }
 
@@ -151,7 +152,10 @@ pub fn face(p: &mut Pen, o: &Plant, f: &Face) {
     }
     let ripe = o.stage >= RIPE;
     if o.quirks.has(Quirk::Strolling) && ripe {
-        let hangs = matches!(o.kind, Crop::Berry | Crop::Vine | Crop::Stalk | Crop::Tip);
+        let hangs = matches!(
+            o.kind,
+            Crop::Berry | Crop::Vine | Crop::Stalk | Crop::Tip | Crop::Blue
+        );
         waiting_legs(p, f, hangs, o.seed);
     }
     if o.quirks.has(Quirk::Hasty) {
@@ -326,7 +330,8 @@ fn lying(kind: Crop) -> (f32, f32) {
         Crop::Stalk => (-11.0, 13.0),
         Crop::Cloud => (-10.0, 12.0),
         Crop::Bulb => (-10.0, 13.0),
-        Crop::Tip => (-10.0, 8.0),
+        Crop::Tip | Crop::Blue => (-10.0, 8.0),
+        Crop::Leek => (-11.0, 9.0),
     }
 }
 
@@ -1044,7 +1049,10 @@ fn stage(w: &World, p: &mut Pen, crop: Crop, quirks: Quirks) {
         ..Plant::ripe(crop, 4)
     };
     let s = if quirks.has(Quirk::Big) { 3.1 } else { 3.7 };
-    let s = if matches!(crop, Crop::Vine | Crop::Stalk | Crop::Tip) {
+    let s = if matches!(
+        crop,
+        Crop::Vine | Crop::Stalk | Crop::Tip | Crop::Blue | Crop::Leek
+    ) {
         s * 0.82
     } else {
         s
@@ -1363,7 +1371,10 @@ fn sprouting(p: &mut Pen, lens: &Lens) {
         ..Plant::ripe(lens.crop, 4)
     };
     let s = if lens.quirk == Quirk::Big { 3.6 } else { 4.4 };
-    let s = if matches!(lens.crop, Crop::Vine | Crop::Stalk | Crop::Tip) {
+    let s = if matches!(
+        lens.crop,
+        Crop::Vine | Crop::Stalk | Crop::Tip | Crop::Blue | Crop::Leek
+    ) {
         s * 0.8
     } else {
         s

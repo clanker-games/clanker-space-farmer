@@ -318,6 +318,20 @@ pub(crate) fn nooks(planet: u32) -> &'static [Vec2] {
             vec2(22.4 * T, 10.6 * T),
             vec2(32.6 * T, 31.0 * T),
         ],
+        &[
+            vec2(2.2 * T, 13.4 * T),
+            vec2(16.6 * T, 6.6 * T),
+            vec2(29.8 * T, 11.6 * T),
+            vec2(12.6 * T, 18.8 * T),
+            vec2(27.6 * T, 28.6 * T),
+            vec2(36.4 * T, 27.4 * T),
+            vec2(50.4 * T, 17.6 * T),
+            vec2(3.4 * T, 29.4 * T),
+            vec2(24.4 * T, 38.6 * T),
+            vec2(46.0 * T, 42.0 * T),
+            vec2(9.6 * T, 43.6 * T),
+            vec2(38.4 * T, 4.6 * T),
+        ],
     ];
     NOOKS[nth(planet)]
 }

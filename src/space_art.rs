@@ -1,8 +1,9 @@
 //! The planets as they look from space, for the star map and the page of the pups' routes: balls
 //! that turn, with a day side and a night side. Pebble is sand with craters, Cushion is moss
 //! under clouds, Roundabout has hills, the ring road and a town whose lamps are lit at night,
-//! and Biscuit is baked clay, cracked right across, with table rocks and an empty lake. They are pictures and no maps: where things lie on them is chosen for how it looks.
-//! Only the farm is told by the state, as a green patch that grows with what is planted.
+//! Biscuit is baked clay, cracked right across, with table rocks and an empty lake, and Nightcap
+//! is dark all round, with groves that glow, a lighthouse and a striped cap over its pole. They
+//! are pictures and no maps: where things lie on them is chosen for how it looks. Only the farm is told by the state, as a green patch that grows with what is planted.
 
 use crate::World;
 use crate::pen::{pal::*, *};
@@ -11,9 +12,15 @@ use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
 
 /// Seconds a planet takes to turn once.
-pub(crate) const DAY: [f32; PLANETS] = [60.0, 78.0, 110.0, 94.0];
+pub(crate) const DAY: [f32; PLANETS] = [60.0, 78.0, 110.0, 94.0, 86.0];
 /// How far the axis leans over, and how far its top leans toward whoever looks.
-const LEAN: [(f32, f32); PLANETS] = [(-0.3, 0.22), (0.2, 0.3), (-0.2, 0.26), (0.26, 0.24)];
+const LEAN: [(f32, f32); PLANETS] = [
+    (-0.3, 0.22),
+    (0.2, 0.3),
+    (-0.2, 0.26),
+    (0.26, 0.24),
+    (0.34, 0.42),
+];
 /// The way to the sun: up on the left, and this side of the planets.
 const SUN: Vec3 = Vec3::new(-0.66, -0.56, 0.5);
 /// How much of the ball is dusk, and how much is night: the smaller, the more.
@@ -24,7 +31,13 @@ const NIGHT_IN: f32 = 0.62;
 type Spot = (f32, f32);
 
 /// The farm, which faces whoever opens the map.
-const FARM: [Spot; PLANETS] = [(0.12, -0.22), (0.1, -0.3), (0.24, -0.5), (0.2, -0.34)];
+const FARM: [Spot; PLANETS] = [
+    (0.12, -0.22),
+    (0.1, -0.3),
+    (0.24, -0.5),
+    (0.2, -0.34),
+    (0.02, -0.3),
+];
 
 /// What stands out from the ball, and shows on its edge: where, how wide and how high.
 const KNOLLS: &[(Spot, f32, f32)] = &[
@@ -173,8 +186,47 @@ const CRACKS: &[&[Spot]] = &[
 /// Where its lake was.
 const LAKEBED: Spot = (-0.12, 0.42);
 
+/// Nightcap's hills, all of them asleep.
+const HUMPS: &[(Spot, f32, f32)] = &[
+    ((0.5, 0.85), 0.34, 0.05),
+    ((0.36, -1.2), 0.32, 0.055),
+    ((-0.5, -0.65), 0.36, 0.05),
+    ((-0.3, 1.35), 0.32, 0.055),
+    ((-0.75, 0.55), 0.36, 0.05),
+    ((0.45, 2.2), 0.34, 0.055),
+    ((-0.35, 2.65), 0.36, 0.05),
+    ((-0.6, -2.3), 0.34, 0.055),
+    ((0.25, -2.5), 0.32, 0.05),
+    ((-0.2, -1.6), 0.3, 0.05),
+    ((-1.05, -1.3), 0.36, 0.05),
+    ((-1.0, 2.0), 0.36, 0.055),
+    // the bobble on its cap
+    ((PI / 2.0, 0.0), 0.12, 0.06),
+];
+/// The groves that glow on it: where, and in which of the three colors.
+const GROVES: &[(Spot, usize)] = &[
+    ((0.42, 0.2), 0),
+    ((-0.28, -0.05), 1),
+    ((-0.52, 0.18), 2),
+    ((0.12, 0.62), 1),
+    ((0.5, -0.75), 2),
+    ((-0.1, -0.85), 0),
+    ((-0.12, 1.1), 0),
+    ((0.3, 1.5), 2),
+    ((-0.62, 1.2), 1),
+    ((0.1, 2.0), 1),
+    ((-0.5, 2.2), 0),
+    ((0.35, 2.8), 0),
+    ((-0.15, 3.1), 2),
+    ((-0.6, -2.8), 1),
+    ((0.15, -2.2), 1),
+    ((-0.35, -1.95), 2),
+    ((0.3, -1.6), 0),
+    ((-0.62, -1.4), 0),
+];
+
 /// What stands out from each planet.
-const LUMPS: [&[(Spot, f32, f32)]; PLANETS] = [KNOLLS, PUFFS, HILLS, TABLES];
+const LUMPS: [&[(Spot, f32, f32)]; PLANETS] = [KNOLLS, PUFFS, HILLS, TABLES, HUMPS];
 
 /// The town, and the lamps by the ring road and on the farms along it.
 const TOWN: Spot = (0.02, 0.78);
@@ -356,12 +408,15 @@ pub(crate) fn globe(p: &mut Pen, planet: u32, c: Vec2, r: f32, t: f32, farm: Opt
         clouds(p, &ball, t, false);
     }
     let edge = ball.edge(LUMPS[k]);
-    p.sh1(land.ground, 4.0, edge.clone());
+    // the dark one is a little lighter than its ground, or it would be lost among the stars
+    let ground = if k == 4 { INDIGO } else { land.ground };
+    p.sh1(ground, 4.0, edge.clone());
     match k {
         0 => sand(p, &ball),
         1 => moss(p, &ball),
         2 => heather(p, &ball),
-        _ => clay(p, &ball),
+        3 => clay(p, &ball),
+        _ => bedtime(p, &ball),
     }
     if let Some(full) = farm {
         field(p, &ball, FARM[k], full);
@@ -371,15 +426,19 @@ pub(crate) fn globe(p: &mut Pen, planet: u32, c: Vec2, r: f32, t: f32, farm: Opt
         Color::hex(0x1f4a4a),
         Color::hex(0x3a2355),
         Color::hex(0x57202c),
+        Color::hex(0x141a3c),
     ][k];
     p.fill_a(dark, 0.2, &ball.dark(&edge, DUSK));
     p.fill_a(
         dark,
-        [0.42, 0.42, 0.68, 0.46][k],
+        [0.42, 0.42, 0.68, 0.46, 0.5][k],
         &ball.dark(&edge, NIGHT_IN),
     );
     if k == 2 {
         lamps(p, &ball);
+    }
+    if k == 4 {
+        groves(p, &ball, t);
     }
     if farm.is_some() {
         lamp(p, &ball, FARM[k], 2.6);
@@ -574,6 +633,117 @@ fn clay(p: &mut Pen, ball: &Ball) {
             &ball.cap((at.0 + 0.055, at.1 - 0.055), wide * 0.5),
         );
     }
+}
+
+const INDIGO: Color = Color::hex(0x4a5596);
+
+/// Ground that never saw a morning: moors, sleeping hills, a pond with a moon in it, and a cap
+/// of red and cream over the pole.
+fn bedtime(p: &mut Pen, ball: &Ball) {
+    for (i, (at, wide)) in [
+        ((0.2, 0.35), 0.5),
+        ((-0.55, -0.35), 0.52),
+        ((0.35, -1.6), 0.55),
+        ((-0.45, 1.8), 0.6),
+        ((0.3, 2.7), 0.55),
+        ((-0.55, -2.4), 0.58),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let color = [0x434d8c, 0x55609f][i % 2];
+        let out = ball.round(at, 26, |a| {
+            wide * (1.0 + 0.13 * trig::sin(a * 3.0 + i as f32 * 1.4))
+        });
+        p.fill(Color::hex(color), &out);
+    }
+    for &(at, wide, _) in &HUMPS[..HUMPS.len() - 1] {
+        let foot = ball.cap(at, wide * 0.92);
+        if foot.is_empty() {
+            continue;
+        }
+        p.fill(Color::hex(0x384180), &foot);
+        let top = ball.cap((at.0 + 0.045, at.1 - 0.045), wide * 0.84);
+        p.fill(Color::hex(0x5c68ac), &top);
+        let lit = ball.cap((at.0 + 0.1, at.1 - 0.1), wide * 0.46);
+        p.fill(Color::hex(0x7480c4), &lit);
+    }
+    let pond = ball.round((-0.12, 0.5), 20, |a| {
+        0.16 * (1.0 + 0.3 * trig::cos(a * 2.0))
+    });
+    if !pond.is_empty() {
+        p.sh1(Color::hex(0x3d6fb0), 1.5, pond);
+        p.fill(Color::hex(0xfdf1c4), &ball.cap((-0.11, 0.48), 0.07));
+    }
+    // the cap: its hem, and stripes up to the bobble
+    let top = PI / 2.0;
+    let scallop = |a: f32| 0.6 + 0.03 * trig::sin(a * 9.0).abs();
+    let hem = ball.round((top, 0.0), 44, scallop);
+    p.fill(INK, &grown(&hem, 2.2));
+    p.fill(GLOVE, &hem);
+    for (i, wide) in [0.52, 0.41, 0.3, 0.19].into_iter().enumerate() {
+        let color = if i % 2 == 0 { RED } else { CREAM };
+        p.fill(color, &ball.cap((top, 0.0), wide));
+    }
+    let bobble = ball.cap((top, 0.0), 0.1);
+    p.fill(INK, &grown(&bobble, 1.6));
+    p.fill(GLOVE, &bobble);
+}
+
+/// Its groves, which glow by day and by night, and its lighthouse, which looks round.
+fn groves(p: &mut Pen, ball: &Ball, t: f32) {
+    let s = ball.r / 110.0;
+    for (i, &(at, k)) in GROVES.iter().enumerate() {
+        let glow = [0x6fd6cc, 0xb394ee, 0xf2a26a][k];
+        for (j, (up, round)) in [(0.0, 0.0), (0.07, 0.09), (-0.05, 0.12)]
+            .into_iter()
+            .enumerate()
+        {
+            let way = ball.way((at.0 + up, at.1 + round));
+            if way.z < 0.12 {
+                continue;
+            }
+            let q = ball.at(way);
+            let r = [4.6, 3.2, 2.7][j] * s.max(0.6) * (0.6 + 0.4 * way.z);
+            let beat = 1.0 + trig::sin(t * 1.3 + i as f32 + j as f32) * 0.08;
+            p.fill_a(
+                Color::hex(glow),
+                0.22,
+                &ell(q.x, q.y, r * 2.4 * beat, r * 1.9 * beat),
+            );
+            // a cap on a short stalk
+            p.path(&[q, q + vec2(0.0, -r * 1.1)], r * 0.8, CREAM);
+            let hood = [
+                (-r, -r * 0.8),
+                (-r * 0.7, -r * 1.7),
+                (0.0, -r * 2.05),
+                (r * 0.7, -r * 1.7),
+                (r, -r * 0.8),
+            ];
+            let hood: Vec<Vec2> = hood.iter().map(|&(x, y)| q + vec2(x, y)).collect();
+            p.sh1(Color::hex(glow), 1.3, hood);
+        }
+    }
+    let foot = (0.14, 0.02);
+    let way = ball.way(foot);
+    if way.z < 0.1 {
+        return;
+    }
+    let q = ball.at(way);
+    let k = s.max(0.55) * (0.5 + 0.5 * way.z);
+    let lamp = q + vec2(0.0, -15.0 * k);
+    let (sin, cos) = trig::sin_cos(t * 0.9);
+    let falls = lamp + vec2(cos * 40.0, sin * 17.0 + 12.0) * k;
+    let side = (falls - lamp).normalized();
+    let side = vec2(-side.y, side.x) * (9.0 * k);
+    p.fill_a(FLAME_L, 0.42, &[lamp, falls + side, falls - side]);
+    p.at(q.x, q.y, 0.0, k, k, |p| {
+        let tube = poly(&[(-4.4, 0.0), (-3.0, -13.0), (3.0, -13.0), (4.4, 0.0)]);
+        let tube = p.sh1(CREAM, 1.5, tube);
+        p.shade(RED, &tube, &rr(-6.0, -7.6, 12.0, 3.4, 0.0));
+        p.sh1(FLAME_L, 1.4, rr(-2.8, -17.6, 5.6, 4.6, 1.0));
+        p.sh1(RED, 1.4, poly(&[(-4.2, -17.6), (0.0, -21.6), (4.2, -17.6)]));
+    });
 }
 
 fn heather(p: &mut Pen, ball: &Ball) {

@@ -25,6 +25,8 @@ pub enum When {
     /// On the dry planet, and at the picnic there.
     Dry,
     DryPicnic,
+    /// On the dark planet.
+    Dark,
     /// Burr's secret is this far along.
     Secret(u32, u32),
     /// It is a Weldsday evening, and the secret is out.
@@ -876,6 +878,49 @@ pub static SCRIPTS: &[Script] = &[
             (Crumb, "Who left the boat there?"),
             (Gasket, "The lake did."),
             (Crumb, "...Have a sandwich."),
+        ],
+    ),
+    // on the dark planet
+    say(
+        Dark,
+        &[
+            (Dash, "Good morning!"),
+            (Burr, "It's night."),
+            (Dash, "Good night, then!"),
+            (Burr, "It's ten in the morning."),
+        ],
+    ),
+    say(
+        Dark,
+        &[
+            (Blip, "Is the hill REALLY asleep?"),
+            (Burr, "Sixty years."),
+            (Blip, "HELLO, HILL!"),
+            (Burr, "...Sixty-one."),
+        ],
+    ),
+    say(
+        Dark,
+        &[
+            (Gasket, "Wonderful napping here."),
+            (Crumb, "How long were you at it?"),
+            (Gasket, "What day is it?"),
+        ],
+    ),
+    say(
+        Dark,
+        &[
+            (Dash, "Your light keeps going round!"),
+            (Burr, "That's what it does."),
+            (Dash, "I thought it was following ME!"),
+        ],
+    ),
+    say(
+        Dark,
+        &[
+            (Crumb, "Can one eat these mushrooms?"),
+            (Burr, "They glow."),
+            (Crumb, "So does my jam, dear."),
         ],
     ),
     // about the farmer's own things, and at them

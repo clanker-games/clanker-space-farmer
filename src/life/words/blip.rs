@@ -456,6 +456,21 @@ pub static VOICE: Voice = Voice {
             1,
             &["The pump keeps saying YES! I asked it for a PONY!"],
         ),
+        Say(
+            On::Dark,
+            0,
+            &["It's DARK! My eye is HUGE now! Is my eye HUGE?"],
+        ),
+        Say(
+            On::Dark,
+            0,
+            &["I said boo to a mushroom, and it went OUT! Then it came back ON!"],
+        ),
+        Say(
+            On::Dark,
+            1,
+            &["I found a moth! It's called LAMP! It doesn't know that's not it!"],
+        ),
         Say(On::DryPicnic, 0, &["I jumped in the lake! It's the FLOOR!"]),
         Say(
             On::Main,

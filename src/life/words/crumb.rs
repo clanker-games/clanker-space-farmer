@@ -458,6 +458,16 @@ pub static VOICE: Voice = Voice {
             &["They named it Biscuit and never asked me. I've said nothing about it. Twice."],
         ),
         Say(
+            On::Dark,
+            0,
+            &["You can't tell a brown crust from a black one in here. I've stopped looking."],
+        ),
+        Say(
+            On::Dark,
+            1,
+            &["That hill's wearing a nightcap. I'd have knitted it a longer one."],
+        ),
+        Say(
             On::DryPicnic,
             0,
             &["A picnic by the lake, and not one wet sandwich. I could get used to this."],

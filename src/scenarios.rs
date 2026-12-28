@@ -95,8 +95,52 @@ pub fn build(world: &mut World, name: &str) {
                 _ => {}
             }
         }
+        // the dark planet: its farm at work by lamplight, a lamp in the hand, the end of the long
+        // row that no lamp reaches, its street, and the first look at it
+        "dark" | "dark_lamp" | "dark_ring" | "dark_street" | "dark_mill" => {
+            settled(world, DARK);
+            seen(world);
+            world.town.cogs = 60;
+            world.town.met[DARK as usize] = 1 << Who::Burr as u32;
+            for told in ["then", "quirks", "build"] {
+                world.lessons.skip(told);
+            }
+            lamps(world);
+            match name {
+                "dark_lamp" => {
+                    world.night.works.lamps.remove(1);
+                    world.farmer.pos = world.rack().unwrap_or(HOME) + vec2(20.0, 34.0);
+                    world.take_lamp(None, &mut Vec::new());
+                    world.farmer.pos =
+                        world.map().fields[0] + vec2(4.5 * T, 2.0 * ROW_PITCH + 42.0);
+                }
+                "dark_ring" => world.farmer.pos = vec2(33.0 * T, RING_Y + 50.0),
+                "dark_street" => {
+                    world.farmer.pos = world.lighthouse().unwrap_or(HOME) + vec2(-90.0, 60.0);
+                }
+                "dark_mill" => {
+                    let at = world
+                        .map()
+                        .props
+                        .iter()
+                        .find(|p| p.0 == crate::town_art::Prop::Dozer);
+                    world.farmer.pos = at.map_or(HOME, |p| p.1) + vec2(-10.0, 70.0);
+                }
+                _ => {}
+            }
+        }
+        "dark_land" | "dark_first" => {
+            robots(world);
+            world.farmer.big_can = true;
+            world.learn_then();
+            world.flown |= 1;
+            world.fly_to(DARK, [0; crate::CROPS]);
+            if name == "dark_land" {
+                world.landing = crate::LANDING;
+            }
+        }
         // a house of the farmer's own, on each of the planets
-        "home:0" | "home:1" | "home:2" | "home:3" => {
+        "home:0" | "home:1" | "home:2" | "home:3" | "home:4" => {
             settled(world, name[5..].parse().unwrap_or(0));
             seen(world);
             let houses = world.map().houses.iter();
@@ -107,32 +151,40 @@ pub fn build(world: &mut World, name: &str) {
         // one of the things to steer by, by its number
         _ if name.starts_with("mark:") => {
             let i: usize = name[5..].parse().unwrap_or(0);
-            // the last of them is on Cushion
             settled(
                 world,
-                [2, 1, DRY][usize::from(i >= 6) + usize::from(i >= 7)],
+                [MAIN, 1, DRY, DARK][[6, 7, 9].iter().filter(|&&n| i >= n).count()],
             );
             seen(world);
             let marks = world.map().props.iter().filter(|p| p.0.is_a_mark());
             let all: Vec<Vec2> = marks.map(|p| p.1).collect();
+            let i = i - [0, 6, 7, 9].into_iter().rfind(|&n| i >= n).unwrap_or(0);
             world.farmer.pos = all[i % all.len()] + vec2(-150.0, 60.0);
         }
         // the market with all its rows, and the star map with a full load to choose from
         "main_stall" => {
             settled(world, 2);
-            world.store = [12, 3, 4, 0, 41, 33, 0, 0];
+            world.store = [12, 3, 4, 0, 41, 33, 0, 0, 0, 0];
             world.farmer.basket = [4, 3];
             world.town.cogs = 20;
             world.farmer.pos = world.stall().unwrap_or(HOME);
             world.open_stall(&mut Vec::new());
             return;
         }
-        "main_stars" | "dry_stars" => {
-            settled(world, if name == "main_stars" { 2 } else { DRY });
+        "main_stars" | "dry_stars" | "dark_stars" => {
+            let on = match name {
+                "main_stars" => MAIN,
+                "dry_stars" => DRY,
+                _ => DARK,
+            };
+            settled(world, on);
             world.flown |= 1 << world.planet;
-            world.store = [12, 3, 4, 0, 41, 33, 0, 0];
+            world.store = [12, 3, 4, 0, 41, 33, 0, 0, 0, 0];
             if name == "dry_stars" {
-                world.store = [12, 3, 4, 8, 41, 33, 64, 27];
+                world.store = [12, 3, 4, 8, 41, 33, 64, 27, 0, 0];
+            }
+            if name == "dark_stars" {
+                world.store = [12, 3, 4, 8, 5, 6, 14, 27, 52, 38];
             }
             world.open_stars(false, &mut Vec::new());
             return;
@@ -322,7 +374,7 @@ pub fn build(world: &mut World, name: &str) {
             robots(world);
             world.robots.truncate(1);
             world.cargo = [6, 4];
-            world.store = [6, 4, 0, 0, 0, 0, 0, 0];
+            world.store = [6, 4, 0, 0, 0, 0, 0, 0, 0, 0];
             (world.by_hand, world.by_robots) = (10, 0);
             world.town.find_mut(Who::Dash).expect("Dash").pos = DOORSTEP + vec2(60.0, 120.0);
             world.farmer.pos = DOORSTEP + vec2(-110.0, 10.0);
@@ -331,7 +383,7 @@ pub fn build(world: &mut World, name: &str) {
             build(world, "meadow");
             world.town.told[Ask::Postcards as usize].stage = Stage::Taken;
             world.town.told[Ask::Soup as usize].stage = Stage::Done;
-            world.town.met = [0b11111, 0b100, 0, 0];
+            world.town.met = [0b11111, 0b100, 0, 0, 0];
             world.town.cogs = 41;
             world.farmer.pos = vec2(14.2 * T, 27.2 * T);
         }
@@ -396,7 +448,8 @@ pub fn build(world: &mut World, name: &str) {
         }
         // an evening of each day of the week, with everybody there
         "bunday" | "tunesday" | "weldsday" | "thirstday" | "fryday" | "starday" | "snoozeday"
-        | "moss_tunesday" | "moss_fryday" | "dry_tunesday" | "dry_thirstday" => {
+        | "moss_tunesday" | "moss_fryday" | "dry_tunesday" | "dry_thirstday" | "dark_tunesday"
+        | "dark_snoozeday" => {
             let (on, name) = match name.split_once('_') {
                 Some((on, name)) => (on, name),
                 None => ("town", name),
@@ -408,7 +461,7 @@ pub fn build(world: &mut World, name: &str) {
                 .position(|d| d.name().to_lowercase() == name)
                 .unwrap_or(0);
             // the week that nobody has a birthday
-            world.town.life.day = if on == "dry" { 0 } else { 42 } + day as u32;
+            world.town.life.day = if on == "dry" || on == "dark" { 0 } else { 42 } + day as u32;
             let part = if name == "starday" {
                 Part::Night
             } else {
@@ -730,7 +783,7 @@ fn settled(world: &mut World, planet: u32) {
     world.learn_then();
 }
 
-/// All three planets known, crops in each store, and three pups under way.
+/// All the planets known, crops in each store, and three pups under way.
 fn pups(world: &mut World, here: u32) {
     use crate::{At, Freight, Pup, Route};
     settled(world, here);
@@ -746,14 +799,14 @@ fn pups(world: &mut World, here: u32) {
         r.nap = None;
         r.age = 1000;
     }
-    world.flown = 0b111;
+    world.flown = 0b1111;
     world.news = None;
     world.farmer.big_basket = true;
     world.lessons.skip("then");
     world.farmer.pos = world.map().pad + vec2(-124.0, 30.0);
     world.farmer.facing = crate::Facing::Right;
     for planet in 0..PLANETS as u32 {
-        let stock = [[96, 71], [64, 52], [38, 27], [22, 31]][nth(planet)];
+        let stock = [[96, 71], [64, 52], [38, 27], [22, 31], [18, 12]][nth(planet)];
         for (crop, n) in crate::Crop::PAIRS[nth(planet)].into_iter().zip(stock) {
             if planet == here {
                 world.store[crop as usize] = n;
@@ -840,6 +893,20 @@ fn pipes(world: &mut World, n: usize) {
         }
     }
     world.fx.clear();
+}
+
+/// Four lamps out: two that stand by the first field, one by the long row, and one that strolls
+/// along it. The second field has the lighthouse.
+fn lamps(world: &mut World) {
+    let [north, _] = world.map().fields;
+    for (at, strolls) in [
+        (north + vec2(1.5 * T, 2.0 * ROW_PITCH + 40.0), false),
+        (north + vec2(4.5 * T, 2.0 * ROW_PITCH + 40.0), false),
+        (vec2(12.0 * T, RING_Y + 40.0), false),
+        (vec2(21.0 * T, RING_Y + 40.0), true),
+    ] {
+        world.set_lamp(at, strolls);
+    }
 }
 
 /// Two fields with something at every stage.
@@ -1007,7 +1074,7 @@ fn farms(world: &mut World, here: u32, steps: u32) {
         .map(Some)
         .collect();
     // by their place among the twelve: the farm underfoot has a picker short
-    let teams: [&[usize]; PLANETS] = [&[4, 6, 9, 7], &[0, 2, 10], &[5, 1, 3], &[8, 11]];
+    let teams: [&[usize]; PLANETS] = [&[4, 6, 9, 7], &[0, 2, 10], &[5, 1, 3], &[8, 11], &[]];
     let runs = std::mem::take(&mut world.water.runs);
     let mut away = std::mem::take(&mut world.away);
     for left in &mut away {
@@ -1017,6 +1084,9 @@ fn farms(world: &mut World, here: u32, steps: u32) {
             world.water.works.level = 70.0;
             world.water.works.wheel = 3;
             pipes(world, 14);
+        }
+        if world.planet == DARK {
+            lamps(world);
         }
         world.trade_places(left);
     }
@@ -1044,7 +1114,7 @@ fn farms(world: &mut World, here: u32, steps: u32) {
         }
     }
     world.away = away;
-    world.asked = 0b1111;
+    world.asked = 0b11111;
     world.fx.clear();
     for _ in 0..steps {
         world.step_afar(&mut Vec::new());
@@ -1128,7 +1198,7 @@ fn town(world: &mut World) {
         got: 0b10110,
         ..told(Stage::Taken)
     };
-    world.town.met = [0b11111, 0, 0, 0];
+    world.town.met = [0b11111, 0, 0, 0, 0];
     world.town.cogs = 57;
     world.farmer.basket = [3, 5];
     world.farmer.pos = vec2(15.0 * T, 27.2 * T);

@@ -73,6 +73,8 @@ pub struct Farmer {
     pub still: f32,
     /// A lamp on the hat, for the caves.
     pub lamp: bool,
+    /// A lamp in the hand, to be stood somewhere.
+    pub holds_lamp: bool,
     /// The can is the big gold one.
     pub big_can: bool,
     /// The blue ribbon on the hat.
@@ -97,6 +99,7 @@ impl Farmer {
         idle: 0.0,
         still: 9.0,
         lamp: false,
+        holds_lamp: false,
         big_can: false,
         ribbon: false,
         overalls: (DENIM, DENIM_S),
@@ -612,7 +615,17 @@ fn figure(p: &mut Pen, f: &Farmer) {
             bend = out;
             length = 56.0;
         }
-        if tug > 0.0 && i == 1 {
+        let lamp = f.holds_lamp && i == 1 && f.act != Act::Drive;
+        if lamp {
+            // held out before them, and level however they walk
+            (hx, hy, an, hand) = if side {
+                (23.0, sho + 5.0 + up * 2.0 * a, -0.2, Hand::Hold)
+            } else {
+                (27.0, sho + 7.0 + up * 2.0 * a, PI / 2.0 - 0.9, Hand::Hold)
+            };
+            length = 28.0;
+        }
+        if tug > 0.0 && i == 1 && !lamp {
             let k = tug;
             (hx, hy) = (
                 hx + (if side { 16.0 } else { 23.0 } - hx) * k,
@@ -711,6 +724,9 @@ fn figure(p: &mut Pen, f: &Farmer) {
         p.hose((sx, sho + 1.0), (hx, hy), length, bend, 6.8, Some(SUIT));
         if i == 1 && has > 0.25 {
             tool(p, f.act, hx, hy, an, side, f.big_can, f.u, t);
+        }
+        if lamp {
+            p.at(hx + 6.0, hy + 5.0, 0.0, 1.0, 1.0, crate::lamps_art::in_hand);
         }
         p.glove(hx, hy, an, 1.0, out < 0.0 || side, hand, RED);
     };

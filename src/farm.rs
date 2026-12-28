@@ -31,6 +31,9 @@ pub struct Tile {
     pub quirks: Quirks,
     /// Seconds since it last sang.
     pub sang: f32,
+    /// Seconds it still grows by the light it has had, where it is always night.
+    #[serde(default)]
+    pub lit: f32,
 }
 
 impl Tile {
@@ -42,6 +45,7 @@ impl Tile {
         self.crop.is_some_and(Crop::drinks) && self.stage < RIPE
     }
     pub fn clear(&mut self) {
+        self.lit = 0.0;
         self.crop = None;
         self.stage = 0;
         self.grown = 0.0;
@@ -86,6 +90,7 @@ pub fn field(map: &Places, tilled_ring: bool) -> Vec<Tile> {
             picks: 0,
             quirks: Quirks::NONE,
             sang: SILENT,
+            lit: 0.0,
         })
         .collect()
 }
@@ -275,6 +280,15 @@ pub enum Chore {
     Coil,
     /// A larger wheel for the pump, for so many cogs.
     Wheel(u32),
+    /// A lamp off the rack, or one that stands about, by its number.
+    Unhook,
+    Lift(u8),
+    /// The lamp in hand goes on the ground, or back on the rack.
+    Stand,
+    Hang,
+    /// One lamp more, or a larger lens for the lighthouse, for so many cogs.
+    MoreLamp(u32),
+    Lens(u32),
 }
 
 /// What stops the nearest tile's chore, for the line that says so.
@@ -309,6 +323,14 @@ pub enum Stuck {
     TowerDry,
     /// The pump has the largest wheel there is.
     BestWheel,
+    /// What grows here has no light to grow by.
+    Asleep,
+    /// A lamp in hand, and no room for it here.
+    NoStand,
+    /// Every lamp there is to have is out.
+    AllLamps,
+    /// The lighthouse has the largest lens there is.
+    BestLens,
 }
 
 impl World {
@@ -330,7 +352,11 @@ impl World {
         }
         // a wet tile needs nothing yet, and some crops never do
         if !tile.thirsty() || tile.wet > self.tuning.wet * 0.35 {
-            return Err(Some(Stuck::Growing));
+            return Err(Some(if self.sleeps(i) {
+                Stuck::Asleep
+            } else {
+                Stuck::Growing
+            }));
         }
         if self.farmer.can > 0 {
             Ok(Chore::Water(i as u32))
@@ -358,6 +384,16 @@ impl World {
                 Some(tap) => Ok(Chore::Lay(tap)),
                 None if self.by_its_start(f.pos) => Ok(Chore::Coil),
                 None => Err(Some(Stuck::Hosing)),
+            };
+        }
+        // and so there is with a lamp
+        if self.night.held {
+            return if self.by_the_rack(from) || self.by_the_rack(f.pos) {
+                Ok(Chore::Hang)
+            } else if self.lamp_spot().is_some() {
+                Ok(Chore::Stand)
+            } else {
+                Err(Some(Stuck::NoStand))
             };
         }
         // the place kept for you of an evening goes before all else
@@ -445,8 +481,17 @@ impl World {
         {
             return Ok(Chore::Hose(hose));
         }
+        // whoever stops right at a lamp means the lamp, and whoever walks past it the row
+        if f.moving < 0.2
+            && let Some(lamp) = self.lamp_at_hand(f.pos, 16.0)
+        {
+            return Ok(Chore::Lift(lamp as u8));
+        }
         if let Some((_, Ok(chore))) = best {
             return Ok(chore);
+        }
+        if let Some(lamp) = self.lamp_at_hand(f.pos, 40.0) {
+            return Ok(Chore::Lift(lamp as u8));
         }
         // a door, the stall and the board, all in town
         if let Some(house) = self.door_at_hand() {
@@ -520,6 +565,21 @@ impl World {
                 Some(n) if n <= self.town.cogs => Ok(Chore::Wheel(n)),
                 Some(n) => Err(Some(Stuck::Cogs(n))),
                 None => Err(Some(Stuck::BestWheel)),
+            };
+        }
+        if self.by_the_rack(from) {
+            return match self.next_lamp() {
+                _ if self.racked() > 0 => Ok(Chore::Unhook),
+                Some(n) if n <= self.town.cogs => Ok(Chore::MoreLamp(n)),
+                Some(n) => Err(Some(Stuck::Cogs(n))),
+                None => Err(Some(Stuck::AllLamps)),
+            };
+        }
+        if (self.lighthouse()).is_some_and(|at| first(far(at + vec2(0.0, 14.0)), 52.0)) {
+            return match self.next_lens() {
+                Some(n) if n <= self.town.cogs => Ok(Chore::Lens(n)),
+                Some(n) => Err(Some(Stuck::Cogs(n))),
+                None => Err(Some(Stuck::BestLens)),
             };
         }
         if f.can < self.can_room() {
@@ -673,6 +733,13 @@ impl World {
         }
         if pressed.b && self.water.hose.is_some() {
             self.drop_hose(events);
+        } else if pressed.b && self.night.held {
+            // off it goes along the row, or back to where it hangs
+            if self.by_the_rack(self.farmer.pos) {
+                self.hang_lamp(events);
+            } else {
+                self.stand_lamp(true, events);
+            }
         } else if pressed.b {
             self.next_seed();
             events.push(Event::Swapped {
@@ -771,10 +838,11 @@ impl World {
             | Chore::Forge
             | Chore::Ring
             | Chore::Routes
-            | Chore::Coil => Act::None,
-            Chore::Hose(_) => Act::Load,
+            | Chore::Coil
+            | Chore::Hang => Act::None,
+            Chore::Hose(_) | Chore::Unhook | Chore::Lift(_) | Chore::Stand => Act::Load,
             Chore::Lay(_) => Act::Oil,
-            Chore::Wheel(_) => Act::Oil,
+            Chore::Wheel(_) | Chore::MoreLamp(_) | Chore::Lens(_) => Act::Oil,
         });
         self.farmer.tipped = self.farmer.basket;
         let flying = self.fx.len();
@@ -928,6 +996,12 @@ impl World {
             Chore::Lay(tap) => self.lay_pipe(tap, events),
             Chore::Coil => self.drop_hose(events),
             Chore::Wheel(_) => self.buy_wheel(events),
+            Chore::Unhook => self.take_lamp(None, events),
+            Chore::Lift(lamp) => self.take_lamp(Some(lamp as usize), events),
+            Chore::Stand => self.stand_lamp(false, events),
+            Chore::Hang => self.hang_lamp(events),
+            Chore::MoreLamp(_) => self.buy_lamp(events),
+            Chore::Lens(_) => self.buy_lens(events),
             // only in a room
             Chore::Use(_) => {}
             Chore::Enter => {
@@ -1029,7 +1103,18 @@ impl World {
 
     /// Crops drink and grow, and a ripe one left alone drops a seed beside it.
     pub fn grow(&mut self, events: &mut Vec<Event>) {
+        let pools = self.pools();
         for i in 0..self.tiles.len() {
+            // where it is always night, what no light falls on sleeps: it takes no harm
+            let by = if self.is_dark() {
+                self.light_on(i, &pools)
+            } else {
+                1.0
+            };
+            if by <= 0.0 && self.tiles[i].crop.is_some() {
+                self.tiles[i].sang = (self.tiles[i].sang + DT).min(LONG);
+                continue;
+            }
             let (dries, lit) = self.pace_of(&self.tiles[i]);
             let lasts = self.tiles[i]
                 .crop
@@ -1040,7 +1125,7 @@ impl World {
             let Some(crop) = tile.crop else { continue };
             if tile.stage < RIPE {
                 if tile.wet > 0.0 || !crop.drinks() || lit {
-                    tile.grown += DT;
+                    tile.grown += DT * by;
                     if tile.grown >= lasts {
                         tile.grown = 0.0;
                         tile.stage += 1;
