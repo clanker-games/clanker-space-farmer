@@ -346,7 +346,7 @@ const MINUTE: u32 = 60 * 60;
 
 #[test]
 fn a_mixed_crew_clears_every_floor_by_itself_and_comes_home() {
-    let floors: Vec<_> = (0..6)
+    let floors: Vec<_> = (0..8)
         .map(|floor| {
             std::thread::spawn(move || {
                 let mut world = with(GOOD, floor, 1);
@@ -354,7 +354,7 @@ fn a_mixed_crew_clears_every_floor_by_itself_and_comes_home() {
                 assert!(world.rings(&mut Vec::new()));
                 let events = until_home(&mut world, 5 * MINUTE);
                 let report = world.crew.last.unwrap();
-                let here = floor % 3;
+                let here = if floor < 6 { floor % 3 } else { 0 };
                 assert!(
                     report.cleared && report.floor == here,
                     "{floor}: {report:?}"
@@ -487,7 +487,7 @@ fn a_great_deal_of_ore_does_more_and_then_makes_cogs() {
 
 #[test]
 fn a_careful_farmer_still_clears_every_floor_alone() {
-    let floors: Vec<_> = (0..6)
+    let floors: Vec<_> = (0..8)
         .map(|f| std::thread::spawn(move || (f, delve("", f, 1, false))))
         .collect();
     for floor in floors {

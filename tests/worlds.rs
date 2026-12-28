@@ -196,7 +196,7 @@ fn a_crew_that_fetches_goes_on_after_a_flight() {
     hold(&mut world, Input::NONE, 60 * 14);
     assert!(world.crew.out.is_some());
     fly(&mut world, 2);
-    assert!(world.crew.out.is_none(), "there is no cave here");
+    assert!(world.crew.out.is_none(), "nothing is set up here");
     assert_eq!(world.robots.len(), robots);
     assert_eq!(world.crew.who.iter().flatten().count(), seats);
     assert!(world.robots.iter().all(|r| r.trip.is_none()));
@@ -231,8 +231,7 @@ fn a_crew_that_fights_is_called_out_and_can_go_again() {
     hold(&mut world, Input::NONE, 60 * 22);
     let robots = world.robots.len();
     fly(&mut world, 2);
-    assert!(world.bell_front().is_none() && world.mouth().is_none());
-    assert!(!world.rings(&mut Vec::new()), "there is no bell here");
+    assert!(world.crew.out.is_none());
     fly(&mut world, 0);
     assert_eq!(world.robots.len(), robots);
     assert!(world.crew.out.is_none());

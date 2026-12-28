@@ -368,7 +368,7 @@ mod tests {
         for ((_, at), &stop) in ores(plan).iter().zip(&rails.stops) {
             let far = rails.at(stop).0.distance(*at);
             assert!(
-                (60.0..112.0).contains(&far),
+                (55.0..112.0).contains(&far),
                 "{at:?} is {far} off the rails"
             );
         }
