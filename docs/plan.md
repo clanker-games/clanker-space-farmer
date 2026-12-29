@@ -299,7 +299,7 @@ The game's one big project, for whoever has been on all five planets. There was 
 - Each growth has one of the neighbors to look after it, who stands by it, talks about it and has a present: Dash a fourth rocket pup, Gasket two lanterns that are light for two more robots, Burr pods so that every pup carries ten more, Blip two lanterns more, and Crumb the last one before it flowers.
 - At the end it flowers up in space with everybody on its leaves, and every crop on every farm grows a quarter faster in its light. One seed flies off among the stars. That is where the last planet, one that is all the farmer's own, is to come from: `World::seed_planet` says which planet grows there, and is none until there is one.
 
-How long it takes: a farm with four robots brings in about twenty crops a minute, so the 342 crops asked of each farm are some seventeen minutes of farming if every farm has a crew of its own, and more like an hour with twelve robots shared by all five. No person has played it.
+How long it takes: a farm with four robots brings in about twenty crops a minute, so the 320 to 360 crops asked of each farm are sixteen to eighteen minutes of farming if every farm has a crew of its own, and longer with twelve robots shared by all five. No person has played it.
 
 ## The biology table
 
