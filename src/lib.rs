@@ -4,6 +4,9 @@
 
 mod afar;
 mod asks;
+mod bean;
+mod bean_art;
+mod bean_page;
 mod biscuit;
 mod board;
 mod boss_art;
@@ -99,6 +102,7 @@ mod wicks;
 
 pub use afar::{Fares, Lacks, Left};
 pub use asks::Ask;
+pub use bean::{Bean, GROWTHS, KEEPERS, Lend, PLOT_AT as BEAN_AT};
 pub use board::{BOARD, Board, OddJob};
 pub use bosses::{Boss, LANDS, LIFTS, boss};
 pub use cart::{BIN, Cart, Rails, rails};
@@ -177,6 +181,10 @@ pub struct Tuning {
     pub pup_load: u32,
     pub pup_flight: f32,
     pub pup_until: [u32; 3],
+    pub bean: [[u32; PLANETS]; bean::GROWTHS],
+    pub bean_lights: [u32; 2],
+    pub bean_pods: u32,
+    pub flower: f32,
     pub wakes: [u32; 4],
     pub then_at: u32,
     pub walk_speed: f32,
@@ -977,6 +985,25 @@ pub enum Event {
     },
     /// A farm full of crops, and none of them sleeps.
     AllAwake,
+    /// A parcel for the farm, with one bean in it, and into the ground with that.
+    BeanCame,
+    BeanPlanted {
+        x: f32,
+        y: f32,
+    },
+    /// So many crops for it, and then all it wanted.
+    BeanFed {
+        n: u32,
+        by_hand: bool,
+        x: f32,
+        y: f32,
+    },
+    BeanFull,
+    /// It shoots up, for the `n`th time.
+    BeanGrew {
+        n: u32,
+    },
+    FlowerOpened,
     /// A crop sings its note.
     Sang {
         note: u8,
@@ -1075,6 +1102,8 @@ impl Event {
             | Event::Sang { x, y, .. }
             | Event::HoseTaken { x, y }
             | Event::HoseDropped { x, y }
+            | Event::BeanPlanted { x, y }
+            | Event::BeanFed { x, y, .. }
             | Event::LampTaken { x, y }
             | Event::LampHung { x, y }
             | Event::LampStood { x, y, .. }
@@ -1136,6 +1165,9 @@ pub enum Scene {
     Routes,
     /// The page that asks who stays on the farm, before a flight.
     Stay,
+    /// The skybean's page, and the picture of it in flower.
+    Bean,
+    Flower,
     /// A model sheet, for whoever draws the game.
     Sheet,
 }
@@ -1150,6 +1182,8 @@ pub enum Fly {
     Folk(Who),
     /// One of the rocket's pups, by its ring.
     Pup(u32),
+    /// The skybean.
+    Bean,
 }
 
 /// Something small that shows for a moment.
@@ -1322,6 +1356,13 @@ pub struct World {
     /// Burr's cracked pans by the bench, for whoever has a torch.
     #[serde(default)]
     pub pans: Pans,
+    /// The skybean. For the eye alone: seconds since it last shot up, and its swallow, 1 to 0.
+    #[serde(default)]
+    pub bean: Bean,
+    #[serde(default)]
+    pub bean_since: f32,
+    #[serde(default)]
+    pub bean_gulp: f32,
 }
 
 /// Steps the news stays on the screen.
@@ -1409,6 +1450,10 @@ pub enum News {
     FullAfar(u32),
     /// The rocket's `n`th pup.
     Pup(u32),
+    BeanCame,
+    BeanPlanted,
+    BeanFull,
+    BeanGrew(u32),
 }
 
 impl News {
@@ -1502,6 +1547,9 @@ impl World {
             water: Water::default(),
             night: Night::default(),
             pans: Pans::default(),
+            bean: Bean::default(),
+            bean_since: looks::LONG,
+            bean_gulp: 0.0,
             tuning,
         }
     }
@@ -1672,6 +1720,7 @@ impl World {
         self.step_crew(events);
         self.meet_pups(events);
         self.step_pups(events);
+        self.step_bean(events);
         self.follow();
         self.tick_news();
         let pressed = input.newly_pressed(&self.prev);
@@ -1704,9 +1753,10 @@ impl World {
 
     /// The camera goes after the farmer.
     pub(crate) fn follow(&mut self) {
-        let e = self
-            .globe()
-            .delta(self.cam, self.farmer.pos + vec2(0.0, -30.0));
+        let e = self.globe().delta(
+            self.cam,
+            self.farmer.pos + vec2(0.0, -30.0 - self.looks_up()),
+        );
         self.cam = self.globe().norm(self.cam + e * 0.11);
     }
 
@@ -1742,6 +1792,7 @@ impl World {
         weld.step(input, &mut self.rng, self.tuning.torch_speed);
         let clean = weld.clean();
         let (pan, robot, piece) = (weld.pan, weld.robot.is_some(), weld.piece.clone());
+        let hoop = weld.hoop;
         if weld.cutting() {
             if was == 0 && weld.done > 0 {
                 events.push(Event::CutOut { clean });
@@ -1753,6 +1804,25 @@ impl World {
             } else if weld.done == 0 && pressed.b {
                 self.weld = None;
                 self.go(Scene::Smith);
+            }
+            return;
+        }
+        if hoop {
+            // the crops it had are paid, so a hoop can be left and come back to
+            if was == 0 && weld.done > 0 {
+                events.push(Event::Welded { clean });
+                self.show_weld(Knack::Crack, clean, events);
+            }
+            let done = self.weld.as_ref().map_or(0, |weld| weld.done);
+            let on = pressed.a || pressed.start || pressed.mouse_left;
+            if done > 130 || done > 30 && on {
+                self.weld = None;
+                self.back();
+                self.farmer.busy = self.farmer.busy.max(0.3);
+                self.hoop_on(clean, events);
+            } else if done == 0 && pressed.b {
+                self.weld = None;
+                self.back();
             }
             return;
         }
@@ -1897,6 +1967,8 @@ impl Game for World {
             Scene::Stars => self.step_stars(input, events),
             Scene::Routes => self.step_routes(input, events),
             Scene::Stay => self.step_stay(input, events),
+            Scene::Bean => self.step_bean_page(input, events),
+            Scene::Flower => self.step_flower(input),
             Scene::End => {
                 if self.scene_age > 90 && !pressed.b && (pressed.a || pressed.start) {
                     self.open_stars(true, events);
@@ -1956,6 +2028,10 @@ impl Game for World {
                 Event::Closer { who, .. } => News::Closer(who),
                 Event::Unveiled => News::Unveiled,
                 Event::PupCame { n } => News::Pup(n),
+                Event::BeanCame => News::BeanCame,
+                Event::BeanPlanted { .. } => News::BeanPlanted,
+                Event::BeanFull => News::BeanFull,
+                Event::BeanGrew { n } => News::BeanGrew(n),
                 Event::LabOpened => News::LabOpened,
                 Event::ForgeOpened => News::ForgeOpened,
                 Event::ChipsCame => News::ChipsCame,
@@ -2039,6 +2115,11 @@ impl Game for World {
             Scene::Stars => stars_art::draw(self, d),
             Scene::Routes => pups_page::draw(self, d),
             Scene::Stay => stay::draw(self, d),
+            Scene::Bean => {
+                view::dim_farm(self, d);
+                bean_page::draw(self, d);
+            }
+            Scene::Flower => bean_art::flower(self, d),
         }
     }
 
@@ -2112,6 +2193,11 @@ impl Game for World {
                 | Event::LampBought { .. }
                 | Event::Lensed { .. }
                 | Event::AllAwake
+                | Event::BeanCame
+                | Event::BeanPlanted { .. }
+                | Event::BeanFed { by_hand: true, .. }
+                | Event::BeanGrew { .. }
+                | Event::FlowerOpened
         )
     }
 
@@ -2138,6 +2224,7 @@ impl Game for World {
         self.check_water()?;
         self.check_lights()?;
         self.check_pups()?;
+        self.check_bean()?;
         if self.farmer.can > self.can_room() || self.farmer.carries() > self.basket_room() {
             return Err(format!(
                 "the farmer holds {} water and {} crops",
@@ -2175,6 +2262,11 @@ impl Game for World {
             | Event::FullAfar { .. } => "news",
             // what lands on another planet nobody hears
             Event::PupOff { here: false } | Event::PupDown { here: false, .. } => return None,
+            Event::BeanCame | Event::BeanFull => "news",
+            Event::BeanPlanted { .. } => "plant",
+            Event::BeanFed { .. } => "deliver",
+            Event::BeanGrew { .. } => "boing",
+            Event::FlowerOpened => "organ",
             Event::PupOff { .. } => "pup_off",
             Event::PupDown { .. } => "pup_down",
             Event::BoughtPiece { .. } => "paid",
@@ -2425,6 +2517,8 @@ impl Game for World {
         goals.reach("robot_built", self.forge.built > 0);
         goals.reach("quirk_caught", self.lab.caught.iter().any(|c| !c.is_none()));
         goals.reach("furrow_round", self.round > 0);
+        goals.reach("bean_planted", self.bean.planted);
+        goals.reach("bean_in_flower", self.in_flower());
         goals.reach("the_end", self.scene == Scene::End);
     }
 }

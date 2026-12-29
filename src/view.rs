@@ -1477,6 +1477,24 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 |p| figure(p, r, &pose),
             );
             let top = q.y - above(r);
+            if let Some((crop, n)) = r.lends.and_then(crate::bean::Lend::carries) {
+                // on its head, where it keeps them from rolling off as it walks
+                let sway = trig::sin(r.phase * PI * 2.0) * r.run.min(1.0);
+                for (dx, up) in [(-9.0, 0.0), (9.0, 0.0), (0.0, 12.0)]
+                    .into_iter()
+                    .take(n.min(3) as usize)
+                {
+                    let x = q.x + dx + sway * (1.0 + up * 0.12);
+                    p.at(
+                        x,
+                        top - arc - hop + 15.0 - up,
+                        sway * 0.06,
+                        0.62,
+                        0.62,
+                        |p| crate::crop_art::picked(p, crop),
+                    );
+                }
+            }
             if r.trip.is_some() {
                 // on its way, with no time for a word
             } else if r.nap == Some(Nap::NoOrder) {
@@ -1531,6 +1549,10 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
         }
         Thing::Prop(i) => {
             let (what, _) = w.map().props[i];
+            if what == town_art::Prop::Bean {
+                p.tag("bean", 0);
+                return crate::bean_art::on_farm(w, p, q);
+            }
             p.tag("prop", i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
                 let state = match what {
                     town_art::Prop::Mailbox => w.town.life.post.waiting.len() as u32,
@@ -2110,6 +2132,7 @@ fn motes(look: &Look, p: &mut Pen) {
                     Fly::Farmer => w.farmer.pos + vec2(0.0, -112.0),
                     Fly::Rocket => HOPPER + vec2(0.0, -122.0),
                     Fly::Pup(i) => w.ring(i as usize) + vec2(0.0, -30.0),
+                    Fly::Bean => w.bean_at().unwrap_or(HOPPER) + vec2(0.0, -22.0),
                     Fly::Crate(c) => w.map().crates[c as usize] + vec2(0.0, -26.0),
                     Fly::Folk(who) => {
                         w.town.find(who).map_or(w.farmer.pos, |v| v.pos) + vec2(0.0, -44.0)

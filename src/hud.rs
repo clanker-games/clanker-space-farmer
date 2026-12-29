@@ -60,13 +60,18 @@ fn cargo(w: &World, p: &mut Pen) {
         } else {
             (3, 84.0, 18.0)
         };
-        let top = if all.len() > wide { 58.0 } else { 76.0 };
+        // and three, with a crop of every planet, lie closer
+        let (top, high, k) = match all.len().div_ceil(wide) {
+            0 | 1 => (76.0, 38.0, 0.72),
+            2 => (58.0, 38.0, 0.72),
+            _ => (49.0, 31.0, 0.62),
+        };
         for (i, crop) in all.into_iter().enumerate() {
             let (x, y) = (
                 40.0 + (i % wide) as f32 * step,
-                top + (i / wide) as f32 * 38.0,
+                top + (i / wide) as f32 * high,
             );
-            p.at(x, y, 0.0, 0.72, 0.72, |p| picked(p, crop));
+            p.at(x, y, 0.0, k, k, |p| picked(p, crop));
             let words = w.stored(crop).to_string();
             letters::text(p.d, Face::Loud, x + 15.0, y - 3.0, size, INK, &words);
         }
@@ -344,6 +349,17 @@ fn does(w: &World, p: &mut Pen) {
             Ok(Chore::Lens(n)) => format!("{{a}} A larger lens for the lighthouse: {n} cogs"),
             Err(Some(Stuck::NoStand)) => "No room for a lamp here. Try beside a row".into(),
             Err(Some(Stuck::AllLamps)) => "Every lamp there is, and all of them out".into(),
+            Ok(Chore::PlantBean) => "{a} Plant the bean".into(),
+            Ok(Chore::Bean) => {
+                let (n, of) = w.bean_had();
+                format!("{{a}} Feed the skybean: {n} of {of}")
+            }
+            Ok(Chore::Hoop) => "{a} Weld its next hoop on".into(),
+            Ok(Chore::Flower) => "{a} Look at the flower".into(),
+            Err(Some(Stuck::BarePlot)) => {
+                "A plot for something big. They say it comes to whoever has seen every planet"
+                    .into()
+            }
             Err(Some(Stuck::BestLens)) => "The largest lens there is. It sees everything".into(),
             Err(Some(Stuck::Asleep)) => "It's asleep. It wants light to grow by".into(),
             Err(Some(Stuck::BestWheel)) => "The largest wheel there is, and going round".into(),
@@ -564,6 +580,27 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
             },
             "It carries crops from planet to planet by itself.",
         ),
+        News::BeanCame => (
+            "A parcel for the farm!".into(),
+            "One bean, as big as a melon. There's a plot for it past the lens table.",
+        ),
+        News::BeanPlanted => (
+            "In it goes!".into(),
+            "It's hungry already, and it wants some of every crop there is.",
+        ),
+        News::BeanFull => (
+            "The skybean is full!".into(),
+            match w.mender() {
+                Some(r) if r.trip.is_none() && w.is_shown(Knack::Crack) => {
+                    "It needs a hoop to grow in. Weld it on, or leave it to the torch."
+                }
+                _ => "It needs a hoop to grow in. Go and weld it on.",
+            },
+        ),
+        News::BeanGrew(n) => {
+            let (big, small) = crate::bean_page::grew(n);
+            (big.to_string(), small)
+        }
         News::Day(day) => {
             let day = Weekday::of(day);
             (day.name().to_string(), w.plan_of(day))

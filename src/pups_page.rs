@@ -7,18 +7,58 @@ use crate::letters::{self, Face};
 use crate::pen::{pal::*, *};
 use crate::planet::*;
 use crate::pup_art::{COATS, Pose, pup};
-use crate::pups::{At, Doing, Freight, PUPS, Waits};
+use crate::pups::{At, Doing, FILLED, Freight, PUPS, Waits};
 use crate::stars_art::ball;
 use crate::{Crop, Event, Routes, Scene, World};
 use engine::prelude::*;
 
 const CARD: Rect = Rect::new(70.0, 306.0, 1140.0, 396.0);
-const TOP: f32 = CARD.y + 58.0;
-const ROW: f32 = 94.0;
 const SIZE: f32 = 23.0;
 const PAD_X: f32 = 10.0;
 /// Where the sentences end, and what is said of each pup begins.
 const SIDE: f32 = CARD.x + 850.0;
+
+/// How the card lies for so many pups: there are rows for three from the first, and a fourth
+/// moves them closer together.
+#[derive(Clone, Copy)]
+struct Laid {
+    card: Rect,
+    rows: usize,
+    high: f32,
+}
+
+impl Laid {
+    fn of(pups: usize) -> Laid {
+        if pups > FILLED {
+            Laid {
+                card: Rect::new(CARD.x, CARD.y - 22.0, CARD.w, CARD.h + 22.0),
+                rows: PUPS,
+                high: 77.0,
+            }
+        } else {
+            Laid {
+                card: CARD,
+                rows: FILLED,
+                high: 94.0,
+            }
+        }
+    }
+
+    fn top(&self, row: usize) -> f32 {
+        let title = if self.rows > FILLED { 52.0 } else { 58.0 };
+        self.card.y + title + self.high * row as f32
+    }
+
+    /// What was made for a row of the usual height, on one of these.
+    fn k(&self) -> f32 {
+        self.high / 94.0
+    }
+
+    fn go_button(&self, row: usize) -> Rect {
+        let k = self.k();
+        Rect::new(SIDE + 20.0, self.top(row) + 8.0 * k, 244.0, 40.0 * k)
+    }
+}
 
 /// A blank in a pup's sentence.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,16 +79,13 @@ struct Bit {
     x: f32,
     y: f32,
     w: f32,
+    high: f32,
 }
 
 impl Bit {
     fn pill(&self) -> Rect {
-        Rect::new(self.x, self.y - 24.0, self.w, 34.0)
+        Rect::new(self.x, self.y - 7.0 - self.high * 0.5, self.w, self.high)
     }
-}
-
-fn go_button(row: usize) -> Rect {
-    Rect::new(SIDE + 20.0, TOP + ROW * row as f32 + 8.0, 244.0, 40.0)
 }
 
 fn done_button() -> Rect {
@@ -63,6 +100,10 @@ fn small(planet: u32) -> (Vec2, f32) {
 }
 
 impl World {
+    fn laid(&self) -> Laid {
+        Laid::of(self.pups.len())
+    }
+
     /// A pup's sentence, set in two lines beside it.
     fn route_bits(&self, i: usize) -> Vec<Bit> {
         let r = self.pups[i].route;
@@ -107,9 +148,10 @@ impl World {
                 say("."),
             ];
         }
-        let top = TOP + ROW * i as f32;
+        let laid = self.laid();
+        let (top, big) = (laid.top(i), laid.k());
         // one line alone stands in the middle
-        let first = if lines[1].is_empty() { 53.0 } else { 34.0 };
+        let first = if lines[1].is_empty() { 53.0 } else { 34.0 } * big;
         let mut out = Vec::new();
         for (k, line) in lines.into_iter().enumerate() {
             let mut x = CARD.x + 128.0;
@@ -119,13 +161,14 @@ impl World {
                 if words.starts_with([',', '.']) {
                     x -= 5.0;
                 }
-                let y = top + first + k as f32 * 39.0;
+                let y = top + first + k as f32 * 39.0 * big;
                 out.push(Bit {
                     words,
                     blank,
                     x,
                     y,
                     w,
+                    high: if laid.rows > FILLED { 30.0 } else { 34.0 },
                 });
                 x += w + 7.0;
             }
@@ -143,7 +186,13 @@ impl World {
     /// Whether the farmer stands where the pups are told what to do.
     pub(crate) fn by_the_rings(&self, at: Vec2) -> bool {
         let e = self.globe().delta(self.map().pad, at);
-        vec2(e.x / (PAD.x + 26.0), e.y / 50.0).length() < 1.0
+        // the fourth ring lies east of the others
+        let more = if self.pups.len() > FILLED {
+            RING * 0.5
+        } else {
+            0.0
+        };
+        vec2((e.x - more) / (PAD.x + more + 26.0), e.y / 50.0).length() < 1.0
     }
 
     pub(crate) fn open_routes(&mut self, map: Option<u32>, events: &mut Vec<Event>) {
@@ -198,7 +247,7 @@ impl World {
                 let bits = self.route_bits(i);
                 let mut fills = bits.iter().filter(|b| b.blank.is_some());
                 let k = fills.position(|b| b.pill().contains(q));
-                let go = go_button(i).contains(q);
+                let go = self.laid().go_button(i).contains(q);
                 let last = self.route_blanks(i).len() - 1;
                 Some((i as u32, k.or(go.then_some(last))? as u32))
             });
@@ -382,7 +431,7 @@ pub fn fleet(w: &World, p: &mut Pen, ball: &dyn Fn(u32) -> (Vec2, f32), k: f32) 
             At::Down { planet } => {
                 let (c, r) = ball(planet);
                 // the big one stands in the middle of the planet the farmer is on
-                let place = [-0.52, 0.52, 0.9][i] * (70.0 / r).min(1.0);
+                let place = [-0.52, 0.52, 0.9, -0.9][i] * (70.0 / r).min(1.0);
                 let (s, co) = trig::sin_cos(place);
                 (c + vec2(s, -co) * (r + 1.0), place)
             }
@@ -468,13 +517,15 @@ pub fn draw(w: &World, d: &mut DrawList) {
         }
     }
     fleet(w, &mut p, &small, 0.6);
+    let laid = w.laid();
+    let card = laid.card;
     p.tag("routes", 0)
-        .sh1(CREAM, 4.0, rr(CARD.x, CARD.y, CARD.w, CARD.h, 24.0));
+        .sh1(CREAM, 4.0, rr(card.x, card.y, card.w, card.h, 24.0));
     letters::text(
         p.d,
         Face::Loud,
         CARD.x + 30.0,
-        CARD.y + 42.0,
+        card.y + 42.0,
         32.0,
         INK,
         "Rocket pups",
@@ -483,12 +534,12 @@ pub fn draw(w: &World, d: &mut DrawList) {
         p.d,
         Face::Plain,
         CARD.x + 330.0,
-        CARD.y + 39.0,
+        card.y + 39.0,
         20.0,
         BROWN_S,
         "Arrows choose a blank, {a} changes it. Or click it.",
     );
-    for i in 0..PUPS {
+    for i in 0..laid.rows {
         row(w, &mut p, i);
     }
     for (k, words) in w.route_help().into_iter().enumerate() {
@@ -517,22 +568,23 @@ pub fn draw(w: &World, d: &mut DrawList) {
 }
 
 fn row(w: &World, p: &mut Pen, i: usize) {
-    let top = TOP + ROW * i as f32;
+    let laid = w.laid();
+    let (top, big) = (laid.top(i), laid.k());
     let (row, at) = w.routes.choice;
     let here = row as usize == i && i < w.pups.len();
     p.tag("pup", 20 + i as u32);
     if here {
         p.fill(
             GROUND_3,
-            &rr(CARD.x + 14.0, top, CARD.w - 28.0, ROW - 6.0, 18.0),
+            &rr(CARD.x + 14.0, top, CARD.w - 28.0, laid.high - 6.0, 18.0),
         );
     }
-    let (x, y) = (CARD.x + 72.0, top + 44.0);
+    let (x, y) = (CARD.x + 72.0, top + 44.0 * big);
     let there = i < w.pups.len();
     p.sh1(
         if there { WATER } else { GROUND_2 },
         2.4,
-        ell(x, y, 40.0, 38.0),
+        ell(x, y, 40.0 * big, 38.0 * big),
     );
     if !there {
         letters::centered(p.d, Face::Loud, x, y + 13.0, 36.0, BROWN, "?");
@@ -549,7 +601,7 @@ fn row(w: &World, p: &mut Pen, i: usize) {
     }
     let pup_ = &w.pups[i];
     let does = w.pup_does(i);
-    p.at(x, y + 29.0, 0.0, 0.8, 0.8, |p| {
+    p.at(x, y + 29.0 * big, 0.0, 0.8 * big, 0.8 * big, |p| {
         pup(
             p,
             &Pose {
@@ -593,7 +645,7 @@ fn row(w: &World, p: &mut Pen, i: usize) {
             &bit.words,
         );
     }
-    let q = go_button(i);
+    let q = laid.go_button(i);
     if here && at == k {
         p.sh1(
             GOLD,
@@ -611,15 +663,15 @@ fn row(w: &World, p: &mut Pen, i: usize) {
         p.d,
         Face::Plain,
         q.center().x,
-        q.y + 28.0,
+        q.center().y + 8.0,
         23.0,
         CREAM,
         words,
     );
     let says = w.pup_says(i);
-    let y = if says[1].is_empty() { 73.0 } else { 65.0 };
+    let y = if says[1].is_empty() { 73.0 } else { 65.0 } * big;
     for (k, words) in says.iter().enumerate() {
-        let y = top + y + k as f32 * 18.0;
+        let y = top + y + k as f32 * 18.0 * big.max(0.85);
         letters::centered(p.d, Face::Plain, q.center().x, y, 17.0, BROWN_S, words);
     }
 }

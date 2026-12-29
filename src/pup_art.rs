@@ -3,14 +3,14 @@
 
 use crate::pen::{pal::*, *};
 use crate::place_art::billows;
-use crate::pups::{At, Doing, LOADS, PUPS};
+use crate::pups::{At, Doing, FILLED, LOADS, PUPS};
 use crate::robot_art::crate_of;
 use crate::{Crop, Fly, Mote, RING, World};
 use engine::prelude::*;
 use std::f32::consts::PI;
 
 /// The color of each one's nose and fins, its ring, and its route on the map.
-pub const COATS: [Color; PUPS] = [RED, TEAL, PLUM];
+pub const COATS: [Color; PUPS] = [RED, TEAL, PLUM, GOLD];
 
 /// How a pup holds itself.
 #[derive(Clone, Copy)]
@@ -193,16 +193,19 @@ fn arm(p: &mut Pen, o: &Pose, f: f32) {
 
 /// The rings they come down on, painted on a slab. One that nobody has come to yet is bare.
 pub fn rings(p: &mut Pen, came: usize) {
+    // the slab is made longer for the fourth
+    let n = came.max(FILLED);
+    let wide = RING * n as f32;
     p.sh1(
         STEEL,
         2.2,
-        rr(-RING * 1.5 - 4.0, -18.0, RING * 3.0 + 8.0, 38.0, 17.0),
+        rr(-RING * 1.5 - 4.0, -18.0, wide + 8.0, 38.0, 17.0),
     );
     p.fill(
         Color::hex(0xc4c5c0),
-        &rr(-RING * 1.5 - 2.0, -17.0, RING * 3.0 + 4.0, 31.0, 15.0),
+        &rr(-RING * 1.5 - 2.0, -17.0, wide + 4.0, 31.0, 15.0),
     );
-    for (i, &coat) in COATS.iter().enumerate() {
+    for (i, &coat) in COATS.iter().enumerate().take(n) {
         let x = (i as f32 - 1.0) * RING;
         let color = if i < came { coat } else { STEEL };
         p.fill(color, &ell(x, -1.0, 18.0, 10.5));

@@ -394,6 +394,9 @@ pub(crate) fn planet(p: &mut Pen, w: &World, planet: u32, c: Vec2, r: f32) {
     let left = w.away.iter().find(|l| l.planet == planet);
     let lake = left.map_or(w.lake(), |l| l.water.lake);
     let wet = planet == crate::planet::DRY && lake >= 1.0;
+    if planet == MAIN {
+        crate::bean_art::from_space(p, w.bean.grown, c, r);
+    }
     globe(p, planet, c, r, w.map_open as f32 / 60.0, farm, wet);
 }
 

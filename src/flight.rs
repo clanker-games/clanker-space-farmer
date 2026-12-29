@@ -76,6 +76,21 @@ impl World {
 
     /// What is asked for on a planet that does not grow there, whatever is there already.
     pub(crate) fn asked_on(&self, planet: u32) -> [u32; CROPS] {
+        let mut out = self.asked_by_folk(planet);
+        if planet == MAIN {
+            // the skybean asks for all of them
+            let lacks = self.bean_lacks();
+            for crop in Crop::ALL {
+                if crop.planet() != planet as usize {
+                    out[crop as usize] += lacks[crop as usize];
+                }
+            }
+        }
+        out
+    }
+
+    /// The same of the neighbors alone.
+    pub(crate) fn asked_by_folk(&self, planet: u32) -> [u32; CROPS] {
         let mut out = [0; CROPS];
         for ask in crate::Ask::ALL {
             let card = ask.card();
@@ -477,6 +492,8 @@ impl World {
         }
         // the pups go on with their routes, wherever they are
         self.pups = was.pups;
+        // the skybean stands where it was planted, and feeds on what comes there meanwhile
+        self.bean = was.bean;
         // the table comes along, with all that is in its jars
         self.lab = was.lab;
         self.open_lab();

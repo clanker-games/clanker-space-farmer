@@ -735,6 +735,36 @@ pub static VOICE: Voice = Voice {
                 "It's Blip's birthday! I've got nine cards for Blip in my bag! They're all FROM Blip!",
             ],
         ),
+        Say(
+            On::Bean(0),
+            0,
+            &[
+                "It came by post! It was too big for the box! So I WAS the box!",
+                "You feed it, I'll cheer it on. It's a race! It just doesn't know yet!",
+            ],
+        ),
+        Say(
+            On::Bean(1),
+            0,
+            &["Have you seen how far UP it goes? I've never delivered up!"],
+        ),
+        Say(
+            On::Bean(3),
+            0,
+            &["I ran round it this morning! Twice! It got bigger between the laps!"],
+        ),
+        Say(
+            On::Flower,
+            0,
+            &[
+                "I can see the flower from every planet on the route! I'll never be lost again! I was never lost before!",
+            ],
+        ),
+        Say(
+            On::Flower,
+            0,
+            &["Everything grows so FAST now! It's like the whole farm's catching up with me!"],
+        ),
     ],
     closer: [
         &[

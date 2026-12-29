@@ -170,9 +170,10 @@ impl World {
         self.robots.iter().filter(|r| r.made.is_some())
     }
 
-    /// Lights of power there are: the planet's own, and one for each windmill.
+    /// Lights of power there are: the planet's own, one for each windmill, and those on the
+    /// skybean.
     pub fn power(&self) -> u32 {
-        (self.tuning.power + self.forge.mills).min(MOST as u32)
+        (self.tuning.power + self.forge.mills + self.bean_lights()).min(MOST as u32)
     }
 
     pub fn forge_at(&self) -> Vec2 {

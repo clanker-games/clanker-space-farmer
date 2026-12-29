@@ -905,13 +905,15 @@ pub enum Prop {
     Lighthouse,
     /// A hill that went to sleep with its cap on.
     Dozer,
+    /// The skybean, or the plot that waits for it.
+    Bean,
 }
 
 /// How high a pole's string hangs.
 pub const POLE: f32 = 168.0;
 
 impl Prop {
-    pub const ALL: [Prop; 25] = [
+    pub const ALL: [Prop; 26] = [
         Prop::Signpost,
         Prop::Lamp,
         Prop::Board,
@@ -937,6 +939,7 @@ impl Prop {
         Prop::Arch,
         Prop::Lighthouse,
         Prop::Dozer,
+        Prop::Bean,
     ];
     pub fn foot(self) -> Vec2 {
         match self {
@@ -963,6 +966,7 @@ impl Prop {
             Prop::Rack => vec2(46.0, 10.0),
             Prop::Lighthouse => vec2(48.0, 16.0),
             Prop::Dozer => vec2(118.0, 24.0),
+            Prop::Bean => vec2(52.0, 17.0),
         }
     }
     /// How far it reaches from its foot, whichever way.
@@ -973,6 +977,7 @@ impl Prop {
             Prop::Clock => 300.0,
             Prop::Wreck | Prop::Sleeper | Prop::Lighthouse => 250.0,
             Prop::Dozer => 230.0,
+            Prop::Bean => crate::bean_art::TALL,
             Prop::Chimes | Prop::Caps | Prop::Pole | Prop::Arch | Prop::Boat => 190.0,
             _ => 130.0,
         }
@@ -1208,6 +1213,8 @@ pub fn prop(p: &mut Pen, what: Prop, seed: u32, planet: u32, state: u32) {
         Prop::Wreck => mark_art::wreck(p, seed),
         Prop::Chimes => mark_art::chimes(p),
         Prop::Caps => mark_art::caps(p),
+        // on the farm `bean_art::on_farm` draws it, as it stands
+        Prop::Bean => crate::bean_art::plant(p, &crate::bean_art::Show::PLOT),
         Prop::Boat => crate::lands_art::boat(p, state & 1 > 0, state > 1),
         Prop::Arch => crate::lands_art::arch(p),
         Prop::Rack => crate::lamps_art::rack(p, state),

@@ -273,6 +273,65 @@ pub fn build(world: &mut World, name: &str) {
                 return;
             }
         }
+        // the skybean on the main planet: its parcel just come, half grown with crops for it, its
+        // page and its hoop, the last armful before it flowers, the flower, the farm under it, and
+        // the planets with its stalk between them
+        "bean_first" | "bean" | "bean_page" | "bean_weld" | "bean_last" | "bean_open"
+        | "bean_farm" | "bean_page_last" | "bean_stars" | "bean_routes" => {
+            pups(world, MAIN);
+            for told in [
+                "next_crops",
+                "main_crops",
+                "tractor",
+                "quirks",
+                "build",
+                "ring",
+                "chips",
+                "next_short",
+                "pups",
+                "main_town",
+                "main_mine",
+            ] {
+                world.lessons.skip(told);
+            }
+            world.town.told[Ask::FirstPie as usize].stage = Stage::Done;
+            world.town.told[Ask::MailRound as usize].stage = Stage::Done;
+            world.mine.visits = 1;
+            let at = world.bean_at().unwrap_or(HOME);
+            world.farmer.pos = at + vec2(-46.0, 34.0);
+            world.cam = world.farmer.pos + vec2(0.0, -30.0);
+            if name == "bean_first" {
+                return;
+            }
+            bean(world, name);
+            match name {
+                "bean_page" | "bean_page_last" => {
+                    world.scene = Scene::Farm;
+                    world.open_bean(&mut Vec::new());
+                    return;
+                }
+                "bean_weld" => {
+                    world.scene = Scene::Farm;
+                    world.bean.given = world.bean_wants();
+                    world.weld_hoop(&mut Vec::new());
+                    return;
+                }
+                "bean_routes" => {
+                    world.scene = Scene::Farm;
+                    world.open_routes(None, &mut Vec::new());
+                    return;
+                }
+                "bean_open" => {
+                    world.scene = Scene::Flower;
+                    return;
+                }
+                "bean_stars" => {
+                    world.open_stars(false, &mut Vec::new());
+                    return;
+                }
+                _ => {}
+            }
+        }
         // down on it for the first time, with a load
         "arrive" => {
             robots(world);
@@ -1153,6 +1212,77 @@ fn pups(world: &mut World, here: u32) {
         }
         world.pups.push(pup);
     }
+}
+
+/// The skybean as far along as a start wants it, with what it gave until then, and crops from all
+/// five farms in the store.
+fn bean(world: &mut World, name: &str) {
+    let grown = match name {
+        "bean_last" | "bean_page_last" => 4,
+        "bean_open" | "bean_farm" | "bean_stars" => crate::GROWTHS as u32,
+        _ => 2,
+    };
+    world.bean = crate::Bean {
+        came: true,
+        planted: true,
+        grown,
+        seen: name == "bean_farm" || name == "bean_stars",
+        carried: 120,
+        ..crate::Bean::default()
+    };
+    for (i, hoop) in world.bean.hoops.iter_mut().enumerate() {
+        if (i as u32) < grown {
+            *hoop = [0.9, 0.7, 1.0, 0.8, 0.95][i];
+        }
+    }
+    let wants = world.bean_wants();
+    for crop in crate::Crop::ALL {
+        let c = crop as usize;
+        world.bean.given[c] = if name == "bean_last" {
+            wants[c].saturating_sub(if c < 2 { 6 } else { 0 })
+        } else {
+            wants[c] * [8, 5, 6, 3, 10, 10, 2, 4, 1, 0][c] / 10
+        };
+        world.store[c] = [14, 9, 8, 12, 38, 27, 6, 11, 5, 7][c];
+    }
+    // three that look after a crate where nobody brings anything have time for it
+    use crate::parts::{Body::*, Make, Mover::*};
+    world.forge.mills = 3;
+    world.forge.built = 3;
+    world.open_forge();
+    world.open_chips();
+    world.crates[1] = [0; 2];
+    for (i, (body, mover)) in [(Thimble, Legs), (Barrel, Wheel), (Tin, Spring)]
+        .into_iter()
+        .enumerate()
+    {
+        let make = Make {
+            body,
+            mover,
+            coat: [3, 1, 4][i],
+            name: 4 + i as u8,
+            clean: 0.95,
+            irons: [0.0; 3],
+        };
+        let id = world.ids.next_id();
+        let at = HOPPER + vec2(70.0 + i as f32 * 60.0, 30.0 - i as f32 * 44.0);
+        let mut r = crate::Robot::built(id, Kind::Hauler, make, at);
+        (r.ordered, r.nap, r.age) = (true, None, 1000);
+        r.order.crate_ = 1;
+        world.robots.push(r);
+    }
+    // the pup that came with its first growth brings whatever is asked for
+    let mut pup = world.pups[0].clone();
+    pup.route.what = crate::Freight::Asked;
+    (pup.route.from, pup.route.to) = (DARK, world.planet);
+    pup.at = crate::At::Up {
+        from: DARK,
+        to: world.planet,
+        gone: world.crossing() / 2,
+    };
+    pup.load = [0; crate::CROPS];
+    pup.load[crate::Crop::PAIRS[nth(DARK)][0] as usize] = 9;
+    world.pups.push(pup);
 }
 
 /// So many rows on the pipes, the nearest to the tower first, each from the nearest that has

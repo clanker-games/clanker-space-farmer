@@ -89,6 +89,10 @@ pub enum On {
     Yard(usize),
     /// What was answered to a question of theirs.
     Said(Quiz, bool),
+    /// The skybean is in the ground, and has grown so many times.
+    Bean(u32),
+    /// It is in flower.
+    Flower,
 }
 
 /// When, how well known, and the words, a box at a time.
@@ -375,6 +379,11 @@ impl World {
                 yes(!evening && sights.count() >= n, 380)
             }
             On::Said(quiz, answer) => yes(life.answers.contains(&(quiz, answer)), 280),
+            On::Bean(n) => yes(
+                !evening && self.bean.planted && !self.in_flower() && self.bean.grown == n,
+                340,
+            ),
+            On::Flower => yes(!evening && self.in_flower(), 340),
         }
     }
 

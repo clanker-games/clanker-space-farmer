@@ -161,6 +161,19 @@ impl Bot {
                 ..Input::NONE
             },
             Scene::Shop => shop(w, tap),
+            // all there is for the skybean, and a look at its flower
+            Scene::Bean => {
+                let has = Crop::ALL.into_iter().any(|c| w.bean_can_have(c) > 0);
+                Input {
+                    a: tap && has,
+                    b: tap && !has,
+                    ..Input::NONE
+                }
+            }
+            Scene::Flower => Input {
+                a: tap,
+                ..Input::NONE
+            },
             // it has no business inside, and lays down whatever it picked up
             Scene::Notes
             | Scene::Letter

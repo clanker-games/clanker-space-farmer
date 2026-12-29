@@ -31,6 +31,7 @@ v0.3, dated today, and commits nothing. -->
 - Robots who stay help out in fields nobody was told to look after, oil each other before you come home, and tell you what they brought in.
 - The star map shows the planets as they look from space, turning slowly: Pebble with its craters, Cushion under its clouds, Biscuit cracked and red, Nightcap with its glowing mushrooms and a striped cap on, and Roundabout with its hills and the lamps of the town lit on the night side. Each farm is a green patch that grows as you plant.
 - Your rocket has pups! One small rocket comes along for each rocket you fill, and carries crops from planet to planet by itself while you farm. Give it a route by filling in a sentence, at its landing ring or on the star map.
+- Once you've been on all five planets, Dash brings a bean as big as a melon to Roundabout. Plant it, feed it crops from every farm, weld its hoops, and it grows higher and higher. Idle robots carry crops to it, rocket pups fetch what it lacks, and every growth has a present from one of the neighbors. What's at the top? Grow it and see.
 - Some crops grow on one planet only. Limestalks bear two and drink for two, cloudberries hurry after dark, and neighbors ask for what does not grow at home.
 - A home of your own on each planet, under a big hat. Decorate each its own way, and pick the paper and the floor.
 - Things to find on the way: a windmill, a robot fast asleep, a lake with ducks, a giant kettle, singing stones, a stone arch, a boat on a dry lake, a hill asleep in a nightcap and more.
