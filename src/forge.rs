@@ -39,6 +39,8 @@ pub struct Forge {
     /// Robots ever built.
     pub built: u32,
     pub draft: Draft,
+    #[serde(default)]
+    pub chips: crate::Chips,
 }
 
 /// What lies on the bench, and what its page last said.
@@ -390,6 +392,9 @@ impl World {
             Part::Tool(r.kind),
         ] {
             self.forge.drawers[part.index()] += 1;
+        }
+        for chip in crate::Chip::ALL {
+            self.forge.chips.spare[chip as usize] += u32::from(r.has_chip(chip));
         }
         let c = self.crate_at(r.pos);
         for (there, n) in self.crates[c].iter_mut().zip(r.load) {

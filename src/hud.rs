@@ -729,6 +729,10 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
             "The robots learned a word!".into(),
             "\"Then\": where to go on once the first job is done.",
         ),
+        News::ChipsCame => (
+            "Smarter orders!".into(),
+            "Three chips for your robots: some for \"only when\", one for a second order.",
+        ),
         News::Round => (
             "All the way round!".into(),
             "The furrow meets itself: 32 new tiles.",

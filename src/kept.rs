@@ -222,6 +222,7 @@ struct KeptForge {
     drawers: Vec<(Part, u32)>,
     mills: u32,
     built: u32,
+    chips: crate::Chips,
 }
 
 /// A crop on its way to a crate: where, how many it is, and which crate.
@@ -336,6 +337,14 @@ struct KeptRobot {
     /// What it was told on the other planets.
     #[serde(default)]
     past: Vec<(u32, Order)>,
+    /// Its second order, once it has the chip for one, and those on the other planets.
+    #[serde(default)]
+    also: Option<Order>,
+    #[serde(default)]
+    past_also: Vec<(u32, Order)>,
+    /// Which of the two what it carries belongs to.
+    #[serde(default)]
+    at_also: bool,
     /// It stays on its farm when the farmer flies.
     #[serde(default)]
     stays: bool,
@@ -397,6 +406,9 @@ impl KeptRobot {
             made: r.made,
             ways: r.ways,
             past: r.past.clone(),
+            also: r.also,
+            past_also: r.past_also.clone(),
+            at_also: r.at_also,
             stays: r.stays,
         }
     }
@@ -414,6 +426,9 @@ impl KeptRobot {
             made: self.made,
             ways: self.ways,
             past: self.past,
+            also: self.also,
+            past_also: self.past_also,
+            at_also: self.at_also,
             stays: self.stays,
             ..Robot::new(id, self.kind)
         }
@@ -554,6 +569,7 @@ impl World {
                     .collect(),
                 mills: self.forge.mills,
                 built: self.forge.built,
+                chips: self.forge.chips,
             },
             mine: {
                 let mut mine = self.mine.clone();
@@ -663,6 +679,7 @@ impl World {
         }
         w.forge.mills = kept.forge.mills;
         w.forge.built = kept.forge.built;
+        w.forge.chips = kept.forge.chips;
         if w.planet > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.bench_at {
             w.open_forge();
         }
@@ -759,14 +776,18 @@ pub(crate) fn check_robots(robots: &[Robot], globe: Globe) -> Result<(), String>
                 robot.id, robot.pos
             ));
         }
-        let o = &robot.order;
         let places = if robot.kind == Kind::Hauler { 2 } else { 3 };
-        if o.field > EVERY
-            || o.pond > 1
-            || o.crate_ > 1
-            || o.next_place().is_some_and(|place| place >= places)
-        {
-            return Err(format!("robot {} is told {o:?}", robot.id));
+        for o in robot.orders() {
+            if o.field > EVERY
+                || o.pond > 1
+                || o.crate_ > 1
+                || o.next_place().is_some_and(|place| place >= places)
+            {
+                return Err(format!("robot {} is told {o:?}", robot.id));
+            }
+        }
+        if (robot.also.iter()).any(|also| also.rule.is_some() != robot.order.rule.is_some()) {
+            return Err(format!("robot {} has half a chip", robot.id));
         }
     }
     Ok(())

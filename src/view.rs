@@ -1029,7 +1029,7 @@ fn above(r: &crate::Robot) -> f32 {
 
 fn near_crate(w: &World, r: &crate::Robot) -> bool {
     w.globe()
-        .distance(r.pos, w.map().crates[r.order.crate_ as usize])
+        .distance(r.pos, w.map().crates[r.told().crate_ as usize])
         < 60.0
 }
 

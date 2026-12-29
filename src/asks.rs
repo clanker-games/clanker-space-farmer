@@ -293,7 +293,9 @@ static CARDS: [Card; ASKS] = [
         },
         need: Need::So(|w| {
             w.robots.iter().any(|r| {
-                r.kind != crate::robot_art::Kind::Hauler && r.ordered && r.order.field == EVERY
+                r.kind != crate::robot_art::Kind::Hauler
+                    && r.ordered
+                    && r.orders().any(|o| o.field == EVERY)
             })
         }),
         pay: 10,

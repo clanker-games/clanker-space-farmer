@@ -701,6 +701,10 @@ impl World {
             self.open_forge();
             events.push(Event::ForgeOpened);
         }
+        if self.chips_due() {
+            self.open_chips();
+            events.push(Event::ChipsCame);
+        }
         if !self.farmer.big_can && self.cargo[0] + self.cargo[1] >= self.tuning.big_can_at {
             self.give_big_can();
             self.stars(self.farmer.pos + vec2(0.0, -44.0), 7, 0.0);

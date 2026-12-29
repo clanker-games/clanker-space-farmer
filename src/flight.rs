@@ -490,13 +490,16 @@ impl World {
                 made: r.made,
                 ways: r.ways,
                 past: r.past,
+                past_also: r.past_also,
                 ..Robot::new(r.id, r.kind)
             };
             self.steam(DOOR + vec2(0.0, -14.0), 5, 0.0);
             self.stars(DOOR + vec2(0.0, -30.0), 5, 0.12);
             new.past.retain(|(p, _)| *p != from);
+            new.past_also.retain(|(p, _)| *p != from);
             if r.ordered {
                 new.past.push((from, r.order));
+                new.past_also.extend(r.also.map(|also| (from, also)));
             }
             match new.past.iter().find(|(p, _)| *p == self.planet) {
                 // it goes on with what it was told here
@@ -508,6 +511,13 @@ impl World {
                 // it keeps its order, and asks if that still holds
                 None => new.order = r.order,
             }
+            let was = (new.past_also.iter()).find(|(p, _)| *p == self.planet);
+            // told before it had a chip, it knows no more than it did
+            new.also = r.also.map(|also| was.map_or(also, |&(_, order)| order));
+            if r.order.rule.is_some() {
+                new.learn_when();
+            }
+            new.keep_to_rules(self.crops());
             self.robots.push(new);
         }
         // the crew keeps its seats, also those of who is not here
