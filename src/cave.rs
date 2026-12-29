@@ -7,7 +7,7 @@ use crate::boss_art;
 use crate::bosses::Boss;
 use crate::cave_art::{self as art, Ore};
 use crate::farmer_art::{Farmer, farmer};
-use crate::later_art::{Brutal, Extractor, extractor, walking};
+use crate::later_art::{Brutal, Extractor, Told, extractor, walking};
 use crate::moth_art;
 use crate::pen::{pal::*, *};
 use crate::pest_art::{Antic, Critter, critter};
@@ -367,6 +367,9 @@ pub struct Rig {
     pub full: f32,
     /// Seconds since a wrench was last at it.
     pub since: f32,
+    /// What it digs up, where that is not what it stands on.
+    pub digs: Option<Ore>,
+    pub told: Told,
 }
 
 impl Rig {
@@ -376,6 +379,8 @@ impl Rig {
             runs: true,
             full,
             since: 9.0,
+            digs: None,
+            told: Told::default(),
         }
     }
 }
@@ -1514,8 +1519,9 @@ fn stand(
                         &Extractor {
                             on: rig.runs,
                             full: rig.full,
-                            ore: kind.colors()[0],
+                            ore: rig.digs.unwrap_or(kind).colors()[0],
                         },
+                        rig.told,
                     );
                     p.t = was;
                 },

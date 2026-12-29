@@ -1,6 +1,8 @@
 //! Moments of the game to start from, for tests, pictures and tuning: `start` in tuning.toml.
 
-use crate::den::{BOLTS, Mine, Way, Work};
+use crate::cave_art::Ore;
+use crate::den::{BOLTS, Mine, Way, Work, ores};
+use crate::digs::{Dig, Seam};
 use crate::farm;
 use crate::folk_art::Who;
 use crate::lab::{Quirk, Quirks};
@@ -586,6 +588,7 @@ pub fn build(world: &mut World, name: &str) {
                         bolts: if i == 1 { 0 } else { BOLTS },
                         glass: [8.4, 0.0, 5.2, 10.0, 3.1][i],
                         since: LONG,
+                        ..Work::default()
                     };
                 }
                 world.mine.ore = [7, 12, 4, 0];
@@ -597,6 +600,65 @@ pub fn build(world: &mut World, name: &str) {
                 den.cam.y -= 60.0;
             }
             world.farmer.facing = crate::Facing::Up;
+            return;
+        }
+        // in the cave, by an extractor whose order can be read, one of each sort about, and the
+        // page with all of them
+        "digs" | "digs_page" | "digs_metal" | "digs_farm" => {
+            build(world, if name == "digs_metal" { "metal_works" } else { "works" });
+            world.mine.read = true;
+            let heaps = ores(crate::floor_plan(world.planet, 0));
+            let told = |what, slow, floats| Dig { what, slow, floats };
+            let digs = [
+                told(Seam::Here, false, false),
+                told(Seam::Here, true, false),
+                told(Seam::Here, false, true),
+                told(Seam::Ore(Ore::Curl), false, false),
+                told(Seam::Short, true, true),
+            ];
+            for (i, work) in world.mine.works.iter_mut().enumerate() {
+                *work = Work {
+                    bolts: BOLTS,
+                    glass: [7.0, 21.0, 10.0, 6.0, 12.0][i % 5],
+                    since: LONG,
+                    ..Work::default()
+                };
+                if name != "digs_metal" {
+                    if i == 3 {
+                        // at it already
+                        work.glass = 0.0;
+                    }
+                    work.tell(digs[i], heaps[i].0);
+                }
+            }
+            if let Some(den) = &mut world.den {
+                den.pos = heaps[1].1 + vec2(-66.0, 10.0);
+                den.cam = den.pos;
+            }
+            world.farmer.facing = crate::Facing::Right;
+            if name == "digs_farm" {
+                // outside, as a load comes up
+                world.den = None;
+                world.go(Scene::Farm);
+                world.farmer.pos = world.mouth().expect("a cave") + vec2(120.0, 130.0);
+                world.cam = world.farmer.pos + vec2(0.0, -30.0);
+                world.lessons.skip("quirks");
+                seen(world);
+                world.news = None;
+                world.mine.ore = [14, 16, 10, 0];
+                let flight = world.tuning.balloon_flight;
+                world.mine.balloon.up = Some(crate::Load {
+                    floor: 0,
+                    rig: 2,
+                    ore: heaps[2].0,
+                    n: world.tuning.balloon_load / 2,
+                    spent: flight - 5.6,
+                });
+                return;
+            }
+            if name != "digs" {
+                world.open_digs(Some((0, 1)), &mut Vec::new());
+            }
             return;
         }
         // the caves of the larger planets, the old mine and the wet one: outside, just in, whoever
@@ -668,6 +730,7 @@ pub fn build(world: &mut World, name: &str) {
                                 bolts: BOLTS,
                                 glass: [4.4, 7.0, 2.2, 5.0, 3.1][i % 5],
                                 since: LONG,
+                                ..Work::default()
                             };
                         }
                         world.mine.ore = [7, 12, 4, if dark { 20 } else { 0 }];
@@ -966,6 +1029,7 @@ pub fn build(world: &mut World, name: &str) {
                         bolts: BOLTS,
                         glass: 3.0 + (i as f32 * 2.7) % 7.0,
                         since: LONG,
+                        ..Work::default()
                     };
                 }
             }

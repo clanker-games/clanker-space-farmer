@@ -243,11 +243,11 @@ impl From<Kind> for Trade {
     }
 }
 
-/// A bit of an order's sentence.
+/// A bit of an order's sentence. An extractor's has blanks of its own.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Bit {
+pub enum Bit<B = Blank> {
     Say(&'static str),
-    Fill(Blank, &'static str),
+    Fill(B, &'static str),
 }
 
 impl Order {

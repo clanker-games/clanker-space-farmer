@@ -432,11 +432,13 @@ impl World {
         let place = self.crew.plan.place;
         let there =
             (0..self.mine.floors()).filter(|&f| place == EVERYWHERE || u32::from(place) == f);
-        let rigs = there.map(|f| self.mine.rigs(f).iter().filter(|w| w.runs()).count() as u32);
+        let theirs = |w: &&crate::Work| w.runs() && !w.dig.floats;
+        let holds = |f: u32| -> u32 {
+            let rigs = self.mine.rigs(f).iter().filter(theirs);
+            rigs.map(|w| w.dig.room(&self.tuning)).sum()
+        };
         // all they can carry, or what the glasses hold if that is less
-        let worth = self
-            .carries()
-            .min(rigs.sum::<u32>() * self.tuning.glass * 7 / 10);
+        let worth = self.carries().min(there.map(holds).sum::<u32>() * 7 / 10);
         let age = self.crew.out.as_ref().map_or(0, |t| t.age);
         if age > REST && ore >= worth.max(1) {
             let route = self.way_to_fetch();
@@ -730,7 +732,7 @@ impl World {
         let rigs = self.mine.rigs(den.floor);
         let wants = |j: usize| match errand {
             Errand::Clear => !rigs[j].runs(),
-            Errand::Fetch => rigs[j].runs() && rigs[j].glass >= 1.0,
+            Errand::Fetch => rigs[j].runs() && !rigs[j].dig.floats && rigs[j].glass >= 1.0,
         };
         let spots = ores(plan);
         let mut free: Vec<usize> = (0..rigs.len()).filter(|&j| wants(j)).collect();

@@ -7,6 +7,7 @@ use crate::bosses::{Boss, boss};
 use crate::cart::Cart;
 use crate::cave;
 use crate::cave_art::Ore;
+use crate::digs::{Balloon, Dig};
 use crate::farm::{Facing, STEPS};
 use crate::farmer_art::Act;
 use crate::hands::Hand;
@@ -35,6 +36,16 @@ pub struct Work {
     /// For the eye alone: seconds since the last turn of the wrench.
     #[serde(default)]
     pub since: f32,
+    /// What it was told. One from before there were orders was told nothing.
+    #[serde(default)]
+    pub dig: Dig,
+    /// What it is filling its glass with, once it was told something: until the glass is empty
+    /// it stays at that. None for the heap it stands on.
+    #[serde(default)]
+    pub holds: Option<Ore>,
+    /// That is not what lies there, so it takes longer.
+    #[serde(default)]
+    pub aside: bool,
 }
 
 impl Work {
@@ -72,20 +83,15 @@ pub struct Mine {
     /// The cart on the rails under Roundabout.
     #[serde(default)]
     pub cart: Cart,
+    /// The balloon, for extractors that were told to send theirs up.
+    #[serde(default)]
+    pub balloon: Balloon,
+    /// The farmer has seen that extractors take orders.
+    #[serde(default)]
+    pub read: bool,
 }
 
 impl Mine {
-    /// One step of every extractor: a bit of ore in so many seconds, until the glass is full.
-    pub(crate) fn extract(&mut self, pull: f32, glass: u32) {
-        let deep = self.deep.iter_mut().flat_map(|f| &mut f.works);
-        for w in self.works.iter_mut().chain(deep) {
-            w.since = (w.since + DT).min(LONG);
-            if w.runs() {
-                w.glass = (w.glass + DT / pull).min(glass as f32);
-            }
-        }
-    }
-
     pub fn new(planet: u32) -> Mine {
         Mine {
             works: vec![Work::default(); ores(plan(planet)).len()],
@@ -298,8 +304,8 @@ pub enum Job {
     Bolt(u32),
     /// The glass of that one into the farmer's pockets.
     Empty(u32),
-    /// It runs, and there is nothing in its glass yet.
-    Wait,
+    /// That one runs, and there is nothing in its glass yet.
+    Wait(u32),
     /// Down the hole to the next floor.
     Climb,
     Nothing,
@@ -652,31 +658,41 @@ impl World {
 
     /// An extractor's glass is full to the brim, and nobody has come for it.
     pub fn brims(&self) -> bool {
-        let room = self.tuning.glass as f32;
-        self.mine.works.iter().any(|w| w.runs() && w.glass >= room)
+        let full = |w: &Work| w.glass >= w.dig.room(&self.tuning) as f32;
+        let mut works = self.mine.works.iter();
+        works.any(|w| w.runs() && !w.dig.floats && full(w))
     }
 
-    /// Whole bits of ore that wait in the glasses of a floor.
+    /// Whole bits of ore that wait in the glasses of a floor, but for what the balloon sees to.
     pub fn waits(&self, floor: u32) -> u32 {
-        let rigs = self.mine.rigs(floor).iter();
+        let rigs = self.mine.rigs(floor).iter().filter(|w| !w.dig.floats);
         rigs.map(|w| w.glass.floor() as u32).sum()
     }
 
     /// The extractors work, wherever the farmer is.
     pub(crate) fn extract(&mut self, events: &mut Vec<Event>) {
-        self.mine.extract(self.tuning.pull, self.tuning.glass);
+        let has = self.has_ore();
+        self.mine.extract(self.planet, &self.tuning, has);
+        if let Some((ore, n)) = self.mine.float(self.planet, &self.tuning) {
+            self.balloon_lands(ore, n, events);
+        }
         if self.den.is_none() && self.below.is_none() {
             self.mine.cart.halts = false;
         }
         let k = &self.tuning;
         let got = self.mine.haul(self.planet, k.cart_room, k.cart_calm);
         self.take_haul(got, events);
-        let pile = self.mine.cart.pile;
-        let n: u32 = pile.iter().sum();
+        let (pile, floated) = (self.mine.cart.pile, self.mine.balloon.pile);
+        let n: u32 = pile.iter().chain(&floated).sum();
         if n > 0 && self.landing == 0 && self.news.is_none() {
             // what waited in the bin for the farmer to come home
             self.mine.cart.pile = [0; 3];
             self.take_haul(pile, events);
+            // and beside the rock
+            self.mine.balloon.pile = [0; ORES];
+            for (ore, n) in Ore::ALL.into_iter().zip(floated).filter(|p| p.1 > 0) {
+                self.bank(ore, n, events);
+            }
             events.push(Event::Hauled { n });
         }
     }
@@ -901,8 +917,17 @@ impl World {
             let to = den.aim_cam(plan, ahead);
             den.cam += (to - den.cam) * 0.07;
         }
+        let here = den.way == Way::Here && self.farmer.busy <= 0.0;
         self.den = Some(den);
         Lessons::step_in(self, crate::lessons::CAVE, |w| &mut w.lessons);
+        let pressed = input.newly_pressed(&self.prev);
+        if here && (pressed.b || pressed.start) {
+            // the orders of the extractor at hand, or all of them where nobody minds
+            let at = self.rig_at_hand();
+            if at.is_some() || pressed.start && self.mine.clear(self.floor()) {
+                self.open_digs(at, events);
+            }
+        }
     }
 
     /// The walk through the mouth, which nobody steers.
@@ -1056,7 +1081,7 @@ impl World {
         } else if work.glass >= 1.0 {
             Job::Empty(i as u32)
         } else {
-            Job::Wait
+            Job::Wait(i as u32)
         }
     }
 
@@ -1186,14 +1211,11 @@ impl World {
                 });
             }
             Job::Empty(i) => {
-                let (ore, at) = ores(plan)[i as usize];
+                let at = ores(plan)[i as usize].1;
                 look(&mut self.farmer, at);
                 self.farmer.begin(Act::Load);
                 self.farmer.busy = 0.4;
-                let work = &mut self.mine.rigs_mut(den.floor)[i as usize];
-                let n = work.glass.floor() as u32;
-                work.glass -= n as f32;
-                work.since = 0.0;
+                let (ore, n) = self.mine.empties(self.planet, den.floor, i as usize);
                 den.add(Mote::Plus { n }, at + vec2(-26.0, -30.0), 0.0);
                 den.stars(at + vec2(0.0, -60.0), 6, 0.8);
                 events.push(Event::Emptied {
@@ -1210,7 +1232,7 @@ impl World {
                 self.farmer.facing = Facing::Down;
                 events.push(Event::ClimbedDown);
             }
-            Job::Wait | Job::Nothing => {}
+            Job::Wait(_) | Job::Nothing => {}
         }
     }
 
@@ -1636,7 +1658,9 @@ impl World {
                 return Err(format!("floor {floor} is cleared before the one over it"));
             }
         }
-        if (self.scene == Scene::Cave) != self.den.is_some() {
+        // its orders can be read down there
+        let there = matches!(self.scene, Scene::Cave | Scene::Orders);
+        if self.scene == Scene::Cave && self.den.is_none() || self.den.is_some() && !there {
             return Err(format!(
                 "{:?}, and a visit: {}",
                 self.scene,

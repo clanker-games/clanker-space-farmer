@@ -1109,6 +1109,9 @@ fn weed(w: &World, i: usize) -> (f32, f32) {
     (from + w.clock as f32 / 60.0 * speed, speed)
 }
 
+/// Seconds the balloon is seen over the rock before its load is there.
+const RISES: f32 = 5.0;
+
 fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
     let w = look.w;
     match *thing {
@@ -1129,6 +1132,19 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                         },
                     )
                 });
+            if let Some(load) = &w.mine.balloon.up {
+                // out at the top of the rock, and up
+                let left = w.tuning.balloon_flight - load.spent;
+                let u = 1.0 - left / RISES;
+                if u > 0.0 {
+                    let y = -crate::digs::RISE + 120.0 * (1.0 - u);
+                    let k = (u * 6.0).min(1.0);
+                    p.tag("balloon", 1).at(q.x, q.y + y, 0.0, k, k, |p| {
+                        let ore = load.ore.colors()[0];
+                        crate::later_art::flown_sack(p, Vec2::ZERO, ore, true);
+                    });
+                }
+            }
         }
         Thing::Pup(i) => {
             crate::pup_art::on_farm(w, p, q, i);

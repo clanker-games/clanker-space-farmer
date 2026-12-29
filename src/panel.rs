@@ -8,11 +8,11 @@ use crate::robot_art::{Kind, Pose};
 use crate::{Chip, Event, Robot, Scene, World};
 use engine::prelude::*;
 
-const CARD: Rect = Rect::new(90.0, 40.0, 1100.0, 640.0);
+pub(crate) const CARD: Rect = Rect::new(90.0, 40.0, 1100.0, 640.0);
 const ROW_TOP: f32 = 124.0;
 const ROW: f32 = 122.0;
-const SIZE: f32 = 25.0;
-const PAD: f32 = 11.0;
+pub(crate) const SIZE: f32 = 25.0;
+pub(crate) const PAD: f32 = 11.0;
 
 /// Robots to a page, as long as none has a chip.
 const ROWS: usize = 4;
@@ -23,12 +23,12 @@ const CLOSE: f32 = 12.0;
 const UNDER: f32 = 32.0;
 
 /// A bit of a sentence where it stands: its left, its line, its width, and the blank it is.
-struct Placed {
-    x: f32,
-    y: f32,
-    w: f32,
-    words: &'static str,
-    blank: Option<usize>,
+pub(crate) struct Placed {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub words: &'static str,
+    pub blank: Option<usize>,
 }
 
 /// One robot on the page: its place among them, and where its part of the page begins and ends.
@@ -67,8 +67,16 @@ fn pages(robots: &[Robot]) -> Vec<Vec<Row>> {
     out
 }
 
+/// The words of a bit that is no blank.
+fn words_of<B>(bit: &Bit<B>) -> Option<&'static str> {
+    match bit {
+        Bit::Say(words) => Some(words),
+        Bit::Fill(..) => None,
+    }
+}
+
 /// Where the bits of a sentence stand, below `top`. Its first blank is the `blank`th.
-fn place(bits: &[Bit], top: f32, mut blank: usize, alone: bool) -> Vec<Placed> {
+pub(crate) fn place<B>(bits: &[Bit<B>], top: f32, mut blank: usize, alone: bool) -> Vec<Placed> {
     let (left, right) = (CARD.x + 160.0, CARD.right() - 36.0);
     let mut out = Vec::new();
     let (mut x, mut line) = (left, 0);
@@ -83,6 +91,13 @@ fn place(bits: &[Bit], top: f32, mut blank: usize, alone: bool) -> Vec<Placed> {
         let next = match bits.get(i + 1) {
             Some(Bit::Say(words)) if words.len() == 1 => 8.0,
             _ => 0.0,
+        };
+        // "and" goes with what it says next
+        let next = match bits.get(i + 1) {
+            Some(Bit::Fill(_, words)) if words_of(bit) == Some("and") => {
+                letters::width(Face::Plain, words, SIZE) + PAD * 2.0 + 8.0
+            }
+            _ => next,
         };
         // "then" and "only when" begin a line, so their blanks stay put while they are turned
         let begins = !fills && (line == 0 && words == "then" || words == "only when");
@@ -134,7 +149,7 @@ fn placed(r: &Robot, row: Row, crops: [Crop; 2]) -> Vec<Placed> {
 }
 
 impl Placed {
-    fn pill(&self) -> Rect {
+    pub(crate) fn pill(&self) -> Rect {
         Rect::new(self.x, self.y - 26.0, self.w, 37.0)
     }
 }
@@ -175,6 +190,12 @@ impl World {
         let row = robot
             .or_else(|| self.robots.iter().position(|r| !r.ordered))
             .unwrap_or(self.choice.0 as usize);
+        if self.robots.is_empty() {
+            // nobody but the machines in the cave
+            self.open_digs(None, events);
+            return;
+        }
+        self.rig_choice = None;
         self.choice = (row.min(self.robots.len().saturating_sub(1)) as u32, 0);
         self.scene = Scene::Orders;
         self.scene_age = 0;
@@ -182,6 +203,13 @@ impl World {
     }
 
     pub(crate) fn step_orders(&mut self, input: &Input, events: &mut Vec<Event>) {
+        if self.turns_tab(input, events) {
+            return;
+        }
+        if self.rig_choice.is_some() {
+            self.step_digs(input, events);
+            return;
+        }
         let pressed = input.newly_pressed(&self.prev);
         if self.robots.is_empty() {
             self.scene = Scene::Farm;
@@ -306,10 +334,7 @@ impl World {
             if matches!(self.news, Some((crate::News::Built(_), _))) {
                 self.news = None;
             }
-            self.scene = Scene::Farm;
-            self.scene_age = 0;
-            self.farmer.busy = self.farmer.busy.max(0.2);
-            events.push(Event::PanelClosed { ordered: fresh });
+            self.leave_orders(events, fresh);
         }
     }
 }
@@ -386,13 +411,41 @@ fn lilac() -> Color {
     mix(PLUM, GLOVE, 0.5)
 }
 
-fn button() -> Rect {
+pub(crate) fn button() -> Rect {
     Rect::new(CARD.right() - 236.0, CARD.bottom() - 62.0, 210.0, 46.0)
 }
 
 /// Turns to the next page.
-fn turner() -> Rect {
+pub(crate) fn turner() -> Rect {
     Rect::new(CARD.right() - 216.0, CARD.y + 20.0, 190.0, 46.0)
+}
+
+/// The button that turns the page, with what this one is.
+pub(crate) fn draw_turner(p: &mut Pen, words: &str) {
+    let at = turner();
+    p.tag("panel", 2)
+        .sh1(GOLD_L, 2.4, rr(at.x, at.y, at.w, at.h, 15.0));
+    letters::text(p.d, Face::Plain, at.x + 18.0, at.y + 31.0, 21.0, INK, words);
+    let (x, y) = (at.right() - 24.0, at.center().y);
+    p.fill(
+        INK,
+        &poly(&[(x - 9.0, y - 5.0), (x + 9.0, y - 5.0), (x, y + 8.0)]),
+    );
+}
+
+fn draw_done(p: &mut Pen, words: &str) {
+    let at = button();
+    p.tag("panel", 1);
+    p.sh1(LEAF, 3.0, rr(at.x, at.y, at.w, at.h, 16.0));
+    letters::centered(
+        p.d,
+        Face::Plain,
+        at.center().x,
+        at.y + 31.0,
+        25.0,
+        GLOVE,
+        words,
+    );
 }
 
 pub fn draw(world: &World, d: &mut DrawList) {
@@ -400,7 +453,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let mut p = Pen::new(d, t);
     p.tag("panel", 0);
     p.fill_a(INK, 0.45, &rr(0.0, 0.0, 1280.0, 720.0, 0.0));
-    p.sh1(CREAM, 4.0, rr(CARD.x, CARD.y, CARD.w, CARD.h, 26.0));
+    crate::rig_page::tabs(world, &mut p);
+    p.tag("panel", 0)
+        .sh1(CREAM, 4.0, rr(CARD.x, CARD.y, CARD.w, CARD.h, 26.0));
     letters::text(
         p.d,
         Face::Loud,
@@ -419,27 +474,16 @@ pub fn draw(world: &World, d: &mut DrawList) {
         BROWN_S,
         "Arrows choose a blank, {a} changes it. Or click it.",
     );
+    if world.rig_choice.is_some() {
+        crate::rig_page::draw(world, &mut p);
+        draw_done(&mut p, "Done {b}");
+        return;
+    }
     let pages = pages(&world.robots);
     let page = page_of(&pages, world.choice.0 as usize);
     if pages.len() > 1 {
-        let at = turner();
-        p.tag("panel", 2)
-            .sh1(GOLD_L, 2.4, rr(at.x, at.y, at.w, at.h, 15.0));
         let words = format!("Robots {} of {}", page + 1, pages.len());
-        letters::text(
-            p.d,
-            Face::Plain,
-            at.x + 18.0,
-            at.y + 31.0,
-            21.0,
-            INK,
-            &words,
-        );
-        let (x, y) = (at.right() - 24.0, at.center().y);
-        p.fill(
-            INK,
-            &poly(&[(x - 9.0, y - 5.0), (x + 9.0, y - 5.0), (x, y + 8.0)]),
-        );
+        draw_turner(&mut p, &words);
     }
     let away = world.everybody().count() - world.robots.len();
     let mut rows = pages[page].clone();
@@ -565,20 +609,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
             letters::text(p.d, Face::Plain, bit.x + PAD, bit.y, SIZE, INK, bit.words);
         }
     }
-    let at = button();
     let fresh = world.robots.iter().any(|r| !r.ordered);
-    p.tag("panel", 1);
-    p.sh1(LEAF, 3.0, rr(at.x, at.y, at.w, at.h, 16.0));
-    let words = if fresh { "To work! {b}" } else { "Done {b}" };
-    letters::centered(
-        p.d,
-        Face::Plain,
-        at.center().x,
-        at.y + 31.0,
-        25.0,
-        GLOVE,
-        words,
-    );
+    draw_done(&mut p, if fresh { "To work! {b}" } else { "Done {b}" });
     letters::text(
         p.d,
         Face::Plain,
