@@ -1973,6 +1973,7 @@ pub(crate) const PAINT: Act = Act::of(World::ACTIONS, "paint");
 impl Game for World {
     const NAME: &'static str = "space-farmer";
     const TITLE: &'static str = "Space Farmer";
+    const ICON: Option<&'static [u8]> = Some(include_bytes!("../icon.png"));
     const ASSETS: &'static [AssetFile<'static>] = &[AssetFile {
         name: "sounds.toml",
         bytes: include_bytes!("../assets/sounds.toml"),
