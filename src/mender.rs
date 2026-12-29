@@ -482,9 +482,10 @@ impl World {
         self.forge.leaves && self.mender().is_some()
     }
 
-    /// Lights that are taken: by every robot built, and by those whose parts lie ready.
+    /// Lights that are taken here: by every robot built that works on this farm, and by those
+    /// whose parts lie ready.
     pub fn lights_taken(&self) -> usize {
-        self.all_built() + self.forge.trays.len()
+        self.crew().count() + self.forge.trays.len()
     }
 
     /// What must hold of all this.
@@ -493,11 +494,10 @@ impl World {
         if !best.iter().all(|of| (0.0..=1.0).contains(of)) {
             return Err(format!("the best welds are {best:?}"));
         }
-        if self.forge.trays.len() > TRAYS || self.lights_taken() > crate::forge::MOST {
+        if self.forge.trays.len() > TRAYS {
             return Err(format!(
-                "{} robots to weld and {} built",
-                self.forge.trays.len(),
-                self.all_built()
+                "{} robots to weld",
+                self.forge.trays.len()
             ));
         }
         let coats = |tray: &Tray| tray.coat < crate::parts::COATS;

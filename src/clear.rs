@@ -24,7 +24,13 @@ fn rows(w: &World, at: Vec2, margin: f32) -> impl Iterator<Item = f32> {
             .map(move |k| e.y - k as f32 * ROW_PITCH)
     });
     let long = wrap.delta(vec2(at.x, RING_Y), at).y;
-    fields.chain(std::iter::once(long))
+    // the farmer's own, each row once
+    let near = move |(plot, tile): (&crate::Plot, &crate::Tile)| {
+        let e = wrap.delta(w.map().cell_at(plot.cell), at);
+        (tile.tilled && e.x.abs() < T / 2.0 + margin).then_some(e.y)
+    };
+    let own = w.plots.iter().zip(&w.tiles[w.first_own()..]).filter_map(near);
+    fields.chain(std::iter::once(long)).chain(own)
 }
 
 /// What to add to a robot's place in the order things are drawn in. One that crosses a bed right
@@ -35,7 +41,7 @@ pub fn wade(w: &World, r: &Robot) -> f32 {
         if tile.crop.is_none() || tile.stage < crate::RIPE {
             return None;
         }
-        let e = w.globe().delta(w.map().tile_at(i), r.pos);
+        let e = w.globe().delta(w.tile_at(i), r.pos);
         (e.x.abs() < 46.0 && (0.0..BED).contains(&e.y)).then_some(e.y)
     };
     // two behind one crop keep their order

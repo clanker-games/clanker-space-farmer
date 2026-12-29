@@ -151,6 +151,10 @@ pub struct Places {
     pub crates: [Vec2; 2],
     /// The first tile of the north field and of the south one.
     pub fields: [Vec2; 2],
+    /// The staked ground about the farm, from one corner to the other: there the farmer plows
+    /// fields of their own. A planet without stakes is all theirs: `Tuning::own` says how many
+    /// tiles, and with none there is nothing to plow.
+    pub yard: Option<(Vec2, Vec2)>,
     /// Rocks: where, how large, and which.
     pub rocks: &'static [(Vec2, f32, u32)],
     /// In tiles.
@@ -251,6 +255,7 @@ const PEBBLE: Places = Places {
     ],
     crates: [vec2(13.0 * T, 12.6 * T), vec2(27.4 * T, 19.2 * T)],
     fields: [vec2(6.5 * T, 8.0 * T), vec2(6.5 * T, 14.6 * T)],
+    yard: None,
     rocks: &[
         (vec2(0.4 * T, 11.6 * T), 1.25, 1),
         (vec2(31.2 * T, 13.1 * T), 1.1, 2),
@@ -340,6 +345,7 @@ const CUSHION: Places = Places {
     ],
     crates: [vec2(17.3 * T, 9.8 * T), vec2(12.2 * T, 15.4 * T)],
     fields: [vec2(18.6 * T, 6.2 * T), vec2(4.8 * T, 14.2 * T)],
+    yard: None,
     rocks: &[
         (vec2(2.6 * T, 11.8 * T), 1.25, 1),
         (vec2(30.9 * T, 14.2 * T), 1.1, 2),

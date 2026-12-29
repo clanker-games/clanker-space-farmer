@@ -20,6 +20,7 @@ pub const PLACES: Places = Places {
     ponds: &[],
     crates: [vec2(10.9 * T, 12.9 * T), vec2(31.8 * T, 11.9 * T)],
     fields: [vec2(4.0 * T, 8.3 * T), vec2(25.0 * T, 7.9 * T)],
+    yard: Some((vec2(1.0 * T, 5.0 * T), vec2(44.0 * T, 25.0 * T))),
     rocks: &[
         (vec2(52.5 * T, 15.3 * T), 1.5, 1),
         (vec2(55.4 * T, 16.3 * T), 0.8, 2),

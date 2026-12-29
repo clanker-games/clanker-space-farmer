@@ -98,7 +98,7 @@ pub fn lights(w: &World, cam: Vec2, t: f32) -> Vec<Lit> {
     }
     for (i, tile) in w.tiles.iter().enumerate() {
         if tile.quirks.has(Quirk::Glowing) && tile.stage + 1 >= RIPE {
-            out.push(cool(w.map().tile_at(i), vec2(62.0, 40.0), 2, 0.8));
+            out.push(cool(w.tile_at(i), vec2(62.0, 40.0), 2, 0.8));
         }
     }
     out.retain(|l| {
@@ -628,7 +628,9 @@ pub fn gauge(w: &World, p: &mut Pen) {
         return;
     }
     let (y, racked, asleep) = (494.0, w.racked(), w.asleep());
-    let wide = if asleep > 0 { 172.0 } else { 100.0 };
+    let words = asleep.to_string();
+    let aside = letters::width(Face::Loud, &words, 24.0);
+    let wide = if asleep > 0 { 144.0 + aside } else { 100.0 };
     p.tag("gauge", 0)
         .sh1(CREAM, 3.0, rr(18.0, y, wide, 68.0, 16.0));
     p.at(46.0, y + 19.0, 0.0, 1.05, 1.05, |p| {
@@ -648,8 +650,7 @@ pub fn gauge(w: &World, p: &mut Pen) {
             ];
             p.path(&z, 3.2, Color::hex(0x6f7cc0));
         }
-        let words = asleep.to_string();
-        letters::centered(p.d, Face::Loud, 160.0, y + 44.0, 24.0, INK, &words);
+        letters::text(p.d, Face::Loud, 147.0, y + 44.0, 24.0, INK, &words);
     }
 }
 

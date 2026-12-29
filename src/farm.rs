@@ -37,6 +37,22 @@ pub struct Tile {
 }
 
 impl Tile {
+    /// Grass, or soil with nothing in it.
+    pub fn bare() -> Tile {
+        Tile {
+            tilled: false,
+            crop: None,
+            stage: 0,
+            grown: 0.0,
+            wet: 0.0,
+            since: LONG,
+            picks: 0,
+            quirks: Quirks::NONE,
+            sang: SILENT,
+            lit: 0.0,
+        }
+    }
+
     pub fn ripe(&self) -> Option<Crop> {
         self.crop.filter(|_| self.stage >= RIPE)
     }
@@ -82,15 +98,7 @@ pub fn field(map: &Places, tilled_ring: bool) -> Vec<Tile> {
     (0..map.tiles())
         .map(|i| Tile {
             tilled: i < PLOT * 2 || tilled_ring,
-            crop: None,
-            stage: 0,
-            grown: 0.0,
-            wet: 0.0,
-            since: LONG,
-            picks: 0,
-            quirks: Quirks::NONE,
-            sang: SILENT,
-            lit: 0.0,
+            ..Tile::bare()
         })
         .collect()
 }
@@ -457,7 +465,7 @@ impl World {
         let tractor = vec2((e.x.abs() - 46.0).max(0.0), e.y).length();
         let mut best: Option<(f32, Result<Chore, Option<Stuck>>)> = None;
         for i in 0..self.tiles.len() {
-            let d = far(self.map().tile_at(i));
+            let d = far(self.tile_at(i));
             if d > 60.0 || !self.tiles[i].tilled {
                 continue;
             }
@@ -862,7 +870,7 @@ impl World {
                     let n = n.min(self.basket_room() - self.farmer.carries());
                     self.farmer.basket[crop.index()] += n;
                     self.farmer.odds.add(crop.index(), quirks, n);
-                    let at = self.map().tile_at(i as usize);
+                    let at = self.tile_at(i as usize);
                     self.pull(crop, quirks, at);
                     events.push(Event::Picked {
                         crop,
@@ -878,7 +886,7 @@ impl World {
                 self.tiles[i as usize].plant_quirky(crop, quirks);
                 // the seeds are still in the hand
                 self.tiles[i as usize].since = -0.16;
-                let at = self.map().tile_at(i as usize);
+                let at = self.tile_at(i as usize);
                 self.clods(at, 3, 0.3);
                 events.push(Event::Planted {
                     crop,
@@ -892,7 +900,7 @@ impl World {
                 if self.taste() != Some(Quirk::Thrifty) {
                     self.farmer.can -= 1;
                 }
-                let at = self.map().tile_at(i as usize);
+                let at = self.tile_at(i as usize);
                 self.splash(at, 0.14);
                 events.push(Event::Watered {
                     by_hand: true,
@@ -1038,16 +1046,36 @@ impl World {
     fn drive(&mut self, input: &Input, blocks: &[(Vec2, Vec2)], events: &mut Vec<Event>) {
         let pressed = input.newly_pressed(&self.prev);
         let wrap = self.globe();
-        if (pressed.a || pressed.b) && self.farmer.busy <= 0.0 {
+        // on ground that can be plowed all over, A is the plow's
+        let plows = self.in_yard();
+        if (pressed.a && !plows || pressed.b) && self.farmer.busy <= 0.0 {
             self.get_off();
             return;
         }
+        self.tractor.tool = match self.tractor.tool {
+            _ if !plows => Tool::Up,
+            Tool::Up if pressed.a => Tool::Plow,
+            Tool::Up if pressed.held(crate::TURN) => Tool::Rake,
+            Tool::Plow if input.a => Tool::Plow,
+            Tool::Rake if input.held(crate::TURN) => Tool::Rake,
+            _ => Tool::Up,
+        };
         let mut way = vec2(input.axis_x(), input.axis_y());
         let e = wrap.delta(self.tractor.pos, vec2(self.tractor.pos.x, RING_Y + 14.0));
         // near the long row it settles onto it
-        let on_row = e.y.abs() < 30.0;
+        let on_row = self.on_long_row();
         if on_row && way.y == 0.0 && way.x != 0.0 {
             way.y = (e.y / 24.0).clamp(-0.5, 0.5);
+        }
+        // and with its plow down onto the row it plows, whichever that is
+        let digs = !on_row && self.tractor.tool != Tool::Up;
+        if digs
+            && way.y == 0.0
+            && way.x != 0.0
+            && let Some(cell) = self.under_plow()
+        {
+            let row = self.map().cell_at(cell).y + 14.0;
+            way.y = ((row - self.tractor.pos.y) / 24.0).clamp(-0.5, 0.5);
         }
         // there is no plowing on a road, so it gets a move on
         let grounds = crate::ground::grounds(self.planet);
@@ -1067,30 +1095,103 @@ impl World {
             k.pos = walk(wrap, blocks, k.pos, way.normalized() * (speed * DT));
             k.roll += wrap.distance(was, k.pos) / 30.0;
         }
-        k.down = on_row && input.axis_x() != 0.0;
+        k.down = on_row && input.axis_x() != 0.0 || digs;
         self.farmer.pos = wrap.norm(k.pos + vec2(0.0, 2.0));
-        if k.down {
-            let share = wrap.norm(k.pos + vec2(-k.face * 86.0, 0.0));
+        if digs {
+            self.plow_or_rake(events);
+        } else if self.tractor.down {
+            let k = &self.tractor;
+            let share = wrap.norm(k.pos + vec2(-k.face * SHARE, 0.0));
             let i = PLOT * 2 + ((share.x / T) as usize).min(self.map().ring() - 1);
             if !self.tiles[i].tilled {
                 self.tiles[i].tilled = true;
                 if self.tractor_iron(crate::Iron::Wheels) <= 0.0 {
                     self.tractor.strength = self.tractor.strength.saturating_sub(1);
                 }
-                let at = self.map().tile_at(i);
+                let at = self.tile_at(i);
                 self.dust(at);
                 events.push(Event::Plowed { x: at.x, y: at.y });
-                if self.tiles[PLOT * 2..].iter().all(|t| t.tilled) {
+                if self.tiles[PLOT * 2..self.first_own()].iter().all(|t| t.tilled) {
                     events.push(Event::Round);
                     self.round = 1;
                 } else if self.tractor.strength == 0 {
-                    events.push(Event::Cracked { x: at.x, y: at.y });
-                    self.get_off();
-                    self.steam(self.tractor.pos + vec2(20.0, -50.0), 6, 0.0);
+                    self.cracks(at, events);
                 }
             }
             self.sows(i, events);
         }
+    }
+
+    /// Whether the farmer may plow fields of their own here.
+    pub fn has_yard(&self) -> bool {
+        self.tuning.own[nth(self.planet)] > 0
+    }
+
+    /// Whether the tractor is on that ground, or all but.
+    pub fn in_yard(&self) -> bool {
+        let near = 2.0 * T;
+        let at = self.tractor.pos;
+        self.has_yard()
+            && self.map().yard.is_none_or(|(a, b)| {
+                (a.x - near..b.x + near).contains(&at.x) && (a.y - near..b.y + near).contains(&at.y)
+            })
+    }
+
+    /// Whether the tractor is so near the long row that it plows that.
+    pub fn on_long_row(&self) -> bool {
+        let row = vec2(self.tractor.pos.x, RING_Y + 14.0);
+        self.globe().delta(self.tractor.pos, row).y.abs() < 30.0
+    }
+
+    /// The tile of the net under the plow, behind the tractor.
+    pub fn under_plow(&self) -> Option<(u8, u8)> {
+        let k = &self.tractor;
+        let share = k.pos + vec2(-k.face * SHARE, -14.0);
+        self.map().cell_of(self.globe().norm(share))
+    }
+
+    /// One step with the plow or the rake in the ground, off the long row.
+    fn plow_or_rake(&mut self, events: &mut Vec<Event>) {
+        let Some(cell) = self.under_plow() else {
+            return;
+        };
+        if self.tractor.tool == Tool::Rake {
+            let Some(tile) = self.plowed_at(cell) else { return };
+            if self.let_go(tile) {
+                let at = self.map().cell_at(cell);
+                self.dust(at);
+                self.pipes_follow();
+                events.push(Event::Raked { x: at.x, y: at.y });
+            }
+            return;
+        }
+        let known = self.own_fields();
+        if let Ok(tile) = self.plow_cell(cell) {
+            if self.tractor_iron(crate::Iron::Wheels) <= 0.0 {
+                self.tractor.strength = self.tractor.strength.saturating_sub(1);
+            }
+            let at = self.tile_at(tile);
+            self.dust(at);
+            self.pipes_follow();
+            events.push(Event::Plowed { x: at.x, y: at.y });
+            let field = self.field_of(tile) as u8;
+            if !known.contains(&field) {
+                events.push(Event::NewField { field });
+            }
+            if self.tractor.strength == 0 {
+                self.cracks(at, events);
+            }
+        }
+        if let Some(tile) = self.plowed_at(cell) {
+            self.sows(tile, events);
+        }
+    }
+
+    /// The weld gives, and the farmer gets off to look at it.
+    fn cracks(&mut self, at: Vec2, events: &mut Vec<Event>) {
+        events.push(Event::Cracked { x: at.x, y: at.y });
+        self.get_off();
+        self.steam(self.tractor.pos + vec2(20.0, -50.0), 6, 0.0);
     }
 
     fn get_off(&mut self) {
@@ -1098,6 +1199,7 @@ impl World {
         self.farmer.busy = 0.25;
         self.tractor.moving = false;
         self.tractor.down = false;
+        self.tractor.tool = Tool::Up;
         self.farmer.pos = self
             .globe()
             .norm(self.tractor.pos + vec2(-8.0 * self.tractor.face, 26.0));
@@ -1145,7 +1247,7 @@ impl World {
                         tile.stage += 1;
                         tile.since = 0.0;
                         if tile.stage == RIPE {
-                            let at = self.map().tile_at(i);
+                            let at = self.tile_at(i);
                             events.push(Event::Ripened {
                                 crop,
                                 x: at.x,
@@ -1171,11 +1273,11 @@ impl World {
             }
             tile.grown = 0.0;
             tile.since = 0.0;
-            for j in beside(self.map(), i) {
+            for j in self.next_to(i).into_iter().flatten() {
                 if self.tiles[j].tilled && self.tiles[j].crop.is_none() {
                     let quirks = self.tiles[i].quirks;
                     self.tiles[j].plant_quirky(crop, quirks);
-                    let at = self.map().tile_at(j);
+                    let at = self.tile_at(j);
                     events.push(Event::Reseeded {
                         crop,
                         x: at.x,
@@ -1206,20 +1308,18 @@ impl crate::Tuning {
     }
 }
 
-/// The tiles left and right of a tile in its row; the long row meets itself.
-fn beside(map: &Places, i: usize) -> Vec<usize> {
-    if i >= PLOT * 2 {
-        let k = i - PLOT * 2;
-        return map.along(k).to_vec();
-    }
-    let mut out = Vec::new();
-    if i % COLS + 1 < COLS {
-        out.push(i + 1);
-    }
-    if !i.is_multiple_of(COLS) {
-        out.push(i - 1);
-    }
-    out
+/// How far behind the tractor its plow bites.
+const SHARE: f32 = 86.0;
+
+/// What the farmer does with the ground off the long row, as long as they hold the button.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Tool {
+    #[default]
+    Up,
+    Plow,
+    /// Soil goes back to grass.
+    Rake,
 }
 
 /// The tractor.
@@ -1231,6 +1331,8 @@ pub struct Tractor {
     pub moving: bool,
     /// The plow is in the ground.
     pub down: bool,
+    #[serde(default)]
+    pub tool: Tool,
     /// Tiles it will plow before the weld gives.
     pub strength: u32,
     pub welds: u32,

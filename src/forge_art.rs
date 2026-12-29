@@ -37,7 +37,34 @@ pub fn place(i: u32) -> Rect {
         MILL => Rect::new(900.0, 176.0, 316.0, 46.0),
         SMITH => Rect::new(1060.0, 252.0, 156.0, 102.0),
         WHO => Rect::new(LEFT + 410.0, 540.0, 414.0, 54.0),
-        _ => Rect::new(LEFT + (i - CREW) as f32 * 53.0, 612.0, 50.0, 70.0),
+        _ => crew_place(i - CREW, 12),
+    }
+}
+
+/// Where a robot stands in the row below: closer together from the thirteenth on.
+fn crew_place(i: u32, n: u32) -> Rect {
+    let step = (WIDE / n as f32).min(53.0);
+    Rect::new(LEFT + i as f32 * step, 612.0, step - 3.0, 70.0)
+}
+
+/// How wide the row of robots is, and how many fit.
+const WIDE: f32 = 668.0;
+const FIT: u32 = 20;
+
+/// How many places the row of robots has: the lights there are, or more if there are more robots.
+fn crew_places(w: &World) -> u32 {
+    let away = w.all_built() - w.crew().count();
+    let n = w.crew().count() as u32;
+    w.power().max((n + away as u32).min(FIT)).max(n)
+}
+
+impl World {
+    /// Where something on the page of the bench is, with as many robots as there are.
+    pub fn forge_place(&self, i: u32) -> Rect {
+        match i.checked_sub(CREW) {
+            Some(i) => crew_place(i, crew_places(self)),
+            None => place(i),
+        }
     }
 }
 
@@ -529,8 +556,13 @@ fn power(w: &World, p: &mut Pen) {
     p.tag("power", 0);
     letters::text(p.d, Type::Plain, 904.0, 112.0, 20.0, BROWN_S, "Power");
     for i in 0..all {
-        let (x, y) = (918.0 + i as f32 * 36.0, 146.0);
-        bulb(p, x, y, i < used);
+        if all <= 8 {
+            bulb(p, 918.0 + i as f32 * 36.0, 146.0, i < used);
+            continue;
+        }
+        // smaller, in two rows
+        let (x, y) = (914.0 + (i % 10) as f32 * 30.0, 136.0 + (i / 10) as f32 * 25.0);
+        p.at(x, y, 0.0, 0.72, 0.72, |p| bulb(p, 0.0, 0.0, i < used));
     }
     let at = place(MILL);
     chosen(p, at, w.pick == MILL);
@@ -603,8 +635,8 @@ fn crew(w: &World, p: &mut Pen) {
         built.map(|r| (r, l.planet))
     });
     let away: Vec<_> = away.collect();
-    for i in 0..w.power().max(n + away.len() as u32) {
-        let at = place(CREW + i);
+    for i in 0..crew_places(w) {
+        let at = w.forge_place(CREW + i);
         let gone = i.checked_sub(n).and_then(|k| away.get(k as usize));
         let robot = w.crew().nth(i as usize).or(gone.map(|g| g.0));
         p.tag("crew", 1 + i);
@@ -618,12 +650,12 @@ fn crew(w: &World, p: &mut Pen) {
                 GLOVE_S
             },
             1.8,
-            rr(at.x + 4.0, at.y + 4.0, at.w - 8.0, at.h - 8.0, 12.0),
+            rr(at.x + 4.0, at.y + 4.0, at.w - 8.0, at.h - 8.0, (at.w * 0.5 - 6.0).min(12.0)),
         );
         let Some((r, make)) = robot.and_then(|r| Some((r, r.made?))) else {
             continue;
         };
-        let k = (50.0 / build_art::tall(&make)).min(0.86);
+        let k = (50.0 / build_art::tall(&make)).min(0.86) * (at.w / 40.0).min(1.0);
         let pose = Pose {
             seed: r.id,
             wear: r.wear,

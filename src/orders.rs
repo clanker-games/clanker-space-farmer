@@ -3,6 +3,7 @@
 
 use crate::crop_art::Crop;
 use crate::lab::Quirks;
+use crate::plots::FLAGS;
 use crate::robot_art::Kind;
 use serde::{Deserialize, Serialize};
 
@@ -51,14 +52,32 @@ impl What {
     }
 }
 
-/// 0 the north field, 1 the south field, 2 the long row, 3 every field.
+/// 0 the north field, 1 the south field, 2 the long row, 3 every field, and from `OWN` on the
+/// fields of the farmer's own, by their flags.
 pub const EVERY: u8 = 3;
-const FIELDS: [&str; 4] = [
+const FIELDS: [&str; 4 + FLAGS] = [
     "the north field",
     "the south field",
     "the long row",
     "every field",
+    "the red field",
+    "the blue field",
+    "the yellow field",
+    "the green field",
+    "the purple field",
+    "the white field",
 ];
+
+/// How a field is called: "the red field".
+pub fn field_name(field: u8) -> &'static str {
+    FIELDS[usize::from(field) % FIELDS.len()]
+}
+
+/// The fields an order can name where the farmer has these of their own, in the order a blank
+/// turns through them.
+fn places(own: &[u8]) -> impl Iterator<Item = u8> {
+    (0..EVERY).chain(own.iter().copied())
+}
 
 const CRATES: [&str; 2] = ["the red crate", "the blue crate"];
 
@@ -195,6 +214,15 @@ pub enum Blank {
     So,
 }
 
+/// What there is on a farm to choose from: the crops that grow there, for which of them there is
+/// quirky seed, and the fields of the farmer's own.
+#[derive(Clone, Copy, Debug)]
+pub struct Here<'a> {
+    pub crops: [Crop; 2],
+    pub quirky: [bool; 2],
+    pub own: &'a [u8],
+}
+
 /// What an order has to know of the robot it is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Trade {
@@ -260,6 +288,7 @@ impl Order {
             Kind::Oiler => next.crew = None,
             Kind::Mender if self.mend == Mend::Pans => next.mend = Mend::Whatever,
             Kind::Mender => next.mend = Mend::Pans,
+            _ if self.field > EVERY => next.field = 0,
             _ => next.field = (self.field + 1) % EVERY,
         }
         next
@@ -372,7 +401,7 @@ impl Order {
                     }
                 }
             },
-            Blank::Field => FIELDS[self.field as usize % 4],
+            Blank::Field => field_name(self.field),
             Blank::Pond if crops[0].planet() == crate::planet::DRY as usize => {
                 ["the well", "the tower"][self.pond as usize % 2]
             }
@@ -383,7 +412,7 @@ impl Order {
             Blank::Crate => CRATES[self.crate_ as usize % 2],
             Blank::Then => match self.then {
                 Some(Then::Go(place)) if kind == Kind::Hauler => CRATES[place as usize % 2],
-                Some(Then::Go(place)) => FIELDS[place as usize % 4],
+                Some(Then::Go(place)) => field_name(place),
                 _ => "rest",
             },
             Blank::Wind => ["the shortest way", "with the wind"][self.wind as usize],
@@ -532,18 +561,17 @@ impl Order {
 
     /// The next answer for a blank, or the one before.
     pub fn turn(&mut self, kind: Kind, blank: Blank, by: i32) {
-        self.turn_among(kind, blank, by, Crop::PAIRS[0], [false; 2]);
+        let here = Here {
+            crops: Crop::PAIRS[0],
+            quirky: [false; 2],
+            own: &[],
+        };
+        self.turn_among(kind, blank, by, &here);
     }
 
-    /// The same where `crops` grow, and where there is quirky seed of these of them.
-    pub fn turn_among(
-        &mut self,
-        kind: Kind,
-        blank: Blank,
-        by: i32,
-        crops: [Crop; 2],
-        quirky: [bool; 2],
-    ) {
+    /// The same on a farm where there is this to choose from.
+    pub fn turn_among(&mut self, kind: Kind, blank: Blank, by: i32, here: &Here) {
+        let &Here { crops, quirky, own } = here;
         let next = |now: u8, n: i32| (i32::from(now) + by).rem_euclid(n) as u8;
         match blank {
             Blank::What => {
@@ -555,7 +583,14 @@ impl Order {
                     None => all[0],
                 };
             }
-            Blank::Field => self.field = next(self.field, 4),
+            Blank::Field => {
+                let all: Vec<u8> = places(own).chain([EVERY]).collect();
+                self.field = match all.iter().position(|&field| field == self.field) {
+                    Some(now) => all[next(now as u8, all.len() as i32) as usize],
+                    // that field went back to grass
+                    None => all[0],
+                };
+            }
             Blank::Pond => self.pond = next(self.pond, 2),
             Blank::Crate => self.crate_ = next(self.crate_, 2),
             Blank::Own => self.own = !self.own,
@@ -585,14 +620,14 @@ impl Order {
             }
             Blank::Then => {
                 // rest, then every place but the one it begins in
-                let (n, first) = if kind == Kind::Hauler {
-                    (2, self.crate_)
+                let (all, first): (Vec<u8>, u8) = if kind == Kind::Hauler {
+                    (vec![0, 1], self.crate_)
                 } else {
-                    (EVERY, self.field)
+                    (places(own).collect(), self.field)
                 };
-                let places: Vec<Then> = std::iter::once(Then::Rest)
-                    .chain((0..n).filter(|&place| place != first).map(Then::Go))
-                    .collect();
+                let others = all.into_iter().filter(|&place| place != first);
+                let places: Vec<Then> =
+                    std::iter::once(Then::Rest).chain(others.map(Then::Go)).collect();
                 let now = places.iter().position(|&p| Some(p) == self.then);
                 let now = now.unwrap_or(0) as u8;
                 self.then = Some(places[next(now, places.len() as i32) as usize]);

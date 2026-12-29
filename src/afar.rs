@@ -29,6 +29,8 @@ pub struct Left {
     pub planet: u32,
     pub steps: u32,
     pub tiles: Vec<Tile>,
+    #[serde(default)]
+    pub plots: Vec<crate::Plot>,
     pub crates: [[u32; 2]; 2],
     pub(crate) crate_odds: [Odds; 2],
     pub cargo: [u32; 2],
@@ -137,6 +139,7 @@ impl World {
         swap(&mut self.planet, &mut left.planet);
         swap(&mut self.steps, &mut left.steps);
         swap(&mut self.tiles, &mut left.tiles);
+        swap(&mut self.plots, &mut left.plots);
         swap(&mut self.crates, &mut left.crates);
         swap(&mut self.crate_odds, &mut left.crate_odds);
         swap(&mut self.cargo, &mut left.cargo);
@@ -247,7 +250,7 @@ impl World {
         self.everybody().filter(|r| r.made.is_none()).count()
     }
 
-    /// How many the farmer built, wherever they are: each takes a light.
+    /// How many the farmer built, wherever they are.
     pub fn all_built(&self) -> usize {
         self.everybody().filter(|r| r.made.is_some()).count()
     }

@@ -507,7 +507,7 @@ impl World {
         let (crop, quirks) = (self.farmer.seed, self.in_hand());
         self.tiles[tile].plant_quirky(crop, quirks);
         self.tiles[tile].since = -0.16;
-        let at = self.map().tile_at(tile);
+        let at = self.tile_at(tile);
         events.push(Event::Planted {
             crop,
             by_hand: true,

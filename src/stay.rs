@@ -92,6 +92,14 @@ impl World {
         self.robots.is_empty() || self.asked & (1 << nth(self.planet)) != 0
     }
 
+    /// How many of the robots the farmer built and takes along find no light on another farm.
+    pub fn too_many_for(&self, planet: u32) -> usize {
+        let there = (self.away.iter().filter(|l| l.planet == planet)).flat_map(|l| &l.robots);
+        let come = self.robots.iter().filter(|r| !r.stays);
+        let built = there.chain(come).filter(|r| r.made.is_some()).count();
+        built.saturating_sub(crate::forge::MOST[nth(planet)])
+    }
+
     pub(crate) fn open_stay(&mut self, events: &mut Vec<Event>) {
         self.asked |= 1 << nth(self.planet);
         self.staying = Some(Staying {
@@ -196,6 +204,11 @@ impl World {
         if self.scene_age < 10 || !(goes || leaves) {
             return;
         }
+        let to = self.stars.as_ref().map(|s| s.to);
+        if goes && to.is_some_and(|to| self.too_many_for(to) > 0) {
+            events.push(Event::Refused);
+            return;
+        }
         self.staying = None;
         self.go(Scene::Stars);
         if goes {
@@ -213,7 +226,7 @@ impl World {
 
     /// Whether every row that waters itself leaves nothing for a waterer.
     fn all_piped(&self) -> bool {
-        let taps = self.taps().len();
+        let taps = self.tap_ids().len();
         taps > 0 && self.water.works.laid.len() == taps
     }
 
@@ -245,6 +258,12 @@ impl World {
             "Nobody plants: only what drops its own seed comes back."
         }
     }
+}
+
+/// That more robots come along than there is light for.
+fn no_light(to: u32, n: usize) -> String {
+    let (name, most) = (planet_name(to), crate::forge::MOST[nth(to)]);
+    format!("{name} has light for {most} robots you built, so {n} more must stay here.")
 }
 
 pub fn draw(w: &World, d: &mut DrawList) {
@@ -403,6 +422,10 @@ fn robot(w: &World, p: &mut Pen, page: &Staying, i: usize, n: usize) {
     if let Some(make) = &r.made {
         words.insert(0, make.name());
     }
+    if wide(n) < 70.0 && !chosen {
+        // side by side there is no room for all their names
+        words.clear();
+    }
     for (k, words) in words.into_iter().enumerate() {
         letters::inked(
             p.d,
@@ -441,7 +464,15 @@ fn foot(w: &World, p: &mut Pen, s: &crate::Stars) {
         letters::text(p.d, Face::Plain, x + 14.0, 576.0, 20.0, ink, &words);
         x += wide + 12.0;
     }
-    letters::text(p.d, Face::Plain, 50.0, 621.0, 22.0, INK, w.stay_says());
+    match w.too_many_for(s.to) {
+        0 => {
+            letters::text(p.d, Face::Plain, 50.0, 621.0, 22.0, INK, w.stay_says());
+        }
+        n => {
+            let words = no_light(s.to, n);
+            letters::text(p.d, Face::Plain, 50.0, 621.0, 22.0, RED, &words);
+        }
+    }
     for (at, words, color, ink) in [
         (
             stay_go(),
@@ -537,6 +568,10 @@ mod tests {
             }
             let wide = letters::width(Face::Plain, w.stay_says(), 22.0);
             assert!(wide < 840.0, "{} is {wide} wide", w.stay_says());
+        }
+        for to in 0..PLANETS as u32 {
+            let wide = letters::width(Face::Plain, &no_light(to, 16), 22.0);
+            assert!(wide < 840.0, "{} is {wide} wide", no_light(to, 16));
         }
     }
 }

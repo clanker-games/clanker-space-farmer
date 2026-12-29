@@ -154,13 +154,36 @@ pub fn on_ground(w: &World, p: &mut Pen, cam: Vec2) {
     let t = w.clock as f32 / 60.0;
     // the thin ones first: along the head of each row, with a drip for every plant
     let mut thin = Vec::new();
+    let taps = w.taps();
     for pipe in &w.water.works.laid {
-        let tap = &w.taps()[pipe.tap as usize];
+        let tap = &taps[pipe.tap as usize];
         let at = seen(w, cam, tap.at);
-        let row = |i: usize| at + wrap.delta(tap.at, w.map().tile_at(i)) + vec2(0.0, -21.0);
-        let (a, b) = (row(tap.tiles.start), row(tap.tiles.end - 1));
+        let row = |i: usize| at + wrap.delta(tap.at, w.tile_at(i)) + vec2(0.0, -21.0);
+        if tap.tiles.iter().any(|&tile| w.plot(tile).is_some()) {
+            // down along the heads of its rows, and into each as far as that goes
+            let mut ends: BTreeMap<i32, f32> = BTreeMap::new();
+            for &tile in &tap.tiles {
+                let q = row(tile);
+                let end = ends.entry(q.y.round() as i32).or_insert(at.x);
+                if (q.x - at.x).abs() > (*end - at.x).abs() {
+                    *end = q.x;
+                }
+            }
+            let heads = ends.keys().map(|&y| y as f32).chain([at.y]);
+            let (top, low) = heads.fold((at.y, at.y), |(a, b), y| (a.min(y), b.max(y)));
+            thin.push(vec![vec2(at.x, top), vec2(at.x, low)]);
+            for (&y, &x) in &ends {
+                let past = if x < at.x { -20.0 } else { 20.0 };
+                thin.push(vec![vec2(at.x, y as f32), vec2(x + past, y as f32)]);
+            }
+            continue;
+        }
+        let (Some(&first), Some(&last)) = (tap.tiles.first(), tap.tiles.last()) else {
+            continue;
+        };
+        let (a, b) = (row(first), row(last));
         let (a, b) = (a - vec2(20.0, 0.0), b + vec2(20.0, 0.0));
-        if field_of(tap.tiles.start) == 2 {
+        if field_of(first) == 2 {
             thin.push(vec![a, b]);
         } else {
             let end = if tap.face < 0.0 { a } else { b };

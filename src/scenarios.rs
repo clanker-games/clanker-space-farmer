@@ -1027,6 +1027,47 @@ pub fn build(world: &mut World, name: &str) {
             }
             world.farmer.pos = world.map().fields[0] + vec2(5.8 * T, 2.0 * ROW_PITCH + 34.0);
         }
+        // a farm with as much of its own ground plowed as it holds, and robots for all of it
+        "large" | "large_dry" | "large_dark" | "large_bench" | "large_orders" => {
+            let planet = match name {
+                "large_dry" => DRY,
+                "large_dark" => DARK,
+                _ => MAIN,
+            };
+            settled(world, planet);
+            seen(world);
+            crew(world);
+            large(world);
+            all_lamps(world);
+            for lesson in crate::LESSONS {
+                world.lessons.skip(lesson.name);
+            }
+            let page = match name {
+                "large_bench" => World::open_forge_page,
+                "large_orders" => |w: &mut World, e: &mut Vec<_>| w.open_orders(Some(13), e),
+                _ => |_: &mut World, _: &mut Vec<_>| {},
+            };
+            world.scene = Scene::Farm;
+            world.cam = world.farmer.pos + vec2(0.0, -30.0);
+            page(world, &mut Vec::new());
+            return;
+        }
+        // on the tractor on open ground between the stakes, with nothing plowed there yet
+        "yard" | "yard_dry" | "yard_dark" => {
+            let planet = match name {
+                "yard" => MAIN,
+                "yard_dry" => DRY,
+                _ => DARK,
+            };
+            settled(world, planet);
+            seen(world);
+            world.tractor.welds = 1;
+            world.tractor.strength = 400;
+            let cell = if planet == DARK { (24, 14) } else { (30, 15) };
+            world.tractor.pos = world.map().cell_at(cell) + vec2(24.0, 14.0);
+            world.farmer.driving = true;
+            world.farmer.pos = world.tractor.pos;
+        }
         "full" => {
             robots(world);
             fill(world);
@@ -1169,7 +1210,7 @@ fn pipes(world: &mut World, n: usize) {
         };
         let mut best: Option<(f32, u8, u8)> = None;
         for start in from(world) {
-            for tap in 0..world.taps().len() as u8 {
+            for tap in world.tap_ids() {
                 let far = wrap.distance(world.source(start), world.source(tap));
                 if !world.is_laid(tap as usize) && far < reach && best.is_none_or(|b| far < b.0) {
                     best = Some((far, start, tap));
@@ -1197,6 +1238,32 @@ fn lamps(world: &mut World) {
         (vec2(21.0 * T, RING_Y + 40.0), true),
     ] {
         world.set_lamp(at, strolls);
+    }
+}
+
+/// Every lamp there is to buy, each stood where most crops sleep that no other wakes.
+fn all_lamps(world: &mut World) {
+    if !world.is_dark() {
+        return;
+    }
+    world.night.works.more = crate::MORE_LAMPS as u32;
+    let (wrap, reach) = (world.globe(), world.lamp_reach());
+    let mut asleep: Vec<Vec2> = (0..world.tiles.len()).map(|t| world.tile_at(t)).collect();
+    let n = world.racked();
+    for _ in 0..n {
+        let wakes = |at: Vec2, sleeper: Vec2| {
+            let e = wrap.delta(at, sleeper);
+            vec2(e.x / reach.x, e.y / reach.y).length() < 1.0
+        };
+        // over each of them, and under it
+        let places = asleep.iter().flat_map(|&t| [t + vec2(0.0, -36.0), t + vec2(0.0, 36.0)]);
+        let best = places
+            .map(|at| wrap.norm(at))
+            .filter(|&at| world.lamp_fits(at))
+            .max_by_key(|&at| asleep.iter().filter(|&&t| wakes(at, t)).count());
+        let Some(at) = best else { return };
+        world.set_lamp(at, false);
+        asleep.retain(|&t| !wakes(at, t));
     }
 }
 
@@ -1459,6 +1526,76 @@ fn crew(world: &mut World) {
         }
         world.robots.push(r);
     }
+}
+
+/// Fields of the farmer's own on all the ground a farm can hold, with crops of every age on
+/// them, as many robots more as there are fields to see to, and the farmer in the middle of it.
+fn large(world: &mut World) {
+    use crate::parts::{Body::*, Make, Mover::*};
+    // from column to column and from row to row of the net
+    let fields: &[[u8; 4]] = match world.planet {
+        MAIN => &[[1, 14, 18, 16], [1, 18, 18, 20], [25, 14, 44, 16], [35, 10, 45, 13]],
+        DRY => &[[9, 14, 24, 16], [26, 14, 42, 17], [2, 11, 10, 11]],
+        _ => &[[1, 14, 20, 15], [25, 14, 42, 15], [30, 8, 42, 11]],
+    };
+    let [one, two] = world.crops();
+    let mut cells: Vec<(u8, u8)> = Vec::new();
+    for &[a, top, b, bottom] in fields {
+        cells.extend((top..=bottom).flat_map(|r| (a..=b).map(move |c| (c, r))));
+    }
+    // and on from there, over whatever lies beside them
+    let open = world.map().open_cells();
+    loop {
+        for cell in cells {
+            let Ok(i) = world.plow_cell(cell) else {
+                continue;
+            };
+            let tile = &mut world.tiles[i];
+            tile.plant(if cell.1 % 2 == 0 { one } else { two });
+            tile.stage = ((usize::from(cell.0) * 3 + usize::from(cell.1) * 5) % 7).min(4) as u8;
+            tile.since = LONG;
+            tile.wet = f32::from((cell.0 % 18 * 7 + cell.1) % 18);
+        }
+        let beside = |&(c, r): &(u8, u8)| {
+            let at = |cell| world.plowed_at(cell).is_some();
+            world.may_plow((c, r)).is_ok()
+                && (at((c + 1, r)) || c > 0 && at((c - 1, r)) || at((c, r + 1)) || r > 0 && at((c, r - 1)))
+        };
+        let more: Vec<(u8, u8)> = open.iter().copied().filter(beside).collect();
+        if more.is_empty() {
+            break;
+        }
+        cells = more;
+    }
+    let more = if world.planet == MAIN { 12 } else { 6 };
+    let fields = world.own_fields();
+    for i in 0..more {
+        let kind = [Kind::Waterer, Kind::Picker, Kind::Planter, Kind::Hauler][i % 4];
+        let make = Make {
+            body: [Tin, Barrel, Thimble][i / 2 % 3],
+            mover: [Legs, Wheel, Spring, Balloon][(i + i / 4) % 4],
+            coat: (i * 5 % 6) as u8,
+            name: 8 + i as u8,
+            clean: 0.9,
+            irons: [0.0; 3],
+        };
+        let field = fields[i % fields.len()];
+        let own: Vec<usize> = (world.first_own()..world.tiles.len())
+            .filter(|&t| world.field_of(t) == usize::from(field))
+            .collect();
+        let at = world.tile_at(own[(i * 29 + 7) % own.len()]) + vec2(24.0, 36.0);
+        let id = world.ids.next_id();
+        let mut r = crate::Robot::built(id, kind, make, world.globe().norm(at));
+        (r.ordered, r.nap, r.age, r.can) = (true, None, 1000, 3);
+        r.order.field = field;
+        r.order.crate_ = (i / 4 % 2) as u8;
+        world.robots.push(r);
+    }
+    world.farmer.pos = match world.planet {
+        MAIN => vec2(11.0 * T, 17.4 * ROW_PITCH),
+        DRY => vec2(21.0 * T, 15.2 * ROW_PITCH),
+        _ => vec2(29.0 * T, 14.2 * ROW_PITCH),
+    };
 }
 
 /// One with a torch among a crew: the tractor stands cracked by the long row, two robots have

@@ -15,11 +15,11 @@ fn planted(w: &World) -> usize {
 
 /// The tile nearest the farmer that passes.
 fn nearest(w: &World, pass: impl Fn(usize) -> bool) -> Option<Marker> {
-    let far = |i: usize| w.globe().distance(w.farmer.pos, w.map().tile_at(i));
+    let far = |i: usize| w.globe().distance(w.farmer.pos, w.tile_at(i));
     let tile = (0..w.tiles.len())
         .filter(|&i| pass(i))
         .min_by(|&a, &b| far(a).total_cmp(&far(b)))?;
-    Some(Marker::Over(w.map().tile_at(tile) + vec2(0.0, -34.0)))
+    Some(Marker::Over(w.tile_at(tile) + vec2(0.0, -34.0)))
 }
 
 fn ripe(w: &World) -> bool {
@@ -126,7 +126,7 @@ const TRACTOR_DAY: Lesson<World> = Lesson::new(
         Step::new(
             "tractor_drive",
             "Press {a} to climb on, and drive to the dashed line",
-            |w| w.tiles[PLOT * 2..].iter().any(|t| t.tilled),
+            |w| w.tiles[PLOT * 2..w.first_own()].iter().any(|t| t.tilled),
         )
         .marker(|w| {
             Some(Marker::Over(if w.farmer.driving {
@@ -298,8 +298,8 @@ const DRY_WATER: Lesson<World> = Lesson::new(
                 let laid = |i: usize| w.is_laid(i);
                 let on = |tap: &crate::water::Tap| {
                     tap.tiles
-                        .clone()
-                        .filter(|&t| w.tiles[t].crop.is_some())
+                        .iter()
+                        .filter(|&&t| w.tiles[t].crop.is_some())
                         .count()
                         >= 4
                 };
@@ -399,7 +399,7 @@ const DARK_CROPS: Lesson<World> = Lesson::new(
             // the field that the beam goes over
             let open = |i: &usize| w.tiles[*i].tilled && w.tiles[*i].crop.is_none();
             let i = (PLOT..PLOT * 2).find(open)?;
-            Some(Marker::Over(w.map().tile_at(i) + vec2(0.0, -34.0)))
+            Some(Marker::Over(w.tile_at(i) + vec2(0.0, -34.0)))
         }),
         Step::new(
             "dark_stroll",

@@ -27,6 +27,7 @@ mod den;
 mod den_view;
 mod farm;
 mod farmer_art;
+mod fields_art;
 mod fight_art;
 mod flight;
 mod folk_art;
@@ -70,6 +71,7 @@ mod pests;
 mod pit_art;
 mod place_art;
 mod planet;
+mod plots;
 mod pup_art;
 mod pups;
 mod pups_page;
@@ -117,7 +119,7 @@ pub use farm::{Chore, Facing, Farmer, Stuck, Tile, Tractor};
 pub use flight::{CROSSING, LANDING, Stars};
 pub use folk_art::Who;
 pub use forge::{
-    CREW, Draft, Forge, MILL, MOST as MOST_BUILT, SMITH, Told as BenchSays, WELD as WELD_IT,
+    CREW, Draft, Forge, MILL, MILLS, MOST as MOST_BUILT, SMITH, Told as BenchSays, WELD as WELD_IT,
     WHO as WHO_WELDS,
 };
 pub use forge_art::place as forge_place;
@@ -143,6 +145,7 @@ pub use parts::{Body as RobotBody, COATS, Make, Mover, PARTS, Part as RobotPart}
 pub use pest_art::{Antic, Vermin};
 pub use pests::{Pest, WAVES, lot, waves};
 pub use planet::*;
+pub use plots::{Bar, FLAGS, OWN, Plot};
 pub use pups::{At, Doing as PupDoes, Freight, LOADS, PUPS, Pup, Route, Routes, Waits};
 pub use robot_art::Kind;
 pub use robots::{Nap, Robot};
@@ -219,6 +222,7 @@ pub struct Tuning {
     pub robot_life: f32,
     pub wear_slows: f32,
     pub drive_speed: f32,
+    pub own: [usize; PLANETS],
     pub road_speed: f32,
     pub weld_tiles: f32,
     pub box_at: u32,
@@ -298,7 +302,8 @@ pub struct Tuning {
     pub hook_holds: f32,
     pub pockets: u32,
     pub bench_at: u32,
-    pub power: u32,
+    pub power: [u32; PLANETS],
+    pub mill_lights: [u32; PLANETS],
     pub mills: Vec<u32>,
     pub part_prices: [u32; parts::PARTS],
     pub built_speed: f32,
@@ -443,6 +448,15 @@ pub enum Event {
     Plowed {
         x: f32,
         y: f32,
+    },
+    /// Soil of the farmer's own is grass again.
+    Raked {
+        x: f32,
+        y: f32,
+    },
+    /// The first tile of a field of the farmer's own.
+    NewField {
+        field: u8,
     },
     Cracked {
         x: f32,
@@ -1080,6 +1094,7 @@ impl Event {
             | Event::LampStood { x, y, .. }
             | Event::PipeLaid { x, y, .. }
             | Event::Plowed { x, y }
+            | Event::Raked { x, y }
             | Event::SetDown { x, y, .. }
             | Event::TakenUp { x, y, .. }
             | Event::Touched { x, y, .. }
@@ -1228,6 +1243,9 @@ pub struct World {
     pub cam: Vec2,
     pub farmer: Farmer,
     pub tiles: Vec<Tile>,
+    /// Where those of them lie that the farmer plowed: the last of `tiles`, one for each.
+    #[serde(default)]
+    pub plots: Vec<Plot>,
     /// Melons and droopberries in the red crate and the blue one.
     pub crates: [[u32; 2]; 2],
     /// Which of them are quirky.
@@ -1353,6 +1371,8 @@ pub enum News {
     Lensed(u32),
     AllAwake,
     Learned,
+    /// The farmer began a field of their own.
+    NewField(u8),
     Round,
     Cracked,
     /// A robot closed the crack in the tractor, or was shown how such a thing is done.
@@ -1435,6 +1455,7 @@ impl World {
             cam: farmer.pos + vec2(0.0, -30.0),
             farmer,
             tiles: farm::field(planet::map(0), false),
+            plots: Vec::new(),
             crates: [[0; 2]; 2],
             crate_odds: Default::default(),
             cargo: [0; 2],
@@ -1450,6 +1471,7 @@ impl World {
                 roll: 0.0,
                 moving: false,
                 down: false,
+                tool: farm::Tool::Up,
                 strength: 0,
                 welds: 0,
                 run: 0.0,
@@ -1838,7 +1860,7 @@ impl Game for World {
         Action::new("decorate", "Decorate")
             .key(Bind::E)
             .pad(Bind::PadRB),
-        Action::new("turn", "Turn a piece")
+        Action::new("turn", "Turn a piece, or rake soil to grass")
             .key(Bind::R)
             .pad(Bind::PadWest),
         Action::new("paint", "Paint a piece")
@@ -1929,6 +1951,7 @@ impl Game for World {
                 Event::BigBasket => News::BigBasket,
                 Event::Learned => News::Learned,
                 Event::Round => News::Round,
+                Event::NewField { field } => News::NewField(field),
                 Event::Cracked { .. } => News::Cracked,
                 Event::MendedBy { tractor: true, .. } => News::TractorMended,
                 Event::Shown { knack } => News::Shown(knack),
@@ -2230,7 +2253,8 @@ impl Game for World {
             Event::PanDone { .. } => "tink",
             Event::Shown { .. } => "closer",
             Event::LeftToWeld => "set_down",
-            Event::Plowed { .. } => "plow",
+            Event::Plowed { .. } | Event::Raked { .. } => "plow",
+            Event::NewField { .. } => "work",
             Event::Cracked { .. } => "crack",
             Event::Launched => "launch",
             Event::Away | Event::Ended | Event::Landed | Event::MailOut => "news",

@@ -17,6 +17,7 @@ pub const PLACES: Places = Places {
     ],
     crates: [vec2(11.0 * T, 11.6 * T), vec2(22.4 * T, 16.9 * T)],
     fields: [vec2(4.2 * T, 7.6 * T), vec2(24.4 * T, 15.0 * T)],
+    yard: Some((vec2(1.0 * T, 5.0 * T), vec2(44.0 * T, 25.0 * T))),
     // crystals here, and mushrooms for trees
     rocks: &[
         (vec2(13.2 * T, 5.1 * T), 0.7, 1),

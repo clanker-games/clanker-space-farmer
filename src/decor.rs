@@ -1049,6 +1049,9 @@ impl World {
         if row.x.abs() < 1.0 && row.y.abs() < r.y + 25.0 {
             return Err(No::Soil);
         }
+        if self.on_own_soil(at, r + vec2(T / 2.0 + 2.0, 27.0)) {
+            return Err(No::Soil);
+        }
         for &(pond, size) in map.ponds {
             if meets(wrap.delta(at, pond), r, size + vec2(14.0, 14.0)) {
                 return Err(No::Water);
@@ -1108,7 +1111,7 @@ impl World {
     }
 
     /// Where somebody has to see what they go to: doors, hatches, the hopper, the crates.
-    fn ways_in(&self) -> Vec<(Vec2, Vec2)> {
+    pub(crate) fn ways_in(&self) -> Vec<(Vec2, Vec2)> {
         let map = self.map();
         let door = vec2(30.0, 34.0);
         let mut out = vec![

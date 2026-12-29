@@ -147,9 +147,9 @@ fn every_tile_hangs_on_one_tap() {
     let world = bare();
     let mut on = vec![0; world.tiles.len()];
     for tap in world.taps() {
-        tap.tiles.clone().for_each(|t| on[t] += 1);
+        tap.tiles.clone().into_iter().for_each(|t| on[t] += 1);
         let globe = world.globe();
-        let near = tap.tiles.clone();
+        let near = tap.tiles.clone().into_iter();
         let near = near.map(|t| globe.distance(tap.at, world.map().tile_at(t)));
         assert!(near.fold(f32::MAX, f32::min) < 90.0, "{tap:?} is far off");
     }
@@ -270,8 +270,8 @@ fn a_piped_row_waters_itself() {
         })
         .unwrap();
     lay(&mut world, TOWER, near);
-    let on = world.taps()[near].tiles.clone();
-    let off = world.taps()[(near + 1) % 6].tiles.clone();
+    let on = world.taps()[near].tiles.clone().into_iter();
+    let off = world.taps()[(near + 1) % 6].tiles.clone().into_iter();
     for t in on.clone().chain(off.clone()) {
         world.tiles[t].plant(Crop::Bulb);
         world.tiles[t].wet = 0.0;
@@ -297,7 +297,7 @@ fn an_empty_tower_waters_nothing() {
     world.tuning.pump = [0.0; 4];
     world.water.works.level = 5.0;
     lay(&mut world, TOWER, 0);
-    let row = world.taps()[0].tiles.clone();
+    let row = world.taps()[0].tiles.clone().into_iter();
     for t in row.clone() {
         world.tiles[t].plant(Crop::Tip);
         world.tiles[t].wet = 0.0;
@@ -414,7 +414,7 @@ fn waterers_leave_piped_rows_alone() {
     }
     lay(&mut world, TOWER, 3);
     world.farmer.pos = HOPPER + vec2(0.0, 60.0);
-    let row = world.taps()[3].tiles.clone();
+    let row = world.taps()[3].tiles.clone().into_iter();
     let mut filled = false;
     let mut events = Vec::new();
     for _ in 0..60 * 90 {
@@ -706,7 +706,7 @@ fn a_first_row_by_the_buttons_alone() {
     }
     assert_eq!(world.water.works.laid.len(), 3);
     // along the row, planting
-    let tiles = world.taps()[5].tiles.clone();
+    let tiles = world.taps()[5].tiles.clone().into_iter();
     for t in tiles.clone() {
         let to = world.map().tile_at(t) + vec2(0.0, 6.0);
         while let Some(input) = Bot::toward(&world, to, 10.0) {

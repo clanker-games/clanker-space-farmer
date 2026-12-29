@@ -2,7 +2,7 @@
 
 use crate::crop_art::Crop;
 use crate::letters::{self, Face};
-use crate::orders::{Bit, Blank, When};
+use crate::orders::{Bit, Blank, Here, When};
 use crate::pen::{pal::*, *};
 use crate::robot_art::{Kind, Pose};
 use crate::{Chip, Event, Robot, Scene, World};
@@ -269,13 +269,14 @@ impl World {
         if turn != 0 {
             match of(self, row)[blank] {
                 Spot::Blank(second, blank) => {
-                    let (quirky, crops) = (self.quirky_seeds(), self.crops());
+                    let (quirky, crops, own) =
+                        (self.quirky_seeds(), self.crops(), self.own_fields());
                     let r = &mut self.robots[row];
                     let order = match &mut r.also {
                         Some(also) if second => also,
                         _ => &mut r.order,
                     };
-                    order.turn_among(r.kind, blank, turn, crops, quirky);
+                    order.turn_among(r.kind, blank, turn, &Here { crops, quirky, own: &own });
                     r.start_over();
                     events.push(Event::Turned);
                 }
@@ -616,6 +617,16 @@ mod tests {
         [&came[..], &built(Mover::Legs), &built(Mover::Balloon)].concat()
     }
 
+    /// A farm with quirky seed of both crops and as many fields as there are flags.
+    fn all_there_is(crops: [Crop; 2]) -> Here<'static> {
+        const FIELDS: [u8; crate::FLAGS] = [4, 5, 6, 7, 8, 9];
+        Here {
+            crops,
+            quirky: [true; 2],
+            own: &FIELDS,
+        }
+    }
+
     /// Every order there is on a planet, by turning each blank through all its words. What the
     /// rule says stands on a line of its own, so it is turned for one order only.
     fn every_order(r: &Robot, crops: [Crop; 2]) -> Vec<Order> {
@@ -640,7 +651,7 @@ mod tests {
                     continue;
                 }
                 let mut next = order;
-                next.turn_among(r.kind, blank, 1, crops, [true; 2]);
+                next.turn_among(r.kind, blank, 1, &all_there_is(crops));
                 if !all.contains(&next) {
                     all.push(next);
                 }
@@ -667,7 +678,7 @@ mod tests {
                         continue;
                     }
                     let mut next = order;
-                    next.turn_among(kind, blank, 1, crops, [true; 2]);
+                    next.turn_among(kind, blank, 1, &all_there_is(crops));
                     let mut left = |order: Order| {
                         r.order = order;
                         let bits = placed(&r, row(&r), crops);

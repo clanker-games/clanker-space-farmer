@@ -257,8 +257,8 @@ impl World {
             self.open_routes(Some(s.to), events);
             return;
         }
-        if goes && !self.has_asked() {
-            // once on every farm it asks by itself
+        if goes && (!self.has_asked() || self.too_many_for(s.to) > 0) {
+            // once on every farm it asks by itself, and when some have to stay
             asks = true;
         }
         if asks {
@@ -318,6 +318,7 @@ impl World {
             planet: self.planet,
             steps: self.steps,
             tiles: std::mem::take(&mut self.tiles),
+            plots: std::mem::take(&mut self.plots),
             crates: self.crates,
             crate_odds: self.crate_odds.clone(),
             cargo: self.cargo,
@@ -365,6 +366,7 @@ impl World {
     fn back_on(&mut self, left: Left) {
         self.steps = left.steps;
         self.tiles = left.tiles;
+        self.plots = left.plots;
         self.crates = left.crates;
         self.crate_odds = left.crate_odds;
         self.cargo = left.cargo;
@@ -410,6 +412,13 @@ impl World {
     pub(crate) fn fly_to(&mut self, to: u32, load: [u32; CROPS]) {
         self.crew_at_once();
         self.stow();
+        for _ in 0..self.too_many_for(to) {
+            // there is no light for the last of them there
+            let comes = |r: &Robot| r.made.is_some() && !r.stays;
+            if let Some(i) = self.robots.iter().rposition(comes) {
+                self.robots[i].stays = true;
+            }
+        }
         for r in 0..self.robots.len() {
             if self.robots[r].stays {
                 continue;
@@ -564,7 +573,7 @@ impl World {
             if self.away[..i].iter().any(|l| l.planet == left.planet) {
                 return Err(format!("planet {} is left twice", left.planet));
             }
-            crate::kept::check_tiles(&left.tiles, left.planet)?;
+            crate::kept::check_tiles(&left.tiles, &left.plots, left.planet)?;
             let globe = map(left.planet).globe(self.tuning.wrap);
             crate::kept::check_robots(&left.robots, globe)?;
             if left.robots.iter().any(|r| !r.ordered || r.trip.is_some()) {

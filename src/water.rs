@@ -6,12 +6,12 @@
 
 use crate::lab::Quirk;
 use crate::planet::*;
+use crate::plots::{FLAGS, OWN};
 use crate::{Event, Left, World};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
 use std::collections::{BTreeSet, BinaryHeap};
-use std::ops::Range;
 use std::sync::OnceLock;
 
 /// Where a hose or a pipe begins that begins at the tower.
@@ -29,13 +29,14 @@ pub const WHEEL: Vec2 = vec2(112.0, 0.0);
 /// How many wheels there are: the one it came with, and those to buy.
 pub const WHEELS: usize = 4;
 
-/// A tap, and the tiles that hang on it.
+/// A tap, and the tiles that hang on it: none where a field of the farmer's own would be, and
+/// is not.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tap {
     pub at: Vec2,
     /// 1 if its spout looks right.
     pub face: f32,
-    pub tiles: Range<usize>,
+    pub tiles: Vec<usize>,
 }
 
 /// A row that is hooked up: which tap, and what its pipe comes from.
@@ -92,7 +93,12 @@ fn on_net(at: Vec2) -> Vec2 {
     vec2((at.x / CELL).round() * CELL, (at.y / CELL).round() * CELL)
 }
 
-/// The taps of a planet: one for each row of both fields, and one for each stretch of the long
+/// Where the tap of a field of the farmer's own stands: at the head of its row.
+fn own_tap(head: Vec2) -> Vec2 {
+    on_net(head + vec2(-T, 6.0))
+}
+
+/// The taps a planet came with: one for each row of both fields, and one for each stretch of the long
 /// row. There are none where there are ponds.
 pub fn taps(map: &'static Places) -> &'static [Tap] {
     static ALL: OnceLock<Vec<Tap>> = OnceLock::new();
@@ -113,7 +119,7 @@ pub fn taps(map: &'static Places) -> &'static [Tap] {
                 out.push(Tap {
                     at: on_net(at),
                     face: if left { -1.0 } else { 1.0 },
-                    tiles: first..first + COLS,
+                    tiles: (first..first + COLS).collect(),
                 });
             }
         }
@@ -123,7 +129,7 @@ pub fn taps(map: &'static Places) -> &'static [Tap] {
             out.push(Tap {
                 at: on_net(vec2(x, RING_Y - 46.0)),
                 face: 1.0,
-                tiles: first..first + STRETCH,
+                tiles: (first..first + STRETCH).collect(),
             });
         }
         out
@@ -131,8 +137,65 @@ pub fn taps(map: &'static Places) -> &'static [Tap] {
 }
 
 impl World {
-    pub fn taps(&self) -> &'static [Tap] {
-        taps(self.map())
+    /// Every tap, by its number: those the planet came with, and one for each flag of the
+    /// farmer's own fields, as far as there are any.
+    pub fn taps(&self) -> Vec<Tap> {
+        let mut out = taps(self.map()).to_vec();
+        if self.map().well.is_some() {
+            let last = self.own_fields().last().map_or(OWN, |field| field + 1);
+            for field in OWN..last {
+                out.push(Tap {
+                    at: self.head_of(field).map_or(Vec2::ZERO, own_tap),
+                    face: 1.0,
+                    tiles: self.tiles_of(field).collect(),
+                });
+            }
+        }
+        out
+    }
+
+    /// The numbers of the taps there are now.
+    pub fn tap_ids(&self) -> Vec<u8> {
+        let first = taps(self.map()).len() as u8;
+        let own = self.own_fields();
+        let own = own.iter().map(|field| first + field - OWN);
+        let own = own.filter(|_| self.map().well.is_some());
+        (0..first).chain(own).collect()
+    }
+
+    /// The field of the farmer's own that a tap waters.
+    fn own_of(&self, tap: u8) -> Option<u8> {
+        let k = usize::from(tap).checked_sub(taps(self.map()).len())?;
+        (k < FLAGS && self.map().well.is_some()).then_some(OWN + k as u8)
+    }
+
+    /// The farmer's own fields have changed: a tap whose field is gone goes with it, and the
+    /// pipes find their way to where the others stand now.
+    pub(crate) fn pipes_follow(&mut self) {
+        let there = self.tap_ids();
+        let laid = &mut self.water.works.laid;
+        if !laid.iter().any(|p| usize::from(p.tap) >= taps(map(self.planet)).len()) {
+            return;
+        }
+        while let Some(i) = laid.iter().position(|p| !there.contains(&p.tap)) {
+            // what went on from there now comes from where it came from
+            let gone = laid.remove(i);
+            self.water.runs.remove(i);
+            for pipe in laid.iter_mut().filter(|p| p.from == gone.tap) {
+                pipe.from = gone.from;
+            }
+        }
+        if (self.water.hose.as_ref()).is_some_and(|h| h.from != TOWER && !there.contains(&h.from)) {
+            self.water.hose = None;
+        }
+        // one after another, as they were laid
+        let laid = std::mem::take(&mut self.water.works.laid);
+        let runs = std::mem::take(&mut self.water.runs);
+        for (pipe, run) in laid.into_iter().zip(runs) {
+            self.water.works.laid.push(pipe);
+            let way = self.way_of(pipe);
+            self.water.runs.push(Run { way, ..run });
+        }
     }
 
     pub fn is_laid(&self, tap: usize) -> bool {
@@ -142,8 +205,14 @@ impl World {
     /// Whether a tile is on a pipe that has water, so nobody else needs to bring it any.
     pub fn is_piped(&self, tile: usize) -> bool {
         self.water.works.level >= 1.0
-            && (self.taps().iter().enumerate())
-                .any(|(i, tap)| tap.tiles.contains(&tile) && self.is_laid(i))
+            && self.water.works.laid.iter().any(|p| self.hangs_on(tile, p.tap))
+    }
+
+    fn hangs_on(&self, tile: usize, tap: u8) -> bool {
+        match self.own_of(tap) {
+            Some(field) => self.plot(tile).is_some_and(|plot| plot.field == field),
+            None => taps(self.map()).get(usize::from(tap)).is_some_and(|t| t.tiles.contains(&tile)),
+        }
     }
 
     /// How many waterings the tower holds.
@@ -179,7 +248,10 @@ impl World {
     /// Where a pipe or a hose begins.
     pub fn source(&self, from: u8) -> Vec2 {
         let tower = || self.map().well.map_or(HOME, |w| on_net(w.tower));
-        (self.taps().get(from as usize)).map_or_else(tower, |tap| tap.at)
+        match self.own_of(from) {
+            Some(field) if from != TOWER => self.head_of(field).map_or_else(tower, own_tap),
+            _ => (taps(self.map()).get(from as usize)).map_or_else(tower, |tap| tap.at),
+        }
     }
 
     /// Where the farmer takes hold of it.
@@ -198,17 +270,16 @@ impl World {
     /// Whether a hose from there gets to a tap that has none yet.
     fn leads_on(&self, from: u8) -> bool {
         let (at, reach) = (self.source(from), self.hose_reach() - NEAR * 0.5);
-        (self.taps().iter().enumerate())
-            .any(|(i, tap)| !self.is_laid(i) && self.globe().distance(at, tap.at) < reach)
+        (self.tap_ids().into_iter())
+            .any(|i| !self.is_laid(i.into()) && self.globe().distance(at, self.source(i)) < reach)
     }
 
     /// The tap the hose in hand would go on, from a place.
     pub(crate) fn tap_at_hand(&self, from: Vec2) -> Option<u8> {
-        let far = |i: usize| self.globe().distance(from, self.taps()[i].at);
-        (0..self.taps().len())
-            .filter(|&i| !self.is_laid(i) && far(i) < NEAR)
+        let far = |i: u8| self.globe().distance(from, self.source(i));
+        (self.tap_ids().into_iter())
+            .filter(|&i| !self.is_laid(i.into()) && far(i) < NEAR)
             .min_by(|&a, &b| far(a).total_cmp(&far(b)))
-            .map(|i| i as u8)
     }
 
     /// Where the farmer could take a hose, from a place: at the reel, or at a tap that has water.
@@ -218,7 +289,7 @@ impl World {
         if far(self.handle(TOWER)) < NEAR && self.leads_on(TOWER) {
             return Some(TOWER);
         }
-        (0..self.taps().len() as u8).find(|&i| {
+        (self.tap_ids().into_iter()).find(|&i| {
             self.is_laid(i as usize) && far(self.source(i)) < NEAR * 0.8 && self.leads_on(i)
         })
     }
@@ -234,12 +305,11 @@ impl World {
         let from = self.farmer.pos;
         let start = self.water.hose.as_ref().map(|h| self.source(h.from));
         let far = |at: Vec2| self.globe().distance(from, at);
-        (self.taps().iter().enumerate())
-            .filter(|&(i, tap)| {
-                let reach = self.hose_reach() - NEAR * 0.5;
-                !self.is_laid(i) && start.is_none_or(|at| self.globe().distance(at, tap.at) < reach)
-            })
-            .map(|(_, tap)| tap.at)
+        let reach = self.hose_reach() - NEAR * 0.5;
+        (self.tap_ids().into_iter())
+            .filter(|&i| !self.is_laid(i.into()))
+            .map(|i| self.source(i))
+            .filter(|&tap| start.is_none_or(|at| self.globe().distance(at, tap) < reach))
             .min_by(|&a, &b| far(a).total_cmp(&far(b)))
     }
 
@@ -305,7 +375,7 @@ impl World {
             x: at.x,
             y: at.y,
         });
-        if self.water.works.laid.len() == self.taps().len() {
+        if self.water.works.laid.len() == self.tap_ids().len() {
             events.push(Event::AllPiped);
         }
     }
@@ -353,15 +423,20 @@ impl World {
             if self.water.works.level < 1.0 {
                 break;
             }
-            let tiles = self.taps()[tap as usize].tiles.clone();
             let low = self.tuning.wet * 0.4;
-            let dry = tiles
-                .filter(|&t| self.tiles[t].thirsty() && self.tiles[t].wet < low)
-                .min_by(|&a, &b| self.tiles[a].wet.total_cmp(&self.tiles[b].wet));
-            if let Some(tile) = dry {
+            let mut dry: Vec<usize> = (0..self.tiles.len())
+                .filter(|&t| {
+                    self.tiles[t].thirsty() && self.tiles[t].wet < low && self.hangs_on(t, tap)
+                })
+                .collect();
+            dry.sort_by(|&a, &b| self.tiles[a].wet.total_cmp(&self.tiles[b].wet));
+            // a field of the farmer's own has a tap as wide as it is large
+            let wide = (self.own_of(tap)).map_or(1, |f| self.tiles_of(f).count().div_ceil(STRETCH));
+            dry.truncate(wide.min(self.water.works.level as usize));
+            for tile in dry {
                 self.water.works.level -= 1.0;
                 self.tiles[tile].wet = self.stays_wet();
-                let at = self.map().tile_at(tile);
+                let at = self.tile_at(tile);
                 self.splash(at, 0.0);
             }
         }
@@ -434,11 +509,12 @@ impl World {
     pub(crate) fn check_water(&self) -> Result<(), String> {
         let farms = std::iter::once((self.planet, &self.water.works));
         for (planet, works) in farms.chain(self.away.iter().map(|l: &Left| (l.planet, &l.water))) {
-            let all = taps(map(planet));
+            let own = if map(planet).well.is_some() { FLAGS } else { 0 };
+            let all = taps(map(planet)).len() + own;
             let mut seen: Vec<u8> = Vec::new();
             for pipe in &works.laid {
                 let from = pipe.from == TOWER || seen.contains(&pipe.from);
-                if pipe.tap as usize >= all.len() || seen.contains(&pipe.tap) || !from {
+                if pipe.tap as usize >= all || seen.contains(&pipe.tap) || !from {
                     return Err(format!("{pipe:?} on planet {planet}, after {seen:?}"));
                 }
                 seen.push(pipe.tap);

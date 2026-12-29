@@ -1,5 +1,6 @@
 //! The robot bench: three rows of parts, one of each welded into a robot of the farmer's own.
-//! Every such robot needs a light of power, and a windmill on the bench's roof gives one more.
+//! Every such robot needs a light of power on the farm it works on, and a windmill on the bench's
+//! roof, which comes along from planet to planet, gives more of them, the most on the large farms.
 //! Nothing here draws from `World::rng` but the weld's sparks, and a farm that never opens the
 //! bench goes on as it did.
 
@@ -15,8 +16,10 @@ use crate::{Event, PAINT, Scene, World};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-/// The most robots of parts there can be, whatever the tuning says.
-pub const MOST: usize = 12;
+/// The most robots of parts there can be on each planet's farm, whatever the tuning says.
+pub const MOST: [usize; PLANETS] = [8, 8, 20, 14, 14];
+/// The most windmills that fit on the roof.
+pub const MILLS: usize = 5;
 
 /// What the box has in it as it opens: a body of each kind, three ways to move and three tools.
 const FIRST: [Part; 9] = [
@@ -170,9 +173,11 @@ impl World {
         self.robots.iter().filter(|r| r.made.is_some())
     }
 
-    /// Lights of power there are: the planet's own, and one for each windmill.
+    /// Lights of power there are on this farm: the planet's own, and so many for each windmill.
     pub fn power(&self) -> u32 {
-        (self.tuning.power + self.forge.mills).min(MOST as u32)
+        let here = nth(self.planet);
+        let mills = self.forge.mills * self.tuning.mill_lights[here];
+        (self.tuning.power[here] + mills).min(MOST[here] as u32)
     }
 
     pub fn forge_at(&self) -> Vec2 {
@@ -261,7 +266,7 @@ impl World {
             self.pick = toward(from, way, places, |i| {
                 // nobody gets to what is not there
                 let gone = i == SMITH && !metal || i == WHO && !torch;
-                crate::forge_art::place(if gone { from } else { i })
+                self.forge_place(if gone { from } else { i })
             });
         }
         let mut acts = pressed.a;
@@ -273,7 +278,7 @@ impl World {
             if let Some(i) = (0..places)
                 .filter(|&i| i != SMITH || self.knows_metal())
                 .filter(|&i| i != WHO || self.mender().is_some())
-                .find(|&i| crate::forge_art::place(i).contains(at))
+                .find(|&i| self.forge_place(i).contains(at))
             {
                 self.pick = i;
                 acts |= pressed.mouse_left;
@@ -516,12 +521,15 @@ impl World {
     /// What must hold of the bench and of what came off it.
     pub(crate) fn check_forge(&self) -> Result<(), String> {
         self.check_menders()?;
-        if self.all_built() > MOST || self.forge.mills > MOST as u32 {
-            return Err(format!(
-                "{} built robots and {} windmills",
-                self.all_built(),
-                self.forge.mills
-            ));
+        if self.forge.mills > MILLS as u32 {
+            return Err(format!("{} windmills", self.forge.mills));
+        }
+        let here = std::iter::once((self.planet, &self.robots));
+        for (planet, robots) in here.chain(self.away.iter().map(|l| (l.planet, &l.robots))) {
+            let built = robots.iter().filter(|r| r.made.is_some()).count();
+            if built > MOST[nth(planet)] {
+                return Err(format!("{built} built robots on planet {planet}"));
+            }
         }
         if self.forge.metal > self.mine.ore[crate::Ore::Metal as usize] {
             return Err(format!("{} metal spent of less", self.forge.metal));

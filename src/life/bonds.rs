@@ -544,13 +544,12 @@ impl World {
             .crates
             .iter()
             .fold([0; 2], |sum, stock| [sum[0] + stock[0], sum[1] + stock[1]]);
-        let map = self.map();
         let dry: Vec<usize> = (0..self.tiles.len())
             .filter(|&i| {
                 let tile = &self.tiles[i];
                 tile.thirsty()
                     && tile.wet < self.tuning.wet * 0.5
-                    && self.globe().distance(map.tile_at(i), at) < 340.0
+                    && self.globe().distance(self.tile_at(i), at) < 340.0
             })
             .collect();
         // with nothing to do they are only visiting, and say nothing of helping

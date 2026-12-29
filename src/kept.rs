@@ -16,6 +16,7 @@ use crate::mender::{Pans, Tray};
 use crate::orders::{EVERY, Order};
 use crate::parts::{Make, Part};
 use crate::planet::Globe;
+use crate::plots::{FLAGS, OWN, Plot};
 use crate::pups::Pup;
 use crate::robot_art::Kind;
 use crate::robots::Robot;
@@ -43,6 +44,9 @@ pub struct Kept {
     steps: u32,
     farmer: KeptFarmer,
     tiles: Vec<KeptTile>,
+    /// Where the last of them lie, which the farmer plowed. None, in a save from before one could.
+    #[serde(default)]
+    plots: Vec<Plot>,
     crates: [[u32; 2]; 2],
     cargo: [u32; 2],
     fills: u32,
@@ -121,6 +125,7 @@ struct KeptLeft {
     planet: u32,
     steps: u32,
     tiles: Vec<KeptTile>,
+    plots: Vec<Plot>,
     crates: [[u32; 2]; 2],
     crate_odds: [Odds; 2],
     cargo: [u32; 2],
@@ -155,6 +160,7 @@ impl KeptLeft {
             planet: l.planet,
             steps: l.steps,
             tiles: l.tiles.iter().map(KeptTile::of).collect(),
+            plots: l.plots.clone(),
             crates: l.crates,
             crate_odds: l.crate_odds.clone(),
             cargo: l.cargo,
@@ -186,6 +192,7 @@ impl KeptLeft {
             planet: self.planet,
             steps: self.steps,
             tiles: tiles_of(self.tiles, map),
+            plots: self.plots,
             crates: self.crates,
             crate_odds: self.crate_odds,
             cargo: self.cargo,
@@ -538,6 +545,7 @@ impl World {
                 odds: f.odds.clone(),
             },
             tiles: self.tiles.iter().map(KeptTile::of).collect(),
+            plots: self.plots.clone(),
             crates: self.crates,
             cargo: self.cargo,
             fills: self.fills,
@@ -636,6 +644,7 @@ impl World {
         w.farmer.odds = f.odds;
         w.cam = w.globe().norm(f.pos + vec2(0.0, -30.0));
         w.tiles = tiles_of(kept.tiles, w.map());
+        w.plots = kept.plots;
         w.crates = kept.crates;
         w.cargo = kept.cargo;
         w.fills = kept.fills;
@@ -776,7 +785,7 @@ impl World {
         {
             return Err(format!("{:?} on planet {}", self.farmer.seed, self.planet));
         }
-        check_tiles(&self.tiles, self.planet)?;
+        check_tiles(&self.tiles, &self.plots, self.planet)?;
         let globe = self.globe();
         let on = |at: Vec2| globe.holds(at);
         if !on(self.farmer.pos) || !on(self.tractor.pos) || !on(self.cam) {
@@ -809,12 +818,15 @@ pub(crate) fn check_robots(robots: &[Robot], globe: Globe) -> Result<(), String>
                 robot.id, robot.pos
             ));
         }
-        let places = if robot.kind == Kind::Hauler { 2 } else { 3 };
+        let there = |field: u8| field < OWN + FLAGS as u8;
         for o in robot.orders() {
-            if o.field > EVERY
+            if !there(o.field)
                 || o.pond > 1
                 || o.crate_ > 1
-                || o.next_place().is_some_and(|place| place >= places)
+                || o.next_place().is_some_and(|place| match robot.kind {
+                    Kind::Hauler => place >= 2,
+                    _ => place == EVERY || !there(place),
+                })
             {
                 return Err(format!("robot {} is told {o:?}", robot.id));
             }
@@ -827,14 +839,8 @@ pub(crate) fn check_robots(robots: &[Robot], globe: Globe) -> Result<(), String>
 }
 
 /// A farm's tiles are as many as its planet has, and nothing grows on one that could not.
-pub(crate) fn check_tiles(all: &[Tile], planet: u32) -> Result<(), String> {
-    let tiles = crate::map(planet).tiles();
-    if all.len() != tiles {
-        return Err(format!(
-            "{} tiles on planet {planet}, not {tiles}",
-            all.len()
-        ));
-    }
+pub(crate) fn check_tiles(all: &[Tile], plots: &[Plot], planet: u32) -> Result<(), String> {
+    crate::plots::check(plots, all, planet)?;
     for (i, tile) in all.iter().enumerate() {
         if tile.stage > crate::RIPE
             || tile.crop.is_none() && tile.stage > 0
@@ -876,7 +882,7 @@ mod tests {
         assert!(load(|k| k.cargo[0] += 1).is_err());
         assert!(load(|k| k.robots[0].order.pond = 2).is_err());
         assert!(load(|k| k.robots[1].order.crate_ = 2).is_err());
-        assert!(load(|k| k.robots[1].order.field = 4).is_err());
+        assert!(load(|k| k.robots[1].order.field = 10).is_err());
         assert!(load(|k| k.robots[2].order.then = Some(crate::Then::Go(2))).is_ok());
         assert!(load(|k| k.robots[3].order.then = Some(crate::Then::Go(2))).is_err());
         assert!(World::load(1, Tuning::default(), &Save::of(&3)).is_err());

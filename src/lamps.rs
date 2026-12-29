@@ -16,7 +16,7 @@ use std::f32::consts::TAU;
 /// How many lenses the lighthouse can have: its own, and those to buy.
 pub const LENSES: usize = 4;
 /// How many lamps there are to buy, over those that hang in the rack from the start.
-pub const MORE_LAMPS: usize = 10;
+pub const MORE_LAMPS: usize = 14;
 /// Where the light of the lighthouse falls, from its foot: a ring this wide and this deep.
 pub const RING_OF_LIGHT: Vec2 = vec2(420.0, 372.0);
 /// What the farmer's own helmet lights: whatever they are at.
@@ -254,7 +254,7 @@ impl World {
 
     /// Whether light that crops grow by falls on a tile just now.
     pub fn is_lit(&self, tile: usize) -> bool {
-        let at = self.map().tile_at(tile);
+        let at = self.tile_at(tile);
         self.pools().iter().any(|p| p.covers(self.globe(), at))
     }
 
@@ -268,7 +268,7 @@ impl World {
                 reach,
             })
             .collect();
-        let lit = |i: usize| (pools.iter()).any(|p| p.covers(globe, self.map().tile_at(i)));
+        let lit = |i: usize| (pools.iter()).any(|p| p.covers(globe, self.tile_at(i)));
         (0..self.tiles.len())
             .filter(|&i| self.tiles[i].crop.is_some() && lit(i))
             .count()
@@ -276,7 +276,7 @@ impl World {
 
     /// One step of the light on a tile: how fast what stands there grows by it, 0 if it sleeps.
     pub(crate) fn light_on(&mut self, tile: usize, pools: &[Pool]) -> f32 {
-        let (at, globe) = (self.map().tile_at(tile), self.globe());
+        let (at, globe) = (self.tile_at(tile), self.globe());
         let on = pools.iter().filter(|p| p.covers(globe, at)).count();
         let (keeps, two, own) = (
             self.tuning.leek_keeps,
@@ -349,6 +349,7 @@ impl World {
                 (-34.0..(COLS as f32 - 1.0) * T + 34.0).contains(&(at.x - f.x))
                     && (0..ROWS).any(|k| row(f.y + k as f32 * ROW_PITCH))
             })
+            || self.on_own_soil(at + vec2(0.0, -3.0), vec2(T / 2.0 + 10.0, 27.0))
     }
 
     /// Where the lamp in hand would go: at the farmer's feet, or beside the row they stand on.

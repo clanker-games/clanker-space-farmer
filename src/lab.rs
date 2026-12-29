@@ -428,7 +428,7 @@ impl World {
         self.tiles
             .iter()
             .enumerate()
-            .any(|(i, t)| sings(t) && self.globe().distance(at, self.map().tile_at(i)) < EARSHOT)
+            .any(|(i, t)| sings(t) && self.globe().distance(at, self.tile_at(i)) < EARSHOT)
     }
 
     /// How many times as fast the robot at a place goes for the music, crops' or pie's.
@@ -475,7 +475,7 @@ impl World {
             {
                 continue;
             }
-            let at = self.map().tile_at(i);
+            let at = self.tile_at(i);
             let n = tile.crop.map_or(1, |crop| counts(crop, tile.quirks));
             let Some(to) = self.crate_for(at, n) else {
                 continue;
@@ -574,7 +574,7 @@ impl World {
             let Some(note) = self.note_of(i) else {
                 continue;
             };
-            let at = self.map().tile_at(i);
+            let at = self.tile_at(i);
             if sung == 3
                 || self.beat(note.1) != note.2
                 || self.globe().distance(self.farmer.pos, at) > EARSHOT * 1.8
@@ -597,7 +597,11 @@ impl World {
         let crop = tile.crop.filter(|_| sings(tile) && tile.stage >= RIPE)?;
         // five notes that go together whatever is sung with whatever
         const NOTES: [u8; 8] = [1, 3, 5, 8, 2, 5, 6, 8];
-        let (row, beat, of) = if field_of(i) == 2 {
+        let (row, beat, of) = if let Some(plot) = self.plot(i) {
+            // an own field sings eight to a row, as the long one does
+            let (c, r) = (usize::from(plot.cell.0), usize::from(plot.cell.1));
+            (r % 4, c % 8, 8)
+        } else if field_of(i) == 2 {
             ((i - PLOT * 2) / 8 % 4, (i - PLOT * 2) % 8, 8)
         } else {
             (row_of(i), i % COLS, COLS)

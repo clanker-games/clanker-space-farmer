@@ -23,11 +23,17 @@ pub struct Moth {
 }
 
 /// Places a moth could hover over: each half of each row, and every third tile of the long one.
-fn perches(map: &'static Places) -> Vec<Vec2> {
+fn perches(w: &World) -> Vec<Vec2> {
+    let map = w.map();
     let half = COLS / 2;
     let short = (0..PLOT * 2 / half).map(|k| k * half + half / 2);
     let long = (0..map.ring()).step_by(3).map(|k| PLOT * 2 + k);
-    short.chain(long).map(|i| map.tile_at(i)).collect()
+    // and every third of the farmer's own, rows apart in turns
+    let own = (map.tiles()..w.tiles.len()).filter(|&i| {
+        w.tiles[i].tilled
+            && w.plot(i).is_some_and(|p| (p.cell.0 + p.cell.1 % 3).is_multiple_of(3))
+    });
+    short.chain(long).chain(own).map(|i| w.tile_at(i)).collect()
 }
 
 impl World {
@@ -102,7 +108,7 @@ impl World {
                 // light does nothing for who is dry, and may never be watered
                 let tile = &self.tiles[t];
                 let dry = tile.thirsty() && tile.wet <= 0.0;
-                (map.tile_at(t), if dry { 0.2 } else { 1.0 })
+                (self.tile_at(t), if dry { 0.2 } else { 1.0 })
             })
             .filter(|&(at, _)| !others.iter().any(|p| p.covers(globe, at)))
             .collect();
@@ -113,7 +119,7 @@ impl World {
             there.map(|q| q.1).sum::<f32>()
         };
         // a little is not worth leaving for
-        let best = perches(map)
+        let best = perches(self)
             .into_iter()
             .map(|at| (worth(at) - globe.distance(was.to, at) * 0.0012, at))
             .max_by(|a, b| a.0.total_cmp(&b.0));

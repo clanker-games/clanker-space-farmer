@@ -297,7 +297,7 @@ fn tools(w: &World, p: &mut Pen) {
 fn does(w: &World, p: &mut Pen) {
     let crate_name = |c: u32| if c == 0 { "red" } else { "blue" };
     let words = if w.farmer.driving {
-        "Arrows drive    {a} climb off".to_string()
+        crate::fields_art::drives(w)
     } else if w.sits() {
         "{a} Get up".to_string()
     } else {
@@ -435,6 +435,7 @@ fn does(w: &World, p: &mut Pen) {
     };
     // under the middle of the room, or of the farm
     pill(p, if w.inside.is_some() { 787.0 } else { 640.0 }, &words);
+    crate::fields_art::count(w, p);
 }
 
 /// What the place kept for the farmer is for.
@@ -742,6 +743,13 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
             "Smarter orders!".into(),
             "Three chips for your robots: some for \"only when\", one for a second order.",
         ),
+        News::NewField(field) => {
+            let name = &crate::orders::field_name(field)["the ".len()..];
+            (
+                format!("The {name}!"),
+                "As large as you plow it. Robots know it by its flag.",
+            )
+        }
         News::Round => (
             "All the way round!".into(),
             "The furrow meets itself: 32 new tiles.",
@@ -1066,16 +1074,22 @@ pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
             );
         }
     }
-    for i in 0..w.map().ring() {
-        if w.tiles[PLOT * 2 + i].tilled
-            && let Some(q) = on(w.map().tile_at(PLOT * 2 + i))
-        {
-            p.fill(SOIL, &ell(q.x, q.y, r * 0.05, r * 0.034));
+    for s in w.stretches() {
+        // it bends with the ball, so it is drawn a few tiles at a time
+        const PIECE: f32 = 4.0;
+        let n = (s.n as f32 / PIECE).ceil();
+        let long = s.n as f32 / n * T;
+        for i in 0..n as u32 {
+            let aside = (i as f32 + 0.5 - n * 0.5) * long;
+            if let Some(q) = on(wrap.norm(s.middle + vec2(aside, 0.0))) {
+                let (hw, hh) = (long * k * 0.5 + 0.8, r * 0.034);
+                p.fill(SOIL, &rr(q.x - hw, q.y - hh, hw * 2.0, hh * 2.0, hh));
+            }
         }
     }
     for tile in 0..w.tiles.len() {
         if let Some(crop) = w.tiles[tile].ripe()
-            && let Some(q) = on(w.map().tile_at(tile))
+            && let Some(q) = on(w.tile_at(tile))
         {
             p.fill(crop.color(), &ell(q.x, q.y, r * 0.022, r * 0.022));
         }

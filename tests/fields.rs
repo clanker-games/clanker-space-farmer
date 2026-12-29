@@ -99,7 +99,10 @@ fn covered(shapes: &[Shape], kind: &str, id: usize) -> Vec<Vec2> {
 
 /// A farm with nobody about, and the same on every tile.
 fn planted(start: &str, crop: Crop, stage: u8) -> World {
-    let mut world = at(start);
+    plant_all(at(start), crop, stage)
+}
+
+fn plant_all(mut world: World, crop: Crop, stage: u8) -> World {
     world.robots.clear();
     world.pups.clear();
     world.strollers.clear();
@@ -119,42 +122,81 @@ fn planted(start: &str, crop: Crop, stage: u8) -> World {
     world
 }
 
-#[test]
-fn nothing_that_stands_about_hides_a_ripe_crop() {
+/// What of a planted farm's ripe crops is behind something that stands about.
+fn hidden(start: &str, crop: Crop, world: &World, tiles: std::ops::Range<usize>) -> Vec<String> {
     let mut hidden = Vec::new();
-    for start in FARMS {
-        let crops = at(start).crops();
-        for crop in crops {
-            let world = planted(start, crop, RIPE);
-            for i in 0..world.tiles.len() {
-                let shapes = seen(&world, world.map().tile_at(i));
-                let last = shapes.iter().rposition(|s| s.is("crop", i)).expect("drawn");
-                let own = covered(&shapes, "crop", i);
-                let still = [
-                    "tree", "rock", "cave", "lamp", "bell", "house", "prop", "forge",
-                ];
-                let over: Vec<&Shape> = shapes[last..]
-                    .iter()
-                    .filter(|s| still.contains(&s.kind))
-                    .collect();
-                let hid: Vec<&&Shape> = own
-                    .iter()
-                    .filter_map(|&q| over.iter().rev().find(|s| s.holds(q)))
-                    .collect();
-                let share = hid.len() as f32 / own.len() as f32;
-                if share >= 0.3 {
-                    hidden.push(format!(
-                        "{start}: {:.0}% of the {} on tile {i} is behind {} {}",
-                        share * 100.0,
-                        crop.one(),
-                        hid[0].kind,
-                        hid[0].id
-                    ));
-                }
-            }
+    for i in tiles {
+        let shapes = seen(world, world.tile_at(i));
+        let last = shapes.iter().rposition(|s| s.is("crop", i)).expect("drawn");
+        let own = covered(&shapes, "crop", i);
+        let still = [
+            "tree", "rock", "cave", "lamp", "bell", "house", "prop", "forge",
+        ];
+        let over: Vec<&Shape> = shapes[last..]
+            .iter()
+            .filter(|s| still.contains(&s.kind))
+            .collect();
+        let hid: Vec<&&Shape> = own
+            .iter()
+            .filter_map(|&q| over.iter().rev().find(|s| s.holds(q)))
+            .collect();
+        let share = hid.len() as f32 / own.len() as f32;
+        if share >= 0.3 {
+            hidden.push(format!(
+                "{start}: {:.0}% of the {} on tile {i} at {:?} is behind {} {}",
+                share * 100.0,
+                crop.one(),
+                world.plot(i).map(|plot| plot.cell),
+                hid[0].kind,
+                hid[0].id
+            ));
         }
     }
-    assert!(hidden.is_empty(), "{hidden:#?}");
+    hidden
+}
+
+#[test]
+fn nothing_that_stands_about_hides_a_ripe_crop() {
+    let mut all = Vec::new();
+    for start in FARMS {
+        for crop in at(start).crops() {
+            let world = planted(start, crop, RIPE);
+            all.extend(hidden(start, crop, &world, 0..world.tiles.len()));
+        }
+    }
+    assert!(all.is_empty(), "{all:#?}");
+}
+
+/// Nor would it if the farmer plowed all the ground there is to plow.
+fn nothing_hides_what_grows_on(start: &str) {
+    let mut world = at(start);
+    let first = world.first_own();
+    for cell in world.map().open_cells() {
+        world.plots.push(Plot { cell, field: OWN });
+        world.tiles.push(Tile::bare());
+    }
+    let crops = world.crops();
+    let mut all = Vec::new();
+    for crop in crops {
+        let world = plant_all(world.clone(), crop, RIPE);
+        all.extend(hidden(start, crop, &world, first..world.tiles.len()));
+    }
+    assert!(all.is_empty(), "{} {all:#?}", all.len());
+}
+
+#[test]
+fn nothing_hides_what_the_farmer_may_plow_on_roundabout() {
+    nothing_hides_what_grows_on("busy_main");
+}
+
+#[test]
+fn nothing_hides_what_the_farmer_may_plow_on_biscuit() {
+    nothing_hides_what_grows_on("busy_dry");
+}
+
+#[test]
+fn nothing_hides_what_the_farmer_may_plow_on_nightcap() {
+    nothing_hides_what_grows_on("busy_dark");
 }
 
 #[test]

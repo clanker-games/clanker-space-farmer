@@ -47,6 +47,13 @@ pub fn in_field(map: &Places, at: Vec2, margin: f32) -> bool {
 }
 
 impl Grounds {
+    /// Whether a place is on a road, or within so much of one, or in the square it leads to.
+    pub fn near_road(&self, wrap: Globe, at: Vec2, margin: f32) -> bool {
+        self.roads
+            .iter()
+            .any(|road| near_way(wrap, road, at) < ROAD / 2.0 + margin)
+    }
+
     /// Whether a place is on a road.
     pub fn on_road(&self, wrap: Globe, at: Vec2) -> bool {
         self.roads

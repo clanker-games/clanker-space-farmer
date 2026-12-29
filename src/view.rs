@@ -46,6 +46,16 @@ impl Look<'_> {
             f(q);
         }
     }
+
+    /// The same of something that reaches so far to either side, and may go right round the
+    /// planet: where its middle would be, and from where to where of it can show.
+    fn long(&self, at: Vec2, half: f32, mut f: impl FnMut(Vec2, f32, f32)) {
+        for q in self.w.globe().copies(at, self.cam, VIEW, half + 40.0) {
+            if (-40.0..VIEW.y + 40.0).contains(&q.y) {
+                f(q, -q.x - 60.0, VIEW.x + 60.0 - q.x);
+            }
+        }
+    }
 }
 
 /// A patch of ground, no two alike.
@@ -442,7 +452,7 @@ fn soil(look: &Look, p: &mut Pen, lights: &[Lit]) {
     // one long bed for each row
     for f in 0..2 {
         for row in 0..ROWS {
-            let first = w.map().tile_at(f * PLOT + row * COLS);
+            let first = w.tile_at(f * PLOT + row * COLS);
             let middle = first + vec2((COLS as f32 - 1.0) * T / 2.0, 0.0);
             let half = COLS as f32 * T / 2.0 + 5.0;
             look.each(middle, half + 10.0, |q| {
@@ -457,52 +467,41 @@ fn soil(look: &Look, p: &mut Pen, lights: &[Lit]) {
     // where the plow is to go, until it has been
     for k in 0..w.map().ring() {
         let i = PLOT * 2 + k;
-        let at = w.map().tile_at(i);
-        let tilled = w.tiles[i].tilled;
-        let [right, left] = w.map().along(k).map(|i| w.tiles[i].tilled);
-        look.each(at, 60.0, |q| {
-            p.tag("furrow", i as u32);
-            if !tilled {
+        if !w.tiles[i].tilled {
+            look.each(w.tile_at(i), 60.0, |q| {
+                p.tag("furrow", i as u32);
                 p.path(
                     &[q + vec2(-12.0, 0.0), q + vec2(12.0, 0.0)],
                     6.0,
                     land(w).dashes,
                 );
+            });
+        }
+    }
+    // and one bed for as much as is plowed on end, as much of it as shows
+    for s in w.stretches() {
+        let long = s.n as f32 * T / 2.0;
+        look.long(s.middle, long, |q, from, to| {
+            p.tag("furrow", s.first as u32);
+            let (l, r) = (from.max(-long), to.min(long));
+            let round = if s.round { 0.0 } else { 12.0 };
+            p.fill(edge, &rr(q.x + l, q.y - 23.0, r - l, 51.0, round));
+            let body = rr(q.x + l + 3.0, q.y - 20.0, r - l - 6.0, 43.0, round - 2.0);
+            p.fill(bed, &body);
+            if lights.is_empty() {
                 return;
             }
-            let (l, r) = (
-                if left { 27.0 } else { 24.0 },
-                if right { 27.0 } else { 24.0 },
-            );
-            let round = if left && right { 0.0 } else { 12.0 };
-            p.fill(edge, &rr(q.x - l, q.y - 23.0, l + r, 51.0, round));
-            p.fill(bed, &rr(q.x - l, q.y - 20.0, l + r, 43.0, round));
+            let half = (r - l) / 2.0;
+            let aside = vec2(l + half, 0.0);
+            let middle = wrap.norm(s.middle + aside);
+            lamps_art::on_bed(w, p, lights, bed, &body, (middle, q + aside, half));
         });
-    }
-    if !lights.is_empty() {
-        // light falls on as much of the long row at once as is plowed on end
-        let ring = w.map().ring();
-        let plowed = |k: usize| w.tiles[PLOT * 2 + k].tilled;
-        let mut k = 0;
-        while k < ring {
-            let n = (k..ring.min(k + 8)).take_while(|&k| plowed(k)).count();
-            if n > 0 {
-                let half = n as f32 * T / 2.0;
-                let middle = vec2(k as f32 * T + half, RING_Y);
-                look.each(middle, half + 10.0, |q| {
-                    p.tag("furrow", 0);
-                    let body = rr(q.x - half, q.y - 20.0, half * 2.0, 43.0, 0.0);
-                    lamps_art::on_bed(w, p, lights, bed, &body, (middle, q, half));
-                });
-            }
-            k += n.max(1);
-        }
     }
     for (i, tile) in w.tiles.iter().enumerate() {
         if !tile.tilled {
             continue;
         }
-        let at = w.map().tile_at(i);
+        let at = w.tile_at(i);
         look.each(at, 40.0, |q| {
             let [wet, light] = if lights.is_empty() {
                 [wet, light]
@@ -534,7 +533,7 @@ fn mark(look: &Look, p: &mut Pen) {
         return;
     };
     let grow = trig::sin(w.clock as f32 * 0.12) * 1.5;
-    look.each(w.map().tile_at(i as usize), 40.0, |q| {
+    look.each(w.tile_at(i as usize), 40.0, |q| {
         p.tag("mark", 0);
         for (sx, sy) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
             let c = q + vec2(sx * (24.0 + grow), 1.0 + sy * (21.0 + grow));
@@ -714,6 +713,8 @@ enum Thing {
     Tower,
     Reel,
     Tap(usize),
+    /// At the head of a field of the farmer's own.
+    Flag(u8),
     Weed(usize),
     /// One of the rocket's pups.
     Pup(usize),
@@ -762,7 +763,7 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
     };
     for (i, tile) in w.tiles.iter().enumerate() {
         if tile.crop.is_some() {
-            add(w.map().tile_at(i), 60.0, 0.0, &|| Thing::Crop(i));
+            add(w.tile_at(i), 60.0, 0.0, &|| Thing::Crop(i));
         }
     }
     for (i, s) in w.strollers.iter().enumerate() {
@@ -792,6 +793,7 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
             e.x.abs() < r.x + 12.0 && e.y.abs() < r.y + 12.0
         };
         if !in_field(look.w.map(), at, 26.0)
+            && !w.on_own_soil(at, vec2(T / 2.0 + 10.0, 40.0))
             && !wet
             && !w.map().built(w.globe(), at, 26.0)
             && !w.pieces().any(under)
@@ -864,12 +866,17 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
         add(well.pump, 190.0, 0.0, &|| Thing::Nodder);
         add(well.tower, 190.0, 0.0, &|| Thing::Tower);
         add(well.tower + crate::water::REEL, 60.0, 0.0, &|| Thing::Reel);
-        for (i, tap) in w.taps().iter().enumerate() {
-            add(tap.at, 50.0, 0.0, &|| Thing::Tap(i));
+        for tap in w.tap_ids() {
+            add(w.source(tap), 50.0, 0.0, &|| Thing::Tap(tap.into()));
         }
         for (i, &(_, y, _)) in WEEDS.iter().enumerate() {
             let at = w.globe().norm(vec2(weed(w, i).0, y * T));
             add(at, 60.0, 0.0, &|| Thing::Weed(i));
+        }
+    }
+    for field in w.own_fields() {
+        if let Some(head) = w.head_of(field) {
+            add(w.globe().norm(head + vec2(-T * 0.5 - 7.0, -12.0)), 60.0, 0.0, &|| Thing::Flag(field));
         }
     }
     for (i, lamp) in w.night.works.lamps.iter().enumerate() {
@@ -1160,8 +1167,14 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 _ => Tapped::Dry,
             };
             p.tag("tap", i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
-                crate::lands_art::tap(p, i as u32, w.taps()[i].face, does)
+                let face = crate::water::taps(w.map()).get(i).map_or(1.0, |tap| tap.face);
+                crate::lands_art::tap(p, i as u32, face, does)
             });
+        }
+        Thing::Flag(field) => {
+            let wind = gust(p.t, q.x + look.cam.x);
+            p.tag("flag", field.into())
+                .at(q.x, q.y, 0.0, 1.0, 1.0, |p| crate::fields_art::flag(p, field, wind));
         }
         Thing::Weed(i) => {
             let (gone, _) = weed(w, i);
@@ -1213,7 +1226,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
         Thing::Crop(i) => {
             let tile = &w.tiles[i];
             let Some(kind) = tile.crop else { return };
-            let at = w.map().tile_at(i);
+            let at = w.tile_at(i);
             let ripe = tile.stage >= RIPE;
             let e = w.globe().delta(at, w.farmer.pos);
             let look = if ripe && e.length() < 150.0 && !w.sleeps(i) {
@@ -1929,7 +1942,7 @@ fn lamps(w: &World) -> Vec<(Vec2, f32)> {
     out.extend(
         (0..w.tiles.len())
             .filter(|&i| shines(&w.tiles[i]))
-            .map(|i| (w.map().tile_at(i), 62.0))
+            .map(|i| (w.tile_at(i), 62.0))
             .filter(|&(at, r)| {
                 let e = wrap.delta(w.cam, at);
                 e.x.abs() < VIEW.x * 0.5 + r && e.y.abs() < VIEW.y * 0.5 + r
@@ -2281,6 +2294,7 @@ fn lit(w: &World, d: &mut DrawList, gloom: f32) {
     }
     let lights = lamps_art::lights(w, look.cam, t);
     ground(&look, &mut p, &lights);
+    crate::fields_art::yard(w, &mut p, look.cam, VIEW);
     soil(&look, &mut p, &lights);
     laid(&look, &mut p);
     crate::water_art::on_ground(w, &mut p, look.cam);
@@ -2297,6 +2311,7 @@ fn lit(w: &World, d: &mut DrawList, gloom: f32) {
     p.gloom = page;
     if !w.lifting() {
         mark(&look, &mut p);
+        crate::fields_art::bite(w, &mut p, look.cam, VIEW);
         lamps_art::spot(w, &mut p, look.cam);
     }
     let sun = p.sun;
