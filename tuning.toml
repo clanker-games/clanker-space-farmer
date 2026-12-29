@@ -89,7 +89,7 @@ wear_slows = 0.45          # how much slower a worn out robot is; it never stops
 
 # Robots built from parts, at the bench. Three numbers are for the thimble, the tin and the barrel.
 bench_at = 90              # how many crops in the rocket open its box
-power = [3, 3, 5, 4, 4, 9] # robots of parts each planet has light for
+power = [3, 3, 5, 4, 4, 5] # robots of parts each planet has light for
 mill_lights = [1, 1, 3, 2, 2, 3] # and how many more each windmill gives light for
 mills = [10, 14, 18, 24, 30] # cogs for each windmill, which comes along from planet to planet
 # Cogs for a part that is not in its drawer: the three bodies; legs, wheel, spring, balloon;

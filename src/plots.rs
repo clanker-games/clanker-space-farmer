@@ -40,6 +40,8 @@ const SHADED: [&[(u8, u8, u8)]; PLANETS] = [
     &[],
     &[],
     &[
+        // the skybean, once it is tall
+        (3, 25, 26),
         (5, 23, 23),
         (7, 8, 10),
         (10, 6, 10),

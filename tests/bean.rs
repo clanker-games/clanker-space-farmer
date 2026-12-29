@@ -183,7 +183,7 @@ fn it_grows_five_times_and_every_growth_has_its_present() {
         let more = [0, 0, k.bean_lights[0], k.bean_lights[0]];
         let more = more.get(n as usize).copied();
         let more = more.unwrap_or(k.bean_lights[0] + k.bean_lights[1]);
-        assert_eq!(world.power(), (lights + more).min(12), "after growth {n}");
+        assert_eq!(world.power(), lights + more, "after growth {n}");
         let pods = if n >= 3 { k.bean_pods } else { 0 };
         assert_eq!(world.pup_hold(), holds + pods);
     }

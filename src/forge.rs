@@ -16,8 +16,9 @@ use crate::{Event, PAINT, Scene, World};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-/// The most robots of parts there can be on each planet's farm, whatever the tuning says.
-pub const MOST: [usize; PLANETS] = [8, 8, 24, 14, 14, 24];
+/// The most robots of parts there can be on each planet's farm, whatever the tuning says, but for
+/// those the skybean has lights for.
+pub const MOST: [usize; PLANETS] = [8, 8, 20, 14, 14, 20];
 /// The most windmills that fit on the roof.
 pub const MILLS: usize = 5;
 
@@ -174,12 +175,16 @@ impl World {
     }
 
     /// Lights of power there are on this farm: the planet's own, so many for each windmill, and
-    /// those that hang on the skybean where it stands.
+    /// those on the skybean, which shine on every farm.
     pub fn power(&self) -> u32 {
         let here = nth(self.planet);
         let mills = self.forge.mills * self.tuning.mill_lights[here];
-        let bean = self.bean_at().map_or(0, |_| self.bean_lights());
-        (self.tuning.power[here] + mills + bean).min(MOST[here] as u32)
+        (self.tuning.power[here] + mills + self.bean_lights()).min(self.most_built(here as u32))
+    }
+
+    /// The most robots of parts that may ever work on a planet: more once the skybean has lights.
+    pub(crate) fn most_built(&self, planet: u32) -> u32 {
+        MOST[nth(planet)] as u32 + self.bean_lights()
     }
 
     pub fn forge_at(&self) -> Vec2 {
@@ -527,7 +532,7 @@ impl World {
         let here = std::iter::once((self.planet, &self.robots));
         for (planet, robots) in here.chain(self.away.iter().map(|l| (l.planet, &l.robots))) {
             let built = robots.iter().filter(|r| r.made.is_some()).count();
-            if built > MOST[nth(planet)] {
+            if built > self.most_built(planet) as usize {
                 return Err(format!("{built} built robots on planet {planet}"));
             }
         }

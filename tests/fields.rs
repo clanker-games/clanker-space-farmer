@@ -103,6 +103,9 @@ fn planted(start: &str, crop: Crop, stage: u8) -> World {
 }
 
 fn plant_all(mut world: World, crop: Crop, stage: u8) -> World {
+    // as tall as it gets, where it stands
+    (world.bean.came, world.bean.planted, world.bean.seen) = (true, true, true);
+    (world.bean.grown, world.bean.hoops) = (GROWTHS as u32, [0.9; GROWTHS]);
     world.robots.clear();
     world.pups.clear();
     world.strollers.clear();
@@ -130,7 +133,7 @@ fn hidden(start: &str, crop: Crop, world: &World, tiles: std::ops::Range<usize>)
         let last = shapes.iter().rposition(|s| s.is("crop", i)).expect("drawn");
         let own = covered(&shapes, "crop", i);
         let still = [
-            "tree", "rock", "cave", "lamp", "bell", "house", "prop", "forge",
+            "tree", "rock", "cave", "lamp", "bell", "house", "prop", "forge", "bean",
         ];
         let over: Vec<&Shape> = shapes[last..]
             .iter()

@@ -244,6 +244,48 @@ fn what_stands_there_stays() {
     );
 }
 
+/// Soil comes as near to a decoration as a decoration may to soil and no nearer: a save sends
+/// nothing back to its box, wherever about a tile it stands.
+#[test]
+fn a_decoration_beside_a_field_is_there_after_a_save() {
+    let cell = (30, 15);
+    let mut near = 0;
+    for piece in [Piece::Bench, Piece::Lantern, Piece::Picket] {
+        for (x, y) in (-6..=6).flat_map(|x| (-4..=4).map(move |y| (x, y))) {
+            let mut world = at("yard");
+            let at = world.map().cell_at(cell) + vec2(x as f32, y as f32) * CELL;
+            let spot = cell_for(world.globe(), piece, 0, at);
+            if world.fits(piece, 0, spot).is_err() {
+                continue;
+            }
+            world.give_pieces(piece, 1, &mut Vec::new());
+            world.decor.store[piece as usize] -= 1;
+            world.decor.placed.push(Placed {
+                piece,
+                cell: spot,
+                turn: 0,
+                paint: 0,
+                on: false,
+                since: 0.0,
+                touched: 0.0,
+            });
+            if world.may_plow(cell).is_err() {
+                continue;
+            }
+            near += 1;
+            let field = OWN;
+            world.plots.push(Plot { cell, field });
+            let mut tile = Tile::bare();
+            tile.tilled = true;
+            world.tiles.push(tile);
+            let back = again(&world);
+            let count = |w: &World| (w.decor.placed.len(), w.decor.store.clone());
+            assert_eq!(count(&back), count(&world), "{piece:?} {x} {y}");
+        }
+    }
+    assert!(near > 100, "{near} places");
+}
+
 /// Robots are told of a field by its flag, and do there all they do elsewhere.
 #[test]
 fn robots_work_a_field_by_its_flag() {
@@ -432,6 +474,48 @@ fn without_stakes_the_whole_planet_can_be_plowed() {
     assert_eq!(back.plots, world.plots);
 }
 
+/// The skybean's lights shine on every farm, on top of all that its windmills give, and the
+/// bench and a flight know of them.
+#[test]
+fn the_skybean_has_lights_for_every_farm() {
+    let most = |w: &mut World| {
+        w.forge.mills = MILLS as u32;
+        w.power()
+    };
+    let starts = ["farm", "moss", "main", "dry", "dark"];
+    for (start, lights) in starts.into_iter().zip([8, 8, 20, 14, 14]) {
+        let mut world = at(start);
+        assert_eq!(most(&mut world), lights, "{start}");
+        world.bean.came = true;
+        world.bean.planted = true;
+        for (grown, more) in [(1, 0), (2, 2), (3, 2), (4, 4), (5, 4)] {
+            world.bean.grown = grown;
+            assert_eq!(most(&mut world), lights + more, "{start}, grown {grown}");
+        }
+    }
+    // four more fly to a small farm than did, and all of it is a farm that can be saved
+    let mut world = at("large");
+    let without = world.too_many_for(0);
+    assert!(without > 4);
+    (world.bean.came, world.bean.planted, world.bean.grown) = (true, true, GROWTHS as u32);
+    (world.bean.seen, world.bean.hoops) = (true, [0.9; GROWTHS]);
+    assert_eq!(world.too_many_for(0), without - 4);
+    again(&world);
+}
+
+/// Nobody plows the skybean's plot, not before the bean has come either, nor right behind it.
+#[test]
+fn the_skybeans_plot_stays() {
+    let world = at("yard");
+    let plot = world.bean_at().unwrap();
+    let there = world.map().cell_of(plot);
+    assert!(there.is_none_or(|cell| world.may_plow(cell).is_err()));
+    for cell in world.map().open_cells() {
+        let e = world.globe().delta(plot, world.map().cell_at(cell));
+        assert!(e.x.abs() > 48.0 || e.y.abs() > 40.0, "{cell:?}");
+    }
+}
+
 fn again(w: &World) -> World {
     World::load(1, w.tuning.clone(), &w.save().unwrap()).unwrap()
 }
@@ -486,12 +570,14 @@ fn a_save_with_a_field_that_cannot_be_is_refused() {
 }
 
 /// What the game wrote the day before there were fields to plow.
-const BEFORE: [(&str, &str); 5] = [
+const BEFORE: [(&str, &str); 6] = [
     ("away", include_str!("saves/unplowed_away.json")),
     ("crowded", include_str!("saves/unplowed_crowded.json")),
     ("dry", include_str!("saves/unplowed_dry.json")),
     ("dark", include_str!("saves/unplowed_dark.json")),
     ("crew", include_str!("saves/unplowed_crew.json")),
+    // with the skybean in flower, and all the robots there was light for on the smallest farm
+    ("bean", include_str!("saves/unplowed_bean.json")),
 ];
 
 /// All that is in the old save is in the new one, word for word.

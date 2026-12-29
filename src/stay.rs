@@ -97,7 +97,7 @@ impl World {
         let there = (self.away.iter().filter(|l| l.planet == planet)).flat_map(|l| &l.robots);
         let come = self.robots.iter().filter(|r| !r.stays);
         let built = there.chain(come).filter(|r| r.made.is_some()).count();
-        built.saturating_sub(crate::forge::MOST[nth(planet)])
+        built.saturating_sub(self.most_built(planet) as usize)
     }
 
     pub(crate) fn open_stay(&mut self, events: &mut Vec<Event>) {
@@ -262,7 +262,7 @@ impl World {
 
 /// That more robots come along than there is light for.
 fn no_light(w: &World, to: u32, n: usize) -> String {
-    let (name, most) = (w.name_of(to), crate::forge::MOST[nth(to)]);
+    let (name, most) = (w.name_of(to), w.most_built(to));
     format!("{name} has light for {most} robots you built, so {n} more must stay here.")
 }
 
