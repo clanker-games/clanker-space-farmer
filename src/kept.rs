@@ -14,6 +14,7 @@ use crate::lamps::Lights;
 use crate::life::Life;
 use crate::looks::LONG;
 use crate::mender::{Pans, Tray};
+use crate::opens::LOCKS;
 use crate::orders::{EVERY, Order};
 use crate::parts::{Make, Part};
 use crate::planet::Globe;
@@ -118,6 +119,10 @@ pub struct Kept {
     /// The planets a rocket was filled on, a bit for each, and the farms left behind.
     #[serde(default)]
     flown: Option<u32>,
+    /// The planets that are open. Before they opened one by one all of them were, once any
+    /// rocket had been filled.
+    #[serde(default)]
+    opened: Option<u32>,
     #[serde(default)]
     away: Vec<KeptLeft>,
     #[serde(default)]
@@ -656,6 +661,7 @@ impl World {
             strollers: self.strollers.iter().map(KeptStroller::of).collect(),
             store: Some(self.store.to_vec()),
             flown: Some(self.flown),
+            opened: Some(self.opened),
             away: self.away.iter().map(KeptLeft::of).collect(),
             asked: self.asked,
             pups: self.pups.clone(),
@@ -771,6 +777,7 @@ impl World {
             .map(KeptStroller::stroller)
             .collect();
         w.flown = kept.flown.unwrap_or((1 << w.planet) - 1);
+        w.opened = (kept.opened).unwrap_or(if w.flown != 0 { LOCKS } else { 0 });
         match kept.store {
             Some(store) => {
                 for (n, was) in w.store.iter_mut().zip(store) {
@@ -806,6 +813,7 @@ impl World {
         w.check_lab()?;
         w.check_forge()?;
         w.check_away()?;
+        w.check_opened()?;
         w.check_water()?;
         w.check_lights()?;
         w.check_pups()?;

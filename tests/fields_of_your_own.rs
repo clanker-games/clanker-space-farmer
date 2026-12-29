@@ -658,7 +658,7 @@ fn each_farm_has_its_own_robots() {
     assert_eq!(all, [[3, 8], [3, 8], [5, 20], [4, 14], [4, 14]]);
 
     let mut world = at("large");
-    world.flown = 0b1_1111;
+    (world.flown, world.opened) = (0b1_1111, 0b1_1110);
     assert_eq!(world.lights_taken(), 20);
     assert_eq!(world.too_many_for(1), 12);
     // the page that asks who stays keeps the rocket until enough of them do

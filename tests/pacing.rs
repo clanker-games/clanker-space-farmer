@@ -1,10 +1,11 @@
-//! The pace of the whole game: four players made of code (`tests/common/whole.rs`) go from the
+//! The pace of the whole game: six players made of code (`tests/common/whole.rs`) go from the
 //! first field on Pebble to the planet that is all theirs, by the buttons alone.
 //!
 //! `cargo test --test pacing the_whole_game -- --ignored --nocapture` prints how long each stage
 //! takes each of them, when anything new comes, and what their time went into, and writes the
 //! same to `out/pacing/NAME-SEED.json`. `WHO=straight,slow` picks some of them, `SEED=2` another
-//! game, and `SEEDS=5` plays five with each and prints their middles.
+//! game, and `SEEDS=5` plays five with each and prints their middles. `ASK=both` has every planet
+//! ask for a filled rocket and cogs, and `PRICES=45,75,110,150` sets what they cost.
 
 mod common;
 use common::whole::*;
@@ -28,6 +29,10 @@ struct Told {
     end: Option<f32>,
     /// How often they flew.
     flights: u32,
+    /// The planets as they opened: the minute, which, and what was paid.
+    opened: Vec<(f32, u32, u32)>,
+    /// All cogs that ever came in.
+    earned: u32,
 }
 
 /// What is new to a player in an event, if anything is.
@@ -62,10 +67,19 @@ fn new_in(event: &Event) -> Option<String> {
 /// A game from the title on.
 fn play(style: Style, seed: u64, minutes: u32) -> Told {
     let start = "title".into();
-    let tuning = Tuning {
+    let var = |name: &str| std::env::var(name).ok();
+    let mut tuning = Tuning {
         start,
         ..Tuning::default()
     };
+    if var("ASK").is_some_and(|ask| ask == "both") {
+        tuning.planets_ask = PlanetsAsk::RocketAndCogs;
+    }
+    if let Some(prices) = var("PRICES") {
+        for (price, n) in tuning.planet_prices.iter_mut().zip(prices.split(',')) {
+            *price = n.parse().unwrap();
+        }
+    }
     play_on(World::new(seed, tuning), style, minutes)
 }
 
@@ -82,6 +96,8 @@ fn play_on(mut w: World, style: Style, minutes: u32) -> Told {
         stuck: (0.0, 0.0),
         end: None,
         flights: 0,
+        opened: Vec::new(),
+        earned: 0,
     };
     let mut seen = BTreeSet::new();
     let mut lessons = BTreeSet::new();
@@ -91,10 +107,16 @@ fn play_on(mut w: World, style: Style, minutes: u32) -> Told {
     let trace = std::env::var("TRACE").is_ok();
     for step in 1..=minutes * 3600 {
         let now = step as f32 / 3600.0;
-        let was = w.planet;
+        let (was, had) = (w.planet, w.town.cogs);
         let input = who.input(&w);
         events.clear();
         w.step(&input, &mut events);
+        for event in &events {
+            if let Event::PlanetOpened { planet, cogs } = *event {
+                told.opened.push((now, planet, cogs));
+            }
+        }
+        told.earned += w.town.cogs.saturating_sub(had);
         if step % 300 == 0 {
             w.check_invariants().unwrap();
         }
@@ -240,7 +262,7 @@ fn print(told: &Told) {
     );
     let w = &told.world;
     println!(
-        "   {} favors, {} robots built, {} mills, flown {:b}, {} cogs left",
+        "   {} favors, {} robots built, {} mills, flown {:b}, {} cogs earned, {} left",
         Ask::ALL
             .iter()
             .filter(|&&a| w.town.told(a).stage == Stage::Done)
@@ -248,6 +270,7 @@ fn print(told: &Told) {
         w.forge.built,
         w.forge.mills,
         w.flown,
+        told.earned,
         w.town.cogs
     );
     for (i, (at, name)) in told.stages.iter().enumerate() {
@@ -264,6 +287,7 @@ fn print(told: &Told) {
             spent.join(", ")
         );
     }
+    println!("   opened: {}", opened(told));
     let mut last = 0.0;
     let firsts: Vec<String> = (told.firsts.iter())
         .map(|(at, what)| {
@@ -280,6 +304,21 @@ fn print(told: &Told) {
         })
         .collect();
     println!("   new: {}", firsts.join(" | "));
+}
+
+/// The planets in the order they opened, each with its minute and what it cost.
+fn opened(told: &Told) -> String {
+    let each: Vec<String> = (told.opened.iter())
+        .map(|(at, planet, cogs)| {
+            let paid = if *cogs > 0 {
+                format!(" for {cogs}")
+            } else {
+                String::new()
+            };
+            format!("{} {at:.1}{paid}", planet_name(*planet))
+        })
+        .collect();
+    each.join(", ")
 }
 
 /// The tables. `SEEDS=5` plays so many games with each, and the last lines are their middles.
@@ -330,6 +369,11 @@ fn the_whole_game() {
             .collect();
         if !of.is_empty() {
             println!("{}", middles(&of));
+            println!(
+                "          opened: {} | {} cogs earned",
+                opened(of[0]),
+                of[0].earned
+            );
         }
     }
 }
@@ -416,6 +460,23 @@ fn the_whole_game_keeps_its_pace() {
     let flower = told.stages.iter().position(|s| s.1 == "flower").unwrap();
     let took = told.stages[flower].0 - told.stages[bean].0;
     assert!((15.0..35.0).contains(&took), "{took}");
+}
+
+/// Whoever saves up and goes out of turn gets there too, and neither much sooner nor much later.
+#[test]
+fn whoever_skips_ahead_gets_there_too() {
+    let told = play(Style::skipper(), 1, 240);
+    let end = told.end.expect("they get there");
+    assert!((65.0..105.0).contains(&end), "{end} minutes");
+    // the farthest planet before the one that was next, and paid for
+    let paid = |p: u32| told.opened.iter().position(|o| o.1 == p && o.2 > 0);
+    let at = |p: u32| told.opened.iter().position(|o| o.1 == p);
+    assert!(
+        paid(DARK).is_some() && paid(DARK) < at(DRY),
+        "{}",
+        opened(&told)
+    );
+    assert_eq!(told.opened.len(), WILD - 1);
 }
 
 /// Saves of the game as it was before the pace was tuned, by the same player: in the middle of

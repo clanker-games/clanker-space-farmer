@@ -11,7 +11,7 @@ One tiny planet, about fifteen minutes, one question: is it fun to watch the rob
 - The word "then", on the second planet: one more blank in each order, for where a robot goes on when its first place wants nothing.
 - A big can, once 140 crops are in the rocket: it waters twelve tiles, not six. The owner, playing, wanted one by the end.
 - The weld: a clean one plows more tiles before the tractor cracks again.
-- The rocket takes 120 of each crop. Launching it opens the way to the other planets (see "Five planets").
+- The rocket takes 120 of each crop. Launching it opens the next planet (see "Opening the planets").
 
 ## Choices that were left open, and what was taken
 
@@ -55,7 +55,7 @@ The owner asked for larger planets later in the game, so that it takes longer to
 | Who lives there | Burr with his shop, Gasket | Dash's mail stop | Crumb, Blip, Dash and the post, the market, the notice board | Gasket's second boiler, Dash's mail stop | Burr, who keeps the lighthouse, Dash's mail stop |
 
 - From the rocket on Roundabout to the town is 11 seconds on foot along a road, and 5.4 on the tractor, which is quick on it.
-- Filling a rocket the first time opens the star map, where the planets are seen from space and turn slowly, each farm a green patch that grows with what is planted. From then on the rocket flies wherever you like, back too, as often as you like, and nothing has to be full.
+- Filling a rocket the first time opens the star map, where the planets are seen from space and turn slowly, each farm a green patch that grows with what is planted. From then on the rocket flies to every planet that is open, back too, as often as you like, and nothing has to be full.
 - A flight takes 40 crops along, and 20 more for each further rocket filled. What another planet wants shows on the map.
 - A farm goes on while you are away, with the robots who stay on it (see "Farms that keep running").
 - Tools, cogs, the biology table, the bench and the box of decorations fly along, and so does every robot that is not told to stay. Fields, stores, what stands on the farm and the home stay. Robots remember the orders they had on each planet.
@@ -343,6 +343,35 @@ Frames, as `sim --time` has them on a cloud machine with four cores at 1920x1080
 
 Between 240 and 480 plants it is the same to a millisecond or two, since no more fit on a screen: how close they lie decides, not how many there are. So 480 is what the ground and 28 robots are good for, and not where drawing stops it.
 
+## Opening the planets
+
+The owner wanted the planets to open one by one, with "a price to opening them on top of requirements so you can go "out of order" but you might have to save up longer". How the two go together is a proposal, and so are the numbers; they are `planets_ask` and `planet_prices` in `tuning.toml`.
+
+- Each rocket filled opens the next planet on the star map, for nothing: Cushion, Roundabout, Biscuit, Nightcap. The fifth rocket has none left to open.
+- Cogs open any planet without a rocket: 40 for the next one, 70 for the one after it, 100 for the third. A planet that was paid for moves the others one price up, so buying one after the other is no cheaper than going far at once, and a rocket filled brings the far ones nearer. The first rocket has to be filled either way, since nothing flies before that.
+- What is open stays open, and flying back and forth costs nothing.
+- Nobody can get stuck: as long as a planet is closed, there is an open one whose rocket was never filled.
+- On the star map a closed planet lies in the dark with a sleeping padlock on it and its price over it. Its card says what grows there, how many rockets it takes, how full the nearest one is, and how many cogs are missing. Opening one never sends the rocket off by the same press.
+- A neighbor asks for a crop from another planet only once that planet is open.
+- A save from before this keeps every planet it could fly to.
+
+What it does to the pace, as the players made of code have it (see "The pace of it"), the middle of five games each:
+
+| Player | Before | Now | The skybean's parcel comes |
+|---|---|---|---|
+| straight | 71 min | 71 min | 51 min, as before |
+| curious | 83 min | 83 min | 74 min, as before |
+| slow | 106 min | 106 min | 78 min, as before |
+| hopper, flies on at once and pays for the next as soon as it can | 65 min | 72 min | 29 min, where it was 16 |
+| skipper, does everything and saves up for the farthest | | 80 min | 63 min |
+| payer, does everything and pays for whatever is next | | 87 min | 64 min |
+
+- Going on by rockets alone is as long as it was, for they were filled anyway.
+- Skipping ahead is no shortcut and no trap: the whole game takes about as long, in another order. Who pays has fewer robots for it. The curious player earns about 390 cogs in a game, and 35 to 45 on a planet, so 40 is about what a planet's favors bring.
+- The skipper never got the 100 together before Cushion's rocket was full. It opened Nightcap half a minute after Roundabout, for 70, and before Biscuit.
+
+The other way to read the owner's words is a price on every planet, on top of a filled rocket: `planets_ask = "rocket_and_cogs"`. It works in the game and was timed too, three games each. Even at 15 cogs for the next planet the straight player needs 77 minutes, the curious one 95 and the slow one 127, since who only farms has next to no cogs (3 to 26 in a whole game) and has to stop at the market to earn some. So it is left off.
+
 ## The biology table
 
 The owner asked for a "biology" table to modify crops, and that some quests could have it as an option. Everything else here is a proposal; the numbers are at the end of `tuning.toml`.
@@ -496,7 +525,7 @@ What good looks like, written down before anything was changed. It is a proposal
 - No ten minutes on a planet without anything new.
 - Each growth of the skybean takes longer than the one before, and all of it a quarter to half an hour.
 
-Four players made of code go through the whole game by its buttons (`tests/common/whole.rs`), and `tests/pacing.rs` times them. None of them is a person. They know where everything is, take no wrong turn, plan their orders well and never get bored. What is slow about people is put in by hand: how much of the time their hands rest, how long they read a page the first time, how soon they look at their orders again. So the minutes are good for telling one stage from another and before from after, and a person will take longer.
+Four players made of code (six by now, the other two are in "Opening the planets") go through the whole game by its buttons (`tests/common/whole.rs`), and `tests/pacing.rs` times them. None of them is a person. They know where everything is, take no wrong turn, plan their orders well and never get bored. What is slow about people is put in by hand: how much of the time their hands rest, how long they read a page the first time, how soon they look at their orders again. So the minutes are good for telling one stage from another and before from after, and a person will take longer.
 
 | Player | What they do | Before | After |
 |---|---|---|---|
@@ -523,7 +552,7 @@ What did not stand out: farms of 200 plants do not fill a rocket twice as fast f
 
 Left as they are, for the owner to choose:
 
-- One full rocket opens all five planets, and the skybean only asks that you have been on each. So whoever flies straight on has it after a quarter of an hour, and never has to fill another rocket. Opening the planets one by one would change that, and the going back and forth.
+- One full rocket opened all five planets, so whoever flew straight on had the skybean after a quarter of an hour. Since then they open one by one: see "Opening the planets".
 - A slow player still has stretches of about ten minutes with nothing new on Biscuit and Nightcap, and one of about twelve while the skybean grows for the last time.
 
 ## For later

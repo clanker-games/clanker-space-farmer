@@ -34,6 +34,8 @@ pub struct Bot {
     pub waits: bool,
     /// It goes on down the holes, as deep as there is.
     pub deep: bool,
+    /// It keeps its cogs together, and buys nothing at the shop.
+    pub saves: bool,
     /// It has seen enough of the cave, and goes up and out.
     pub homeward: bool,
     /// The robots it builds, one after another, and what each is told.
@@ -81,6 +83,7 @@ impl Bot {
             leaves: false,
             waits: false,
             deep: false,
+            saves: false,
             homeward: false,
             builds: Vec::new(),
             beat: 0,
@@ -397,7 +400,7 @@ impl Bot {
                 return Bot::toward(w, places[i], 6.0);
             }
         }
-        if let Some(hatch) = w.map().hatch
+        if let Some(hatch) = w.map().hatch.filter(|_| !self.saves)
             && Good::ALL
                 .iter()
                 .any(|&good| !w.town.owns(good) && w.town.cogs >= w.price(good))
@@ -765,7 +768,9 @@ fn busy_here(w: &World) -> bool {
 fn favors_on(w: &World) -> Option<u32> {
     let left = |p: u32| {
         let mut asks = Ask::ALL.into_iter().filter(|a| a.card().planet == p);
-        asks.any(|a| w.town.told(a).stage != Stage::Done)
+        // what grows on a planet that is closed yet is not asked for
+        let due = |a: &Ask| a.card().pair == p || w.is_open(a.card().pair);
+        w.is_open(p) && asks.any(|a| w.town.told(a).stage != Stage::Done && due(&a))
     };
     let n = PLANETS as u32;
     // the main planet comes before the mossy one
@@ -1148,6 +1153,10 @@ pub fn fly(w: &mut World, to: u32) {
         w.cargo = Crops::pair(w.planet, [w.goal(); 2]);
         w.by_hand = w.goal() * 2 - w.by_robots;
         w.scene = Scene::Farm;
+    }
+    // what these tests are about is the flight, not what opens the planet
+    if to != YOURS && to != 0 {
+        w.opened |= 1 << to;
     }
     for i in 0..60 * 60 {
         let there = w.stars.as_ref().is_some_and(|s| s.to == to);

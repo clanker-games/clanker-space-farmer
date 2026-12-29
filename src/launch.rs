@@ -28,8 +28,7 @@ impl World {
         if self.scene_age >= CLIMB + SPACE {
             self.scene = Scene::End;
             self.scene_age = 0;
-            // from now on it flies wherever the farmer likes
-            self.flown |= 1 << crate::nth(self.planet);
+            self.rocket_was_filled(events);
             events.push(Event::Ended);
         }
     }
@@ -159,6 +158,21 @@ pub fn draw(world: &World, d: &mut DrawList) {
     }
 }
 
+/// What the filled rocket brought.
+fn what_now(world: &World) -> String {
+    let first = world.flown.count_ones() == 1;
+    let more = if first {
+        "From now on it flies back and forth"
+    } else {
+        "It takes a bigger load now"
+    };
+    match world.sprung {
+        Some((planet, _)) => format!("{more}, and {} is open.", world.name_of(planet)),
+        None if world.closed().next().is_some() => format!("{more}. Open a planet for it!"),
+        None => format!("{more}."),
+    }
+}
+
 fn card(world: &World, p: &mut Pen) {
     let up = 1.0 - smooth(world.scene_age as f32 / 30.0);
     let (x, y) = (640.0, 70.0 + up * 700.0);
@@ -234,11 +248,7 @@ fn card(world: &World, p: &mut Pen) {
         y + 482.0,
         24.0,
         BROWN_S,
-        if world.flown.count_ones() == 1 {
-            "From now on it flies wherever you like."
-        } else {
-            "Now it takes a bigger load."
-        },
+        &what_now(world),
     );
     if world.scene_age > 90 {
         letters::centered(

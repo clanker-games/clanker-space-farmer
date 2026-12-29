@@ -158,6 +158,13 @@ impl Ask {
         &CARDS[self as usize]
     }
 
+    /// Whether it can be asked yet: what is to be flown in from elsewhere waits until the planet it
+    /// grows on is open.
+    pub(crate) fn is_due(self, w: &World) -> bool {
+        let card = self.card();
+        (card.opens)(w) && (card.pair == card.planet || w.is_open(card.pair))
+    }
+
     /// The other way through it, if there is one.
     pub fn instead(self) -> Option<&'static Instead> {
         INSTEAD.iter().find(|i| i.0 == self).map(|i| &i.1)

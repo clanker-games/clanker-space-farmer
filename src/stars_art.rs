@@ -12,7 +12,7 @@ use crate::{Crop, Fares, World};
 use engine::prelude::*;
 use std::f32::consts::PI;
 
-const CARD: Rect = Rect::new(206.0, 350.0, 868.0, 288.0);
+pub(crate) const CARD: Rect = Rect::new(206.0, 350.0, 868.0, 288.0);
 
 /// Where a planet hangs on the map, and how large it is.
 pub fn ball(planet: u32) -> (Vec2, f32) {
@@ -102,7 +102,13 @@ pub fn draw(w: &World, d: &mut DrawList) {
                 p.sh1(GOLD, 1.8, ell(q.x, q.y, 4.6, 4.6));
             }
         }
+        let shut = !w.is_open(planet_);
+        if shut {
+            // nobody has a light on there yet
+            p.gloom = (NIGHT, 0.5);
+        }
         crate::space_art::planet(&mut p, w, planet_, c, r);
+        p.gloom.1 = 0.0;
         if flies {
             continue;
         }
@@ -113,10 +119,15 @@ pub fn draw(w: &World, d: &mut DrawList) {
             c.x,
             y,
             if to { 32.0 } else { 26.0 },
-            if to { GOLD_L } else { CREAM },
+            match (to, shut) {
+                (true, _) => GOLD_L,
+                (_, true) => GLOVE_S,
+                _ => CREAM,
+            },
             5.0,
             w.name_of(planet_),
         );
+        crate::opens_art::on(w, &mut p, planet_, c, r, to);
         if here {
             // the rocket stands where it is
             little_rocket(w, &mut p, c + vec2(0.0, -r - 2.0), 0.0, 0.2);
@@ -132,6 +143,8 @@ pub fn draw(w: &World, d: &mut DrawList) {
             );
         } else if let Some(left) = w.left(planet_) {
             fares(w, &mut p, left, c - vec2(0.0, r + 34.0));
+        } else if shut {
+            crate::opens_art::tag(w, &mut p, planet_, c - vec2(0.0, r + 30.0));
         } else {
             letters::inked(
                 p.d,
@@ -151,6 +164,14 @@ pub fn draw(w: &World, d: &mut DrawList) {
     }
     crate::pups_page::fleet(w, &mut p, &ball, 0.6);
     load(w, &mut p, s);
+    if !w.is_open(s.to) {
+        let words = match w.may_open(s.to) {
+            Ok(_) => "Arrows look at the others    {a} Open it    {b} Stay",
+            Err(_) => "Arrows look at the others    {b} Stay",
+        };
+        pill(&mut p, 640.0, words);
+        return;
+    }
     pill(
         &mut p,
         640.0,
@@ -251,6 +272,9 @@ fn crosses(w: &World, p: &mut Pen, s: &crate::Stars) {
 fn load(w: &World, p: &mut Pen, s: &crate::Stars) {
     p.tag("load", 0)
         .sh1(CREAM, 4.0, rr(CARD.x, CARD.y, CARD.w, CARD.h, 24.0));
+    if !w.is_open(s.to) {
+        return crate::opens_art::card(w, p, s.to);
+    }
     let words = format!("To {}", w.name_of(s.to));
     letters::text(
         p.d,

@@ -9,6 +9,13 @@ next_goal = 160            # the same on Cushion
 main_goal = 200            # and on the main one
 dry_goal = 180             # and on Biscuit, the dry one
 dark_goal = 180            # and on Nightcap, the dark one
+# How the planets open, one by one: Cushion, Roundabout, Biscuit, Nightcap. "rocket_or_cogs": each
+# rocket filled opens the next one for nothing, and cogs open any of them out of turn.
+# "rocket_and_cogs": each rocket filled lets you open one, whichever you like, for the cogs.
+planets_ask = "rocket_or_cogs"
+# Cogs for the next closed planet, and for those one, two and three farther on. Each planet that
+# was paid for and got no rocket moves the rest one price up.
+planet_prices = [40, 70, 100, 130]
 hold = [40, 20]            # crops a flight takes along, and how many more for each further rocket filled
 # The rocket's pups, small rockets that fly loads by themselves: one for each rocket filled.
 pup_load = 20              # crops one carries at a time

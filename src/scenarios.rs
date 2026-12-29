@@ -361,6 +361,42 @@ pub fn build(world: &mut World, name: &str) {
             world.open_stars(false, &mut Vec::new());
             return;
         }
+        // Pebble's rocket has flown and Cushion's is on its way: the star map with a planet out of
+        // turn that costs too much yet, the same with cogs enough, Cushion's rocket just filled,
+        // and the farmer by the rocket on Cushion with everything but the first two closed
+        "closed" | "closed_ready" | "closed_opens" | "closed_farm" => {
+            robots(world);
+            world.give_big_can();
+            fill(world);
+            world.store = [120, 120, 0, 0, 0, 0, 0, 0, 0, 0];
+            world.flown = 0b1;
+            world.fly_to(1, [0; crate::CROPS]);
+            world.news = None;
+            world.learn_then();
+            for (i, r) in world.robots.iter_mut().enumerate() {
+                r.ordered = true;
+                r.nap = None;
+                r.order.pond = i as u8 % 2;
+            }
+            world.town.cogs = if name == "closed" { 52 } else { 130 };
+            world.cargo = crate::Crops::pair(1, [104, 71]);
+            world.by_robots = 175;
+            world.store[2] = 104;
+            world.store[3] = 71;
+            if name == "closed_opens" {
+                fill(world);
+                world.opened = 0b10;
+                world.rocket_was_filled(&mut Vec::new());
+                world.open_stars(true, &mut Vec::new());
+                return;
+            }
+            world.opened = 0b10;
+            world.farmer.pos = crate::DOOR + vec2(0.0, 20.0);
+            if name != "closed_farm" {
+                world.open_stars_to(DARK, false, &mut Vec::new());
+                return;
+            }
+        }
         "home" | "home_decorate" => {
             garden(world);
             world.home.paper = 1;
@@ -1253,7 +1289,7 @@ pub fn build(world: &mut World, name: &str) {
             robots(world);
             fill(world);
             world.scene = Scene::End;
-            world.flown |= 1;
+            world.rocket_was_filled(&mut Vec::new());
             world.steps = 14 * 3600 + 1200;
             return;
         }

@@ -9,6 +9,16 @@
 use super::*;
 use std::collections::BTreeSet;
 
+/// What somebody spends cogs on planets for. Whoever has to pay for one does, whatever this says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pays {
+    Never,
+    /// The next one, as soon as they can.
+    Next,
+    /// They save up for the one farthest off.
+    Farthest,
+}
+
 /// How somebody plays.
 #[derive(Clone, Debug)]
 pub struct Style {
@@ -31,6 +41,8 @@ pub struct Style {
     pub all: bool,
     /// They fill each rocket before they fly on, and do not just have a look at every planet.
     pub fills: bool,
+    /// Planets they open with cogs.
+    pub pays: Pays,
 }
 
 impl Style {
@@ -47,6 +59,7 @@ impl Style {
             pipes: 99,
             all: false,
             fills: true,
+            pays: Pays::Never,
         }
     }
 
@@ -63,6 +76,7 @@ impl Style {
             pipes: 99,
             all: true,
             fills: true,
+            pays: Pays::Never,
         }
     }
 
@@ -79,6 +93,7 @@ impl Style {
             pipes: 4,
             all: false,
             fills: true,
+            pays: Pays::Never,
         }
     }
 
@@ -87,16 +102,37 @@ impl Style {
         Style {
             name: "hopper",
             fills: false,
+            pays: Pays::Next,
             ..Style::straight()
         }
     }
 
-    pub fn all() -> [Style; 4] {
+    /// Does all there is and spends nothing until the farthest planet is open, and then the next.
+    pub fn skipper() -> Style {
+        Style {
+            name: "skipper",
+            pays: Pays::Farthest,
+            ..Style::curious()
+        }
+    }
+
+    /// The same, but pays for whatever comes next.
+    pub fn payer() -> Style {
+        Style {
+            name: "payer",
+            pays: Pays::Next,
+            ..Style::curious()
+        }
+    }
+
+    pub fn all() -> [Style; 6] {
         [
             Style::straight(),
             Style::curious(),
             Style::slow(),
             Style::hopper(),
+            Style::skipper(),
+            Style::payer(),
         ]
     }
 }
@@ -196,10 +232,28 @@ fn click(at: Vec2, tap: bool) -> Input {
 /// one after another.
 fn next_new(w: &World) -> Option<u32> {
     let points = w.stars.as_ref().map(|s| s.to);
-    let new = |p: &u32| !w.been(*p);
+    let new = |p: &u32| !w.been(*p) && w.is_open(*p);
     points
         .filter(new)
         .or_else(|| (0..WILD as u32).find(|p| new(p)))
+}
+
+/// Sells whatever the stall takes, and goes.
+fn sells(w: &World, tap: bool) -> Input {
+    let deals = w.deals();
+    let sold = [Deal::Far, Deal::SellFirst, Deal::SellSecond];
+    let i = (deals.iter()).position(|&d| sold.contains(&d) && w.can_trade(d));
+    match i {
+        Some(i) if i as u32 == w.pick => tapped(PRESS, tap),
+        Some(_) => tapped(
+            Input {
+                down: true,
+                ..Input::NONE
+            },
+            tap,
+        ),
+        None => tapped(BACK, tap),
+    }
 }
 
 impl Player {
@@ -322,7 +376,14 @@ impl Player {
                     self.spent = Spent::Rests;
                     return Input::NONE;
                 }
-                let input = self.farm(w, tap);
+                let mut input = self.farm(w, tap);
+                // the bench and the door are nearer than what they are after now and then
+                let unasked = match w.chore() {
+                    Ok(Chore::Forge) => self.next_robot(w).is_none() && !self.wants_a_mill(w),
+                    Ok(Chore::Fly) => self.goal.is_none(),
+                    _ => false,
+                };
+                input.a &= driving || !unasked;
                 if driving {
                     return input;
                 }
@@ -336,6 +397,7 @@ impl Player {
             Scene::Stars => self.stars(w, tap),
             Scene::Stay => self.stay(w, tap),
             Scene::Forge => self.forge(w, tap),
+            Scene::Stall => sells(w, tap),
             Scene::Routes => self.routes(w, tap),
             Scene::Talk => {
                 self.spent = Spent::Calls;
@@ -474,7 +536,62 @@ impl Player {
         self.goal
             .filter(|&p| p != w.planet)
             .or_else(|| next_new(w))
-            .unwrap_or(MAIN)
+            .or_else(|| self.saves_for(w).filter(|&p| w.may_open(p).is_ok()))
+            .or_else(|| self.unfilled(w))
+            .unwrap_or(if w.is_open(MAIN) { MAIN } else { 0 })
+    }
+
+    /// An open planet whose rocket still waits, as long as that would open another.
+    fn unfilled(&self, w: &World) -> Option<u32> {
+        let mut there = w.open_planets().filter(|_| w.closed().next().is_some());
+        there.find(|&p| w.flown & (1 << p) == 0)
+    }
+
+    /// The closed planet they put cogs by for, if they do.
+    fn saves_for(&self, w: &World) -> Option<u32> {
+        if w.flown == 0 {
+            return None;
+        }
+        // what a rocket has already opened is seen first
+        if next_new(w).is_some_and(|p| p != w.planet) {
+            return None;
+        }
+        // nothing opens for whoever only fills rockets
+        let has_to = w.tuning.planets_ask == PlanetsAsk::RocketAndCogs && w.has_a_rocket_for_it();
+        match self.style.pays {
+            Pays::Farthest => w.closed().last(),
+            Pays::Next => w.closed().next(),
+            Pays::Never => w.closed().next().filter(|_| has_to),
+        }
+    }
+
+    /// To the rocket with cogs enough for a planet, or to the stall to earn some.
+    fn earns(&mut self, w: &World, tap: bool) -> Option<Input> {
+        let to = self.saves_for(w)?;
+        if w.may_open(to).is_ok() {
+            self.goal = Some(to);
+            return Some(self.goes_to_the_rocket(w, tap));
+        }
+        let Some(at) = w.stall() else {
+            // with nothing else left to do, to where there is one, with a load to sell
+            let stuck = w.tuning.planets_ask == PlanetsAsk::RocketAndCogs && w.has_flown();
+            if stuck && w.crops().iter().any(|&c| w.stored(c) >= 20) {
+                self.goal = Some(if w.is_open(MAIN) { MAIN } else { 0 });
+                return Some(self.goes_to_the_rocket(w, tap));
+            }
+            return None;
+        };
+        let has = w.farmer.basket.of(w.planet).iter().any(|&n| n >= 4) && self.sells_here(w);
+        if has || w.can_trade(Deal::Far) {
+            self.spent = Spent::Calls;
+            return Some(Bot::toward(w, at, 14.0).unwrap_or(tapped(PRESS, tap)));
+        }
+        None
+    }
+
+    /// The rocket here wants nothing more, so what they pick goes to the stall.
+    fn sells_here(&self, w: &World) -> bool {
+        w.has_flown() && w.stall().is_some() && self.saves_for(w).is_some()
     }
 
     fn stars(&mut self, w: &World, tap: bool) -> Input {
@@ -492,6 +609,10 @@ impl Player {
             return tapped(BACK, tap);
         }
         self.goal = Some(to);
+        if s.to == to && w.may_open(to).is_err() && !w.is_open(to) {
+            self.goal = None;
+            return tapped(BACK, tap);
+        }
         if s.row != 0 {
             return tapped(
                 Input {
@@ -722,6 +843,10 @@ impl Player {
         };
         let price = |p: RobotPart| if there(p) { 0 } else { w.tuning.price_of(p) };
         let costs = |tool: &Kind| parts(*tool).map(price).iter().sum::<u32>();
+        // whoever saves up builds of what lies in the drawers
+        if self.saves(w) && costs(&Kind::Planter) + costs(&Kind::Hauler) > 0 {
+            return None;
+        }
         // fields are what wants most hands, and one oil can is enough
         let has = |k: Kind| w.robots.iter().filter(|r| r.kind == k).count();
         let more = |k: Kind| usize::from(k == Kind::Hauler);
@@ -735,9 +860,15 @@ impl Player {
             .map(parts)
     }
 
+    /// Whether nothing is spent on anything but planets just now.
+    fn saves(&self, w: &World) -> bool {
+        self.style.pays != Pays::Never && w.flown != 0 && w.closed().next().is_some()
+    }
+
     fn wants_a_mill(&self, w: &World) -> bool {
         w.forge.open
             && self.style.all
+            && !self.saves(w)
             && w.crew().count() as u32 >= w.power()
             && w.mill_costs().is_some_and(|n| n <= w.town.cogs)
     }
@@ -807,9 +938,21 @@ impl Player {
                 return input;
             }
         }
+        if told && let Some(input) = self.earns(w, tap) {
+            return input;
+        }
+        // nothing more to do here for the next planet, and a rocket waits elsewhere
+        if told
+            && w.has_flown()
+            && self.saves_for(w).is_none()
+            && let Some(to) = next_new(w).or_else(|| self.unfilled(w))
+        {
+            self.goal = Some(to);
+            return self.goes_to_the_rocket(w, tap);
+        }
         // a look at each planet, and on
         if !self.style.fills && w.flown != 0 && told && !w.bean.came {
-            let new = (0..WILD as u32).find(|&p| !w.been(p));
+            let new = (0..WILD as u32).find(|&p| !w.been(p) && w.is_open(p));
             if self.here > 60 * 60
                 && let Some(to) = new
             {
@@ -863,6 +1006,7 @@ impl Player {
         // nobody spends a whole day on their neighbors: half of the time at most
         let calls = self.calls < 60 * 60 || self.errand > self.calls;
         self.errand += 1;
+        self.bot.saves = self.saves(w);
         if calls {
             let input = (self.bot.call_round(w, tap)).or_else(|| self.bot.errand(w, tap));
             if input.is_some() {
@@ -888,6 +1032,9 @@ impl Player {
             return Some(Bot::toward(w, mouth + vec2(0.0, 14.0), 26.0).unwrap_or(press));
         }
         self.spent = Spent::Builds;
+        if self.saves(w) {
+            return None;
+        }
         // a larger wheel, more lamps, a larger lens
         if let (Some(n), Some(well)) = (w.next_wheel(), w.map().well)
             && n <= w.town.cogs
@@ -1094,6 +1241,10 @@ impl Player {
         let to_hopper = || Bot::toward(w, HOPPER + vec2(20.0, 24.0), 20.0).unwrap_or(PRESS);
         let carries = w.farmer.carries();
         if carries >= w.basket_room() {
+            if self.sells_here(w) {
+                // it is sold already, or nobody has robots to tell yet
+                return self.earns(w, tap).unwrap_or_else(to_hopper);
+            }
             return to_hopper();
         }
         let [a, b] = self.wants(w);

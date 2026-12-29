@@ -478,6 +478,8 @@ fn a_save_keeps_the_days_and_an_older_one_gets_them() {
 #[test]
 fn two_weeks_of_talk_do_not_repeat() {
     let mut world = at("farm");
+    // they are here for the talk, not for the rockets
+    world.opened = 0b1_1110;
     let mut bot = Bot::new();
     (bot.neighbor, bot.friendly, bot.flies_on) = (true, true, true);
     let out = diary(&mut world, &mut bot, 14);
@@ -509,6 +511,7 @@ fn two_weeks_of_talk_do_not_repeat() {
 #[ignore]
 fn write_a_diary() {
     let mut world = at("farm");
+    world.opened = 0b1_1110;
     let mut bot = Bot::new();
     (bot.neighbor, bot.friendly, bot.flies_on) = (true, true, true);
     let days = std::env::var("DAYS").map_or(14, |d| d.parse().unwrap());

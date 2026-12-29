@@ -1,11 +1,12 @@
 //! Between the planets. A farm the farmer leaves goes on by itself (`afar.rs`) with the robots who
 //! stay there, and nothing is ever lost or missed by going: `Left` is what stays, and all else
-//! comes along. Once a rocket has been filled it flies wherever the farmer likes, both ways and
-//! as often as they like, and takes a load of crops from the store beside it. Nothing here draws
-//! from `World::rng`.
+//! comes along. Once a rocket has been filled it flies to every planet that is open (`opens.rs`),
+//! both ways and as often as the farmer likes, and takes a load of crops from the store beside it.
+//! Nothing here draws from `World::rng`.
 
 use crate::afar::Left;
 use crate::asks::Need;
+use crate::opens::{LOCKS, SPRINGS};
 use crate::planet::*;
 use crate::robots::Robot;
 use crate::{CROPS, Crop, Event, News, Scene, Stage, World, lessons};
@@ -38,11 +39,11 @@ impl World {
         self.on_own() || self.flown & (1 << nth(self.planet)) != 0
     }
 
-    /// The planets there are to fly to: all of them, once any rocket has been filled, and the
-    /// farmer's own once the skybean's seed has come to rest.
+    /// The planets there are to fly to: those that are open, once any rocket has been filled, and
+    /// the farmer's own once the skybean's seed has come to rest.
     pub fn open_planets(&self) -> impl Iterator<Item = u32> + '_ {
         self.there_are()
-            .filter(|&p| p != self.planet && self.flown != 0)
+            .filter(|&p| p != self.planet && self.flown != 0 && self.is_open(p))
     }
 
     /// Whether the farmer ever was on a planet.
@@ -106,7 +107,7 @@ impl World {
             };
             // what is asked for only after something else can wait for the next flight
             let open = told.stage == Stage::Taken
-                || (card.opens)(self)
+                || ask.is_due(self)
                     && (card.after).is_none_or(|a| self.town.told(a).stage == Stage::Done);
             if !open {
                 continue;
@@ -166,7 +167,17 @@ impl World {
             return main;
         }
         let been: Vec<u32> = self.open_planets().filter(|&p| self.been(p)).collect();
-        been.last().copied().or(open.next()).unwrap_or(0)
+        let open = been.last().copied().or(open.next());
+        open.or(self.closed().next()).unwrap_or(0)
+    }
+
+    /// The load the star map begins with: none for a planet that is closed.
+    fn load_for(&self, to: u32) -> [u32; CROPS] {
+        if self.is_open(to) {
+            self.usual_load(to)
+        } else {
+            [0; CROPS]
+        }
     }
 
     /// The crops there are to load, and any that lie in the load already.
@@ -186,7 +197,7 @@ impl World {
         self.stars = Some(Stars {
             to,
             row: 0,
-            load: self.usual_load(to),
+            load: self.load_for(to),
             up,
             flies: 0,
         });
@@ -223,13 +234,21 @@ impl World {
             self.stars = Some(s);
             return;
         }
-        let there: Vec<u32> = self.open_planets().collect();
-        let crops = self.loadable();
+        if let Some((_, age)) = &mut self.sprung {
+            *age += 1;
+            if *age > SPRINGS {
+                self.sprung = None;
+            }
+        }
+        // the closed ones can be looked at too, and there is nothing to load for them
+        let there: Vec<u32> = self.there_are().filter(|&p| p != self.planet).collect();
+        let shut = !self.is_open(s.to);
+        let crops = if shut { Vec::new() } else { self.loadable() };
         // the last rows lead to the pups' routes, and to who stays
         let routes = crops.len() as u32 + 1;
-        let routed = !self.pups.is_empty() && !s.up;
+        let routed = !self.pups.is_empty() && !s.up && !shut;
         let who = routes + u32::from(routed);
-        let rows = who + u32::from(!self.robots.is_empty());
+        let rows = who + u32::from(!self.robots.is_empty() && !shut);
         let was = (s.to, s.row, s.load);
         if pressed.down {
             s.row = (s.row + 1) % rows;
@@ -240,7 +259,7 @@ impl World {
         let way = i32::from(pressed.right) - i32::from(pressed.left);
         let choose = |s: &mut Stars, to: u32| {
             s.to = to;
-            s.load = self.usual_load(to);
+            s.load = self.load_for(to);
         };
         if way != 0 && s.row == 0 {
             let at = there.iter().position(|&p| p == s.to).unwrap_or(0) as i32;
@@ -293,6 +312,18 @@ impl World {
         if turns {
             self.open_routes(Some(s.to), events);
             return;
+        }
+        if goes && !self.is_open(s.to) {
+            // the first press opens it, and the next one flies
+            if self.buy_planet(s.to, events) {
+                s.load = self.usual_load(s.to);
+            }
+            self.stars = Some(s);
+            return;
+        }
+        if self.sprung.is_some_and(|(p, age)| p == s.to && age < 20) {
+            // whoever presses twice does not fly by mistake
+            goes = false;
         }
         if goes && (!self.has_asked() || self.too_many_for(s.to) > 0) {
             // once on every farm it asks by itself, and when some have to stay
@@ -481,6 +512,7 @@ impl World {
         self.asked = was.asked;
         self.clock = was.clock;
         self.flown = was.flown;
+        self.opened = was.opened | (1 << self.planet) & LOCKS;
         self.scene = Scene::Farm;
         self.away = was.away;
         self.away.push(left);

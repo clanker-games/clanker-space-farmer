@@ -125,6 +125,8 @@ fn cargo(w: &World, p: &mut Pen) {
     } else if !w.knows_then && w.farms() >= w.tuning.then_at[0] {
         let left = w.tuning.then_at[1].saturating_sub(w.cargo.sum());
         format!("{left} more teach robots a word")
+    } else if let Some(next) = w.next_to_open() {
+        format!("Full, it opens {}", w.name_of(next))
     } else {
         "Fill the rocket".to_string()
     };
@@ -552,6 +554,18 @@ pub fn while_away(planet: u32, came: crate::Crops, cogs: u32, robots: u32) -> St
     }
 }
 
+/// What there is to say of a planet in one line.
+pub(crate) fn planet_says(planet: u32) -> &'static str {
+    match planet {
+        0 => "The old street, and the first field you ever plowed.",
+        1 => "Soft moss, bells on poles, and nobody in a hurry.",
+        DRY => "Baked hard and red. One well, one pump, and a lot of hose.",
+        DARK => "Always bedtime. Crops grow by lamplight, and the rest sleep.",
+        YOURS => "All of it yours. No beds, no stakes. Plow wherever you like.",
+        _ => "The big one. Town is down the road, past the windmill.",
+    }
+}
+
 pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
     let k = (age as f32 / 12.0)
         .min(1.0)
@@ -572,17 +586,7 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
             format!("{}'s rocket is full!", w.name_of(planet)),
             "The robots there filled it by themselves. Go and fly it.",
         ),
-        News::At(planet) => (
-            w.name_of(planet).to_string(),
-            match planet {
-                0 => "The old street, and the first field you ever plowed.",
-                1 => "Soft moss, bells on poles, and nobody in a hurry.",
-                DRY => "Baked hard and red. One well, one pump, and a lot of hose.",
-                DARK => "Always bedtime. Crops grow by lamplight, and the rest sleep.",
-                YOURS => "All of it yours. No beds, no stakes. Plow wherever you like.",
-                _ => "The big one. Town is down the road, past the windmill.",
-            },
-        ),
+        News::At(planet) => (w.name_of(planet).to_string(), planet_says(planet)),
         News::Pup(n) => (
             if n == 1 {
                 "Your rocket has a pup!".into()

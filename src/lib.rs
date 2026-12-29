@@ -67,6 +67,8 @@ mod moth;
 mod moth_art;
 mod moths;
 mod nightcap;
+mod opens;
+mod opens_art;
 mod orders;
 mod panel;
 mod parts;
@@ -154,6 +156,7 @@ pub use life::{
 };
 pub use mender::{Fix, Knack, Pans, TRAYS, Tray};
 pub use moths::Moth;
+pub use opens::{PlanetsAsk, SPRINGS, Shut};
 pub use orders::{Blank, Mend, Order, Rule, Then, Trade, What, When};
 pub use parts::{Body as RobotBody, COATS, Make, Mover, PARTS, Part as RobotPart};
 pub use pest_art::{Antic, Vermin};
@@ -170,6 +173,7 @@ pub use sew_page::Sewing;
 pub use sheet::SHEETS;
 pub use spouts::{Spout, spout, spouts};
 pub use stall::{Deal, STALL};
+pub use stars_art::{ball as star_ball, go_button as stars_go};
 pub use stay::{Split, Staying, stay_go, stay_place, stay_split};
 pub use talk::{Beat, Talk};
 pub use town::*;
@@ -193,6 +197,8 @@ pub struct Tuning {
     pub main_goal: u32,
     pub dry_goal: u32,
     pub dark_goal: u32,
+    pub planets_ask: PlanetsAsk,
+    pub planet_prices: [u32; WILD - 1],
     pub hold: [u32; 2],
     pub pup_load: u32,
     pub pup_flight: f32,
@@ -500,6 +506,11 @@ pub enum Event {
     Launched,
     Away,
     Ended,
+    /// A planet is open from now on, for so many cogs or for a filled rocket.
+    PlanetOpened {
+        planet: u32,
+        cogs: u32,
+    },
     /// The rocket came down on the next planet.
     Landed,
     /// The rocket has a pup, the `n`th.
@@ -1385,6 +1396,13 @@ pub struct World {
     pub store: [u32; CROPS],
     /// The planets a rocket was filled on, a bit for each.
     pub flown: u32,
+    /// The planets that are open, a bit for each: see `opens.rs`.
+    #[serde(default)]
+    pub opened: u32,
+    /// The one that opened last, until the farmer has seen it on the star map, and the steps its
+    /// lock has been off there.
+    #[serde(default)]
+    pub sprung: Option<(u32, u32)>,
     /// The farms the farmer is not on, which go on by themselves, and whether one of them has its
     /// step just now.
     pub away: Vec<Left>,
@@ -1608,6 +1626,8 @@ impl World {
             home: Home::default(),
             store: [0; CROPS],
             flown: 0,
+            opened: 0,
+            sprung: None,
             away: Vec::new(),
             afar: false,
             staying: None,
@@ -2006,6 +2026,7 @@ impl Game for World {
         let start = tuning.start.clone();
         let mut world = World::blank(seed, tuning);
         scenarios::build(&mut world, &start);
+        world.open_as_flown();
         world
     }
 
@@ -2250,6 +2271,7 @@ impl Game for World {
                 | Event::IronOn { .. }
                 | Event::Round
                 | Event::Landed
+                | Event::PlanetOpened { .. }
                 | Event::FirstBox
                 | Event::GotPiece { .. }
                 | Event::BoughtPiece { .. }
@@ -2325,6 +2347,7 @@ impl Game for World {
         self.check_lab()?;
         self.check_forge()?;
         self.check_away()?;
+        self.check_opened()?;
         self.check_water()?;
         self.check_lights()?;
         self.check_pups()?;
@@ -2541,6 +2564,7 @@ impl Game for World {
                 "news"
             }
             Event::MillUp | Event::Wheeled { .. } => "spin",
+            Event::PlanetOpened { .. } => "closer",
             Event::HoseTaken { .. } => "take_up",
             Event::HoseDropped { .. } => "put_away",
             Event::PipeLaid { .. } => "squirt",

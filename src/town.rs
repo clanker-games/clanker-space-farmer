@@ -393,7 +393,7 @@ impl World {
                 && card
                     .after
                     .is_none_or(|b| self.town.told(b).stage == Stage::Done)
-                && (card.opens)(self)
+                && a.is_due(self)
         })
     }
 
