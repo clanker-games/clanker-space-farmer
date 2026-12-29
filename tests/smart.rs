@@ -438,12 +438,7 @@ fn the_box_comes_once_the_rocket_has_flown() {
         },
     );
     assert!(!world.forge.chips.open);
-    // back from two more, with enough in this rocket but for the next few crops
-    let [farm, n] = world.tuning.chips_at;
-    world.flown = 0b1101;
-    assert_eq!(world.farms(), farm);
-    world.cargo = Crops::pair(world.planet, [n / 2, n - n / 2 - 1]);
-    (world.by_hand, world.by_robots) = (0, n - 1);
+    assert_eq!(world.farms(), world.tuning.chips_at[0]);
     events.clear();
     for _ in 0..60 * 20 {
         world.step(&Input::NONE, &mut events);

@@ -1033,6 +1033,13 @@ pub fn build(world: &mut World, name: &str) {
                     "meadow"
                 },
             );
+            if name == "chips_first" {
+                // the fourth farm, and a few crops short of what brings the box
+                world.flown |= 0b1100;
+                let n = world.tuning.chips_at[1].saturating_sub(4);
+                world.cargo = crate::Crops::pair(world.planet, [n / 2, n - n / 2]);
+                [world.by_hand, world.by_robots] = [0, n];
+            }
             seen(world);
             world.town.cogs = 14;
             for told in ["then", "pups", "quirks", "build", "ring", "next_short"] {
