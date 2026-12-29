@@ -309,7 +309,7 @@ pub(crate) fn ground(look: &Look, p: &mut Pen) {
         }
     }
     for &(k, q) in &seen {
-        let bright = w.sewn[k] < 1.4 && (w.sewn[k] * 9.0) as u32 % 2 == 0;
+        let bright = w.sewn[k] < 1.4 && ((w.sewn[k] * 9.0) as u32).is_multiple_of(2);
         let color = if bright { GOLD_L } else { THREAD };
         for stitch in &cuts()[k].stitches {
             p.fill(color, &stitch.map(|e| q + e));

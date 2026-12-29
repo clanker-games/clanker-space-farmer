@@ -316,9 +316,31 @@ The game's one big project, for whoever has been on all five planets. There was 
 - The farmer gives it all there is with one press. Robots with nothing to do carry armfuls from the store on their heads, also while the farmer is on another planet. A pup told to carry "whatever is asked for" brings Roundabout what the bean lacks. What a neighbor there wants for a favor is left in the store.
 - Full, it needs an iron hoop to grow in, welded by the farmer or by a repair robot. A poor weld holds as well, with a plaster on it. Then it shoots up.
 - Each growth has one of the neighbors to look after it, who stands by it, talks about it and has a present: Dash a fourth rocket pup, Gasket two lanterns that are light for two more robots, Burr pods so that every pup carries ten more, Blip two lanterns more, and Crumb the last one before it flowers.
-- At the end it flowers up in space with everybody on its leaves, and every crop on every farm grows a quarter faster in its light. One seed flies off among the stars. That is where the last planet, one that is all the farmer's own, is to come from: `World::seed_planet` says which planet grows there, and is none until there is one.
+- At the end it flowers up in space with everybody on its leaves, and every crop on every farm grows a quarter faster in its light. One seed flies off among the stars. It comes to rest, and swells up into the last planet, the next section.
 
 How long it takes: a farm with four robots brings in about twenty crops a minute, so the 320 to 360 crops asked of each farm are sixteen to eighteen minutes of farming if every farm has a crew of its own, and longer with twelve robots shared by all five. No person has played it.
+
+## The last planet
+
+The owner's idea: "we could add a final planet that you own the whole thing too then you can do whatevr you want anywhere". He agreed to the skybean opening it. The rest here is a proposal.
+
+- It is a ball of plain cloth stitched together out of 56 patches, with pins for trees, lost buttons for ponds, and reels, shears, a thimble and a pincushion as large as houses. From space a needle goes round it on its thread. It has a home, a forge, the biology table, a market cart and a mailbox, and no cave, no neighbor's house and no favor that waits there. Whoever knows the farmer well drops by, as elsewhere.
+- Nothing is staked out and no bed is made. The plow goes nearly anywhere: about three times as much open ground as the farm holds, on every patch. It holds 480 plants, in up to twelve fields with a flag each, and 28 robots, more than any other. With all five windmills there is light for 24 of parts, beside the four that wake by themselves. The crates, the landing ring and the like stand where they stand.
+- All ten crops grow there, any of them on any patch. The seed button opens a tray with all of them in it.
+- What it looks like is the farmer's doing, and that is the reason to be there. When ten more of one planet's crops than of the others' have been picked on a patch, it takes on that planet's ground, with what stands and grows on it. The first time, that ground is the farmer's to keep, and the sewing machine lays it on any patch, or plain cloth. What was laid by hand stays, and any patch can be told to stay as it is.
+- A crop grows 1.15 times as fast on its own planet's ground. That is little on purpose, so nobody has to sort their fields by it. Nothing there is asked for, runs out or goes wrong, and a mixed patch simply stays as it is.
+- The farmer names it: one of sixteen names, by the machine.
+- The light of the flower still makes crops grow a quarter faster on every farm, this one too, so it is a present and not the price of the planet. A save in which the skybean flowered before there was a planet sees the flower open once more and gets it.
+
+Frames, as `sim --time` has them on a cloud machine with four cores at 1920x1080. "Bands" is the engine's branch that draws on all cores.
+
+| Farm | plain engine | with bands |
+|---|---|---|
+| Roundabout, 300 plants and 24 robots | 37 to 43 ms | 14 to 15 ms |
+| The last planet after some weeks, 152 plants | 39 to 40 ms | 15 to 17 ms |
+| The last planet full, 480 plants laid as close about the rocket as they go, 28 robots, 23 decorations | 63 to 66 ms | 23 to 24 ms |
+
+Between 240 and 480 plants it is the same to a millisecond or two, since no more fit on a screen: how close they lie decides, not how many there are. So 480 is what the ground and 28 robots are good for, and not where drawing stops it.
 
 ## The biology table
 

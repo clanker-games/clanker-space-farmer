@@ -210,7 +210,7 @@ fn the_plow_goes_anywhere() {
     let open: Vec<(u8, u8)> = (map.open_cells().into_iter())
         .filter(|&c| world.may_plow(c).is_ok())
         .collect();
-    let most = world.tuning.own[HERS as usize] as usize;
+    let most = world.tuning.own[HERS as usize];
     assert!(open.len() > most * 3, "{} for {most}", open.len());
     let mut on = [0; PATCHES];
     for &c in &open {
