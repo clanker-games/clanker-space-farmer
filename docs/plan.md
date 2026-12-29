@@ -315,6 +315,7 @@ The owner liked how Slime Rancher's drones are told what to do, asked for some c
 | ten tiles are bare | the planter | sow a field in one go |
 | somebody can hardly walk | the oiler | save the oil |
 
+- The first order always goes first. A picker told pinkroots first and bellvines otherwise leaves the vines while a root is ripe, unless a rule holds it back.
 - A rule holds back what a robot begins. A job begun is ended, and what it carries is delivered first. While it waits it says for what.
 - What the old orders could not say: "Plant pinkroots in every field, only when the rocket is short of pinkroots. Otherwise, plant bellvines in every field." Four robots with nobody there, for sixteen minutes, with the planter told one crop and then told this:
 

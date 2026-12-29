@@ -764,43 +764,34 @@ fn search() {
     }
 }
 
+/// Farms to set against them, by name.
 fn smart() -> Vec<(&'static str, Vec<Told>)> {
-    let every = |what| order(what, 3, 0, 0, false, false);
-    let water = (every(ANY), None);
-    let pick = (every(ANY), None);
-    let haul = (then(order(ANY, 0, 0, 0, false, false), 1), None);
-    let short = |k: bool| {
-        let what = if k { What::Berries } else { What::Melons };
-        when(every(what), When::Rocket, k)
+    let needed = |order: Order| when(order, When::Needed, false);
+    let short = |order: Order, second: bool| when(order, When::Rocket, second);
+    let every = |what, crate_| order(what, 3, 0, crate_, false, false);
+    let old = (order(What::Melons, 3, 0, 0, false, false), None);
+    // the picker sorts them into two crates, and first what the rocket is short of
+    let sorts = (
+        short(every(What::Berries, 1), true),
+        Some(needed(every(What::Melons, 0))),
+    );
+    let hauls = (
+        when(order(ANY, 0, 0, 1, false, false), When::BlueCrate, true),
+        Some(needed(then(order(ANY, 0, 0, 0, false, false), 1))),
+    );
+    let with = |picker: Option<Told>, hauler: Option<Told>| {
+        let mut told = everywhere(evens_out());
+        told[1] = picker.unwrap_or(told[1]);
+        told[3] = hauler.unwrap_or(told[3]);
+        told.to_vec()
     };
     vec![
+        ("one order each", everywhere(old).to_vec()),
+        ("the planter evens out", with(None, None)),
+        ("and the picker sorts", with(Some(sorts), None)),
         (
-            "plain",
-            vec![water, pick, (every(What::Melons), None), haul],
-        ),
-        (
-            "balance",
-            vec![
-                water,
-                pick,
-                (
-                    short(false),
-                    Some(when(every(What::Berries), When::Needed, false)),
-                ),
-                haul,
-            ],
-        ),
-        (
-            "balance2",
-            vec![
-                water,
-                pick,
-                (
-                    short(true),
-                    Some(when(every(What::Melons), When::Needed, false)),
-                ),
-                haul,
-            ],
+            "and the hauler minds the crates",
+            with(Some(sorts), Some(hauls)),
         ),
     ]
 }

@@ -1277,8 +1277,8 @@ fn crew(world: &mut World) {
 }
 
 /// The four that came with the rocket have chips, and a second order each or a rule: the planter
-/// evens out the two crops, the picker keeps them in a crate each, the hauler empties whichever
-/// is worth the trip, and the waterer sees to both fields.
+/// evens out the two crops, the picker sorts them into a crate each and begins with what the
+/// rocket is short of, and the hauler goes first to the crate that is filling up.
 fn smart(world: &mut World) {
     use crate::orders::{Order, Rule, Then, When};
     let told = |what, field, crate_, when, so| Order {
@@ -1293,7 +1293,7 @@ fn smart(world: &mut World) {
     let orders = [
         (told(any, 3, 0, When::Needed, false), None),
         (
-            told(What::Berries, 3, 1, When::Needed, false),
+            told(What::Berries, 3, 1, When::Rocket, true),
             Some(told(What::Melons, 3, 0, When::Needed, false)),
         ),
         (
@@ -1302,7 +1302,10 @@ fn smart(world: &mut World) {
         ),
         (
             told(any, 0, 1, When::BlueCrate, true),
-            Some(told(any, 0, 0, When::Needed, false)),
+            Some(Order {
+                then: Some(Then::Go(1)),
+                ..told(any, 0, 0, When::Needed, false)
+            }),
         ),
     ];
     for (r, (order, also)) in world.robots.iter_mut().zip(orders) {
