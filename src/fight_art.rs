@@ -3,6 +3,7 @@
 //! All facing right, and every mix of parts the same way.
 
 use crate::build_art::{self as build, Seat, Shape, arm, hook, oil_can, shell};
+use crate::mender_art;
 use crate::parts::{Body, Make, Mover};
 use crate::pen::{pal::*, *};
 use crate::robot_art::{Kind, Pose};
@@ -108,6 +109,17 @@ fn holds(kind: Kind, b: &Brawl) -> [f32; 5] {
                 (1.0, [0.0, 1.0, 0.2, 0.0, 0.0]),
             ],
         ),
+        // a step in with the flame, and back from it
+        (_, Kind::Mender) => keys(
+            u,
+            &[
+                (0.0, [0.0, 1.0, 0.3, 0.0, 0.0]),
+                (0.24, [-0.2, 1.08, 0.4, -6.0, 0.0]),
+                (0.4, [0.34, 0.94, 0.7, 12.0, 0.0]),
+                (0.74, [0.3, 0.96, 0.7, 13.0, 0.0]),
+                (1.0, [0.0, 1.0, 0.3, 0.0, 0.0]),
+            ],
+        ),
         (_, Kind::Oiler) => keys(
             u,
             &[
@@ -165,10 +177,15 @@ pub(crate) fn fights(p: &mut Pen, make: &Make, kind: Kind, s: &Shape, o: &Pose) 
         match kind {
             Kind::Waterer => spout(p, s),
             Kind::Planter => funnel(p, s),
+            Kind::Mender => mender_art::bottle(p, s),
             _ => {}
         }
         shell(p, make, s);
         face(p, s, &o, kind);
+        if kind == Kind::Mender {
+            let down = if b.bout == Bout::Strike { 1.0 } else { 0.0 };
+            mender_art::mask(p, s, down, down > 0.0 && (0.36..0.78).contains(&b.u));
+        }
     });
     if kind == Kind::Waterer && b.bout == Bout::Strike {
         jet(p, seat.on(s.w + 15.0, -s.h * 0.8), &b);
@@ -393,6 +410,10 @@ fn arms(p: &mut Pen, kind: Kind, s: &Shape, seat: Seat, b: &Brawl, behind: bool)
                     0.4,
                 );
             }
+            Kind::Mender if !behind => {
+                let turn = if b.bout == Bout::Hurt { -0.9 } else { 0.7 };
+                mender_art::held(p, from, hand, turn, false);
+            }
             Kind::Oiler if !behind => {
                 p.hose((from.x, from.y), (hand.x, hand.y), 19.0, -1.0, 5.0, None);
                 oil_can(p, hand, if b.bout == Bout::Hurt { -0.9 } else { 0.5 }, 0.86);
@@ -536,6 +557,50 @@ fn arms(p: &mut Pen, kind: Kind, s: &Shape, seat: Seat, b: &Brawl, behind: bool)
                 hook(p, Vec2::ZERO, 0.0)
             });
         }
+        Kind::Mender if behind => {
+            // an arm out for balance
+            let at = from + vec2(-10.0, -5.0);
+            p.hose((from.x, from.y), (at.x, at.y), 18.0, 1.0, 5.0, None);
+            p.glove(at.x, at.y, PI + 0.4, 0.7, true, Hand::Open, GLOVE);
+        }
+        Kind::Mender => {
+            let [x, y, turn] = keys(
+                u,
+                &[
+                    (0.0, [7.0, 4.0, 0.2]),
+                    (0.24, [-4.0, -10.0, -0.5]),
+                    (0.4, [far - s.w - 2.0, 2.0, 0.25]),
+                    (0.74, [far - s.w + 4.0, 0.0, 0.1]),
+                    (1.0, [7.0, 4.0, 0.2]),
+                ],
+            );
+            let hand = from + vec2(x, y);
+            let lit = (0.36..0.78).contains(&u);
+            mender_art::held(p, from, hand, turn, lit);
+            if lit {
+                // turned right up: a tongue of flame as far as whom it is at
+                let long = (b.aim.x - hand.x - 14.0).clamp(18.0, 46.0) * pop_out(u);
+                p.at(hand.x, hand.y, turn, 1.0, 1.0, |p| {
+                    let q = 1.0 + trig::sin(t * 43.0) * 0.12;
+                    let tongue = |w: f32, l: f32| {
+                        blob(
+                            &[
+                                (16.0, -w * 0.5),
+                                (16.0 + l * 0.5, -w * q),
+                                (16.0 + l, 0.0),
+                                (16.0 + l * 0.5, w / q),
+                                (16.0, w * 0.5),
+                            ],
+                            0.16,
+                        )
+                    };
+                    p.sh1(FLAME, 2.0, tongue(8.0, long));
+                    p.fill(FLAME_L, &tongue(4.0, long * 0.6));
+                });
+                let end = hand + Vec2::from_angle(turn) * (16.0 + long);
+                mender_art::sparks(p, end, o_seed(b));
+            }
+        }
         Kind::Oiler if behind => {
             let at = from + vec2(-9.0, -9.0);
             p.hose((from.x, from.y), (at.x, at.y), 18.0, 1.0, 5.0, None);
@@ -561,6 +626,16 @@ fn arms(p: &mut Pen, kind: Kind, s: &Shape, seat: Seat, b: &Brawl, behind: bool)
             }
         }
     }
+}
+
+/// How far a flame is out, over the time it burns.
+fn pop_out(u: f32) -> f32 {
+    ((u - 0.36) / 0.08).clamp(0.0, 1.0) * ((0.78 - u) / 0.08).clamp(0.2, 1.0)
+}
+
+/// Something that differs from one blow to the next.
+fn o_seed(b: &Brawl) -> u32 {
+    (b.aim.x.abs() + b.aim.y.abs()) as u32 % 17
 }
 
 /// The burst where a blow lands.

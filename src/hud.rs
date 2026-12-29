@@ -9,7 +9,7 @@ use crate::pen::{pal::*, *};
 use crate::planet::*;
 use crate::robot_art::Kind;
 use crate::town_art::House;
-use crate::{Ask, LESSONS, News, World};
+use crate::{Ask, Knack, LESSONS, News, World};
 use engine::prelude::*;
 use std::f32::consts::PI;
 
@@ -501,18 +501,25 @@ pub fn asked(p: &mut Pen, now: &engine::lessons::Now<World>) {
 }
 
 /// What the robots who stayed have to tell.
-pub fn while_away(planet: u32, came: [u32; 2], robots: u32) -> String {
+pub fn while_away(planet: u32, came: [u32; 2], cogs: u32, robots: u32) -> String {
     let [one, two] = crate::Crop::PAIRS[nth(planet)].map(crate::Crop::plural);
     let who = if robots == 1 {
         "The robot who stayed"
     } else {
         "The robots who stayed"
     };
+    // cogs are for pans, and only a robot with a torch mends those
+    let also = |rest: &str| match cogs {
+        0 => format!("{rest}."),
+        1 => format!("{rest}, and a cog for a pan."),
+        n => format!("{rest}, and {n} cogs for pans."),
+    };
     match came {
+        [0, 0] if cogs > 0 => format!("{who} earned {cogs} cogs with pans."),
         [0, 0] => format!("{who} brought in nothing yet."),
-        [n, 0] => format!("{who} brought in {n} {one}."),
-        [0, n] => format!("{who} brought in {n} {two}."),
-        [n, m] => format!("{who} brought in {n} {one} and {m} {two}."),
+        [n, 0] => also(&format!("{who} brought in {n} {one}")),
+        [0, n] => also(&format!("{who} brought in {n} {two}")),
+        [n, m] => also(&format!("{who} brought in {n} {one} and {m} {two}")),
     }
 }
 
@@ -525,8 +532,9 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
         News::Back {
             planet,
             came,
+            cogs,
             robots,
-        } => while_away(planet, came, robots),
+        } => while_away(planet, came, cogs, robots),
         _ => String::new(),
     };
     let (big, small) = match news {
@@ -675,6 +683,7 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
                 Kind::Planter => "It plants every empty tile.",
                 Kind::Hauler => "It flies crates to the rocket.",
                 Kind::Oiler => "It oils the others.",
+                Kind::Mender => "It welds, as well as you do.",
             },
         ),
         News::FirstBox => (
@@ -737,7 +746,31 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
             "All the way round!".into(),
             "The furrow meets itself: 32 new tiles.",
         ),
-        News::Cracked => ("The weld cracked".into(), "Weld it again where it stands."),
+        News::Cracked => (
+            "The weld cracked".into(),
+            match w.mender() {
+                Some(r) if r.trip.is_none() && w.is_shown(Knack::Crack) => {
+                    "Weld it again where it stands, or leave it to the torch."
+                }
+                // whoever has a bench may not have looked at its last drawer yet
+                None if w.forge.open && w.everybody().all(|r| r.kind != Kind::Mender) => {
+                    "Weld it again where it stands. A robot with a torch could, too."
+                }
+                _ => "Weld it again where it stands.",
+            },
+        ),
+        News::TractorMended => (
+            "The tractor is mended!".into(),
+            "Your repair robot closed the crack, as well as you do it.",
+        ),
+        News::Shown(knack) => (
+            "It was watching!".into(),
+            match knack {
+                Knack::Crack => "Your repair robot closes cracks like that one from now on.",
+                Knack::Joint => "Your repair robot welds robots like that one from now on.",
+                Knack::Metal => "Your repair robot welds metal like that from now on.",
+            },
+        ),
         News::Wrench => (
             "You kept the wrench!".into(),
             "It's good for more than tractors.",
@@ -1064,7 +1097,7 @@ pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
     dot(HOME, CREAM, 4.0);
     dot(w.tractor.pos, RED, 3.0);
     for robot in w.robots.iter().filter(|r| r.here()) {
-        let color = [TEAL_L, RED_L, GOLD, PLUM, STEEL][robot.kind as usize];
+        let color = [TEAL_L, RED_L, GOLD, PLUM, STEEL, FLAME][robot.kind as usize];
         dot(robot.pos, color, 2.2);
     }
     dot(w.forge_at(), WOOD, 2.8);

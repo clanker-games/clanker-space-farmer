@@ -78,7 +78,7 @@ pub enum Part {
 }
 
 /// How many kinds of part there are.
-pub const PARTS: usize = 12;
+pub const PARTS: usize = 13;
 
 impl Part {
     pub const ALL: [Part; PARTS] = [
@@ -94,6 +94,7 @@ impl Part {
         Part::Tool(Kind::Planter),
         Part::Tool(Kind::Hauler),
         Part::Tool(Kind::Oiler),
+        Part::Tool(Kind::Mender),
     ];
 
     /// Its place in `ALL`, in the drawers and in the prices.
@@ -119,6 +120,7 @@ impl Part {
             Part::Tool(Kind::Planter) => "Seed drill",
             Part::Tool(Kind::Hauler) => "Crate hooks",
             Part::Tool(Kind::Oiler) => "Oil can",
+            Part::Tool(Kind::Mender) => "Torch",
         }
     }
 
@@ -134,6 +136,7 @@ impl Part {
                     Kind::Planter => format!("plants up to {n} tiles at once"),
                     Kind::Hauler => format!("carries {n} crops at a time"),
                     Kind::Oiler => format!("oils {n} robots before it needs more"),
+                    Kind::Mender => format!("does {n} welds before it needs more rods"),
                 };
                 match body {
                     Body::Thimble => format!("Small and quick on its feet. It {holds}."),
@@ -154,6 +157,7 @@ impl Part {
                 Kind::Planter => "It plants empty tiles.",
                 Kind::Hauler => "It takes crates to the rocket.",
                 Kind::Oiler => "It oils the other robots, so you don't have to.",
+                Kind::Mender => "It welds, as well as you do.",
             }
             .into(),
         }
@@ -161,12 +165,13 @@ impl Part {
 }
 
 impl Tuning {
-    /// How much a body holds for a chore: tiles of water, crops, tiles sown at a time, or robots
-    /// oiled.
+    /// How much a body holds for a chore: tiles of water, crops, tiles sown at a time, robots
+    /// oiled, or welds.
     pub fn body_room(&self, body: Body, kind: Kind) -> u32 {
         let of = match kind {
             Kind::Planter => self.body_sows,
             Kind::Oiler => self.body_oils,
+            Kind::Mender => self.body_rods,
             _ => self.body_carries,
         };
         of[body as usize]

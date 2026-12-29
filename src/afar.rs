@@ -52,6 +52,9 @@ pub struct Left {
     pub water: Works,
     /// Its lamps and its lighthouse.
     pub lights: Lights,
+    /// Burr's pans by its bench.
+    #[serde(default)]
+    pub pans: crate::Pans,
     /// Those who stayed.
     pub robots: Vec<Robot>,
     /// What was in its rocket when the farmer left, so whatever is more came in since.
@@ -145,6 +148,11 @@ impl World {
         swap(&mut self.water.works, &mut left.water);
         swap(&mut self.night.works, &mut left.lights);
         swap(&mut self.robots, &mut left.robots);
+        swap(&mut self.pans, &mut left.pans);
+        let (pos, strength, welds) = &mut left.tractor;
+        swap(&mut self.tractor.pos, pos);
+        swap(&mut self.tractor.strength, strength);
+        swap(&mut self.tractor.welds, welds);
     }
 
     /// One step of every farm the farmer is not on.
@@ -203,6 +211,7 @@ impl World {
         self.step_lights();
         self.grow(told);
         crate::robots::step(self, blocks, told);
+        self.step_menders();
         self.step_water(told);
         self.step_quirks(blocks, told);
         self.trim_odds();

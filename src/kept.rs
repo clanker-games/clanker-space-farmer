@@ -12,6 +12,7 @@ use crate::lab::{Lab, Odds, Quirk, Quirks, SILENT, Stroller};
 use crate::lamps::Lights;
 use crate::life::Life;
 use crate::looks::LONG;
+use crate::mender::{Pans, Tray};
 use crate::orders::{EVERY, Order};
 use crate::parts::{Make, Part};
 use crate::planet::Globe;
@@ -99,6 +100,9 @@ pub struct Kept {
     /// The planets the farmer was asked on who stays, a bit for each.
     #[serde(default)]
     asked: u32,
+    /// Burr's pans by the bench.
+    #[serde(default)]
+    pans: Pans,
 }
 
 /// The farmer's own room on a planet.
@@ -137,6 +141,7 @@ struct KeptLeft {
     fetching: bool,
     water: Works,
     lights: Lights,
+    pans: Pans,
     /// Those who stayed: nobody, in a save from before anybody could.
     robots: Vec<KeptRobot>,
     /// What its rocket held as the farmer left. A farm put away before farms went on by
@@ -169,6 +174,7 @@ impl KeptLeft {
             fetching: l.fetching,
             water: l.water.clone(),
             lights: l.lights.clone(),
+            pans: l.pans,
             robots: l.robots.iter().map(KeptRobot::of).collect(),
             had: Some(l.had),
         }
@@ -203,6 +209,7 @@ impl KeptLeft {
             fetching: self.fetching,
             water: self.water,
             lights: self.lights,
+            pans: self.pans,
             robots: self
                 .robots
                 .into_iter()
@@ -225,6 +232,11 @@ struct KeptForge {
     tractor: [f32; 2],
     metal: u32,
     chips: crate::Chips,
+    /// The farmer's best welds. In a save from before they were counted, what can be seen of them.
+    best: Option<[f32; 3]>,
+    leaves: bool,
+    trays: Vec<Tray>,
+    wanted: [bool; 2],
 }
 
 /// A crop on its way to a crate: where, how many it is, and which crate.
@@ -350,6 +362,9 @@ struct KeptRobot {
     /// It stays on its farm when the farmer flies.
     #[serde(default)]
     stays: bool,
+    /// Metal that is laid out for it.
+    #[serde(default)]
+    wanted: [bool; 3],
 }
 
 impl KeptTile {
@@ -412,6 +427,7 @@ impl KeptRobot {
             past_also: r.past_also.clone(),
             at_also: r.at_also,
             stays: r.stays,
+            wanted: r.wanted,
         }
     }
 
@@ -432,6 +448,7 @@ impl KeptRobot {
             past_also: self.past_also,
             at_also: self.at_also,
             stays: self.stays,
+            wanted: self.wanted,
             ..Robot::new(id, self.kind)
         }
     }
@@ -574,6 +591,10 @@ impl World {
                 tractor: self.forge.tractor,
                 metal: self.forge.metal,
                 chips: self.forge.chips,
+                best: Some(self.forge.best),
+                leaves: self.forge.leaves,
+                trays: self.forge.trays.clone(),
+                wanted: self.forge.wanted,
             },
             mine: {
                 let mut mine = self.mine.clone();
@@ -594,6 +615,7 @@ impl World {
             water: self.water.works.clone(),
             lights: self.night.works.clone(),
             home: self.kept_home(),
+            pans: self.pans,
         }
     }
 
@@ -686,6 +708,11 @@ impl World {
         w.forge.tractor = kept.forge.tractor;
         w.forge.metal = kept.forge.metal;
         w.forge.chips = kept.forge.chips;
+        w.forge.leaves = kept.forge.leaves;
+        w.forge.trays = kept.forge.trays;
+        w.forge.wanted = kept.forge.wanted;
+        w.pans = kept.pans;
+        w.forge.best = kept.forge.best.unwrap_or_else(|| w.guess_best());
         if w.planet > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.bench_at {
             w.open_forge();
         }

@@ -298,6 +298,7 @@ impl World {
             r.trip = Some(Leg::Going);
             r.job = None;
             r.mate = None;
+            r.fix = None;
             r.work = 0.0;
             r.nap = None;
             r.away = false;
@@ -312,6 +313,7 @@ impl World {
         for r in &mut self.robots {
             if r.mate.is_some_and(|mate| ids.contains(&mate)) {
                 r.mate = None;
+                r.fix = None;
             }
         }
         events.push(Event::CrewSent {

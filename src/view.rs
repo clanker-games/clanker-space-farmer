@@ -702,6 +702,9 @@ enum Thing {
     Seat,
     Cave,
     Forge,
+    /// Burr's pans, and a robot whose parts wait to be welded.
+    Pans,
+    Tray,
     Bell,
     /// Where the cart of the old mine tips its ore.
     Bin,
@@ -795,6 +798,12 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
     }
     add(HOME, 230.0, 0.0, &|| Thing::Rocket);
     add(w.forge_at(), 140.0, 0.0, &|| Thing::Forge);
+    if w.pans.n > 0 {
+        add(w.pans_at(), 60.0, 0.0, &|| Thing::Pans);
+    }
+    if !w.forge.trays.is_empty() {
+        add(w.forge_front(), 60.0, -1.0, &|| Thing::Tray);
+    }
     for (i, &(_, at)) in w.map().houses.iter().enumerate() {
         add(at, 250.0, 0.0, &|| Thing::House(i));
     }
@@ -979,6 +988,7 @@ pub(crate) fn farmer_pose(w: &World) -> Farmer {
 fn robot_pose(w: &World, r: &crate::Robot) -> Pose {
     let tile = r.job.is_some()
         || r.mate.is_some()
+        || r.fix.is_some()
         || r.kind == Kind::Planter
         || r.kind == Kind::Picker && r.work >= 0.5 && !near_crate(w, r);
     let oiled = through(r.oiled, 0.9);
@@ -993,7 +1003,11 @@ fn robot_pose(w: &World, r: &crate::Robot) -> Pose {
         work: r.work,
         away_job: !tile,
         load: r.showing(w.crops()),
-        full: r.can as f32 / w.room_of(r).max(1) as f32,
+        full: match r.fix {
+            // for who has the torch, how high it holds that
+            Some(fix) => fix.high(w.pans.n),
+            None => r.can as f32 / w.room_of(r).max(1) as f32,
+        },
         seed: r.id,
         away: r.away,
         asleep: r.nap.is_some_and(|nap| nap != Nap::NoOrder),
@@ -1156,6 +1170,24 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
             let tipped = if cart.loaded() == 0 { cart.since } else { 9.0 };
             p.tag("bin", 0).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
                 crate::pit_art::bin(p, w.mine.cleared && cart.brought > 0, tipped)
+            });
+        }
+        Thing::Pans => {
+            let welds = (w.robots.iter())
+                .any(|r| r.fix == Some(crate::Fix::Pan) && r.work > 0.14 && r.work < 0.88);
+            p.tag("pans", 0).at(q.x, q.y, 0.0, SMALL, SMALL, |p| {
+                crate::mender_art::stack(p, w.pans.n, welds)
+            });
+        }
+        Thing::Tray => {
+            // it lies there with its eyes shut until its seam is closed
+            let tray = w.forge.trays[0];
+            let pose = Pose {
+                asleep: true,
+                ..Pose::STILL
+            };
+            p.tag("tray", 0).at(q.x, q.y, 0.0, SMALL, SMALL, |p| {
+                crate::build_art::built(p, &tray.make(), tray.tool, &pose)
             });
         }
         Thing::Bell => {

@@ -83,6 +83,24 @@ pub struct Order {
     /// "Only when": what has to be so before it begins. None until it has the chip for it.
     #[serde(default)]
     pub rule: Option<Rule>,
+    /// For who has the torch: what it welds.
+    #[serde(default)]
+    pub mend: Mend,
+}
+
+/// What a robot with a torch sees to.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Mend {
+    #[default]
+    Whatever,
+    Tractor,
+    Robots,
+    Pans,
+}
+
+impl Mend {
+    pub const ALL: [Mend; 4] = [Mend::Whatever, Mend::Tractor, Mend::Robots, Mend::Pans];
 }
 
 /// What an order waits for. Any robot can be told most of these, and each kind has one of its own.
@@ -118,12 +136,12 @@ impl When {
         use When::*;
         let planet = crops[0].planet();
         let given = |when: &When| match when {
-            RedCrate | BlueCrate | Rocket => kind != Kind::Oiler,
+            RedCrate | BlueCrate | Rocket => !matches!(kind, Kind::Oiler | Kind::Mender),
             Tower => kind == Kind::Waterer && planet == crate::planet::DRY as usize,
             // it never gets light there
             Sky => planet != crate::planet::DARK as usize,
-            // a hauler has "once ten are waiting"
-            Own => kind != Kind::Hauler,
+            // a hauler has "once ten are waiting", and one with a torch when the tractor gets it
+            Own => !matches!(kind, Kind::Hauler | Kind::Mender),
             Needed | You => true,
         };
         [Needed, RedCrate, BlueCrate, Rocket, Own, Tower, Sky, You]
@@ -170,6 +188,8 @@ pub enum Blank {
     Then,
     /// Whom to oil.
     Crew,
+    /// What to weld.
+    Mend,
     /// What its rule looks at, and which way that has to be.
     When,
     So,
@@ -225,6 +245,7 @@ impl Order {
             then: None,
             crew: None,
             rule: None,
+            mend: Mend::Whatever,
         }
     }
 
@@ -237,6 +258,8 @@ impl Order {
         match kind {
             Kind::Hauler => next.crate_ = 1 - self.crate_ % 2,
             Kind::Oiler => next.crew = None,
+            Kind::Mender if self.mend == Mend::Pans => next.mend = Mend::Whatever,
+            Kind::Mender => next.mend = Mend::Pans,
             _ => next.field = (self.field + 1) % EVERY,
         }
         next
@@ -259,9 +282,13 @@ impl Order {
         let trade = trade.into();
         let kind = trade.kind;
         let mut out = Order::all_blanks(trade).to_vec();
+        if kind == Kind::Mender && !self.sees_to_the_tractor() {
+            // its own choice is about the tractor
+            out.retain(|&blank| blank != Blank::Own);
+        }
         // after every field there is nowhere left to go
         let on = self.then.is_some() && (kind == Kind::Hauler || self.field != EVERY);
-        if on && kind != Kind::Oiler {
+        if on && !matches!(kind, Kind::Oiler | Kind::Mender) {
             out.push(Blank::Then);
         }
         if let Some(rule) = self.rule {
@@ -273,9 +300,15 @@ impl Order {
         out
     }
 
+    /// Of who has the torch: whether the tractor is any of its business.
+    pub fn sees_to_the_tractor(&self) -> bool {
+        matches!(self.mend, Mend::Whatever | Mend::Tractor)
+    }
+
     fn all_blanks(trade: Trade) -> &'static [Blank] {
         match trade.kind {
             Kind::Oiler => &[Blank::Crew, Blank::Own],
+            Kind::Mender => &[Blank::Mend, Blank::Own],
             Kind::Waterer => &[Blank::Field, Blank::Pond, Blank::Own],
             Kind::Picker => &[Blank::What, Blank::Field, Blank::Crate, Blank::Own],
             Kind::Planter => &[Blank::What, Blank::Field, Blank::Own],
@@ -319,6 +352,12 @@ impl Order {
                 Some(Kind::Hauler) => "only haulers",
                 _ => "whoever squeaks",
             },
+            Blank::Mend => match self.mend {
+                Mend::Whatever => "whatever needs it",
+                Mend::Tractor => "only the tractor",
+                Mend::Robots => "only robots",
+                Mend::Pans => "only Burr's pans",
+            },
             Blank::What => match self.what {
                 What::Melons => crops[0].plural(),
                 What::Berries => crops[1].plural(),
@@ -360,6 +399,8 @@ impl Order {
                 (Kind::Hauler, true) => "once ten are waiting",
                 (Kind::Oiler, false) => "the most worn first",
                 (Kind::Oiler, true) => "the nearest first",
+                (Kind::Mender, false) => "once it cracks",
+                (Kind::Mender, true) => "before it cracks",
             },
         }
     }
@@ -439,6 +480,18 @@ impl Order {
                 fill(Blank::Own),
                 Say("."),
             ],
+            Kind::Mender => {
+                let mut out = vec![Say("Weld"), fill(Blank::Mend)];
+                match self.mend {
+                    Mend::Whatever => {
+                        out.extend([Say(","), Say("and the tractor"), fill(Blank::Own)])
+                    }
+                    Mend::Tractor => out.extend([Say(","), fill(Blank::Own)]),
+                    Mend::Robots | Mend::Pans => {}
+                }
+                out.push(Say("."));
+                out
+            }
         };
         let blanks = self.blanks(trade);
         if blanks.contains(&Blank::Then) {
@@ -470,6 +523,7 @@ impl Order {
             Kind::Planter => ("Otherwise, plant", "Plant"),
             Kind::Hauler => ("Otherwise, carry", "Carry"),
             Kind::Oiler => ("Otherwise, oil", "Oil"),
+            Kind::Mender => ("Otherwise, weld", "Weld"),
         };
         debug_assert_eq!(out[0], Bit::Say(verb));
         out[0] = Bit::Say(lead);
@@ -513,6 +567,9 @@ impl Order {
                     .map_or(0, |i| i + 1);
                 let to = next(now as u8, 5) as usize;
                 self.crew = to.checked_sub(1).and_then(|i| all[i]);
+            }
+            Blank::Mend => {
+                self.mend = Mend::ALL[next(self.mend as u8, Mend::ALL.len() as i32) as usize];
             }
             Blank::Wind => self.wind = !self.wind,
             Blank::When => {
@@ -704,7 +761,7 @@ mod tests {
     fn every_blank_turns_and_comes_back() {
         for kind in Kind::ALL {
             let first = Order {
-                then: (kind != Kind::Oiler).then_some(Then::Rest),
+                then: (!matches!(kind, Kind::Oiler | Kind::Mender)).then_some(Then::Rest),
                 rule: Some(Rule::default()),
                 ..Order::first(kind)
             };

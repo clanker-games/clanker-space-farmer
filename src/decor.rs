@@ -1133,6 +1133,8 @@ impl World {
             out.push((table + vec2(0.0, 18.0), vec2(54.0, 24.0)));
         }
         out.push((self.forge_at() + vec2(0.0, 18.0), vec2(66.0, 26.0)));
+        // where the pans lie, once there is somebody to mend them
+        out.extend(self.mender().map(|_| (self.pans_at(), vec2(18.0, 12.0))));
         out.extend(self.stall().map(|at| (at, vec2(60.0, 24.0))));
         out.extend(self.board().map(|at| (at, vec2(46.0, 24.0))));
         // the letters, and where everybody comes together of an evening

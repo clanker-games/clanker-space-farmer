@@ -51,6 +51,7 @@ pub fn order(what: What, field: u8, pond: u8, crate_: u8, own: bool, wind: bool)
         then: None,
         crew: None,
         rule: None,
+        mend: Mend::Whatever,
     }
 }
 
@@ -237,6 +238,7 @@ impl Bot {
                     Blank::Own => now.own == want.own,
                     Blank::Wind => now.wind == want.wind,
                     Blank::Crew => now.crew == want.crew,
+                    Blank::Mend => now.mend == want.mend,
                     Blank::When | Blank::So => want.rule.is_none() || now.rule == want.rule,
                     // it takes the word as it comes, unless it was told where
                     Blank::Then => want.then.is_none() || now.then == want.then,

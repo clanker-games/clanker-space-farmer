@@ -54,6 +54,8 @@ mod life;
 mod life_art;
 mod looks;
 mod mark_art;
+mod mender;
+mod mender_art;
 mod moth;
 mod moth_art;
 mod moths;
@@ -115,6 +117,7 @@ pub use flight::{CROSSING, LANDING, Stars};
 pub use folk_art::Who;
 pub use forge::{
     CREW, Draft, Forge, MILL, MOST as MOST_BUILT, SMITH, Told as BenchSays, WELD as WELD_IT,
+    WHO as WHO_WELDS,
 };
 pub use forge_art::place as forge_place;
 pub use hands::{Doing, Hand, Pick, Stand, Ways};
@@ -132,8 +135,9 @@ pub use life::{
     Bond, Deed, Find, Hearing, LEVELS, Letter, Life, Memo, Part, Spot, Taste, Thing, Weekday,
     Where, evenings::CUSHION, evenings::UNVEILED, rounds::MAILBOX, rounds::SECRET,
 };
+pub use mender::{Fix, Knack, Pans, TRAYS, Tray};
 pub use moths::Moth;
-pub use orders::{Blank, Order, Rule, Then, Trade, What, When};
+pub use orders::{Blank, Mend, Order, Rule, Then, Trade, What, When};
 pub use parts::{Body as RobotBody, COATS, Make, Mover, PARTS, Part as RobotPart};
 pub use pest_art::{Antic, Vermin};
 pub use pests::{Pest, WAVES, lot, waves};
@@ -300,6 +304,7 @@ pub struct Tuning {
     pub body_carries: [u32; 3],
     pub body_sows: [u32; 3],
     pub body_oils: [u32; 3],
+    pub body_rods: [u32; 3],
     pub body_pace: [f32; 3],
     pub body_hands: [f32; 3],
     pub legs_last: f32,
@@ -310,6 +315,12 @@ pub struct Tuning {
     pub balloon_pace: f32,
     pub balloon_chore: f32,
     pub weld_lasts: [f32; 2],
+    pub mend_learns: f32,
+    pub mend_takes: [f32; 4],
+    pub pan_post: f32,
+    pub pan_heap: u32,
+    pub post_pay: u32,
+    pub pan_jar: u32,
     pub chips_at: u32,
     pub chips: [u32; 2],
     pub chip_prices: [u32; 2],
@@ -407,6 +418,25 @@ pub enum Event {
     WeldBegan,
     Welded {
         clean: f32,
+    },
+    /// A weld that whoever has a torch can go by from now on.
+    Shown {
+        knack: Knack,
+    },
+    /// The farmer left a weld at the bench to somebody with a torch.
+    LeftToWeld,
+    /// And it has done one.
+    MendedBy {
+        knack: Knack,
+        tractor: bool,
+        x: f32,
+        y: f32,
+    },
+    /// Or one of Burr's pans.
+    PanDone {
+        pay: u32,
+        x: f32,
+        y: f32,
     },
     Engine,
     Plowed {
@@ -1052,6 +1082,8 @@ impl Event {
             | Event::SetDown { x, y, .. }
             | Event::TakenUp { x, y, .. }
             | Event::Touched { x, y, .. }
+            | Event::MendedBy { x, y, .. }
+            | Event::PanDone { x, y, .. }
             | Event::Cracked { x, y } => Some((x, y)),
             _ => None,
         }
@@ -1286,6 +1318,9 @@ pub struct World {
     /// The lamps and the lighthouse, where it is always night.
     #[serde(default)]
     pub night: Night,
+    /// Burr's cracked pans by the bench, for whoever has a torch.
+    #[serde(default)]
+    pub pans: Pans,
 }
 
 /// Steps the news stays on the screen.
@@ -1319,6 +1354,9 @@ pub enum News {
     Learned,
     Round,
     Cracked,
+    /// A robot closed the crack in the tractor, or was shown how such a thing is done.
+    TractorMended,
+    Shown(Knack),
     Full,
     MailOut,
     Found {
@@ -1361,6 +1399,9 @@ pub enum News {
     Back {
         planet: u32,
         came: [u32; 2],
+        /// And for Burr's pans.
+        #[serde(default)]
+        cogs: u32,
         robots: u32,
     },
     /// The rocket of a farm the farmer is not on.
@@ -1459,6 +1500,7 @@ impl World {
             landing: 0,
             water: Water::default(),
             night: Night::default(),
+            pans: Pans::default(),
             tuning,
         }
     }
@@ -1616,6 +1658,7 @@ impl World {
         }
         self.park();
         robots::step(self, blocks, events);
+        self.step_menders();
         self.step_water(events);
         self.step_quirks(blocks, events);
         self.step_awake(events);
@@ -1721,18 +1764,12 @@ impl World {
             events.push(Event::Welded { clean });
             self.finish_robot(clean, events);
         } else if was == 0 && weld.done > 0 && pan {
+            self.show_weld(Knack::Crack, clean, events);
             self.pay_pan(clean, events);
         } else if was == 0 && weld.done > 0 {
             events.push(Event::Welded { clean });
-            // a poor weld still holds a while
-            let holds = self.tuning.weld_tiles
-                * if self.town.owns(Good::Rods) {
-                    self.tuning.rods
-                } else {
-                    1.0
-                };
-            self.tractor.strength = ((clean * holds).round() as u32).max(6);
-            self.tractor.welds += 1;
+            self.show_weld(Knack::Crack, clean, events);
+            self.weld_tractor(clean);
         }
         let done = self.weld.as_ref().map_or(0, |weld| weld.done);
         let leave = if done > 0 {
@@ -1892,6 +1929,8 @@ impl Game for World {
                 Event::Learned => News::Learned,
                 Event::Round => News::Round,
                 Event::Cracked { .. } => News::Cracked,
+                Event::MendedBy { tractor: true, .. } => News::TractorMended,
+                Event::Shown { knack } => News::Shown(knack),
                 Event::Full => News::Full,
                 Event::FullAfar { planet } => News::FullAfar(planet),
                 Event::MailOut => News::MailOut,
@@ -2022,6 +2061,8 @@ impl Game for World {
             Event::Delivered { .. }
                 | Event::PanelClosed { .. }
                 | Event::Welded { .. }
+                | Event::MendedBy { .. }
+                | Event::LeftToWeld
                 | Event::IronOn { .. }
                 | Event::Round
                 | Event::Landed
@@ -2184,6 +2225,10 @@ impl Game for World {
             Event::Oiled { .. } => "oil",
             Event::WeldBegan | Event::Engine => "clank",
             Event::Welded { .. } => "welded",
+            Event::MendedBy { .. } => "welded",
+            Event::PanDone { .. } => "tink",
+            Event::Shown { .. } => "closer",
+            Event::LeftToWeld => "set_down",
             Event::Plowed { .. } => "plow",
             Event::Cracked { .. } => "crack",
             Event::Launched => "launch",

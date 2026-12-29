@@ -346,6 +346,7 @@ impl World {
             fetching: self.crew.goes_on,
             water: self.water.works.clone(),
             lights: self.leave_lights(),
+            pans: self.pans,
             robots,
             had: self.cargo,
             quiet: 0,
@@ -355,6 +356,7 @@ impl World {
             // whoever was never told anything goes by the order it came with
             r.ordered = true;
             r.mate = r.mate.filter(|mate| ids.contains(mate));
+            r.fix = r.fix.filter(|_| false);
         }
         left
     }
@@ -375,6 +377,8 @@ impl World {
         self.filled = left.filled;
         (self.tractor.pos, self.tractor.strength, self.tractor.welds) = left.tractor;
         self.strollers = left.strollers;
+        self.pans = left.pans;
+        self.town.cogs += std::mem::take(&mut self.pans.jar);
         self.robots = left.robots;
         for r in &mut self.robots {
             // they have oiled each other for the day the farmer comes home
@@ -460,6 +464,7 @@ impl World {
                 news = News::Back {
                     planet: left.planet,
                     came: left.came_in(),
+                    cogs: left.pans.jar,
                     robots: left.robots.len() as u32,
                 };
             }
@@ -489,6 +494,7 @@ impl World {
             let mut new = Robot {
                 made: r.made,
                 ways: r.ways,
+                wanted: r.wanted,
                 past: r.past,
                 past_also: r.past_also,
                 ..Robot::new(r.id, r.kind)

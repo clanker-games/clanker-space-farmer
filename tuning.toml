@@ -76,12 +76,13 @@ bench_at = 90              # how many crops in the rocket open its box
 power = 3                  # robots of parts a planet has light for
 mills = [10, 14, 18, 24, 30] # cogs for each windmill, which gives light for one more
 # Cogs for a part that is not in its drawer: the three bodies; legs, wheel, spring, balloon;
-# spout, gloves, drill, hooks, oil can.
-part_prices = [2, 3, 5, 2, 3, 3, 5, 3, 3, 3, 3, 4]
+# spout, gloves, drill, hooks, oil can, torch.
+part_prices = [2, 3, 5, 2, 3, 3, 5, 3, 3, 3, 3, 4, 5]
 built_speed = 125.0        # pixels a second
 body_carries = [4, 9, 20]  # tiles of water, or crops
 body_sows = [1, 2, 3]      # tiles a planter plants at once
 body_oils = [2, 5, 10]     # robots oiled before it goes back for more
+body_rods = [2, 5, 10]     # welds a repair robot does before it goes back for more rods
 body_pace = [1.4, 1.0, 0.75]# how fast it goes
 body_hands = [1.3, 1.0, 0.85]# and how quick it is at its job
 legs_last = 1.7            # how many times as long legs go without oil
@@ -92,6 +93,15 @@ spring_chore = 2.6         # and how many times as quick it is at its job
 balloon_pace = 1.95        # a balloon's pace, which goes over everything
 balloon_chore = 0.58       # and how quick at its job
 weld_lasts = [0.5, 1.6]    # how many times robot_life a botched weld lasts, and a perfect one
+
+# The repair robot, any robot with a torch. It does each kind of weld as cleanly as the farmer's
+# best of that kind, once there was one good enough to go by.
+mend_learns = 0.7          # how clean that has to be, of 1
+mend_takes = [9.0, 6.0, 8.0, 6.0] # seconds: the tractor's crack, a robot, a piece of metal, a pan
+pan_post = 75.0            # seconds until the post brings a farm with one of them another pan
+pan_heap = 4               # how many wait there at most
+post_pay = 2               # cogs for one mended without a gap or a burn
+pan_jar = 30               # cogs that wait for the farmer on a farm they left
 
 # Chips for a robot's orders: the first adds "only when", the second a whole second order.
 chips_at = 40              # how many crops in the rocket bring the box, once it has flown somewhere

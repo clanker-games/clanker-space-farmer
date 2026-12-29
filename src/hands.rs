@@ -70,6 +70,7 @@ impl Pick {
             Kind::Planter => [Pick::Shells, Pick::Flat, Pick::Near],
             Kind::Hauler => [Pick::Shells, Pick::Coming, Pick::Near],
             Kind::Oiler => [Pick::Hurt, Pick::Fallen, Pick::You],
+            Kind::Mender => [Pick::Crabs, Pick::Shells, Pick::Near],
         }
     }
 
@@ -128,6 +129,7 @@ pub fn verb(kind: Kind) -> &'static str {
         Kind::Planter => "drills",
         Kind::Hauler => "hooks",
         Kind::Oiler => "patches up",
+        Kind::Mender => "singes",
     }
 }
 
@@ -222,6 +224,7 @@ fn used(kind: Kind) -> Use {
         Kind::Planter => (58.0, 0.85, 0.55),
         Kind::Hauler => (96.0, 0.75, 1.1),
         Kind::Oiler => (54.0, 0.7, 1.0),
+        Kind::Mender => (74.0, 0.8, 0.7),
     };
     Use { reach, lasts, rest }
 }
@@ -838,7 +841,7 @@ impl World {
                     Kind::Hauler => p.act != Antic::Flat,
                     // and a frog likes it
                     Kind::Waterer => !matches!(p.kind, Vermin::Roller | Vermin::Hopper),
-                    Kind::Planter => true,
+                    Kind::Planter | Kind::Mender => true,
                 }
         };
         let best = (0..den.pests.len())
@@ -1063,6 +1066,8 @@ impl World {
                     Kind::Waterer => Hit::Splash,
                     Kind::Picker | Kind::Oiler => Hit::Blow(1),
                     Kind::Planter => Hit::Drill(2),
+                    // a shell gets hot, and dust burns
+                    Kind::Mender => Hit::Drill(1),
                     Kind::Hauler if flat => Hit::Blow(1),
                     Kind::Hauler => Hit::Flip,
                 };
@@ -1095,6 +1100,7 @@ impl World {
             Kind::Planter => [1, 4],
             Kind::Hauler => [0, 1],
             Kind::Oiler => [0, 1],
+            Kind::Mender => [1, 2],
         };
         if h.kind == Kind::Waterer {
             jet(den, h.aim);

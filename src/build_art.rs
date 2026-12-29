@@ -6,6 +6,7 @@
 use crate::fight_art::{self, Bout};
 use crate::irons_art;
 use crate::lab_art::soft;
+use crate::mender_art;
 use crate::parts::{Body, Make, Mover};
 use crate::pen::{pal::*, *};
 use crate::robot_art::{Kind, Pose, SCURRY, crate_of, mouth};
@@ -71,6 +72,7 @@ pub fn reach(make: &Make, kind: Kind) -> f32 {
         // where the drops fall
         Kind::Waterer => (s.w + 14.0) * 0.9 + s.h * 0.36 + 9.0,
         Kind::Oiler => arm(&s) + 11.0,
+        Kind::Mender => arm(&s) + 14.0,
         _ => arm(&s),
     };
     own * crate::view::SMALL
@@ -177,6 +179,7 @@ fn bend(kind: Kind, doing: Doing, w: f32, loaded: bool) -> [f32; 3] {
                 (1.0, [0.0, 0.0, 1.0]),
             ],
         ),
+        (Kind::Mender, Doing::Chore) => crate::mender_art::leans(w),
         // down for the crate, and up with it
         (Kind::Hauler, _) if !loaded => keys(
             w,
@@ -387,6 +390,7 @@ pub(crate) fn hat(kind: Kind) -> f32 {
     match kind {
         Kind::Picker => 15.0,
         Kind::Planter => 9.0,
+        Kind::Mender => 8.0,
         _ => 0.0,
     }
 }
@@ -596,7 +600,7 @@ fn face(p: &mut Pen, s: &Shape, o: &Pose, kind: Kind, doing: Doing) {
     let work = o.work;
     let look = match doing {
         Doing::Chore if kind == Kind::Picker && work > 0.5 => (0.4, -0.6),
-        Doing::Chore if kind == Kind::Oiler => (0.6, -0.1),
+        Doing::Chore if matches!(kind, Kind::Oiler | Kind::Mender) => (0.6, -0.1),
         Doing::Chore | Doing::Errand => (0.5, 0.6),
         Doing::Nothing if o.asks => (0.1, -0.6),
         Doing::Nothing => (0.5, 0.0),
@@ -757,10 +761,14 @@ fn tool(p: &mut Pen, make: &Make, kind: Kind, s: &Shape, o: &Pose, seat: Seat, d
                     ]),
                 );
             }
+            Kind::Mender => mender_art::bottle(p, s),
             _ => {}
         }
         shell(p, make, s);
         face(p, s, o, kind, doing);
+        if kind == Kind::Mender {
+            mender_art::mask_of(p, s, o, doing == Doing::Chore);
+        }
     });
     match kind {
         Kind::Waterer => {
@@ -847,6 +855,22 @@ fn tool(p: &mut Pen, make: &Make, kind: Kind, s: &Shape, o: &Pose, seat: Seat, d
             let bow = if up { 1.0 } else { -1.0 };
             p.hose((front.x, front.y), (at.x, at.y), long, bow, 5.0, None);
             hook(p, at, turn);
+        }
+        Kind::Mender if doing == Doing::Chore => mender_art::at_work(p, s, o, front),
+        Kind::Mender => {
+            let (hand, turn) = match doing {
+                // held up to the bench, for more rods
+                Doing::Errand => {
+                    let u = trig::sin((w * PI).min(PI));
+                    (front + vec2(7.0 + u * 5.0, 4.0 - u * 16.0), -0.2 - u * 0.4)
+                }
+                _ if cheer => (front + vec2(7.0, -12.0), -0.9),
+                _ => (
+                    front + vec2(6.0, 6.0 + o.beat(t) * 0.6 + sway * 1.5 * a),
+                    0.35 + sway * 0.12 * a,
+                ),
+            };
+            mender_art::held(p, front, hand, turn, false);
         }
         Kind::Oiler => {
             let (hand, turn) = match doing {
@@ -1121,6 +1145,7 @@ pub fn part(p: &mut Pen, part: crate::parts::Part, coat: u8) {
                 }
             }
             Kind::Oiler => oil_can(p, vec2(-4.0, -10.0), -0.1, 1.55),
+            Kind::Mender => mender_art::part(p),
         },
     }
 }

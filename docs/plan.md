@@ -297,6 +297,7 @@ The owner chose "robots from parts": pick a body, a way to move and a tool, and 
 | Balloon | straight over everything and fast, slow at its job |
 | Spout, gloves, seed drill, crate hooks | the four jobs there were |
 | Oil can | a new one: it oils the other robots |
+| Torch | the repair robot, below |
 
 - No mix is the best everywhere. A barrel on a wheel hauls the most from the near crate, one on a balloon does as well from the far one, a thimble on a spring plants every field fastest, and a tin on legs waters best where the pond is a walk away. `tests/parts.rs` holds that, over fifteen places to work; `write_the_table` prints it.
 - What keeps the farm from filling up with robots is power: each needs one light. A planet has three, and up to five windmills on the bench's roof give one more each, for 10 cogs and up. The four robots that wake with the rocket need none and are as they were.
@@ -305,6 +306,22 @@ The owner chose "robots from parts": pick a body, a way to move and a tool, and 
 - Its order is a sentence like everybody's. The page now shows four robots at a time. The oil can's reads "Oil whoever squeaks, the most worn first".
 - Songs, embers, curls, grease, Gasket's lever and the odd jobs count for built robots as they do for the rest. The bench and all of them come along to the next planet.
 - A farm that never builds one plays exactly as it did, and an older save opens with its robots and their orders as they were. A decoration that stood where the bench now is goes back in its box.
+
+## The repair robot
+
+The owner said "Build both" to "a repair robot: it takes over the kinds of weld you've already done well, so repairs get automated too". How is a proposal, and so are names, prices and numbers; they are under "The repair robot" in `tuning.toml`.
+
+- Little breaks in this game. Only the tractor cracks, only when it plows, about once a planet, and never on metal wheels. A robot's seam, a piece of metal and Burr's pans are welded and then hold for good, well or badly. Nothing was made to break more often. The robot has work because it also betters what was welded badly, builds what you leave to it, and earns cogs.
+- **A torch** is the thirteenth part at the robot bench, for 5 cogs. Any body and any way to move takes it, and it needs a light like every robot. On its back is a gas bottle, and its mask comes down when it welds.
+- **It learns from you.** There are three kinds of weld: a crack or a pan, a robot's seam, and metal. It does a kind once you have done one at least 70 in a hundred clean, and then as cleanly as your best ever. Do a better one and it does better too. An older save goes by the best robot, tractor and metal piece on the farm.
+- **What it does**, in this order: the tractor's crack; what you left to it at the bench; robots with a poorer seam than your best, and metal that fits worse; Burr's cracked pans. A robot holds still while it is welded.
+- **You can leave it a weld.** The bench and the metal page say who welds, you or it by name. Pick it, and the parts lie in a tray until it has put them together. That is paid at once and comes back if the torch goes. Cutting metal is left to it as well.
+- **Its order** is a sentence: "Weld whatever needs it, and the tractor once it cracks", or before it cracks, or only the tractor, the robots or the pans. Chips and second orders work as for everybody.
+- **Pans.** With nothing else to weld it mends pans that the post brings from Burr, one every 75 seconds, for up to 2 cogs. His own at the workshop pays up to 5 and is still yours. On a farm you left, up to 30 cogs wait for you.
+- In a cave it stands in front and singes. Of 180 crews dealt at random on nine floors, those with a torch do about as well as the rest.
+- **What it is worth**, over fifteen minutes with nobody there: about 24 cogs on every farm. Where robots were welded poorly and nobody oils, 3 to 9 in a hundred more crops, since good seams last longer between two oilings; elsewhere no more crops than without. Another picker for the same light brings in more on some planets. So it is there for repairs and cogs, not for the harvest.
+- The first welds stay yours, all of them: it does nothing it was not shown. You may always be quicker and weld the tractor yourself while it is on its way.
+- A farm without one plays as it did, to the step, and an old save opens as it was.
 
 ## Smarter orders
 

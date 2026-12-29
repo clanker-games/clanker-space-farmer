@@ -3,6 +3,7 @@
 use crate::crop_art::Crop;
 use crate::lab::Odds;
 use crate::looks::LONG;
+use crate::mender::{Fix, Knack};
 use crate::orders::{EVERY, Order, Rule, Trade, What, When};
 use crate::parts::{Body, Make, Mover};
 use crate::planet::*;
@@ -26,6 +27,9 @@ pub enum Nap {
     /// A built hauler waits for as much as it can carry.
     NotFull,
     NobodyWorn,
+    /// Nothing wants welding, or nobody showed it how yet.
+    NothingCracked,
+    NotShown(Knack),
     /// Its rule says not now.
     Until(Rule),
 }
@@ -43,6 +47,10 @@ impl Nap {
             Nap::NotPlowed => "It needs plowing first",
             Nap::NotFull => "Waiting for a full load",
             Nap::NobodyWorn => "Nobody squeaks",
+            Nap::NothingCracked => "Nothing to weld",
+            Nap::NotShown(Knack::Crack) => "Weld a crack, and I'll watch",
+            Nap::NotShown(Knack::Joint) => "Weld a robot, and I'll watch",
+            Nap::NotShown(Knack::Metal) => "Weld some metal, and I'll watch",
             Nap::Until(rule) => match (rule.when, rule.so) {
                 (When::Needed, _) => "All done",
                 (When::RedCrate, false) => "The red crate has plenty",
@@ -91,8 +99,14 @@ pub struct Robot {
     pub ordered: bool,
     /// The tile it has picked out.
     pub job: Option<u32>,
-    /// The robot it is on its way to oil.
+    /// The robot it is on its way to oil, or to weld.
     pub mate: Option<u32>,
+    /// What it is on its way to weld.
+    #[serde(default)]
+    pub fix: Option<Fix>,
+    /// Pieces of metal somebody with a torch is to make for it, by their slot. They are paid for.
+    #[serde(default)]
+    pub wanted: [bool; 3],
     /// The side of the tile it works from: -1 when it stands left of it.
     pub side: f32,
     /// How far through a chore it is, 0 when it is not at one.
@@ -150,6 +164,8 @@ impl Robot {
             ordered: false,
             job: None,
             mate: None,
+            fix: None,
+            wanted: [false; 3],
             side: -1.0,
             work: 0.0,
             can: 0,
@@ -234,6 +250,7 @@ impl Robot {
     pub fn start_over(&mut self) {
         self.job = None;
         self.mate = None;
+        self.fix = None;
         self.work = 0.0;
         self.second = false;
         self.at_also = false;
@@ -245,7 +262,7 @@ impl Robot {
     pub fn reach(&self) -> f32 {
         match self.made {
             Some(make) => crate::build_art::reach(&make, self.kind),
-            None => [34.0, 25.0, 0.0, 36.0, 0.0][self.kind as usize],
+            None => [34.0, 25.0, 0.0, 36.0, 0.0, 0.0][self.kind as usize],
         }
     }
 
@@ -274,7 +291,7 @@ impl World {
             (None, Kind::Waterer) => k.robot_can,
             (None, Kind::Picker) => k.picker_load,
             (None, Kind::Hauler) => k.hauler_load,
-            (None, Kind::Planter | Kind::Oiler) => 1,
+            (None, Kind::Planter | Kind::Oiler | Kind::Mender) => 1,
         }
     }
 
@@ -528,7 +545,7 @@ impl World {
         };
         match r.kind {
             // which ground it waters is up to `plan_by`
-            Kind::Waterer | Kind::Hauler => true,
+            Kind::Waterer | Kind::Hauler | Kind::Mender => true,
             Kind::Picker => {
                 let ripe = |t: usize, tile: &crate::Tile| is_for_picking(order, t, tile);
                 tiles(&ripe) >= WORTH
@@ -560,6 +577,15 @@ fn plan(world: &mut World, i: usize) -> Do {
         return Do::Nap(Nap::NoOrder);
     }
     let (order, also) = (r.order, r.also);
+    if r.kind == Kind::Mender && world.is_asked_to_weld(i) {
+        // what the farmer left for it comes before all it was told
+        let by = By {
+            order: &order,
+            begins: true,
+            helps: false,
+        };
+        return plan_by(world, i, by);
+    }
     if also.is_none() && order.rule.is_none_or(|rule| rule.when == When::Needed) {
         let by = By {
             order: &order,
@@ -571,7 +597,7 @@ fn plan(world: &mut World, i: usize) -> Do {
     // first it ends what it is at, by the order it began that by
     let r = &world.robots[i];
     let (told, laden) = (*r.told(), r.loaded() > 0);
-    if laden || r.job.is_some() || r.mate.is_some() {
+    if laden || r.job.is_some() || r.mate.is_some() || r.fix.is_some() {
         let by = By {
             order: &told,
             // room for more in its arms, and it goes on picking
@@ -787,6 +813,29 @@ fn plan_by(world: &mut World, i: usize, by: By) -> Do {
             }
             Do::Go(at + vec2(world.robots[i].side * aside, -2.0))
         }
+        Kind::Mender => {
+            let fix = world.next_fix(i, order, by.begins);
+            let r = &mut world.robots[i];
+            (r.fix, r.mate) = (fix, fix.and_then(Fix::mate));
+            let Some(fix) = fix else {
+                return Do::Nap(world.rests_its_torch(i, order));
+            };
+            if world.robots[i].can == 0 {
+                // more rods, from the bench
+                (world.robots[i].fix, world.robots[i].mate) = (None, None);
+                return Do::Go(world.forge_front());
+            }
+            world.face_fix(i, fix);
+            let to = world.stand_for(i, fix);
+            // something may stand where it would: then it welds from where it is
+            let me = &mut world.robots[i];
+            me.beside = if wrap.distance(pos, to) < WAITS {
+                me.beside + DT
+            } else {
+                0.0
+            };
+            Do::Go(if me.beside > 3.5 { pos } else { to })
+        }
     }
 }
 
@@ -873,11 +922,16 @@ pub fn step(world: &mut World, blocks: &[(Vec2, Vec2)], events: &mut Vec<Event>)
         let pace = 1.0 - world.tuning.wear_slows * world.robots[i].wear;
         // whoever is sung to works to the beat
         let pace = pace * world.to_the_beat(world.robots[i].pos);
+        if world.robots[i].work > 0.0 && world.lost_its_fix(i) {
+            // it drove off, or somebody was quicker
+            world.robots[i].start_over();
+        }
+        let takes = world.chore_takes(i);
         if world.robots[i].work > 0.0 {
             let was = world.robots[i].work;
             let hands = world.hands_of(&world.robots[i]);
             let r = &mut world.robots[i];
-            r.work += DT * pace * springs * hands / world.tuning.robot_chore;
+            r.work += DT * pace * springs * hands / takes;
             r.moving = 0.0;
             if r.kind == Kind::Planter && r.made.is_none() {
                 r.phase += DT * 1.6 * pace;
@@ -919,16 +973,19 @@ pub fn step(world: &mut World, blocks: &[(Vec2, Vec2)], events: &mut Vec<Event>)
     apart(world);
 }
 
-/// How near an oil can has to be for a robot to hold still for it.
+/// How near an oil can or a torch has to be for a robot to hold still for it.
 const WAITS: f32 = 84.0;
 
-/// Whether somebody with an oil can has all but reached it.
+/// Whether somebody with an oil can or a torch has all but reached it.
 fn is_waited_on(world: &World, i: usize) -> bool {
     let r = &world.robots[i];
-    world
-        .robots
-        .iter()
-        .any(|o| o.mate == Some(r.id) && o.can > 0 && world.globe().distance(o.pos, r.pos) < WAITS)
+    // whoever is off to somebody itself does not, or two could wait for each other for good
+    r.mate.is_none()
+        && world.robots.iter().any(|o| {
+            o.mate == Some(r.id)
+                && (o.can > 0 || o.kind == Kind::Mender)
+                && world.globe().distance(o.pos, r.pos) < WAITS
+        })
 }
 
 /// How fast a built one's phase runs, in radians a second, or hops for a spring.
@@ -975,7 +1032,7 @@ fn go(world: &mut World, i: usize, blocks: &[(Vec2, Vec2)], to: Vec2, pace: f32)
             if x.abs() > 4.0 {
                 r.face = x.signum();
             }
-        } else if r.mate.is_some() {
+        } else if r.mate.is_some() || r.fix.is_some() {
             r.face = -r.side;
         }
         return;
@@ -1240,6 +1297,13 @@ fn finish(world: &mut World, i: usize, events: &mut Vec<Event>) {
             } else {
                 full
             };
+        }
+        Kind::Mender => {
+            if r.fix.is_some() {
+                world.mend(i, events);
+            } else {
+                world.robots[i].can = world.room_of(&world.robots[i]);
+            }
         }
         Kind::Planter => {}
     }

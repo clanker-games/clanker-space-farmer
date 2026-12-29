@@ -4,8 +4,8 @@
 use crate::World;
 use crate::build_art::{self, COATS, built};
 use crate::forge::Told;
-use crate::forge_art::{STAGE, done_pill};
-use crate::irons::{Iron, Piece, WHOSE};
+use crate::forge_art::{STAGE, done_pill, shown, welder, who_welds};
+use crate::irons::{Iron, Piece, WHO, WHOSE};
 use crate::letters::{self, Face as Type};
 use crate::parts::{Body, Make, Mover};
 use crate::pen::{pal::*, *};
@@ -25,7 +25,9 @@ const KERF: Color = Color::hex(0x2b1c18);
 
 /// Where each thing on the page is: the pieces, the tractor, and each robot.
 pub fn place(i: u32) -> Rect {
-    if i < WHOSE {
+    if i == WHO {
+        Rect::new(56.0, 492.0, 312.0, 54.0)
+    } else if i < WHO {
         Rect::new(LEFT, 112.0 + i as f32 * 122.0, 824.0, 112.0)
     } else {
         Rect::new(LEFT + (i - WHOSE) as f32 * 63.0, 526.0, 60.0, 82.0)
@@ -42,10 +44,22 @@ fn told(w: &World) -> String {
             "It's in the cave with the crew. Ring the bell to call it home.".into()
         }
         Some(Told::Fits) => "That one couldn't fit any better.".into(),
+        Some(Told::LeftIt) => format!("{} will make it.", welder(w)),
+        Some(Told::ByItself) => format!("{} sees to that one without being asked.", welder(w)),
+        Some(Told::NotShown(knack)) => shown(knack).into(),
+        _ if w.pick == WHO && w.leaves_it() => {
+            format!("{} makes them as well as your best.", welder(w))
+        }
+        _ if w.pick == WHO => "You make them yourself.".into(),
         _ if w.pick >= WHOSE => "Pick who gets a new piece, then what it is.".into(),
         _ => {
             let iron = w.smith_irons().get(w.pick as usize);
-            if iron.is_some_and(|&iron| w.has_iron(iron) > 0.0) {
+            if w.leaves_it() {
+                format!(
+                    "{} makes it. The metal is laid out for it at once.",
+                    welder(w)
+                )
+            } else if iron.is_some_and(|&iron| w.has_iron(iron) > 0.0) {
                 "It has one. Make another if you want it to fit better.".into()
             } else {
                 "Cut it out, then weld it on. The cleaner, the more it does.".into()
@@ -141,6 +155,18 @@ pub fn draw(w: &World, d: &mut DrawList) {
         card(w, &mut p, i as u32, iron, robot.map(|m| m.mover));
     }
     whose(w, &mut p);
+    if w.mender().is_some() {
+        letters::text(
+            p.d,
+            Type::Plain,
+            STAGE.x + 4.0,
+            482.0,
+            20.0,
+            BROWN_S,
+            "Who makes them",
+        );
+        who_welds(w, &mut p, place(WHO), w.pick == WHO);
+    }
     letters::text(p.d, Type::Plain, LEFT + 4.0, 654.0, 22.0, INK, &told(w));
     pill(&mut p, done_pill(), LEAF, "Back {b}");
 }
@@ -243,8 +269,12 @@ fn card(w: &World, p: &mut Pen, i: u32, iron: Iron, mover: Option<Mover>) {
     let costs = w.tuning.iron_costs(iron);
     let color = if costs <= w.metal_left() { INK } else { BROWN };
     heap(p, at.right() - 92.0, at.y + 44.0, 25.0, color, costs);
-    if has > 0.0 {
-        let words = format!("Fits {:.0}%", has * 100.0);
+    if has > 0.0 || w.wants_iron(iron) {
+        let words = if has > 0.0 {
+            format!("Fits {:.0}%", has * 100.0)
+        } else {
+            "On its way".into()
+        };
         let wide = letters::width(Type::Plain, &words, 20.0);
         let x = at.right() - 128.0 - wide;
         crate::talk::tick(p, x - 16.0, at.y + 34.0);

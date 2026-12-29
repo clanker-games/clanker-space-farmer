@@ -14,19 +14,22 @@ pub enum Kind {
     Picker,
     Planter,
     Hauler,
-    /// Never woken by the rocket: only the bench has oil cans.
+    /// Never woken by the rocket: only the bench has oil cans, and torches.
     Oiler,
+    /// The repair robot.
+    Mender,
 }
 
 impl Kind {
     /// The four who wake as the rocket fills, in that order.
     pub const WOKEN: [Kind; 4] = [Kind::Waterer, Kind::Picker, Kind::Planter, Kind::Hauler];
-    pub const ALL: [Kind; 5] = [
+    pub const ALL: [Kind; 6] = [
         Kind::Waterer,
         Kind::Picker,
         Kind::Planter,
         Kind::Hauler,
         Kind::Oiler,
+        Kind::Mender,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -35,6 +38,7 @@ impl Kind {
             Kind::Planter => "Planter",
             Kind::Hauler => "Hauler",
             Kind::Oiler => "Oiler",
+            Kind::Mender => "Mender",
         }
     }
 }
@@ -161,7 +165,7 @@ pub fn robot(p: &mut Pen, kind: Kind, o: &Pose) {
         Kind::Planter => planter(p, o),
         Kind::Hauler => hauler(p, o),
         // there is none that is not built
-        Kind::Oiler => {}
+        Kind::Oiler | Kind::Mender => {}
     }
 }
 

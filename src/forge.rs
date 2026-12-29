@@ -5,6 +5,7 @@
 
 use crate::irons::Smith;
 use crate::lab::toward;
+use crate::mender::{Knack, TRAYS, Tray};
 use crate::parts::{Body, COATS, Make, Mover, NAMED, PARTS, Part};
 use crate::planet::*;
 use crate::robot_art::Kind;
@@ -50,6 +51,17 @@ pub struct Forge {
     pub spilt: f32,
     #[serde(default)]
     pub chips: crate::Chips,
+    /// How clean the farmer's best weld of each kind was, by `Knack`.
+    #[serde(default)]
+    pub best: [f32; 3],
+    /// What is made here goes to whoever has a torch: robots whose parts lie ready, and pieces
+    /// for the tractor by their slot. All of it is paid for.
+    #[serde(default)]
+    pub leaves: bool,
+    #[serde(default)]
+    pub trays: Vec<Tray>,
+    #[serde(default)]
+    pub wanted: [bool; 2],
 }
 
 /// What lies on the bench, and what its page last said.
@@ -96,14 +108,24 @@ pub enum Told {
     Metal(u32),
     /// The piece it has is as good as any.
     Fits,
+    /// Nobody here has a torch, or was shown such a weld.
+    NobodyWelds,
+    NotShown(Knack),
+    /// It is left to whoever has one, who sees by itself to what could be better.
+    LeftIt,
+    ByItself,
+    /// So many wait already.
+    TraysFull,
 }
 
 /// The places on the page after the parts: to weld, to raise a windmill, the metal once there is
-/// any, and then each robot.
+/// any, who welds, and then each robot.
 pub const WELD: u32 = PARTS as u32;
 pub const MILL: u32 = WELD + 1;
 pub const SMITH: u32 = MILL + 1;
-pub const CREW: u32 = SMITH + 1;
+/// Who does the welding: the farmer, or a robot with a torch.
+pub const WHO: u32 = SMITH + 1;
+pub const CREW: u32 = WHO + 1;
 
 impl Draft {
     pub fn has(&self, part: Part) -> bool {
@@ -235,10 +257,10 @@ impl World {
             (pressed.down, vec2(0.0, 1.0)),
         ];
         if let Some((_, way)) = way.into_iter().find(|w| w.0) {
-            let (from, metal) = (self.pick, self.knows_metal());
+            let (from, metal, torch) = (self.pick, self.knows_metal(), self.mender().is_some());
             self.pick = toward(from, way, places, |i| {
                 // nobody gets to what is not there
-                let gone = i == SMITH && !metal;
+                let gone = i == SMITH && !metal || i == WHO && !torch;
                 crate::forge_art::place(if gone { from } else { i })
             });
         }
@@ -250,6 +272,7 @@ impl World {
             let at = vec2(x as f32, y as f32);
             if let Some(i) = (0..places)
                 .filter(|&i| i != SMITH || self.knows_metal())
+                .filter(|&i| i != WHO || self.mender().is_some())
                 .find(|&i| crate::forge_art::place(i).contains(at))
             {
                 self.pick = i;
@@ -316,6 +339,9 @@ impl World {
             self.raise_mill(events);
         } else if self.pick == SMITH {
             self.open_smith(events);
+        } else if self.pick == WHO {
+            self.say_forge(None);
+            self.leave_or_not(events);
         } else if let Some(id) = self.chosen_robot() {
             if self.robot(id).is_some_and(|r| r.trip.is_some()) {
                 self.say_forge(Some(Told::Below));
@@ -332,12 +358,14 @@ impl World {
 
     fn begin_robot(&mut self, events: &mut Vec<Event>) {
         let costs = self.draft_costs();
-        if self.all_built() as u32 >= self.power() {
+        if self.lights_taken() as u32 >= self.power() {
             self.say_forge(Some(Told::NoLight));
             events.push(Event::Refused);
         } else if costs > self.town.cogs {
             self.say_forge(Some(Told::Short(costs - self.town.cogs)));
             events.push(Event::Refused);
+        } else if self.leaves_it() {
+            self.leave_robot(events);
         } else {
             // it is paid for once it holds together: whoever walks away has lost nothing
             self.weld = Some(Weld::robot(&mut self.rng, self.forge.draft.make()));
@@ -348,23 +376,66 @@ impl World {
 
     /// The weld is closed: the parts are a robot, and it stands before the bench.
     pub(crate) fn finish_robot(&mut self, clean: f32, events: &mut Vec<Event>) {
+        let tray = self.take_parts();
+        self.show_weld(Knack::Joint, clean, events);
+        self.put_together(tray, clean, events);
+    }
+
+    /// The draft's parts out of their drawers, and paid for.
+    fn take_parts(&mut self) -> Tray {
         self.town.cogs = self.town.cogs.saturating_sub(self.draft_costs());
         for part in self.forge.draft.parts() {
             let n = &mut self.forge.drawers[part.index()];
             *n = n.saturating_sub(1);
         }
+        let draft = &mut self.forge.draft;
+        let tray = Tray {
+            body: draft.body,
+            mover: draft.mover,
+            tool: draft.tool,
+            coat: draft.coat,
+        };
+        // the next is another color, or they would be hard to tell apart
+        draft.coat = (draft.coat + 1) % COATS;
+        tray
+    }
+
+    /// Its parts wait on the bench for whoever has a torch.
+    fn leave_robot(&mut self, events: &mut Vec<Event>) {
+        let no = if self.forge.trays.len() >= TRAYS {
+            Some(Told::TraysFull)
+        } else {
+            self.cannot_leave(Knack::Joint)
+        };
+        if no.is_some() {
+            self.say_forge(no);
+            events.push(Event::Refused);
+            return;
+        }
+        let tray = self.take_parts();
+        self.forge.trays.push(tray);
+        self.forge.draft.age = 0;
+        self.say_forge(Some(Told::LeftIt));
+        events.push(Event::LeftToWeld);
+    }
+
+    /// The next weld is the farmer's, or somebody else's.
+    pub(crate) fn leave_or_not(&mut self, events: &mut Vec<Event>) {
+        self.forge.leaves = !self.forge.leaves;
+        events.push(Event::Turned);
+    }
+
+    /// What was welded together is a robot, and stands before the bench.
+    pub(crate) fn put_together(&mut self, tray: Tray, clean: f32, events: &mut Vec<Event>) {
         let make = Make {
             name: self.next_name(),
             clean,
-            ..self.forge.draft.make()
+            ..tray.make()
         };
         self.forge.built += 1;
-        // the next is another color, or they would be hard to tell apart
-        self.forge.draft.coat = (self.forge.draft.coat + 1) % COATS;
         let id = self.ids.next_id();
         let at = self.forge_front();
-        self.robots
-            .push(Robot::built(id, self.forge.draft.tool, make, at));
+        self.robots.push(Robot::built(id, tray.tool, make, at));
         if self.knows_then {
             self.learn_then();
         }
@@ -412,7 +483,10 @@ impl World {
         };
         let r = self.robots.remove(i);
         let Some(make) = r.made else { return };
-        self.forge.metal = self.forge.metal.saturating_sub(self.metal_in(&make));
+        self.forge.metal = self
+            .forge
+            .metal
+            .saturating_sub(self.metal_in(&make, r.wanted));
         for part in [
             Part::Body(make.body),
             Part::Mover(make.mover),
@@ -430,6 +504,7 @@ impl World {
         self.crate_odds[c].join(r.odds);
         for other in &mut self.robots {
             other.mate = other.mate.filter(|&mate| mate != id);
+            other.fix = other.fix.filter(|fix| fix.mate() != Some(id));
         }
         self.choice = (0, 0);
         self.pick = self.pick.min(self.forge_places() - 1);
@@ -440,6 +515,7 @@ impl World {
 
     /// What must hold of the bench and of what came off it.
     pub(crate) fn check_forge(&self) -> Result<(), String> {
+        self.check_menders()?;
         if self.all_built() > MOST || self.forge.mills > MOST as u32 {
             return Err(format!(
                 "{} built robots and {} windmills",
@@ -456,8 +532,8 @@ impl World {
                     let whole = |of: &f32| (0.0..=1.0).contains(of);
                     make.coat >= COATS || !whole(&make.clean) || !make.irons.iter().all(whole)
                 }
-                // nobody wakes with an oil can
-                None => r.kind == Kind::Oiler,
+                // nobody wakes with an oil can or a torch
+                None => !Kind::WOKEN.contains(&r.kind),
             };
             if odd {
                 return Err(format!("robot {} is made of {:?}", r.id, r.made));

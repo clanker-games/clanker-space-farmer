@@ -783,7 +783,7 @@ pub fn build(world: &mut World, name: &str) {
                 }
                 world.forge.tractor = [0.95, 0.92];
                 let on = world.crew().filter_map(|r| r.made);
-                let spent: u32 = on.map(|make| world.metal_in(&make)).sum();
+                let spent: u32 = on.map(|make| world.metal_in(&make, [false; 3])).sum();
                 world.forge.metal = spent + 32;
                 world.mine.ore[crate::Ore::Metal as usize] = spent + 32 + 45;
                 let at = vec2(15.0 * T, RING_Y + 14.0);
@@ -824,6 +824,79 @@ pub fn build(world: &mut World, name: &str) {
                 world.weld = Some(weld);
                 world.scene = Scene::Weld;
                 return;
+            }
+        }
+        // with a repair robot by the bench of each planet, and pans to mend
+        "mend_on:0" | "mend_on:1" | "mend_on:2" | "mend_on:3" | "mend_on:4" => {
+            settled(world, name[8..].parse().unwrap_or(0));
+            seen(world);
+            for told in ["build", "ring", "then", "chips"] {
+                world.lessons.skip(told);
+            }
+            world.open_forge();
+            crew(world);
+            mender(world);
+            world.tractor.strength = 40;
+            world.farmer.pos = world.forge_front() + vec2(-90.0, 30.0);
+        }
+        // the repair robot: a torch about to be bought, a farm on which one has a good deal to
+        // weld, its page at the bench with parts left for it, its order, landing on a farm that
+        // it was left on, and at work between the lamps of Nightcap
+        "mend_first" | "mend" | "mend_dark" | "mend_page" | "mend_metal" | "mend_orders"
+        | "mend_away" => {
+            if name == "mend_dark" {
+                build(world, "metal_bell");
+                world.farmer.pos = HOME;
+            } else {
+                build(world, if name == "mend_first" { "parts" } else { "moss_crew" });
+            }
+            for told in ["build", "ring", "then", "chips", "pups", "quirks", "next_crops"] {
+                world.lessons.skip(told);
+            }
+            world.town.cogs = 40;
+            world.forge.best = [0.92, 0.95, 0.0];
+            if name == "mend_first" {
+                world.tractor.strength = 0;
+                return;
+            }
+            mender(world);
+            match name {
+                "mend_page" | "mend_metal" => {
+                    world.forge.leaves = true;
+                    world.robots.retain(|r| r.kind != Kind::Oiler);
+                    let front = world.forge_front();
+                    world.farmer.pos = front + vec2(-70.0, 18.0);
+                    world.cam = world.farmer.pos + vec2(0.0, -30.0);
+                    if name == "mend_metal" {
+                        world.open_smith(&mut Vec::new());
+                        world.pick = 0;
+                        let first = world.crew().next().map(|r| r.id);
+                        world.forge.smith.on = first;
+                    } else {
+                        world.open_forge_page(&mut Vec::new());
+                        world.pick = crate::forge::WHO;
+                    }
+                    return;
+                }
+                "mend_orders" => {
+                    let i = world.robots.iter().position(|r| r.kind == Kind::Mender);
+                    world.open_orders(i, &mut Vec::new());
+                    return;
+                }
+                "mend_away" => {
+                    for r in &mut world.robots {
+                        r.stays = true;
+                    }
+                    world.asked = 0b11111;
+                    world.fly_to(0, [0; crate::CROPS]);
+                    for _ in 0..60 * 300 {
+                        world.step_afar(&mut Vec::new());
+                    }
+                    // and home again: what the torch did there and what the pans brought
+                    world.fly_to(1, [0; crate::CROPS]);
+                    world.landing = crate::LANDING;
+                }
+                _ => {}
             }
         }
         // chips for the robots' orders: the box just about to come, its first chip to be fitted,
@@ -1365,6 +1438,55 @@ fn crew(world: &mut World) {
         }
         world.robots.push(r);
     }
+}
+
+/// One with a torch among a crew: the tractor stands cracked by the long row, two robots have
+/// poor seams, two have metal that could fit better, and there are pans by the bench.
+fn mender(world: &mut World) {
+    use crate::parts::{Body, Make, Mover};
+    world.mine.ore[crate::Ore::Metal as usize] = 90;
+    world.forge.best = [0.93, 0.95, 0.9];
+    world.farmer.big_basket = true;
+    let near = world.forge_front() + vec2(-60.0, 30.0);
+    // in place of the last of the crew: there is a light for each and no more
+    if let Some(last) = world.robots.iter().rposition(|r| r.made.is_some()) {
+        world.robots.remove(last);
+    }
+    let make = Make {
+        body: Body::Tin,
+        mover: Mover::Legs,
+        coat: 5,
+        name: 1,
+        clean: 0.95,
+        irons: [0.0; 3],
+    };
+    let id = world.ids.next_id();
+    let mut r = crate::Robot::built(id, Kind::Mender, make, near);
+    (r.ordered, r.nap, r.age, r.can) = (true, None, 1000, 4);
+    world.robots.push(r);
+    for (i, r) in world
+        .robots
+        .iter_mut()
+        .filter(|r| r.made.is_some())
+        .enumerate()
+    {
+        if let Some(make) = &mut r.made
+            && r.kind != Kind::Mender
+        {
+            make.clean = [0.96, 0.9, 0.42, 0.95, 0.3, 0.93, 0.97, 0.5][i];
+            if i == 1 || i == 5 {
+                make.irons[1] = 0.4;
+            }
+        }
+    }
+    let on = world.crew().filter_map(|r| r.made);
+    world.forge.metal = on.map(|make| world.metal_in(&make, [false; 3])).sum();
+    world.tractor.pos = vec2(20.0 * T, RING_Y - 70.0);
+    (world.tractor.strength, world.tractor.welds) = (0, 1);
+    world.pans.n = 2;
+    world.pans.next = world.tuning.pan_post;
+    world.farmer.pos = world.tractor.pos + vec2(-110.0, -40.0);
+    world.cam = world.farmer.pos + vec2(60.0, -30.0);
 }
 
 /// The four that came with the rocket have chips, and a second order each or a rule: the planter

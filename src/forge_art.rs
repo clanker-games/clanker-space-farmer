@@ -2,8 +2,9 @@
 
 use crate::build_art::{self, COATS, built};
 use crate::folk_art::cog;
-use crate::forge::{CREW, MILL, SMITH, Told, WELD};
+use crate::forge::{CREW, MILL, SMITH, Told, WELD, WHO};
 use crate::letters::{self, Face as Type};
+use crate::mender::Knack;
 use crate::parts::{Body, Make, Mover, PARTS, Part};
 use crate::pen::{pal::*, *};
 use crate::robot_art::{Kind, Pose};
@@ -30,10 +31,12 @@ pub fn place(i: u32) -> Rect {
     match i {
         0..3 => tile(0, i),
         3..7 => tile(1, i - 3),
-        7..WELD => tile(2, i - 7),
+        // six tools, a little closer together
+        7..WELD => Rect::new(LEFT + (i - 7) as f32 * 138.5, 384.0, 132.0, 102.0),
         WELD => Rect::new(LEFT, 540.0, 398.0, 54.0),
         MILL => Rect::new(900.0, 176.0, 316.0, 46.0),
         SMITH => Rect::new(1060.0, 252.0, 156.0, 102.0),
+        WHO => Rect::new(LEFT + 410.0, 540.0, 414.0, 54.0),
         _ => Rect::new(LEFT + (i - CREW) as f32 * 53.0, 612.0, 50.0, 70.0),
     }
 }
@@ -69,14 +72,30 @@ fn told(w: &World) -> String {
             Told::Below => {
                 "It's off to the cave with the crew. Ring the bell to call it home.".into()
             }
-            Told::Metal(_) | Told::Fits => String::new(),
+            Told::NobodyWelds => "There's nobody here with a torch.".into(),
+            Told::NotShown(knack) => shown(knack).into(),
+            Told::LeftIt => format!("{} will weld it.", welder(w)),
+            Told::TraysFull => format!("{} has enough to do for now.", welder(w)),
+            Told::Metal(_) | Told::Fits | Told::ByItself => String::new(),
         };
+    }
+    if (w.pick as usize) < PARTS && Part::ALL[w.pick as usize] == Part::Tool(Kind::Mender) {
+        return knows(w);
     }
     if (w.pick as usize) < PARTS {
         return Part::ALL[w.pick as usize].does(&w.tuning, draft.tool);
     }
     match w.pick {
+        WELD if w.leaves_it() => {
+            let waits = match w.forge.trays.len() {
+                0 => String::new(),
+                1 => " One waits already.".into(),
+                n => format!(" {n} wait already."),
+            };
+            format!("{} welds it as well as your best.{waits}", welder(w))
+        }
         WELD => "A clean weld goes longer between oilings.".into(),
+        WHO => knows(w),
         SMITH => "Cut pieces of metal and weld them on robots or the tractor.".into(),
         MILL => "Each windmill gives light for one more robot.".into(),
         _ => robot_chosen(w).map_or_else(String::new, |r| {
@@ -98,6 +117,76 @@ fn told(w: &World) -> String {
                 make.clean * 100.0
             )
         }),
+    }
+}
+
+/// What a robot with a torch can do, and how well.
+fn knows(w: &World) -> String {
+    let each = Knack::ALL.map(|knack| {
+        if w.is_shown(knack) {
+            format!("{} {:.0}%", knack.of(), w.best(knack) * 100.0)
+        } else {
+            format!("{} not yet", knack.of())
+        }
+    });
+    format!("It welds as well as your own best: {}.", each.join(", "))
+}
+
+/// Who does the welding from here on: the farmer, or whoever has a torch.
+pub(crate) fn who_welds(w: &World, p: &mut Pen, at: Rect, here: bool) {
+    p.tag("who_welds", 0);
+    chosen(p, at, here);
+    let half = (at.w - 10.0) * 0.5;
+    let name = welder(w);
+    for (i, words) in ["You", name].into_iter().enumerate() {
+        let on = (i == 1) == w.leaves_it();
+        let x = at.x + 5.0 + i as f32 * half;
+        p.sh1(
+            if on { GOLD_L } else { GLOVE_S },
+            if on { 2.6 } else { 1.6 },
+            rr(x + 2.0, at.y + 6.0, half - 4.0, at.h - 12.0, 13.0),
+        );
+        let foot = vec2(x + 30.0, at.bottom() - 11.0);
+        if i == 0 {
+            p.glove(
+                foot.x - 2.0,
+                foot.y - 14.0,
+                -0.4,
+                0.95,
+                false,
+                Hand::Hold,
+                GLOVE,
+            );
+        } else if let Some(r) = w.mender() {
+            let pose = Pose {
+                seed: r.id,
+                ..Pose::STILL
+            };
+            crate::view::small_figure(p, r, foot, 31.0, &pose);
+        }
+        let ink = if on { INK } else { BROWN_S };
+        let words = match i {
+            // where there is little room the name has to do
+            _ if at.w < 400.0 => words.to_string(),
+            0 => "You weld".into(),
+            _ => format!("{words} welds"),
+        };
+        letters::text(p.d, Type::Plain, x + 56.0, at.y + 35.0, 21.0, ink, &words);
+    }
+}
+
+/// Whoever has a torch, by name.
+pub(crate) fn welder(w: &World) -> &'static str {
+    let make = w.mender().and_then(|r| r.made);
+    make.map_or("Nobody", |make| make.name())
+}
+
+/// Why it cannot do a kind of weld yet.
+pub(crate) fn shown(knack: Knack) -> &'static str {
+    match knack {
+        Knack::Crack => "It hasn't seen you close a crack well yet.",
+        Knack::Joint => "It hasn't seen you weld a robot well yet. Do one yourself first.",
+        Knack::Metal => "It hasn't seen you do metal well yet. Do a piece yourself first.",
     }
 }
 
@@ -182,7 +271,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
     let at = place(WELD);
     chosen(&mut p, at, w.pick == WELD);
     let costs = w.draft_costs();
-    let can = costs <= w.town.cogs && w.all_built() < w.power() as usize;
+    let can = costs <= w.town.cogs && w.lights_taken() < w.power() as usize;
     p.sh1(
         if can { LEAF } else { GLOVE_S },
         2.6,
@@ -196,7 +285,11 @@ pub fn draw(w: &World, d: &mut DrawList) {
         at.y + 36.0,
         25.0,
         ink,
-        "Weld it together",
+        if w.leaves_it() {
+            "Leave it to be welded"
+        } else {
+            "Weld it together"
+        },
     );
     if costs > 0 {
         purse(
@@ -218,15 +311,15 @@ pub fn draw(w: &World, d: &mut DrawList) {
             "Free",
         );
     }
-    letters::text(
-        p.d,
-        Type::Plain,
-        LEFT + 420.0,
-        at.y + 35.0,
-        21.0,
-        BROWN_S,
-        "{paint} Another color",
-    );
+    let color = "{paint} Another color";
+    if w.mender().is_some() {
+        who_welds(w, &mut p, place(WHO), w.pick == WHO);
+        let (x, y) = (STAGE.x + 14.0, STAGE.y + 28.0);
+        letters::text(p.d, Type::Plain, x, y, 18.0, BROWN_S, color);
+    } else {
+        let (x, y) = (LEFT + 420.0, at.y + 35.0);
+        letters::text(p.d, Type::Plain, x, y, 21.0, BROWN_S, color);
+    }
     crew(w, &mut p);
     pill(&mut p, done_pill(), LEAF, "Done {b}");
 }
@@ -432,7 +525,7 @@ fn drawer(w: &World, p: &mut Pen, part: Part) {
 
 /// The lights: one for each robot there can be, lit for each there is, and the next windmill.
 fn power(w: &World, p: &mut Pen) {
-    let (all, used) = (w.power(), w.all_built() as u32);
+    let (all, used) = (w.power(), w.lights_taken() as u32);
     p.tag("power", 0);
     letters::text(p.d, Type::Plain, 904.0, 112.0, 20.0, BROWN_S, "Power");
     for i in 0..all {
@@ -799,7 +892,7 @@ pub fn sheet(d: &mut DrawList, clock: u32, works: bool) {
             let rate = crate::robots::beat(make, speed * crate::view::SMALL, 1.0);
             let u = (clock % 80) as f32 / 80.0;
             let half = row / 6;
-            let x = 70.0 + col as f32 * 124.0 + half as f32 * 640.0;
+            let x = 56.0 + col as f32 * 105.0 + half as f32 * 640.0;
             let y = 112.0 + (row % 6) as f32 * 118.0;
             let load = match kind {
                 Kind::Picker => !works || u > 0.5,
@@ -813,10 +906,10 @@ pub fn sheet(d: &mut DrawList, clock: u32, works: bool) {
                 work: if works { u.max(0.001) } else { 0.0 },
                 away_job: kind == Kind::Hauler,
                 load: load.then_some((Crop::Melon, 6)),
-                seed: (row * 5 + col) as u32,
+                seed: (row * 6 + col) as u32,
                 ..Pose::STILL
             };
-            p.tag("robot", (row * 5 + col) as u32)
+            p.tag("robot", (row * 6 + col) as u32)
                 .at(x, y, 0.0, 0.94, 0.94, |p| built(p, &make, kind, &pose));
             if works {
                 // where its work is
@@ -829,6 +922,17 @@ pub fn sheet(d: &mut DrawList, clock: u32, works: bool) {
 
 /// One mix, frame by frame, with a pebble that has to go by at the pace of the foot that stands.
 pub fn frames(d: &mut DrawList, seed: u32) {
+    let kind = |row: usize| Kind::ALL[(row + seed as usize) % 5];
+    in_frames(d, seed, &kind, false);
+}
+
+/// One with a torch on every way to move, frame by frame: its walk, or a weld from end to end
+/// with a dot where the seam is.
+pub fn torches(d: &mut DrawList, welds: bool) {
+    in_frames(d, 1, &|_| Kind::Mender, welds);
+}
+
+fn in_frames(d: &mut DrawList, seed: u32, tool: &dyn Fn(usize) -> Kind, welds: bool) {
     let k = &crate::Tuning::default();
     let bodies = Body::ALL;
     for row in 0..6 {
@@ -857,16 +961,26 @@ pub fn frames(d: &mut DrawList, seed: u32) {
             let (x, y) = (70.0 + col as f32 * 104.0, 112.0 + row as f32 * 118.0);
             let pose = Pose {
                 phase: secs * rate,
-                moving: 1.0,
+                moving: if welds { 0.0 } else { 1.0 },
                 stride: vec2(speed / rate, 0.0),
+                work: if welds { 0.02 + col as f32 / 12.5 } else { 0.0 },
+                full: [0.3, 1.0][row % 2],
                 seed,
                 ..Pose::STILL
             };
-            let kind = Kind::ALL[(row + seed as usize) % 5];
+            let kind = tool(row);
             p.at(x, y, 0.0, 0.94, 0.94, |p| {
                 let gone = (secs * speed).rem_euclid(80.0);
-                p.fill(RED, &ell(40.0 - gone, 4.0, 2.4, 1.8));
+                if !welds {
+                    p.fill(RED, &ell(40.0 - gone, 4.0, 2.4, 1.8));
+                }
                 built(p, &make, kind, &pose);
+                if welds {
+                    let far = build_art::reach(&make, kind) / crate::view::SMALL;
+                    let high = 4.0 + 40.0 * pose.full;
+                    p.fill(RED, &ell(far, 3.0, 2.4, 1.8));
+                    p.fill(RED, &ell(far, -high, 1.6, 1.6));
+                }
             });
         }
     }

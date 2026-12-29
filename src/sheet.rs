@@ -18,7 +18,7 @@ use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
 
-pub const SHEETS: [&str; 55] = [
+pub const SHEETS: [&str; 57] = [
     "diggers",
     "hoppers",
     "mole",
@@ -33,6 +33,8 @@ pub const SHEETS: [&str; 55] = [
     "builtwork",
     "gaits",
     "gaits2",
+    "torches",
+    "welds",
     "quirks",
     "pests",
     "strolls",
@@ -156,6 +158,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
         "bouts2" => return bouts(d, 1),
         "gaits" => return crate::forge_art::frames(d, 0),
         "gaits2" => return crate::forge_art::frames(d, 2),
+        "torches" => return crate::forge_art::torches(d, false),
+        "welds" => return crate::forge_art::torches(d, true),
         _ => {}
     }
     let walk = |view, basket| {

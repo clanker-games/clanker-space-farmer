@@ -453,6 +453,10 @@ fn tool(kind: Kind) -> [&'static str; 2] {
             "Oil can: gives hearts back, to you as well, and",
             "gets up whoever is down.",
         ],
+        Kind::Mender => [
+            "Torch: a shell gets too hot to stay shut, and",
+            "dust bunnies don't care for it.",
+        ],
     }
 }
 

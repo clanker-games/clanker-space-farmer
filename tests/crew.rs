@@ -20,7 +20,7 @@ fn step(world: &mut World, input: Input, events: &mut Vec<Event>) {
     world.check_invariants().unwrap();
 }
 
-/// A mix as its four letters say: body t, i, b; mover l, w, s, b; tool w, g, d, h, o; and where
+/// A mix as its four letters say: body t, i, b; mover l, w, s, b; tool w, g, d, h, o, m; and where
 /// it stands, f, m or b.
 fn mix(words: &str) -> Vec<(RobotBody, Mover, Kind, Stand)> {
     words
@@ -43,6 +43,7 @@ fn mix(words: &str) -> Vec<(RobotBody, Mover, Kind, Stand)> {
                 'g' => Kind::Picker,
                 'd' => Kind::Planter,
                 'h' => Kind::Hauler,
+                'm' => Kind::Mender,
                 _ => Kind::Oiler,
             };
             let stand = match c[3] {
@@ -172,7 +173,7 @@ fn odds() {
                     };
                     let words: Vec<String> = (0..4)
                         .map(|_| {
-                            let (body, mover, tool) = (roll("tib"), roll("lwsb"), roll("wgdho"));
+                            let (body, mover, tool) = (roll("tib"), roll("lwsb"), roll("wgdhom"));
                             let stand = match (body, tool) {
                                 (_, 'w' | 'o') => 'b',
                                 ('b', _) => 'f',
@@ -206,7 +207,7 @@ fn odds() {
         )
     };
     println!("all       {}", share(&|_| true));
-    for (place, letters) in [(0, "tib"), (1, "lwsb"), (2, "wgdho")] {
+    for (place, letters) in [(0, "tib"), (1, "lwsb"), (2, "wgdhom")] {
         for c in letters.chars() {
             for many in 0..3 {
                 let has = |words: &str| {

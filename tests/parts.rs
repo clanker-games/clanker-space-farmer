@@ -539,8 +539,10 @@ fn the_page_is_walked_with_the_arrows() {
     }
     // the way to what is made of metal is there once there is some
     assert_eq!(seen[SMITH as usize], world.knows_metal());
+    // and who welds, once there is a choice
+    assert_eq!(seen[WHO_WELDS as usize], world.mender().is_some());
     let lost: Vec<usize> = (0..places)
-        .filter(|&i| !seen[i] && i != SMITH as usize)
+        .filter(|&i| !seen[i] && i != SMITH as usize && i != WHO_WELDS as usize)
         .collect();
     assert!(lost.is_empty(), "no way leads to {lost:?}");
 }

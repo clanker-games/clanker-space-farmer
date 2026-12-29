@@ -6,6 +6,7 @@
 
 use crate::forge::Told;
 use crate::lab::toward;
+use crate::mender::Knack;
 use crate::parts::{Make, Mover};
 use crate::robot_art::Kind;
 use crate::weld::Weld;
@@ -267,8 +268,10 @@ pub struct Smith {
     pub age: u32,
 }
 
-/// The places on the page after the pieces: the tractor, and then each robot.
-pub const WHOSE: u32 = 3;
+/// The places on the page after the pieces and who welds: the tractor, and then each robot.
+pub const WHOSE: u32 = 4;
+/// And between them, who does the welding.
+pub const WHO: u32 = 3;
 
 impl World {
     /// Metal has been carried out of a cave at least once.
@@ -329,7 +332,10 @@ impl World {
         self.forge.smith.age = self.forge.smith.age.saturating_add(1);
         let pressed = input.newly_pressed(&self.prev);
         let places = self.smith_places();
-        let there = |w: &World, i: u32| i >= WHOSE || i < w.smith_irons().len() as u32;
+        let there = |w: &World, i: u32| match i {
+            WHO => w.mender().is_some(),
+            _ => i >= WHOSE || i < w.smith_irons().len() as u32,
+        };
         let was = self.pick.min(places - 1);
         self.pick = was;
         let way = [
@@ -357,8 +363,8 @@ impl World {
             }
         }
         if !there(self, self.pick) {
-            // the tractor has no third piece
-            self.pick = if was < WHOSE { WHOSE } else { 1 };
+            // the tractor has no third piece, and there may be nobody to leave it to
+            self.pick = if was < WHO { WHOSE } else { 1 };
         }
         if self.pick != was {
             self.forge.smith.said = None;
@@ -375,7 +381,10 @@ impl World {
         if leaves {
             self.go(Scene::Forge);
             self.pick = crate::forge::SMITH;
-        } else if acts && self.pick < WHOSE {
+        } else if acts && self.pick == WHO {
+            self.forge.smith.said = None;
+            self.leave_or_not(events);
+        } else if acts && self.pick < WHO {
             self.begin_iron(self.smith_irons()[self.pick as usize], events);
         } else if acts {
             // up to its pieces
@@ -393,12 +402,33 @@ impl World {
             Some(Told::Metal(costs - has))
         } else if self.has_iron(iron) > 0.97 {
             Some(Told::Fits)
+        } else if self.wants_iron(iron) {
+            Some(Told::LeftIt)
+        } else if self.leaves_it() {
+            let sees_to_it = (self.has_iron(iron) > 0.0).then_some(Told::ByItself);
+            self.cannot_leave(Knack::Metal).or(sees_to_it)
         } else {
             None
         };
         if refuses.is_some() {
             self.forge.smith.said = refuses;
             events.push(Event::Refused);
+            return;
+        }
+        if self.leaves_it() {
+            // the metal is laid out for it
+            self.forge.metal += costs;
+            match robot.map(|r| r.0) {
+                Some(id) => {
+                    if let Some(r) = self.robots.iter_mut().find(|r| r.id == id) {
+                        r.wanted[iron.slot()] = true;
+                    }
+                }
+                None => self.forge.wanted[iron.slot()] = true,
+            }
+            self.forge.smith.said = Some(Told::LeftIt);
+            self.forge.smith.age = 0;
+            events.push(Event::LeftToWeld);
             return;
         }
         let make = robot.and_then(|r| r.1);
@@ -427,20 +457,33 @@ impl World {
                     make.irons[slot] = make.irons[slot].max(fit);
                 }
             }
-            None => {
-                self.forge.tractor[slot] = self.forge.tractor[slot].max(fit);
-                if piece.iron == Iron::Wheels {
-                    self.tractor.strength = self.tractor.strength.max(1);
-                }
-            }
+            None => self.fit_tractor(piece.iron, fit),
         }
+        self.show_weld(Knack::Metal, fit, events);
         self.forge.smith.age = 0;
         events.push(Event::IronOn { iron: piece.iron });
     }
 
-    /// The metal in a robot, which it gives back when it is taken apart.
-    pub(crate) fn metal_in(&self, make: &Make) -> u32 {
-        let on = |iron: &Iron| make.irons[iron.slot()] > 0.0;
+    /// A piece on the tractor.
+    pub(crate) fn fit_tractor(&mut self, iron: Iron, fit: f32) {
+        let there = &mut self.forge.tractor[iron.slot()];
+        *there = there.max(fit);
+        if iron == Iron::Wheels {
+            self.tractor.strength = self.tractor.strength.max(1);
+        }
+    }
+
+    /// Whether somebody with a torch has been left a piece to make for it.
+    pub fn wants_iron(&self, iron: Iron) -> bool {
+        match self.smith_robot() {
+            Some(r) => r.wanted[iron.slot()],
+            None => self.forge.wanted[iron.slot()],
+        }
+    }
+
+    /// The metal in a robot, and what is laid out for it, which it gives back when it is taken apart.
+    pub(crate) fn metal_in(&self, make: &Make, wanted: [bool; 3]) -> u32 {
+        let on = |iron: &Iron| make.irons[iron.slot()] > 0.0 || wanted[iron.slot()];
         let all = Iron::ROBOT.iter().filter(|iron| on(iron));
         all.map(|&iron| self.tuning.iron_costs(iron)).sum()
     }
