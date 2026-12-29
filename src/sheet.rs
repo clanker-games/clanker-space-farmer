@@ -18,7 +18,8 @@ use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
 
-pub const SHEETS: [&str; 55] = [
+pub const SHEETS: [&str; 56] = [
+    "fields",
     "diggers",
     "hoppers",
     "mole",
@@ -1021,6 +1022,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
             );
         }
         "later" => later(d),
+        "fields" => fields(d),
         "mines" => {
             let act = |act| {
                 move |p: &mut Pen, u: f32| {
@@ -1279,6 +1281,42 @@ fn later(d: &mut DrawList) {
                 p.fill(SOIL, &ell(0.0, 3.0, 27.0, 9.0));
                 later_art::crop(p, kind, &plant)
             });
+        }
+    }
+}
+
+/// Every crop at every age in the soil of its own planet, a planet to a row: what a field has to
+/// be read by. Nightcap has a second row, with no lamp near.
+fn fields(d: &mut DrawList) {
+    let mut p = Pen::new(d, 0.3);
+    for row in 0..6u32 {
+        let planet = row.min(4);
+        let y = 92.0 + row as f32 * 118.0;
+        let [edge, bed, _, light] = crate::view::land_of(planet).soil;
+        let night = crate::lamps_art::gloom((INK, 0.0), 0.0, 0.5);
+        if row == 5 {
+            p.gloom = night;
+        }
+        p.fill(edge, &rr(20.0, y - 50.0, 1240.0, 104.0, 30.0));
+        p.fill(bed, &rr(26.0, y - 44.0, 1228.0, 88.0, 26.0));
+        for i in 0..10 {
+            if row == 5 {
+                p.gloom.1 = if i % 5 == 4 { 0.24 } else { 0.5 };
+            }
+            let x = 88.0 + i as f32 * 123.0;
+            p.path(
+                &[vec2(x - 24.0, y + 22.0), vec2(x + 24.0, y + 21.0)],
+                4.0,
+                light,
+            );
+            let kind = Crop::PAIRS[planet as usize][i / 5];
+            let plant = Plant {
+                stage: (i % 5) as u8,
+                into: 0.4,
+                asleep: row == 5,
+                ..Plant::ripe(kind, 4)
+            };
+            p.at(x, y + 8.0, 0.0, 1.9, 1.9, |p| crop_art::crop(p, &plant));
         }
     }
 }
@@ -1547,6 +1585,7 @@ fn mine(world: &World, d: &mut DrawList) {
                         cleared: false,
                         look: (look.x, 0.3),
                         gulp,
+                        sign: -1.0,
                     },
                 )
             },
@@ -1717,6 +1756,7 @@ fn caves(world: &World, d: &mut DrawList) {
                     cleared,
                     look: (0.8, 0.2),
                     gulp: 0.0,
+                    sign: -1.0,
                 },
             )
         });

@@ -609,11 +609,11 @@ pub fn spider(p: &mut Pen, seed: u32) {
 /// A lamp you set up: `on` from 0, folded up and dark, to 1, and past it as it pops open.
 pub fn lamp(p: &mut Pen, on: f32, seed: u32) {
     p.shadow(0.0, 0.0, 19.0, 5.6);
-    lamp_alone(p, on, seed);
+    lamp_alone(p, on, seed, 0.0);
 }
 
-/// The same with no shadow under it.
-pub fn lamp_alone(p: &mut Pen, on: f32, seed: u32) {
+/// The same with no shadow under it, and bent down as far as `bow`, 0 to 1.
+pub fn lamp_alone(p: &mut Pen, on: f32, seed: u32, bow: f32) {
     let sway = trig::sin(p.t * 1.5 + seed as f32) * 0.05;
     for (w, color) in [(5.4, INK), (2.0, STEEL)] {
         for x in [-13.0, 13.0, 0.0] {
@@ -622,7 +622,7 @@ pub fn lamp_alone(p: &mut Pen, on: f32, seed: u32) {
         }
     }
     let h = 40.0 + 36.0 * on.max(0.2);
-    let hook = vec2(15.0, -h + 4.0);
+    let hook = vec2(15.0 + bow * 5.0, (-h + 4.0) * (1.0 - bow) - 31.0 * bow);
     p.hose((0.0, -18.0), (hook.x, hook.y), 74.0, -0.8, 6.4, None);
     let turn = sway - (1.0 - on.min(1.0)) * 0.5;
     p.at(hook.x, hook.y, turn, 1.0, 1.0, |p| bulb(p, on > 0.5, seed));
@@ -674,6 +674,8 @@ pub struct WayIn {
     pub look: (f32, f32),
     /// 1 to 0 as it breathes in whoever goes in.
     pub gulp: f32,
+    /// Which side its sign stands on, -1 or 1.
+    pub sign: f32,
 }
 
 /// How large the way in stands on the planet, so that the farmer fits its mouth.
@@ -830,7 +832,7 @@ pub fn way_in(p: &mut Pen, o: &WayIn) {
         }
     });
     // a sign nobody can say they missed
-    p.at(-116.0, 6.0, -0.09, 0.62, 0.62, |p| {
+    p.at(o.sign * 116.0, 6.0, o.sign * 0.09, 0.62, 0.62, |p| {
         p.path(&[vec2(0.0, 0.0), vec2(0.0, -40.0)], 9.0, INK);
         p.path(&[vec2(0.0, 0.0), vec2(0.0, -40.0)], 5.0, WOOD_S);
         p.sh1(

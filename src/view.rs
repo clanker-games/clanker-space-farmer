@@ -1,6 +1,7 @@
 //! The farm as it looks: the ground, the soil, and everything that stands on it, back to front.
 
 use crate::asks::Need;
+use crate::clear;
 use crate::crop_art::{self, Crop, Plant};
 use crate::decor::Body;
 use crate::decor_art::{self, About, Joins};
@@ -737,6 +738,8 @@ impl Thing {
             | Thing::Seat
             | Thing::Farmer => 0.0,
             Thing::Crop(i) if w.tiles[i].quirks.has(crate::Quirk::Glowing) => 0.0,
+            // a ripe one is to be found in the dark too
+            Thing::Crop(i) if w.tiles[i].stage >= RIPE => 0.24,
             Thing::Crop(_) | Thing::Stroller(_) => 0.5,
             Thing::Prop(i) => match w.map().props[i].0 {
                 town_art::Prop::Lighthouse | town_art::Prop::Lamp => 0.1,
@@ -899,8 +902,10 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
             // over what it flies over, and down among it at its work
             if r.flies() && (r.made.is_none() || r.work <= 0.0) {
                 60.0
-            } else {
+            } else if r.flies() {
                 0.0
+            } else {
+                clear::wade(w, r)
             },
             &|| Thing::Robot(i),
         );
@@ -1025,7 +1030,7 @@ pub(crate) fn small_figure(p: &mut Pen, r: &crate::Robot, foot: Vec2, high: f32,
 }
 
 /// How high over a robot's foot there is room for a word.
-fn above(r: &crate::Robot) -> f32 {
+pub(crate) fn above(r: &crate::Robot) -> f32 {
     match &r.made {
         Some(make) => crate::build_art::tall(make) * SMALL + 14.0,
         None if r.flies() => 128.0,
@@ -1098,6 +1103,8 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                             cleared: w.mine.cleared,
                             look: (e.x * 0.9, e.y * 0.9),
                             gulp,
+                            // away from a field close by
+                            sign: if w.planet == 1 { 1.0 } else { -1.0 },
                         },
                     )
                 });
@@ -1204,7 +1211,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
             let lean = if tile.stage == 0 {
                 0.0
             } else {
-                gust(p.t, at.x) * 0.16 + brushed(w, at)
+                gust(p.t, at.x) * 0.16 + brushed(w, at) + clear::peek(w, at)
             };
             p.tag("crop", i as u32)
                 .at(q.x, q.y + 3.0, lean, 1.0, 1.0, |p| {
@@ -1220,6 +1227,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
         }
         Thing::Moth(i) => {
             let (_, high, flap, face) = lamps_art::moth(w.clock as f32 / 60.0, i as u32);
+            let high = high - clear::bow(w, i) * 44.0;
             p.tag("moth", i as u32)
                 .at(q.x, q.y - high, 0.0, 0.8, 0.8, |p| {
                     crate::lands_art::moth(p, flap, face)
@@ -1268,13 +1276,21 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
         }
         Thing::Tree(i) => {
             let wind = gust(p.t, w.map().tree(i).x);
+            // one that stands before a row has not grown yet
+            let room = clear::room_before(w, w.map().tree(i), 24.0);
+            let size = if w.is_dark() {
+                lamps_art::shroom_size(i as u32)
+            } else {
+                1.0
+            };
+            let k = room.map_or(1.0, |high| (high / (122.0 * size)).min(1.0));
             p.tag("tree", i as u32)
-                .at(q.x, q.y, 0.0, 1.0, 1.0, |p| match (w.planet, i % 4) {
+                .at(q.x, q.y, 0.0, k, k, |p| match (w.planet, i % 4) {
                     (DRY, 3) => crate::lands_art::barrel(p, i as u32),
                     (DRY, _) => crate::lands_art::cactus(p, i as u32, wind),
                     (DARK, _) => {
                         let i = i as u32;
-                        crate::lands_art::shroom(p, i, lamps_art::shroom_size(i))
+                        crate::lands_art::shroom(p, i, size)
                     }
                     _ => place::curl_tree(p, i as u32, wind),
                 });
@@ -1410,6 +1426,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
         }
         Thing::Robot(i) => {
             let r = &w.robots[i];
+            let q = q + vec2(clear::moved_over(w, r), 0.0);
             let pose = robot_pose(w, r);
             // out of the rocket's door with a pop, in an arc
             let out = r.age as f32 / 26.0;

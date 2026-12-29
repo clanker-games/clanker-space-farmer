@@ -17,6 +17,8 @@ v0.3, dated today, and commits nothing. -->
 - Robots take chips now. A maybe chip adds "only when" to an order: only when a crate is half full, when the rocket is short of a crop, when it is dark, or when you are away. An also chip adds a whole second order for when the first is done. Three chips come in a box once your rocket has flown somewhere, and more cost a few cogs each.
 - With both, one planter keeps your two crops level by itself: "Plant pinkroots, only when the rocket is short of pinkroots. Otherwise, plant bellvines."
 - Late in the game the rocket gives you a big gold watering can, which waters twice as many tiles before it runs dry.
+- Busy fields are easy to read. A ripe crop shines out from the ones still growing, robots pass behind it, and crops lean out to look past whoever stands before them.
+- Lamps by a row hang their heads low, and nothing tall stands before a crop. The windmill on Roundabout is behind the long row now.
 - Weld the cracked tractor, and plow a furrow that meets its own start.
 - Fill the rocket with both crops and lift off.
 - Five planets: tiny Pebble, mossy Cushion, dry Biscuit, dark Nightcap, and Roundabout, the largest, where the town is a real walk down the road. Take the tractor.
