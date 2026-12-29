@@ -1426,7 +1426,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
         }
         Thing::Robot(i) => {
             let r = &w.robots[i];
-            let q = q + vec2(clear::moved_over(w, r), 0.0);
+            let q = q + vec2(r.over, 0.0);
             let pose = robot_pose(w, r);
             // out of the rocket's door with a pop, in an arc
             let out = r.age as f32 / 26.0;
