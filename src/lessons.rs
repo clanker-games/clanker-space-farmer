@@ -872,6 +872,15 @@ pub(crate) const CAVE: &[Lesson<World>] = &[
             ),
         ],
     ),
+    Lesson::new(
+        "rig_orders",
+        |w| cleared_out(w) && w.mine.ore.iter().sum::<u32>() >= 20 && w.rig_at_hand().is_some(),
+        &[Step::new(
+            "rig_order",
+            "Extractors take orders, as robots do. Read this one's with {b}",
+            |w| w.mine.read,
+        )],
+    ),
 ];
 
 /// All of them, for a save and its check.

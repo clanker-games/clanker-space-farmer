@@ -190,13 +190,46 @@ The owner's plan for the mines: nothing is mined by hand. You clear out a cave, 
 - He follows, lifts an arm, and swipes at where you stood. Step back in time and his claws stick in the ground: for a moment every hit counts for two. Past half his hits he roars and is faster.
 - The farmer takes five blows. After the last he throws you out of the cave. Nothing is lost, and he has all his strength again when you come back.
 - Beaten, he sulks off down the passage, unhurt, and the lamps come on. He does not come back.
-- Each heap of ore takes one extractor, three turns of the wrench to set up, for nothing. It fills a glass of ten and stops: come back and empty it by hand.
+- Each heap of ore takes one extractor, three turns of the wrench to set up, for nothing. It fills a glass of ten and stops: come back and empty it by hand, or tell it something else (see "Orders for the extractors").
 - What is carried out makes the robots better, once each: twelve shards and crops stay wet half as long again, twelve embers and robots walk a quarter faster, eight curls and they do their chores faster. That comes along to the second planet.
 - The second planet has a smaller cave of its own, with three heaps of ore and a brute who takes a few more hits.
 
 A careful bot is through with the small ones in about twenty seconds, and beats him in twenty more without a scratch. One that stands and swings loses just before he does. A whole visit, fight and extractors, takes about a minute and a half. With all three gifts, four robots alone bring in about 138 crops in five minutes, where they bring in 98 without.
 
-The extractors take no orders.
+## Orders for the extractors
+
+The plan's own last open piece, which the owner picked. That they take a sentence as the robots do was in the plan. What can be told is a proposal, and so are the numbers, `slow_glass`, `slow_pull`, `aside_pull`, `balloon_load` and `balloon_flight` in `tuning.toml`.
+
+- Press B beside an extractor, or turn to the second tab of the page with the robots' orders. The sentence begins as "Dig for what lies there, quickly, ten to a glass, and keep it for you", which is what they always did. One press tells all of them the same.
+- It has three blanks:
+
+| Blank | Choices | What for |
+|---|---|---|
+| what | what lies there; another ore that lies under this planet; whatever you're short of | An ore that doesn't lie there comes half as fast. Metal is still only under Nightcap. |
+| how | quickly, ten to a glass; slowly, thirty to a glass | Slowly is half as fast, and goes on six times as long before it stops |
+| who carries it | keep it for you (under Roundabout: leave it to the cart); send half up by balloon | A balloon takes ten from one glass at a time, once a minute for the whole cave. Five fall out on the way. |
+
+- A machine shows what it was told: the tall glass, the balloon tied to it, and the color of what is in the glass. The balloon comes up over the rock on the farm.
+- What is in a glass stays what it is. It begins with something else once the glass is empty.
+- It all goes on while you are on another planet. What the balloon brought up waits by the rock, up to 60.
+
+What it changes, over twenty minutes with every extractor of a cave told the same:
+
+| | Told nothing | Told otherwise |
+|---|---|---|
+| Pebble, the farmer comes every five minutes | 600 ore | slowly: 1800 |
+| Pebble, the farmer comes every minute | 3000 ore | slowly: 1785 |
+| Pebble, nobody ever comes | none | by balloon: 95, and each ore's first gift after nine minutes |
+| Nightcap, every five minutes | 200 metal | all of them dig metal: 320; slowly as well: 780 |
+| Biscuit, every five minutes, until each ore has done all it does | 20 minutes | whatever you're short of: 15; slowly: 10 |
+| Roundabout, only the cart | shards 150, embers 5, curls 233 | slowly: 115, 132 and 116, and all of it is done after a little over seven minutes |
+
+- Quick or slow is the choice that matters most, and it goes by how often somebody comes.
+- What to dig for hardly matters under Pebble and Cushion, where three floors have enough of everything. It does where an ore has a single heap, and for metal.
+- A crew that fetches again and again brings home 72 ore in ten minutes and the farm 527 crops. With the balloon in its place it is 45 ore and 582 crops, since everybody farms. Sent by balloon, quick or slow makes no difference.
+- Tall glasses bring in more cogs as well, since ore past what the gifts take is five to a cog: under Pebble, for a farmer who comes every five minutes, about three times as many. `slow_glass` is the number to turn down if that is too many.
+- There is no "only when" here, and no chips: digging costs nothing, so an extractor that waits never brings in more.
+- An extractor that was told nothing works as it did, to the step, and an old save opens as it was.
 
 ## Robots in the cave
 
@@ -406,10 +439,6 @@ The owner asked for decorations. What they are, how they are earned and what the
 Most of them do something when touched, each with its own sound, and one can sit on four of them. Ore spent on the cavern set is counted apart, so the robots keep what the ore gave them. When the rocket flies, what is in the box comes along and what stands on the farm stays.
 
 One planet holds 300 pieces, and one screen as many as can be drawn in good time.
-
-## Not in it
-
-Orders for extractors.
 
 ## How long it takes
 

@@ -334,7 +334,7 @@ fn extractors_work_while_you_are_away() {
         assert_eq!(world.mine.works[0].bolts, turn);
     }
     assert!(world.mine.works[0].runs());
-    assert_eq!(world.job(), Job::Wait);
+    assert_eq!(world.job(), Job::Wait(0));
     // out of the cave, and as long again as a glass needs
     world.den = None;
     world.scene = Scene::Farm;

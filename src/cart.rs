@@ -198,17 +198,18 @@ impl Mine {
             return std::mem::take(&mut cart.load);
         }
         let plan = ores(cave::floor(planet, 0));
-        for (i, (ore, _)) in plan.into_iter().enumerate() {
+        for (i, (own, _)) in plan.into_iter().enumerate() {
             let left = room.saturating_sub(cart.loaded());
             let work = &mut self.works[i];
             let n = (work.glass as u32).min(left);
-            if cart.last != i as u32 + 1 && work.runs() && n > 0 && there(rails.stops[i]) {
+            // what goes up by balloon is no business of the cart's
+            let its = work.runs() && !work.dig.floats && n > 0;
+            if cart.last != i as u32 + 1 && its && there(rails.stops[i]) {
                 cart.last = i as u32 + 1;
                 cart.waits = 1.0;
                 cart.since = 0.0;
-                cart.load[ore as usize] += n;
-                work.glass -= n as f32;
-                work.since = 0.0;
+                cart.load[work.kind(own) as usize] += n;
+                work.take(n);
             }
         }
         if cart.pace > 0.0 && cart.last != NONE {

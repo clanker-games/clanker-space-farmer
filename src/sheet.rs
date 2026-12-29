@@ -1051,6 +1051,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
                                 full: 0.1 + u * 0.8,
                                 ore: later_art::GOO,
                             },
+                            later_art::Told::default(),
                         )
                     }),
                 ],
@@ -1380,6 +1381,7 @@ fn ahead(world: &World, d: &mut DrawList) {
                 full,
                 ore: later_art::GOO,
             },
+            later_art::Told::default(),
         )
     });
 }
@@ -1788,6 +1790,7 @@ fn caves(world: &World, d: &mut DrawList) {
                 full: 0.6,
                 ore: later_art::GOO,
             },
+            later_art::Told::default(),
         )
     });
     p.fill(NIGHT, &rr(0.0, 360.0, 1280.0, 360.0, 0.0));
@@ -1806,6 +1809,7 @@ fn caves(world: &World, d: &mut DrawList) {
                     full: 0.7,
                     ore: kind.colors()[0],
                 },
+                later_art::Told::default(),
             )
         });
     }

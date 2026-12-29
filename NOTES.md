@@ -54,6 +54,7 @@ v0.3, dated today, and commits nothing. -->
 - A notebook keeps track of who asked for what, where everybody is and how close you are, with the week and your pocket on its second page. Press Q, or Y on a gamepad.
 - A cave: once the tractor is welded you keep the wrench, and the sleeping rock north of the rocket opens its mouth. Somebody with big claws sleeps in there, and small ones live in the walls: crabs that run at you and bats that swoop.
 - Clear the cave and set up extractors on its ore. What they dig up makes the robots faster and the fields stay wet longer.
+- Extractors take orders now, in a sentence like your robots do. Tell one what to dig for, whether to hurry or to take its time and fill a glass three times as large, and whether to keep the ore for you or send half of it up by balloon. Read its order right beside the machine, or on the second tab of the orders page.
 - The second planet has a cave of its own.
 - Roundabout has a cave too, an old mine. A runaway cart goes round and round in it and bowls over whoever is on the rails. Its bell rings before it comes. Diggers come up out of the floor where you stood, and so does the night porter, a large mole.
 - Get the mole to come up on the rails, and the cart does more to him than any wrench. Once the mine is yours the cart calms down, collects what the extractors dig up and tips it into a bin by the rock, also while you are on another planet.
