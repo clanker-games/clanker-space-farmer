@@ -695,6 +695,31 @@ pub static VOICE: Voice = Voice {
             0,
             &["It's Blip's birthday! I've made two cakes. One to eat, and one to land in."],
         ),
+        Say(
+            On::Bean(0),
+            0,
+            &["A bean that size wants feeding, dear, and I've never let anyone leave hungry."],
+        ),
+        Say(
+            On::Bean(2),
+            0,
+            &["Ten crops from five farms. That's not a meal, dear, that's a wedding."],
+        ),
+        Say(
+            On::Bean(4),
+            0,
+            &[
+                "The last course is mine to look after, dear. You never rush a last course.",
+                "One more helping and it opens. I can smell it. A bit like Sunday.",
+            ],
+        ),
+        Say(
+            On::Flower,
+            0,
+            &[
+                "It's in flower, dear. I came out with flour. We had a good laugh about it, the bean and I.",
+            ],
+        ),
     ],
     closer: [
         &[

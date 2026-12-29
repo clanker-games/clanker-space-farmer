@@ -696,6 +696,29 @@ pub static VOICE: Voice = Voice {
                 "Blip's birthday. The noise began at dawn. Made earplugs. Then I didn't use them. Hm.",
             ],
         ),
+        Say(
+            On::Bean(0),
+            0,
+            &["It's a bean. Big one. Hm. Somebody ought to weld something to it."],
+        ),
+        Say(
+            On::Bean(2),
+            0,
+            &[
+                "My go with the beanstalk. I checked your hoops. Hm. They'll hold.",
+                "Clean seam, tall bean. That's all there is to it.",
+            ],
+        ),
+        Say(
+            On::Bean(3),
+            0,
+            &["It creaks at night. Good creak. I'd know a bad one."],
+        ),
+        Say(
+            On::Flower,
+            0,
+            &["The flower. Hm. I looked up at it. Properly up. Never needed to before."],
+        ),
     ],
     closer: [
         &[

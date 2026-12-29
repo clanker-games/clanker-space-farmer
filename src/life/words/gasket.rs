@@ -748,6 +748,31 @@ pub static VOICE: Voice = Voice {
                 "It's Blip's birthday. I gave the little one a whistle. I'd like to say sorry to everybody.",
             ],
         ),
+        Say(
+            On::Bean(0),
+            0,
+            &["That's a big bean for a small town. I like its chances."],
+        ),
+        Say(
+            On::Bean(1),
+            0,
+            &[
+                "My turn to mind the beanstalk. I brought a chair. Then I brought a second chair, for it.",
+                "Fed and hooped, that's all a beanstalk wants. That's all I ever wanted.",
+            ],
+        ),
+        Say(
+            On::Bean(4),
+            0,
+            &["I leaned on it a while. It leaned back. That's manners."],
+        ),
+        Say(
+            On::Flower,
+            0,
+            &[
+                "Eleven years I've sat on that bench, and now it's got a view. Best thing I never built.",
+            ],
+        ),
     ],
     closer: [
         &[

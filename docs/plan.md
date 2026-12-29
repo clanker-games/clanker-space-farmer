@@ -308,6 +308,18 @@ The owner said yes to a cave on Nightcap, "the last planet without one, with met
 
 Played by the bot: a careful farmer alone clears the works in about a minute without being thrown out, a mixed crew of four in under two. All of 180 crews dealt at random clear it, against 97 in a hundred for the caves of Roundabout and Biscuit. One who only stands and swings does not clear it alone.
 
+## The skybean
+
+The game's one big project, for whoever has been on all five planets. There was nothing after the fifth but more of the same, so this asks for all that the farmer has by then at once: crops of all five farms, robots, pups on their routes, a torch and the neighbors. Nothing else in the game waits for it, and a farm that never starts it plays as it did, to the step.
+
+- Dash leaves a parcel with one bean, as big as a melon, on a plot on Roundabout. Planted, it grows five times. Each growth wants both crops of every farm: 100, 230, 340, 440 and 600 of them, 1710 in all. That is one table, `bean` in tuning.toml, and the numbers are to be raised once farms are larger.
+- The farmer gives it all there is with one press. Robots with nothing to do carry armfuls from the store on their heads, also while the farmer is on another planet. A pup told to carry "whatever is asked for" brings Roundabout what the bean lacks. What a neighbor there wants for a favor is left in the store.
+- Full, it needs an iron hoop to grow in, welded by the farmer or by a repair robot. A poor weld holds as well, with a plaster on it. Then it shoots up.
+- Each growth has one of the neighbors to look after it, who stands by it, talks about it and has a present: Dash a fourth rocket pup, Gasket two lanterns that are light for two more robots, Burr pods so that every pup carries ten more, Blip two lanterns more, and Crumb the last one before it flowers.
+- At the end it flowers up in space with everybody on its leaves, and every crop on every farm grows a quarter faster in its light. One seed flies off among the stars. That is where the last planet, one that is all the farmer's own, is to come from: `World::seed_planet` says which planet grows there, and is none until there is one.
+
+How long it takes: a farm with four robots brings in about twenty crops a minute, so the 320 to 360 crops asked of each farm are sixteen to eighteen minutes of farming if every farm has a crew of its own, and longer with twelve robots shared by all five. No person has played it.
+
 ## The biology table
 
 The owner asked for a "biology" table to modify crops, and that some quests could have it as an option. Everything else here is a proposal; the numbers are at the end of `tuning.toml`.

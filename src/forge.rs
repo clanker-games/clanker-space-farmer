@@ -17,7 +17,7 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 /// The most robots of parts there can be on each planet's farm, whatever the tuning says.
-pub const MOST: [usize; PLANETS] = [8, 8, 20, 14, 14];
+pub const MOST: [usize; PLANETS] = [8, 8, 24, 14, 14];
 /// The most windmills that fit on the roof.
 pub const MILLS: usize = 5;
 
@@ -173,11 +173,13 @@ impl World {
         self.robots.iter().filter(|r| r.made.is_some())
     }
 
-    /// Lights of power there are on this farm: the planet's own, and so many for each windmill.
+    /// Lights of power there are on this farm: the planet's own, so many for each windmill, and
+    /// those that hang on the skybean where it stands.
     pub fn power(&self) -> u32 {
         let here = nth(self.planet);
         let mills = self.forge.mills * self.tuning.mill_lights[here];
-        (self.tuning.power[here] + mills).min(MOST[here] as u32)
+        let bean = self.bean_at().map_or(0, |_| self.bean_lights());
+        (self.tuning.power[here] + mills + bean).min(MOST[here] as u32)
     }
 
     pub fn forge_at(&self) -> Vec2 {

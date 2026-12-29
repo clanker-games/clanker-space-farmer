@@ -698,6 +698,36 @@ pub static VOICE: Voice = Voice {
                 "It's Gasket's birthday! He said he's older than the BENCH! NOTHING is older than the bench!",
             ],
         ),
+        Say(
+            On::Bean(0),
+            0,
+            &["Is it a baby planet? Is it an EGG? Don't tell me! I want to be surprised!"],
+        ),
+        Say(
+            On::Bean(3),
+            0,
+            &[
+                "It's MY turn to look after the beanstalk! I read it a story! It grew at the good bits!",
+                "I told it what's at the top! There's MORE at the top!",
+            ],
+        ),
+        Say(
+            On::Bean(4),
+            0,
+            &["I climbed it up to the first leaf! That's the highest I've been without a rocket!"],
+        ),
+        Say(
+            On::Flower,
+            0,
+            &["I waved from the top of the flower! Did you see? I was the one waving!"],
+        ),
+        Say(
+            On::Flower,
+            0,
+            &[
+                "It glows in the night! Now the planet has a night light! I don't need one! It's for the planet!",
+            ],
+        ),
     ],
     closer: [
         &[

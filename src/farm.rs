@@ -299,6 +299,11 @@ pub enum Chore {
     /// One lamp more, or a larger lens for the lighthouse, for so many cogs.
     MoreLamp(u32),
     Lens(u32),
+    /// The bean goes in the ground, its page, its next hoop, and a look at the flower.
+    PlantBean,
+    Bean,
+    Hoop,
+    Flower,
 }
 
 /// What stops the nearest tile's chore, for the line that says so.
@@ -341,6 +346,8 @@ pub enum Stuck {
     AllLamps,
     /// The lighthouse has the largest lens there is.
     BestLens,
+    /// Nothing grows on the skybean's plot yet.
+    BarePlot,
 }
 
 impl World {
@@ -542,6 +549,19 @@ impl World {
                 Err(Some(Stuck::NoWrench))
             } else {
                 Ok(Chore::Ring)
+            };
+        }
+        if self.by_the_bean(from) && folk.is_none_or(|(near, _)| near > 26.0) {
+            return if !self.bean.came {
+                Err(Some(Stuck::BarePlot))
+            } else if !self.bean.planted {
+                Ok(Chore::PlantBean)
+            } else if self.in_flower() {
+                Ok(Chore::Flower)
+            } else if self.wants_a_hoop() {
+                Ok(Chore::Hoop)
+            } else {
+                Ok(Chore::Bean)
             };
         }
         if self.has_letters() && first(far(crate::life::rounds::MAILBOX + vec2(0.0, 8.0)), 46.0) {
@@ -857,7 +877,11 @@ impl World {
             | Chore::Ring
             | Chore::Routes
             | Chore::Coil
+            | Chore::Bean
+            | Chore::Hoop
+            | Chore::Flower
             | Chore::Hang => Act::None,
+            Chore::PlantBean => Act::Plant,
             Chore::Hose(_) | Chore::Unhook | Chore::Lift(_) | Chore::Stand => Act::Load,
             Chore::Lay(_) => Act::Oil,
             Chore::Wheel(_) | Chore::MoreLamp(_) | Chore::Lens(_) => Act::Oil,
@@ -1021,6 +1045,14 @@ impl World {
             Chore::Hang => self.hang_lamp(events),
             Chore::MoreLamp(_) => self.buy_lamp(events),
             Chore::Lens(_) => self.buy_lens(events),
+            Chore::PlantBean => self.plant_bean(events),
+            Chore::Bean => self.open_bean(events),
+            Chore::Hoop => self.weld_hoop(events),
+            Chore::Flower => {
+                self.farmer.moving = 0.0;
+                self.go(Scene::Flower);
+                events.push(Event::FlowerOpened);
+            }
             // only in a room
             Chore::Use(_) => {}
             Chore::Enter => {
@@ -1225,6 +1257,8 @@ impl World {
     /// Crops drink and grow, and a ripe one left alone drops a seed beside it.
     pub fn grow(&mut self, events: &mut Vec<Event>) {
         let pools = self.pools();
+        // the skybean's flower shines on every farm
+        let light = self.flower_light();
         for i in 0..self.tiles.len() {
             // where it is always night, what no light falls on sleeps: it takes no harm
             let by = if self.is_dark() {
@@ -1236,6 +1270,7 @@ impl World {
                 self.tiles[i].sang = (self.tiles[i].sang + DT).min(LONG);
                 continue;
             }
+            let by = by * light;
             let (dries, lit) = self.pace_of(&self.tiles[i]);
             let lasts = self.tiles[i]
                 .crop

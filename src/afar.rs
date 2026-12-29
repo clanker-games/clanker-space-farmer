@@ -309,6 +309,7 @@ fn is_work(event: &Event) -> bool {
             | Event::Crated { .. }
             | Event::Lifted { .. }
             | Event::Delivered { .. }
+            | Event::BeanFed { .. }
             | Event::SetOff { .. }
     )
 }

@@ -55,12 +55,14 @@ pub enum Fix {
     /// The next robot whose parts lie on the bench for it.
     Tray,
     Pan,
+    /// The skybean's next hoop.
+    Hoop,
 }
 
 impl Fix {
     pub fn knack(self) -> Knack {
         match self {
-            Fix::Crack | Fix::Pan => Knack::Crack,
+            Fix::Crack | Fix::Pan | Fix::Hoop => Knack::Crack,
             Fix::Joint(_) | Fix::Tray => Knack::Joint,
             Fix::Fitting(_) | Fix::Piece(..) => Knack::Metal,
         }
@@ -77,7 +79,7 @@ impl Fix {
     /// How high the flame is held for it, as a share of a small robot's height.
     pub(crate) fn high(self, pans: u32) -> f32 {
         match self {
-            Fix::Crack | Fix::Fitting(_) => 1.0,
+            Fix::Crack | Fix::Fitting(_) | Fix::Hoop => 1.0,
             Fix::Joint(_) | Fix::Tray => 0.3,
             Fix::Piece(..) => 0.55,
             // the uppermost of the stack
@@ -187,6 +189,7 @@ impl World {
             Fix::Joint(id) | Fix::Piece(id, _) => self.robot_at(id).map_or(Vec2::ZERO, |r| r.pos),
             Fix::Tray => self.forge_front(),
             Fix::Pan => self.pans_at(),
+            Fix::Hoop => self.bean_at().unwrap_or(Vec2::ZERO) + vec2(0.0, 10.0),
         }
     }
 
@@ -234,6 +237,8 @@ impl World {
             // the bench is wherever the farmer is
             Fix::Tray => !self.afar && !self.forge.trays.is_empty(),
             Fix::Pan => pans && self.pans.n > 0,
+            // it shoots up for whoever is there to see it
+            Fix::Hoop => !self.afar && self.bean_at().is_some() && self.wants_a_hoop(),
         }
     }
 
@@ -242,7 +247,7 @@ impl World {
         let mut near: Vec<&Robot> = self.robots.iter().filter(|r| r.made.is_some()).collect();
         let far = |r: &Robot| self.globe().distance(me.pos, r.pos);
         near.sort_by(|a, b| far(a).total_cmp(&far(b)).then(a.id.cmp(&b.id)));
-        let mut out = vec![Fix::Crack, Fix::Tray];
+        let mut out = vec![Fix::Crack, Fix::Hoop, Fix::Tray];
         out.extend(Iron::TRACTOR.map(Fix::Fitting));
         // what was asked for before what is only better
         for asked in [true, false] {
@@ -389,6 +394,7 @@ impl World {
                     self.put_together(tray, clean, events);
                 }
             }
+            Fix::Hoop => self.hoop_on(clean, events),
             Fix::Pan => {
                 self.pans.n = self.pans.n.saturating_sub(1);
                 let pay = ((clean * self.tuning.post_pay as f32).round() as u32).max(1);
@@ -408,7 +414,7 @@ impl World {
             r.oiled = 0.0;
         }
         self.stars(vec2(x, y - 30.0), 6, 0.0);
-        if fix != Fix::Pan {
+        if !matches!(fix, Fix::Pan | Fix::Hoop) {
             let knack = fix.knack();
             let tractor = fix == Fix::Crack;
             events.push(Event::MendedBy {

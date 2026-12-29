@@ -18,7 +18,7 @@ use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
 
-pub const SHEETS: [&str; 58] = [
+pub const SHEETS: [&str; 59] = [
     "fields",
     "diggers",
     "hoppers",
@@ -77,6 +77,7 @@ pub const SHEETS: [&str; 58] = [
     "aunt",
     "lampworks",
     "irons",
+    "bean",
 ];
 
 /// Every tool at somebody, what a blow does and who has had enough, on bodies and movers that
@@ -159,6 +160,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
         "bouts2" => return bouts(d, 1),
         "gaits" => return crate::forge_art::frames(d, 0),
         "gaits2" => return crate::forge_art::frames(d, 2),
+        "bean" => return crate::bean_art::sheet(d, world.clock),
         "torches" => return crate::forge_art::torches(d, false),
         "welds" => return crate::forge_art::torches(d, true),
         _ => {}
