@@ -18,7 +18,7 @@ use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
 
-pub const SHEETS: [&str; 50] = [
+pub const SHEETS: [&str; 54] = [
     "diggers",
     "hoppers",
     "mole",
@@ -69,6 +69,10 @@ pub const SHEETS: [&str; 50] = [
     "crops",
     "machines",
     "cast",
+    "moths",
+    "fluffs",
+    "aunt",
+    "lampworks",
 ];
 
 /// Every tool at somebody, what a blow does and who has had enough, on bodies and movers that
@@ -366,6 +370,125 @@ pub fn draw(world: &World, d: &mut DrawList) {
                     ("Dash", 0.5, &one(Antic::Dash)),
                     ("Flat", 1.7, &one(Antic::Flat)),
                     ("Off", 0.7, &one(Antic::Off)),
+                ],
+            )
+        }
+        "moths" | "fluffs" => {
+            let kind = if SHEETS[world.choice.0 as usize] == "moths" {
+                Vermin::Moth
+            } else {
+                Vermin::Fluff
+            };
+            let one = |act| {
+                move |p: &mut Pen, u: f32| {
+                    let flies = kind == Vermin::Moth;
+                    pest_art::critter(
+                        p,
+                        &Critter {
+                            kind,
+                            act,
+                            u,
+                            high: match (flies, act) {
+                                (_, Antic::Off) => 30.0 + 96.0 * u * (1.0 - u),
+                                (true, Antic::Flat) => 0.0,
+                                (true, Antic::Dash) => 44.0 - 30.0 * trig::sin(u * PI),
+                                (true, _) => 44.0,
+                                (false, Antic::Dash) => 30.0 * trig::sin(u * PI),
+                                _ => 0.0,
+                            },
+                            way: vec2(1.0, 0.0),
+                            walked: u,
+                            stride: if act == Antic::Roam {
+                                vec2(34.0, 0.0)
+                            } else {
+                                Vec2::ZERO
+                            },
+                            seed: 0,
+                        },
+                    );
+                }
+            };
+            rows(
+                d,
+                1.1,
+                9,
+                &[
+                    ("Out", 0.8, &one(Antic::Out)),
+                    ("Roam", 0.6, &one(Antic::Roam)),
+                    ("Crouch", 0.7, &one(Antic::Crouch)),
+                    ("Dash", 0.5, &one(Antic::Dash)),
+                    ("Flat", 1.7, &one(Antic::Flat)),
+                    ("Off", 0.7, &one(Antic::Off)),
+                ],
+            )
+        }
+        "aunt" => {
+            use crate::bosses::{LANDS, LIFTS};
+            use crate::moth_art::{Aunt, aunt};
+            let one = |act: Brutal, gusts: bool| {
+                move |p: &mut Pen, u: f32| {
+                    let k = ((u - LIFTS) / (LANDS - LIFTS)).clamp(0.0, 1.0);
+                    let o = Aunt {
+                        act,
+                        u,
+                        gusts,
+                        high: match act {
+                            Brutal::Swipe if !gusts => 90.0 * (1.0 - k * k),
+                            Brutal::Swipe | Brutal::Stomp | Brutal::Sulk => 46.0,
+                            _ => 0.0,
+                        },
+                        way: 1.0,
+                        drift: if act == Brutal::Stomp { 170.0 } else { 0.0 },
+                    };
+                    aunt(p, &o);
+                }
+            };
+            rows(
+                d,
+                0.42,
+                9,
+                &[
+                    ("Doze", 3.0, &one(Brutal::Doze, false)),
+                    ("Yawn", 1.5, &one(Brutal::Roar, false)),
+                    ("Flies", 0.42, &one(Brutal::Stomp, false)),
+                    ("Dive", 1.2, &one(Brutal::Swipe, false)),
+                    ("Lies", 1.25, &one(Brutal::Winded, false)),
+                    ("Wings", 1.35, &one(Brutal::Swipe, true)),
+                    ("Reel", 0.5, &one(Brutal::Reel, false)),
+                    ("Beaten", 2.0, &one(Brutal::Beaten, false)),
+                ],
+            )
+        }
+        "lampworks" => {
+            use crate::moth_art;
+            let lamp = |left: f32, since: f32| {
+                move |p: &mut Pen, u: f32| {
+                    let w = crate::Wick {
+                        at: Vec2::ZERO,
+                        left: if left > 0.0 {
+                            (left - u * 1.6).max(0.01)
+                        } else {
+                            0.0
+                        },
+                        cool: 1.0,
+                        since: since + u * 0.8,
+                    };
+                    moth_art::wick(p, &w, 1);
+                }
+            };
+            rows(
+                d,
+                0.9,
+                9,
+                &[
+                    ("Wound up", 0.8, &lamp(9.0, 0.0)),
+                    ("Burns", 1.0, &lamp(6.0, 5.0)),
+                    ("Runs low", 1.6, &lamp(1.6, 9.0)),
+                    ("Goes out", 0.8, &lamp(0.0, 0.0)),
+                    ("Up there", 1.2, &|p, u| {
+                        let to = if u < 0.5 { vec2(60.0, 0.0) } else { Vec2::ZERO };
+                        moth_art::lamplighter(p, (u * 9.0) as u32, to)
+                    }),
                 ],
             )
         }
@@ -1246,6 +1369,8 @@ fn den(world: &World, d: &mut DrawList, cleared: bool) {
         cleared: if cleared { 1.0 } else { 0.0 },
         cart: None,
         tide: 0.0,
+        wicks: &[],
+        wick: Vec2::ZERO,
     };
     cave::draw(d, t, &scene);
 }
@@ -1280,6 +1405,8 @@ fn hall(world: &World, d: &mut DrawList) {
         cleared: 0.0,
         cart: None,
         tide: 0.0,
+        wicks: &[],
+        wick: Vec2::ZERO,
     };
     cave::draw(d, t, &scene);
 }
@@ -1413,6 +1540,8 @@ fn mine(world: &World, d: &mut DrawList) {
             cleared: 0.0,
             cart: None,
             tide: 0.0,
+            wicks: &[],
+            wick: Vec2::ZERO,
         };
         cave::draw(d, t, &scene);
         let on_screen = |q: Vec2| q - cam + middle;
@@ -1455,6 +1584,8 @@ fn mine(world: &World, d: &mut DrawList) {
             cleared: ease((s - 1.7) / 1.9),
             cart: None,
             tide: 0.0,
+            wicks: &[],
+            wick: Vec2::ZERO,
         };
         cave::draw(d, t, &scene);
         let at = lair() - vec2(256.0, 80.0) - vec2(0.0, 32.0);
@@ -1493,6 +1624,8 @@ fn mine(world: &World, d: &mut DrawList) {
             cleared: 1.0,
             cart: None,
             tide: 0.0,
+            wicks: &[],
+            wick: Vec2::ZERO,
         };
         cave::draw(d, t, &scene);
         if s < 1.0 {

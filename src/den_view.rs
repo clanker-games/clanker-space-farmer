@@ -142,6 +142,8 @@ fn inside(w: &World, den: &Den, d: &mut DrawList, t: f32, cam: Vec2) {
             }
         }),
         tide: den.tide,
+        wicks: &den.wicks,
+        wick: vec2(w.tuning.wick_light[0], w.tuning.wick_light[1]),
     };
     cave::draw(d, t, &scene);
     let mut p = Pen::new(d, t);
@@ -338,9 +340,13 @@ fn written(w: &World, den: &Den, p: &mut Pen) {
 
 /// What has been carried out of each ore, and what enough of it does.
 fn ore(w: &World, p: &mut Pen) {
-    p.tag("ore", 900)
-        .sh1(CREAM, 3.0, rr(18.0, 18.0, 282.0, 150.0, 18.0));
-    for (i, kind) in Ore::ALL.into_iter().enumerate() {
+    let metal = w.knows_metal();
+    p.tag("ore", 900).sh1(
+        CREAM,
+        3.0,
+        rr(18.0, 18.0, 282.0, if metal { 196.0 } else { 150.0 }, 18.0),
+    );
+    for (i, kind) in Ore::BOONS.into_iter().enumerate() {
         let y = 28.0 + i as f32 * 46.0;
         let n = w.mine.ore[i];
         let step = w.boon_step(kind);
@@ -376,6 +382,16 @@ fn ore(w: &World, p: &mut Pen) {
         }
         let words = format!("{n}/{want}");
         letters::text(p.d, Face::Loud, 218.0, y + 34.0, 14.0, INK, &words);
+    }
+    if metal {
+        p.at(48.0, 197.0, 0.0, 0.52, 0.52, |p| {
+            cave_art::ore(p, Ore::Metal, 43)
+        });
+        p.tag("ore", 900);
+        let words = Ore::Metal.count(w.metal_left());
+        letters::text(p.d, Face::Plain, 82.0, 181.0, 17.0, INK, &words);
+        let what = "Spent at your robot bench";
+        letters::text(p.d, Face::Plain, 82.0, 201.0, 17.0, BROWN_S, what);
     }
 }
 

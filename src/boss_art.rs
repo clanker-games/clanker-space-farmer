@@ -25,7 +25,7 @@ const LICK: Color = Color::hex(0xee7f93);
 const LICK_S: Color = Color::hex(0xc4556f);
 
 /// The letters of somebody asleep, going up from `at`.
-fn snores(p: &mut Pen, at: Vec2) {
+pub(crate) fn snores(p: &mut Pen, at: Vec2) {
     let t = p.t;
     for i in 0..3 {
         let q = (t * 0.27 + i as f32 / 3.0).fract();
@@ -37,7 +37,7 @@ fn snores(p: &mut Pen, at: Vec2) {
     }
 }
 
-fn sweat(p: &mut Pen, at: Vec2, wide: f32) {
+pub(crate) fn sweat(p: &mut Pen, at: Vec2, wide: f32) {
     for i in 0..3 {
         let q = (p.t * 1.7 + i as f32 / 3.0).fract();
         let way = [-1.0, 0.7, -0.3][i];

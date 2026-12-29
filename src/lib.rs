@@ -51,6 +51,9 @@ mod life;
 mod life_art;
 mod looks;
 mod mark_art;
+mod moth;
+mod moth_art;
+mod moths;
 mod nightcap;
 mod orders;
 mod panel;
@@ -86,6 +89,7 @@ mod water;
 mod water_art;
 mod weld;
 mod weld_art;
+mod wicks;
 
 pub use afar::{Fares, Lacks, Left};
 pub use asks::Ask;
@@ -101,7 +105,7 @@ pub use decor::{
     cell_at, cell_for,
 };
 pub use decorate::{Hands, Held};
-pub use den::{BOLTS, Den, Floor, Foe, Job, Mine, Way, Work, ores, plan};
+pub use den::{BOLTS, Den, Floor, Foe, Job, Mine, ORES, Way, Work, ores, plan};
 pub use farm::{Chore, Facing, Farmer, Stuck, Tile, Tractor};
 pub use flight::{CROSSING, LANDING, Stars};
 pub use folk_art::Who;
@@ -121,6 +125,7 @@ pub use life::{
     Bond, Deed, Find, Hearing, LEVELS, Letter, Life, Memo, Part, Spot, Taste, Thing, Weekday,
     Where, evenings::CUSHION, evenings::UNVEILED, rounds::MAILBOX, rounds::SECRET,
 };
+pub use moths::Moth;
 pub use orders::{Blank, Order, Then, Trade, What};
 pub use parts::{Body as RobotBody, COATS, Make, Mover, PARTS, Part as RobotPart};
 pub use pest_art::{Antic, Vermin};
@@ -140,6 +145,7 @@ pub use town_art::House;
 pub use trunk::Overalls;
 pub use water::{Hose, Pipe, REEL, TOWER, Tap, WHEEL, Water, Works};
 pub use weld::{JOINT, SEAM, Weld};
+pub use wicks::{Wick, wicks};
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -234,8 +240,9 @@ pub struct Tuning {
     pub roller_hits: u32,
     pub hopper_hits: u32,
     pub pest_speed: f32,
-    pub pest_rest: [f32; 4],
-    pub brute_hits: [u32; 4],
+    pub moth_hits: u32,
+    pub pest_rest: [f32; 5],
+    pub brute_hits: [u32; 5],
     pub mole_speed: f32,
     pub ram: u32,
     pub ram_holds: f32,
@@ -245,6 +252,13 @@ pub struct Tuning {
     pub cart_pile: u32,
     pub spring: f32,
     pub lake_fills: f32,
+    pub moth_speed: f32,
+    pub wick_light: [f32; 2],
+    pub wick_burns: f32,
+    pub wick_cools: f32,
+    pub moths: u32,
+    pub moth_light: [f32; 2],
+    pub moth_flies: f32,
     pub brute_speed: f32,
     pub brute_hears: f32,
     pub pull: f32,
@@ -530,6 +544,11 @@ pub enum Event {
         x: f32,
         y: f32,
     },
+    /// Mothilda has been woken, and yawns about it.
+    Yawned {
+        x: f32,
+        y: f32,
+    },
     /// One of the small ones comes out of the wall.
     Crept {
         x: f32,
@@ -638,6 +657,36 @@ pub enum Event {
     Hauled {
         n: u32,
     },
+    /// A lamp of the works under Nightcap is wound up, or goes out.
+    WickLit {
+        x: f32,
+        y: f32,
+    },
+    WickOut {
+        x: f32,
+        y: f32,
+    },
+    /// Somebody who can't stay away from a lamp flew into it.
+    Dazzled {
+        x: f32,
+        y: f32,
+    },
+    /// Mothilda sets off for one, and her wings push everybody away.
+    Fluttered {
+        x: f32,
+        y: f32,
+    },
+    Gusted {
+        x: f32,
+        y: f32,
+    },
+    /// A dust bunny comes apart, and is soon together again.
+    Puffed {
+        x: f32,
+        y: f32,
+    },
+    /// The first metal is out of the cave.
+    FirstMetal,
     /// The lake on Biscuit is as full as it ever was.
     LakeFull,
     Cleared,
@@ -901,6 +950,13 @@ impl Event {
             | Event::Roared { x, y }
             | Event::Whistled { x, y }
             | Event::Croaked { x, y }
+            | Event::Yawned { x, y }
+            | Event::WickLit { x, y }
+            | Event::WickOut { x, y }
+            | Event::Dazzled { x, y }
+            | Event::Fluttered { x, y }
+            | Event::Gusted { x, y }
+            | Event::Puffed { x, y }
             | Event::Crept { x, y }
             | Event::Bristled { x, y }
             | Event::Dashed { x, y }
@@ -1219,6 +1275,8 @@ pub enum News {
     /// Every row waters itself.
     AllPiped,
     LakeFull,
+    /// The first metal is out of the cave.
+    FirstMetal,
     /// The cart of the old mine worked on while the farmer was on another planet.
     Hauled {
         n: u32,
@@ -1767,6 +1825,7 @@ impl Game for World {
                 Event::BigCan => News::BigCan,
                 Event::AllPiped => News::AllPiped,
                 Event::LakeFull => News::LakeFull,
+                Event::FirstMetal => News::FirstMetal,
                 Event::Hauled { n } => News::Hauled { n },
                 Event::Wheeled { n } => News::Wheeled(n),
                 Event::Lensed { n } => News::Lensed(n),
@@ -2097,6 +2156,14 @@ impl Game for World {
             Event::Roared { .. } => "bellow",
             Event::Whistled { .. } => "whistle",
             Event::Croaked { .. } => "croak",
+            Event::Yawned { .. } => "yawn",
+            Event::WickLit { .. } => "wind_up",
+            Event::WickOut { .. } => "ran_down",
+            Event::Dazzled { .. } => "tink",
+            Event::Fluttered { .. } => "flutter",
+            Event::Gusted { .. } => "gust",
+            Event::Puffed { .. } => "puffed",
+            Event::FirstMetal => "news",
             Event::Crept { .. } => "skitter",
             Event::Bristled { .. } => "snap",
             Event::Dashed { .. } => "dart",

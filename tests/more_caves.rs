@@ -418,7 +418,8 @@ fn old_saves_get_the_new_caves() {
             .as_array()
             .map(|all| all.iter().filter_map(serde_json::Value::as_u64).collect())
             .unwrap_or(vec![0; 3]);
-        assert_eq!(world.mine.ore.map(u64::from)[..], ore[..], "{name}");
+        // and none of the metal, which nobody had
+        assert_eq!(world.mine.ore.map(u64::from), [ore[0], ore[1], ore[2], 0]);
         let fits = |planet: u32, mine: &Mine| {
             assert_eq!(mine.works.len(), ores(plan(planet)).len(), "{name}");
             assert_eq!(mine.floors(), floors(planet), "{name}");

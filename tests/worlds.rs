@@ -242,7 +242,7 @@ fn a_crew_that_fights_is_called_out_and_can_go_again() {
 #[test]
 fn what_the_ore_did_comes_along() {
     let mut world = at("fetch");
-    world.mine.ore = [40, 200, 3];
+    world.mine.ore = [40, 200, 3, 5];
     let steps = |w: &World| [Ore::Shard, Ore::Ember, Ore::Curl].map(|ore| w.boon_step(ore));
     let had = steps(&world);
     assert!(had.iter().any(|&n| n > 0));

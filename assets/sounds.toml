@@ -151,6 +151,16 @@ lash = { preset = "whoosh", energy = -26, vary = 0.6, pitch = 1.6 }
 # a spout is about to blow, and blows
 bubble = { preset = "pipe", energy = -33, vary = 1.0, pitch = 1.8 }
 spout = { preset = "splat", energy = -25, vary = 0.8, pitch = 0.5, stretch = 2.0 }
+# the lamp works: a lamp wound up, one that runs down, and somebody into the glass of one
+wind_up = { preset = "drag", energy = -29, vary = 0.5, pitch = 2.4, stretch = 0.5 }
+ran_down = { preset = "pipe", energy = -32, vary = 0.5, pitch = 0.8 }
+tink = { preset = "hand_bell", energy = -27, vary = 1.0, pitch = 1.7 }
+# the moth yawns, sets off for a lamp, and beats her wings
+yawn = { preset = "hull_groan", energy = -23, pitch = 2.1, stretch = 1.1 }
+flutter = { preset = "whoosh", energy = -30, vary = 0.8, pitch = 2.2, stretch = 0.6 }
+gust = { preset = "whoosh", energy = -23, vary = 0.4, pitch = 0.6, stretch = 1.8 }
+# a dust bunny comes apart
+puffed = { preset = "whoosh", energy = -32, vary = 1.0, pitch = 1.3, stretch = 0.5 }
 # a load of ore tipped into the bin
 carted = { preset = "knock", energy = -29, vary = 0.8, pitch = 0.9, stretch = 1.3 }
 # the bell that calls the crew

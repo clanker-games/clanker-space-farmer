@@ -16,10 +16,14 @@ pub enum Ore {
     Ember,
     /// Pink stone that has curled up on itself.
     Curl,
+    /// Lumps and cubes of blue iron.
+    Metal,
 }
 
 impl Ore {
-    pub const ALL: [Ore; 3] = [Ore::Shard, Ore::Ember, Ore::Curl];
+    pub const ALL: [Ore; 4] = [Ore::Shard, Ore::Ember, Ore::Curl, Ore::Metal];
+    /// Those that do something for the farm just by being carried home.
+    pub const BOONS: [Ore; 3] = [Ore::Shard, Ore::Ember, Ore::Curl];
     /// Its color, its shade and its shine.
     pub fn colors(self) -> [Color; 3] {
         match self {
@@ -38,6 +42,11 @@ impl Ore {
                 Color::hex(0xa8508f),
                 Color::hex(0xfbd3ec),
             ],
+            Ore::Metal => [
+                Color::hex(0x9db4d6),
+                Color::hex(0x5a709c),
+                Color::hex(0xeef5ff),
+            ],
         }
     }
     /// What enough of it does for the farm.
@@ -46,6 +55,7 @@ impl Ore {
             Ore::Shard => "Crops stay wet longer",
             Ore::Ember => "Robots walk faster",
             Ore::Curl => "Robots work faster",
+            Ore::Metal => "For the robot bench",
         }
     }
     /// And what a great deal more of it does.
@@ -54,6 +64,7 @@ impl Ore {
             Ore::Shard => "Crops stay wet much longer",
             Ore::Ember => "Robots walk much faster",
             Ore::Curl => "Robots work much faster",
+            Ore::Metal => "For the robot bench",
         }
     }
     /// What it becomes, for the news of it, and what it becomes after that.
@@ -65,10 +76,14 @@ impl Ore {
             (Ore::Shard, _) => "Bigger beads",
             (Ore::Ember, _) => "Hotter boilers",
             (Ore::Curl, _) => "Twin springs",
+            (Ore::Metal, _) => "Metal",
         }
     }
     /// How many of it are told: "1 shard", "7 shards".
     pub fn count(self, n: u32) -> String {
+        if self == Ore::Metal {
+            return format!("{n} metal");
+        }
         let name = self.name().to_lowercase();
         format!("{n} {name}{}", if n == 1 { "" } else { "s" })
     }
@@ -77,6 +92,7 @@ impl Ore {
             Ore::Shard => "Shard",
             Ore::Ember => "Ember",
             Ore::Curl => "Curl",
+            Ore::Metal => "Metal",
         }
     }
 }
@@ -223,6 +239,51 @@ pub fn ore(p: &mut Pen, kind: Ore, seed: u32) {
                 );
             }
             twinkle(p, 9.0, -40.0, glint(t, seed) * 11.0);
+        }
+        Ore::Metal => {
+            // cubes grown into each other, the way iron does it
+            for (x, y, r, turn) in [
+                (-17.0, -9.0, 11.0, -0.24),
+                (17.0, -8.0, 10.0, 0.3),
+                (1.0, -13.0, 14.0, 0.06),
+                (-6.0, -34.0, 10.0, -0.42),
+                (12.0, -30.0, 7.6, 0.5),
+            ] {
+                p.at(x, y, turn, 1.0, 1.0, |p| {
+                    // its front, its top and its side
+                    let k = r * 0.5;
+                    let out = p.sh1(
+                        color,
+                        2.0,
+                        poly(&[
+                            (-r, -r + k * 0.4),
+                            (-r + k, -r - k * 0.6),
+                            (r + k * 0.6, -r - k * 0.6),
+                            (r + k * 0.6, r - k * 1.1),
+                            (r, r),
+                            (-r, r),
+                        ]),
+                    );
+                    p.shade(
+                        dark,
+                        &out,
+                        &poly(&[(r, -r + k * 0.4), (r + k, -r - k), (r + k, r), (r, r + k)]),
+                    );
+                    p.shade(
+                        shine,
+                        &out,
+                        &poly(&[
+                            (-r - k, -r + k * 0.4),
+                            (r, -r + k * 0.4),
+                            (r + k, -r - k),
+                            (-r, -r - k),
+                        ]),
+                    );
+                    p.path(&[vec2(-r * 0.6, r * 0.6), vec2(-r * 0.6, 0.0)], 2.2, shine);
+                });
+            }
+            twinkle(p, -9.0, -44.0, glint(t, seed) * 11.0);
+            twinkle(p, 17.0, -18.0, glint(t + 1.1, seed) * 7.0);
         }
     });
     stones(p, true);

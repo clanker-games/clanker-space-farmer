@@ -128,13 +128,13 @@ fn heap(p: &mut Pen, o: &Trolley, wide: f32, y: f32) {
     // which kind each lump is, by how much of it there is
     let kind = |i: usize| {
         let mut k = (i as u32 * n) / lumps as u32;
-        for ore in Ore::ALL {
+        for ore in Ore::BOONS {
             if k < o.load[ore as usize] {
                 return ore;
             }
             k -= o.load[ore as usize];
         }
-        Ore::ALL[0]
+        Ore::BOONS[0]
     };
     for i in 0..lumps {
         let k = (i as f32 + 0.5) / lumps as f32 * 2.0 - 1.0;
@@ -599,7 +599,7 @@ pub fn bin(p: &mut Pen, on: bool, since: f32) {
     let hop = 1.0 - wobble(since / 0.5, 2.0) * 0.12;
     p.at(0.0, 0.0, 0.0, 1.0, hop, |p| {
         if on {
-            for (i, ore) in Ore::ALL.into_iter().enumerate() {
+            for (i, ore) in Ore::BOONS.into_iter().enumerate() {
                 let [color, shade, _] = ore.colors();
                 let x = (i as f32 - 1.0) * 19.0;
                 let out = p.sh1(color, 2.2, ell(x, -38.0 - (i % 2) as f32 * 5.0, 12.0, 11.0));

@@ -8,10 +8,11 @@ use crate::bosses::Boss;
 use crate::cave_art::{self as art, Ore};
 use crate::farmer_art::{Farmer, farmer};
 use crate::later_art::{Brutal, Extractor, extractor, walking};
+use crate::moth_art;
 use crate::pen::{pal::*, *};
 use crate::pest_art::{Antic, Critter, critter};
 use crate::pit_art::{self, Trolley};
-use crate::planet::{DRY, MAIN, T};
+use crate::planet::{DARK, DRY, MAIN, T};
 use crate::robot_art::{Kind, Pose};
 use crate::view::{VIEW, hash};
 use engine::prelude::*;
@@ -181,13 +182,47 @@ pub const SPRING: [&str; 25] = [
     "##############..################",
 ];
 
+/// The old lamp works under Nightcap: `l` its clockwork lamps, which stand there from the first,
+/// `4` metal, `u` the cold furnace against the wall over this tile, `a` an anvil and `n` a heap
+/// of what was never put together. She sleeps in the warmest place there was.
+pub const WORKS: [&str; 28] = [
+    "######################################",
+    "######################################",
+    "######################################",
+    "#######.........#####..........#######",
+    "####...e...........u........e...######",
+    "####..........4..........4......######",
+    "###..4.....l..............l.....e#####",
+    "###.................B.......a......###",
+    "##e.................................##",
+    "###......m.....###........z........###",
+    "####..........#####...l...###.......##",
+    "###.......l...#####......#####...e.###",
+    "##e..a........##e##......#####......##",
+    "###.......................#e#...l..###",
+    "####.............1...............m.###",
+    "###...y................s.....2.....###",
+    "##...........###..................####",
+    "###.4.......#####....l...........#####",
+    "####........##e##..............4..####",
+    "####..l..................###.......###",
+    "#####......3............#####...x..###",
+    "######..........m.......##e##.....####",
+    "########.....................#########",
+    "###########..........#################",
+    "#################..###################",
+    "#################..###################",
+    "#################..###################",
+    "#################..###################",
+];
+
 /// How many floors there are at most under a planet, the cave itself the first of them.
 pub const FLOORS: u32 = 3;
 
 /// How many a planet has: the old mine and the wet cave are one large floor each.
 pub fn floors(planet: u32) -> u32 {
     match planet {
-        MAIN | DRY => 1,
+        MAIN | DRY | DARK => 1,
         _ => FLOORS,
     }
 }
@@ -200,6 +235,8 @@ pub enum Rock {
     Mine,
     /// Wet, in the colors of baked clay.
     Wet,
+    /// Plated with iron, where lamps were made.
+    Works,
 }
 
 /// The rock a plan is cut into.
@@ -207,6 +244,7 @@ fn rock_of(plan: &[&str]) -> Rock {
     match plans().iter().position(|p| p == plan) {
         Some(6) => Rock::Mine,
         Some(7) => Rock::Wet,
+        Some(8) => Rock::Works,
         _ => Rock::Night,
     }
 }
@@ -229,6 +267,7 @@ fn plans() -> &'static [Vec<&'static str>] {
             turned(&BEDROOM),
             LOOP.to_vec(),
             SPRING.to_vec(),
+            WORKS.to_vec(),
         ]
     })
 }
@@ -238,6 +277,7 @@ pub fn floor(planet: u32, floor: u32) -> &'static [&'static str] {
     let i = match planet {
         MAIN => 6,
         DRY => 7,
+        DARK => 8,
         _ => planet % 2 * FLOORS + floor.min(FLOORS - 1),
     };
     &plans()[i as usize]
@@ -295,6 +335,10 @@ pub struct Scene<'a> {
     pub cart: Option<Trolley>,
     /// Seconds the spouts of the wet cave have gone on for.
     pub tide: f32,
+    /// The clockwork lamps of the lamp works, in the plan's order.
+    pub wicks: &'a [crate::Wick],
+    /// And how far one of them lights the floor.
+    pub wick: Vec2,
 }
 
 /// A robot of the crew, as it is drawn.
@@ -393,7 +437,7 @@ pub fn door(plan: &[&str]) -> Vec2 {
 
 /// The edges of a plan's floor, worked out once.
 fn outline(plan: &[&str]) -> &'static [Vec<Vec2>] {
-    static LINES: [OnceLock<Vec<Vec<Vec2>>>; 8] = [const { OnceLock::new() }; 8];
+    static LINES: [OnceLock<Vec<Vec<Vec2>>>; 9] = [const { OnceLock::new() }; 9];
     let i = plans().iter().position(|p| p == plan);
     LINES[i.unwrap_or(0)].get_or_init(|| edges(plan))
 }
@@ -722,6 +766,15 @@ impl Stone {
                 floor: m(0x2c5654, 0x86b39a),
                 speck: m(0x23484a, 0x5c8f7e),
             },
+            // iron plate, blue in the dark and warm by lamplight
+            Rock::Works => Stone {
+                mass: m(0x0f1424, 0x211f33),
+                rim: m(0x232c4a, 0x474264),
+                wall: m(0x36426a, 0x6d6a94),
+                foot: m(0x28325a, 0x524f78),
+                floor: m(0x2c3558, 0xa39aa8),
+                speck: m(0x222a48, 0x7f7890),
+            },
         }
     }
 }
@@ -772,6 +825,10 @@ enum Thing {
     Spout(usize),
     Spring,
     Cart(Trolley),
+    Wick(u32, crate::Wick),
+    Furnace,
+    Anvil(u32),
+    Scraps(u32),
     Brute(Beast),
     Pest(usize),
     Mate(usize),
@@ -781,7 +838,7 @@ enum Thing {
 
 /// The kind of ore a letter of a plan is.
 pub fn ore_of(c: char) -> Ore {
-    Ore::ALL[(c as usize - '1' as usize).min(2)]
+    Ore::ALL[(c as usize - '1' as usize).min(Ore::ALL.len() - 1)]
 }
 
 /// The lights of a scene.
@@ -792,11 +849,14 @@ fn lights(s: &Scene, t: f32) -> Vec<Light> {
         reach: vec2(120.0, 92.0),
         warm: true,
     }];
-    for (c, at) in spots(s.plan, "m123") {
+    for (c, at) in spots(s.plan, "m1234") {
         // what glows by itself: the ore a good deal, the mushrooms a little
         let breath = 1.0 + trig::sin(t * 1.3 + at.x) * 0.03;
         let r = if c == 'm' {
             vec2(78.0, 50.0)
+        } else if c == '4' {
+            // it only glints
+            vec2(74.0, 47.0)
         } else {
             vec2(125.0, 80.0)
         };
@@ -815,6 +875,16 @@ fn lights(s: &Scene, t: f32) -> Vec<Light> {
                 warm: true,
             });
         }
+    }
+    for w in s.wicks.iter().filter(|w| w.lit()) {
+        // it springs up, and flickers before it goes out
+        let on = pop((w.since / 0.3).min(1.0));
+        let low = 1.0 - (1.0 - w.left / 1.6).max(0.0) * (0.25 + 0.2 * trig::sin(t * 31.0));
+        out.push(Light {
+            at: w.at + vec2(6.0, 4.0),
+            reach: s.wick * on * low,
+            warm: true,
+        });
     }
     if s.cleared < 1.0 {
         for m in s.crew {
@@ -867,7 +937,7 @@ pub fn draw(d: &mut DrawList, t: f32, s: &Scene) {
         let mut ores = 0;
         let mut lamps = 0;
         let mut spouts = 0;
-        for (i, (c, at)) in spots(s.plan, "123mslkfgB").into_iter().enumerate() {
+        for (i, (c, at)) in spots(s.plan, "1234mslkfgBuan").into_iter().enumerate() {
             let seed = i as u32 * 5 + 1;
             let thing = match c {
                 'k' => Thing::Luggage(i as u32),
@@ -877,11 +947,24 @@ pub fn draw(d: &mut DrawList, t: f32, s: &Scene) {
                     Thing::Spout(spouts - 1)
                 }
                 'B' if rock_of(s.plan) == Rock::Wet && s.cleared > 0.0 => Thing::Spring,
+                'u' => Thing::Furnace,
+                'a' => Thing::Anvil(i as u32),
+                'n' => Thing::Scraps(i as u32),
                 'B' => continue,
                 'm' => Thing::Mushrooms(at.x as u32 / 48),
                 's' => Thing::Tooth(seed),
                 'l' => {
                     lamps += 1;
+                    if let Some(&wick) = s.wicks.get(lamps - 1) {
+                        // it is lit for good once nobody minds
+                        let on = s.lamps.get(lamps - 1).copied().unwrap_or(0.0);
+                        let wick = crate::Wick {
+                            left: wick.left.max(if on > 0.5 { 9.0 } else { 0.0 }),
+                            ..wick
+                        };
+                        things.push((at.y, at, Thing::Wick(seed, wick)));
+                        continue;
+                    }
                     let Some(&on) = s.lamps.get(lamps - 1) else {
                         continue;
                     };
@@ -1066,6 +1149,30 @@ fn rock(
         }
         p.gloom.1 = 0.0;
     }
+    if rock_of(s.plan) == Rock::Works {
+        // plates of iron, each with a seam and two rivets
+        let mut run = 0.0;
+        for pair in edge.windows(2) {
+            let way = pair[1] - pair[0];
+            run += way.length();
+            if run < 96.0 || way.normalized().x < 0.55 {
+                continue;
+            }
+            run = 0.0;
+            let at = pair[0];
+            if !seen(at - vec2(0.0, 40.0), 60.0) {
+                continue;
+            }
+            let lit = level(lights, at);
+            let ink = mix(stone.foot, INK, 0.3);
+            p.path(&[at - vec2(0.0, 30.0), at - vec2(0.0, 76.0)], 2.6, ink);
+            let shine = mix(stone.wall, Color::hex(0xcfd6ee), 0.25 + 0.45 * lit);
+            for (x, y) in [(-9.0, -68.0), (9.0, -68.0), (-9.0, -38.0), (9.0, -38.0)] {
+                p.fill(ink, &ell(at.x + x, at.y + y + 1.2, 3.4, 3.4));
+                p.fill(shine, &ell(at.x + x, at.y + y, 2.6, 2.6));
+            }
+        }
+    }
     // cracks in it
     let mut run = 0.0;
     for (i, pair) in edge.windows(2).enumerate() {
@@ -1218,6 +1325,16 @@ fn flat(
     p.gloom = (stone.floor, 0.0);
     match rock_of(s.plan) {
         Rock::Night => {}
+        Rock::Works => {
+            for (i, (_, at)) in spots(s.plan, "l").into_iter().enumerate() {
+                if seen(at, 90.0) {
+                    // the plate it stands on
+                    p.gloom.1 = dim(at) * 0.7;
+                    p.tag("plate", i as u32)
+                        .at(at.x, at.y, 0.0, 1.0, 1.0, moth_art::plate);
+                }
+            }
+        }
         Rock::Mine => {
             if let Some(rails) = crate::cart::rails(crate::planet::MAIN) {
                 p.tag("rails", 0);
@@ -1439,6 +1556,30 @@ fn stand(
             p.tag("spring", 0)
                 .at(at.x, at.y, 0.0, 1.0, 1.0, |p| pit_art::spring(p, s.cleared));
         }
+        Thing::Wick(seed, wick) => {
+            p.gloom.1 *= if wick.lit() { 0.0 } else { 0.55 };
+            p.tag("wick", seed).at(at.x, at.y, 0.0, 1.0, 1.0, |p| {
+                moth_art::wick(p, &wick, seed)
+            });
+        }
+        Thing::Furnace => {
+            p.gloom.1 *= 0.5;
+            let foot = vec2(at.x, foot_of(s.plan, at));
+            p.tag("furnace", 0)
+                .at(foot.x, foot.y + 8.0, 0.0, 1.0, 1.0, |p| {
+                    moth_art::furnace(p, s.cleared)
+                });
+        }
+        Thing::Anvil(seed) => {
+            p.gloom.1 *= 0.7;
+            p.tag("anvil", seed)
+                .at(at.x, at.y, 0.0, 1.0, 1.0, |p| moth_art::anvil(p, seed));
+        }
+        Thing::Scraps(seed) => {
+            p.gloom.1 *= 0.7;
+            p.tag("scraps", seed)
+                .at(at.x, at.y, 0.0, 1.0, 1.0, |p| moth_art::scraps(p, seed));
+        }
         Thing::Cart(cart) => {
             // it has a lantern of its own
             p.gloom.1 *= 0.25;
@@ -1461,12 +1602,24 @@ fn stand(
                 Boss::Brute => (BRUTE, b.side),
                 Boss::Mole => (1.24, 1.0),
                 Boss::Toad => (1.14, 1.0),
+                Boss::Moth => (1.12, 1.0),
             };
             let (wide, high) = (size * (2.0 - tall) * side, size * tall);
             let stride = vec2(b.stride.x * side, b.stride.y) / size;
             let walking = |p: &mut Pen, act, u, stride| match b.who {
                 Boss::Brute => walking(p, act, u, stride),
                 Boss::Mole => boss_art::mole(p, act, u, stride),
+                Boss::Moth => moth_art::aunt(
+                    p,
+                    &moth_art::Aunt {
+                        act,
+                        u,
+                        gusts: b.lash,
+                        high: b.high / size,
+                        way: -b.side,
+                        drift: stride.x,
+                    },
+                ),
                 Boss::Toad => boss_art::toad(
                     p,
                     &boss_art::Toad {
@@ -1593,14 +1746,14 @@ mod tests {
     fn every_plan_is_square_cornered_and_its_lamps_and_ore_stand_on_floor() {
         for plan in plans() {
             assert!(plan.iter().all(|row| row.len() == plan[0].len()));
-            for (letter, at) in spots(plan, "123smlxyzhBbkgof") {
+            for (letter, at) in spots(plan, "1234smlxyzhBbkgofuan") {
                 assert!(inside(plan, at), "{letter} at {at:?} is in the rock");
             }
             // whoever lives in a wall has one over the hole
             for at in holes(plan) {
                 assert!(inside(plan, at + vec2(0.0, 46.0)), "a hole at {at:?}");
             }
-            assert!(!spots(plan, "123").is_empty());
+            assert!(!spots(plan, "1234").is_empty());
             // the longest edge is the outer one, and it closes
             let lines = edges(plan);
             assert!(lines.iter().all(|l| lines[0].len() >= l.len()));

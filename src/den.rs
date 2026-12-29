@@ -13,10 +13,14 @@ use crate::hands::Hand;
 use crate::later_art::Brutal;
 use crate::looks::LONG;
 use crate::pests::{Pest, waves};
+use crate::wicks::Wick;
 use crate::{Event, Fx, Mote, Scene, World};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::f32::consts::PI;
+
+/// How many kinds of ore there are.
+pub const ORES: usize = 4;
 
 /// Turns of the wrench that set up an extractor.
 pub const BOLTS: u8 = 3;
@@ -58,8 +62,10 @@ pub struct Mine {
     pub pests: u32,
     /// One for each place with ore, in the plan's order.
     pub works: Vec<Work>,
-    /// All the ore ever carried out, of each kind. It comes along to the next planet.
-    pub ore: [u32; 3],
+    /// All the ore ever carried out, of each kind. It comes along to the next planet. A save from
+    /// before there was metal has three.
+    #[serde(deserialize_with = "crate::kept::padded")]
+    pub ore: [u32; ORES],
     /// The floors below it, the first of them right under the cave. An old save has none yet.
     #[serde(default)]
     pub deep: Vec<Floor>,
@@ -278,6 +284,8 @@ pub struct Den {
     pub hush: u32,
     /// Seconds the spouts have had since somebody came: each blows on a beat of it.
     pub tide: f32,
+    /// The clockwork lamps of the lamp works.
+    pub wicks: Vec<Wick>,
 }
 
 /// What A would do in the cave, here and now.
@@ -302,7 +310,7 @@ pub fn plan(planet: u32) -> &'static [&'static str] {
 
 /// The places with ore, in the plan's order.
 pub fn ores(plan: &[&str]) -> Vec<(Ore, Vec2)> {
-    cave::spots(plan, "123")
+    cave::spots(plan, "1234")
         .into_iter()
         .map(|(c, at)| (cave::ore_of(c), at))
         .collect()
@@ -383,7 +391,7 @@ impl Foe {
         let quick = if self.mad { 0.82 } else { 1.0 };
         match self.act {
             Brutal::Roar => 1.5,
-            Brutal::Swipe if self.who == Boss::Toad => 1.35 * quick,
+            Brutal::Swipe if matches!(self.who, Boss::Toad | Boss::Moth) => 1.35 * quick,
             Brutal::Swipe => 1.2 * quick,
             Brutal::Winded => 1.25 * quick,
             Brutal::Reel => 0.5,
@@ -413,6 +421,7 @@ impl Foe {
             Boss::Brute => Event::Roared { x, y },
             Boss::Mole => Event::Whistled { x, y },
             Boss::Toad => Event::Croaked { x, y },
+            Boss::Moth => Event::Yawned { x, y },
         }
     }
 
@@ -582,20 +591,24 @@ impl World {
 
     /// Enough of this ore has been carried out for what it does.
     pub fn boon(&self, ore: Ore) -> bool {
-        self.mine.ore[ore as usize] >= self.tuning.boons[ore as usize]
+        self.boon_step(ore) > 0
     }
 
     /// How much an ore does by now: nothing, what enough of it does, or what the deep makes of
     /// a great deal more.
     pub fn boon_step(&self, ore: Ore) -> u32 {
-        u32::from(self.boon(ore))
-            + u32::from(self.mine.ore[ore as usize] >= self.tuning.deep_boons[ore as usize])
+        let k = &self.tuning;
+        let at = |of: &[u32; 3]| of.get(ore as usize).copied().unwrap_or(u32::MAX);
+        let n = self.mine.ore[ore as usize];
+        u32::from(n >= at(&k.boons)) + u32::from(n >= at(&k.deep_boons))
     }
 
     /// How many times as much a thing is by an ore.
     pub(crate) fn boon_of(&self, ore: Ore) -> f32 {
         let k = &self.tuning;
         let (once, twice) = match ore {
+            // it does what is made of it
+            Ore::Metal => return 1.0,
             Ore::Shard => (k.shard_wet, k.deep_wet),
             Ore::Ember => (k.ember_pace, k.deep_pace),
             Ore::Curl => (k.curl_pace, k.deep_hands),
@@ -610,6 +623,14 @@ impl World {
 
     /// Ore into the farmer's stores, and what enough of it does begins.
     pub(crate) fn bank(&mut self, ore: Ore, n: u32, events: &mut Vec<Event>) {
+        if ore == Ore::Metal {
+            // kept for the bench
+            if self.mine.ore[ore as usize] == 0 && n > 0 {
+                events.push(Event::FirstMetal);
+            }
+            self.mine.ore[ore as usize] += n;
+            return;
+        }
         let had = self.boon_step(ore);
         // ore there is nothing left to make of goes for cogs
         let over = |all: u32| {
@@ -688,6 +709,7 @@ impl World {
             shake: 0.0,
             hush: 0,
             tide: 0.0,
+            wicks: crate::wicks::cold(self.planet),
         }
     }
 
@@ -737,6 +759,7 @@ impl World {
         }
         self.tick_looks();
         let mut told = Vec::new();
+        self.step_lights();
         self.grow(&mut told);
         self.park();
         crate::robots::step(self, blocks, &mut told);
@@ -962,10 +985,11 @@ impl World {
                 .into_iter()
                 .map(|(_, at)| (at + BED.0, BED.1 * more)),
         );
-        let stands = if self.mine.clear(den.floor) {
-            "skl"
+        // the lamps of the lamp works stand there from the first
+        let stands = if self.mine.clear(den.floor) || !den.wicks.is_empty() {
+            "sklan"
         } else {
-            "sk"
+            "skan"
         };
         out.extend(
             cave::spots(plan, stands)
@@ -1110,6 +1134,7 @@ impl World {
         }
         self.step_cart(den, events);
         self.step_spouts(den, events);
+        self.step_wicks(den, events);
         self.step_hands(den, plan, events);
         self.step_pests(den, plan, events);
         self.step_foe(den, plan, events);
@@ -1136,6 +1161,10 @@ impl World {
                     }
                     _ if near.is_some_and(|(far, _)| far < 150.0) => {
                         look(&mut self.farmer, near.map_or(den.pos, |n| n.1));
+                    }
+                    _ if self.wick_at_hand(den, den.pos).is_some() => {
+                        let at = self.wick_at_hand(den, den.pos).map(|i| den.wicks[i].at);
+                        look(&mut self.farmer, at.unwrap_or(den.pos));
                     }
                     // near him the farmer turns to him, so a swing is never at the air behind
                     (_, Some(foe))
@@ -1195,6 +1224,10 @@ impl World {
             Facing::Down => vec2(0.0, 20.0),
         };
         let from = den.pos + lean;
+        // a lamp in reach is wound up whatever else the wrench hits
+        if let Some(i) = self.wick_at_hand(den, den.pos) {
+            self.light_wick(den, i, events);
+        }
         if self.swat(den, from, events) {
             return;
         }
@@ -1282,9 +1315,11 @@ impl World {
         }
         den.lit = DT;
         den.shake = 9.0;
-        if boss(self.planet) == Boss::Toad {
+        match boss(self.planet) {
             // nobody sits on the spring any more
-            self.water.works.spring = true;
+            Boss::Toad => self.water.works.spring = true,
+            Boss::Moth => self.moths_move_up(),
+            _ => {}
         }
         if den.floor == 0 {
             events.push(Event::Cleared);

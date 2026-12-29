@@ -851,6 +851,12 @@ impl Bot {
                 .find(|&way| w.stands_free(den.pos + way * 50.0));
             return go(to.unwrap_or(way) * 60.0);
         }
+        if let Some(way) = self.lamp(w, den, &go) {
+            return match w.job() {
+                Job::Swing if w.wick_at_hand(den, den.pos).is_some() => press,
+                _ => way,
+            };
+        }
         if !w.quiet_on(den.floor) || den.rouse > 0.0 {
             // the next lot is asleep in a lair of its own
             if let Some(lair) = w.lair(den.floor)
@@ -936,6 +942,30 @@ impl Bot {
             _ if far(i) < 70.0 => go(spots[i].1 + vec2(0.0, 26.0) - den.pos),
             _ => go(toward(plan, den.pos, spots[i].1 + vec2(0.0, 26.0)) - den.pos),
         }
+    }
+
+    /// To a lamp to wind up, where there are any, while somebody is about who minds the light and
+    /// none burns near.
+    fn lamp(&self, w: &World, den: &Den, go: &impl Fn(Vec2) -> Input) -> Option<Input> {
+        if self.brave || den.wicks.is_empty() || w.mine.clear(den.floor) {
+            return None;
+        }
+        let minds = |p: &Pest| matches!(p.kind, Vermin::Moth | Vermin::Fluff);
+        let foe = den.foe.as_ref().filter(|f| f.awake() && f.fights());
+        if den.pests.iter().any(|p| {
+            matches!(p.act, Antic::Crouch | Antic::Dash) && p.pos.distance(den.pos) < 200.0
+        }) || !den.pests.iter().any(minds) && foe.is_none_or(|f| f.open())
+        {
+            return None;
+        }
+        let off = |k: &Wick| k.at.distance(den.pos);
+        if den.wicks.iter().any(|k| k.lit() && off(k) < 420.0) {
+            return None;
+        }
+        let near = den.wicks.iter().filter(|k| k.ready() && off(k) < 620.0);
+        let k = near.min_by(|a, b| off(a).total_cmp(&off(b)))?;
+        let plan = floor_plan(w.planet, den.floor);
+        Some(go(toward(plan, den.pos, k.at + vec2(0.0, 40.0)) - den.pos))
     }
 
     /// Among the small ones: aside when one hunches down or runs, and after whoever is on its

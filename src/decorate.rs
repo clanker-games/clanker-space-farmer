@@ -145,6 +145,7 @@ impl World {
             self.round = self.round.saturating_add(1);
         }
         self.tick_looks();
+        self.step_lights();
         self.grow(events);
         self.park();
         crate::robots::step(self, blocks, events);
@@ -621,7 +622,7 @@ fn spend(w: &World, h: &Hands, p: &mut Pen) {
     if Set::ALL[h.set as usize % Set::ALL.len()] == Set::Cavern {
         p.tag("purse", 1)
             .sh1(CREAM, 3.0, rr(18.0, 20.0, 212.0, 48.0, 16.0));
-        for (i, ore) in Ore::ALL.into_iter().enumerate() {
+        for (i, ore) in Ore::BOONS.into_iter().enumerate() {
             let x = 40.0 + i as f32 * 68.0;
             gem(p, x, 44.0, ore);
             let words = w.ore_left(ore).to_string();

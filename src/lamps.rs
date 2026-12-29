@@ -57,6 +57,8 @@ pub struct Lights {
     pub woke: bool,
     /// Where the farmer's own lanterns shine on the ground, while they are away.
     pub(crate) lit: Vec<Vec2>,
+    /// The young moths who moved up from the cave, each with a light of its own.
+    pub moths: Vec<crate::moths::Moth>,
 }
 
 /// All of it, with what is in hand.
@@ -224,6 +226,7 @@ impl World {
             .collect();
         out.extend(self.beam().map(|b| b.1));
         let own = |at: Vec2| Pool { at, reach: LANTERN };
+        out.extend(self.night.works.moths.iter().map(|m| self.moth_pool(m)));
         if self.afar {
             out.extend(self.night.works.lit.iter().copied().map(own));
         } else {
@@ -308,6 +311,7 @@ impl World {
     pub(crate) fn step_lights(&mut self) {
         if self.is_dark() {
             self.night.works.turn = self.night.works.turn.wrapping_add(1);
+            self.step_moths();
         }
     }
 
@@ -496,6 +500,10 @@ impl World {
                 || works.lens as usize >= LENSES
                 || planet != DARK && *works != Lights::default()
                 || !works.lamps.iter().all(|l| globe.holds(l.at))
+                || !works
+                    .moths
+                    .iter()
+                    .all(|m| globe.holds(m.at) && globe.holds(m.to))
             {
                 return Err(format!("the lamps on planet {planet} are {works:?}"));
             }

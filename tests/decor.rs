@@ -483,7 +483,7 @@ fn the_cavern_set_is_paid_in_ore_and_the_cave_gives_what_it_gave() {
     let mut w = at("robots");
     let mut events = Vec::new();
     assert!(!w.buy_pack(Piece::ShardLamp, &mut events));
-    w.mine.ore = [9, 9, 9];
+    w.mine.ore = [9, 9, 9, 9];
     let quick = w.mine.ore;
     assert!(w.buy_pack(Piece::ShardLamp, &mut events));
     // what is spent here is counted apart: the robots stay as quick as the ore made them

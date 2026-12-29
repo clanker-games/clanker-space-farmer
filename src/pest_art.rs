@@ -1,6 +1,7 @@
 //! The small ones who live in the cave's walls: a crab under a pebble, and a bat.
 
 use crate::brood_art;
+use crate::moth_art;
 use crate::pen::{pal::*, *};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -20,6 +21,22 @@ pub enum Vermin {
     Digger,
     /// A young toad. It jumps where you stood, and lands on its belly.
     Hopper,
+    /// A young moth in pajamas. It swoops as a bat does, unless a lamp is lit.
+    Moth,
+    /// A dust bunny. In the dark it comes together again after every blow.
+    Fluff,
+}
+
+impl Vermin {
+    /// It keeps off the ground.
+    pub fn flies(self) -> bool {
+        matches!(self, Vermin::Flapper | Vermin::Moth)
+    }
+
+    /// It is another matter by lamplight.
+    pub fn minds_light(self) -> bool {
+        matches!(self, Vermin::Moth | Vermin::Fluff)
+    }
 }
 
 /// What one of them is at.
@@ -73,6 +90,8 @@ pub fn critter(p: &mut Pen, o: &Critter) {
         Vermin::Roller => roller(p, o),
         Vermin::Digger => crate::brood_art::digger(p, o),
         Vermin::Hopper => crate::brood_art::hopper(p, o),
+        Vermin::Moth => crate::moth_art::young(p, o),
+        Vermin::Fluff => crate::moth_art::fluff(p, o),
     }
 }
 
@@ -598,6 +617,8 @@ pub fn face(p: &mut Pen, kind: Vermin, gone: bool) {
         Vermin::Roller => (SHELL, SHELL_S),
         Vermin::Digger => (brood_art::MOLE, brood_art::MOLE_S),
         Vermin::Hopper => (brood_art::TOAD, brood_art::TOAD_S),
+        Vermin::Moth => (moth_art::FUZZ, moth_art::FUZZ_S),
+        Vermin::Fluff => (moth_art::DUST, moth_art::DUST_S),
     };
     if kind == Vermin::Flapper {
         for f in [-1.0, 1.0] {

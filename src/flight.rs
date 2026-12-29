@@ -338,7 +338,7 @@ impl World {
                 .collect(),
             home: self.kept_home(),
             mine: crate::Mine {
-                ore: [0; 3],
+                ore: [0; crate::ORES],
                 visits: 0,
                 ..self.mine.clone()
             },

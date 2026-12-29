@@ -325,7 +325,7 @@ fn extractors_work_while_you_are_away() {
     let mut world = at("works2");
     let spots = ores(plan(world.planet));
     world.mine.works = vec![Work::default(); spots.len()];
-    world.mine.ore = [0; 3];
+    world.mine.ore = [0; ORES];
     world.den.as_mut().unwrap().pos = spots[0].1 + vec2(0.0, 30.0);
     assert_eq!(world.job(), Job::Bolt(0));
     for turn in 1..=BOLTS {
@@ -364,7 +364,7 @@ fn ore_makes_the_robots_better() {
     assert!(events.contains(&Event::Boon { ore: Ore::Shard }));
     assert!(world.stays_wet() > wet);
     // robots with embers in them get more done
-    let brought = |ore: [u32; 3]| {
+    let brought = |ore: [u32; ORES]| {
         let mut world = at("robots");
         world.mine.ore = ore;
         for (robot, order) in world.robots.iter_mut().zip(Bot::new().orders) {
@@ -378,7 +378,7 @@ fn ore_makes_the_robots_better() {
         }
         world.by_robots - was
     };
-    let (plain, better) = (brought([0; 3]), brought([12, 12, 8]));
+    let (plain, better) = (brought([0; ORES]), brought([12, 12, 8, 0]));
     println!("in five minutes: {plain} crops without ore, {better} with");
     assert!(better > plain + plain / 10, "{better} against {plain}");
 }

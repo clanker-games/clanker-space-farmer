@@ -588,7 +588,7 @@ pub fn build(world: &mut World, name: &str) {
                         since: LONG,
                     };
                 }
-                world.mine.ore = [7, 12, 4];
+                world.mine.ore = [7, 12, 4, 0];
             }
             world.go_in();
             if let Some(den) = &mut world.den {
@@ -603,9 +603,22 @@ pub fn build(world: &mut World, name: &str) {
         // sleeps there awake, all of it at work, and by the bell or in there with a crew
         "mine" | "mine_boss" | "mine_works" | "mine_mouth" | "mine_bell" | "mine_raid"
         | "spring" | "spring_boss" | "spring_works" | "spring_mouth" | "spring_bell"
-        | "spring_raid" | "spring_lake" => {
+        | "spring_raid" | "spring_lake"
+        // the lamp works under Nightcap: the same places, and the farm that its moths light
+        | "metal" | "metal_boss" | "metal_works" | "metal_mouth" | "metal_bell" | "metal_raid"
+        | "metal_farm" => {
             let wet = name.starts_with("spring");
-            settled(world, if wet { DRY } else { MAIN });
+            let dark = name.starts_with("metal");
+            settled(
+                world,
+                if wet {
+                    DRY
+                } else if dark {
+                    DARK
+                } else {
+                    MAIN
+                },
+            );
             seen(world);
             world.town.cogs = 60;
             world.lessons.skip("then");
@@ -614,6 +627,10 @@ pub fn build(world: &mut World, name: &str) {
                 world.water.works.level = 30.0;
                 pipes(world, 6);
             }
+            if dark {
+                world.town.met[DARK as usize] = 1 << Who::Burr as u32;
+                lamps(world);
+            }
             if name.ends_with("bell") || name.ends_with("raid") {
                 world.open_forge();
                 crew(world);
@@ -621,9 +638,16 @@ pub fn build(world: &mut World, name: &str) {
             }
             world.farmer.pos = world.mouth().expect("a cave") + vec2(-96.0, 56.0);
             match name {
-                "mine_mouth" | "spring_mouth" => {}
-                "mine_bell" | "spring_bell" => {
+                "mine_mouth" | "spring_mouth" | "metal_mouth" => {}
+                "mine_bell" | "spring_bell" | "metal_bell" => {
                     world.farmer.pos = world.bell_front().unwrap_or(HOME) + vec2(-30.0, 14.0);
+                }
+                "metal_farm" => {
+                    world.mine.visits = 1;
+                    world.mine.cleared = true;
+                    world.mine.ore = [9, 14, 5, 40];
+                    world.moths_move_up();
+                    world.farmer.pos = world.map().fields[0] + vec2(9.5 * T, 3.0 * ROW_PITCH);
                 }
                 "spring_lake" => {
                     world.mine.visits = 1;
@@ -646,7 +670,10 @@ pub fn build(world: &mut World, name: &str) {
                                 since: LONG,
                             };
                         }
-                        world.mine.ore = [7, 12, 4];
+                        world.mine.ore = [7, 12, 4, if dark { 20 } else { 0 }];
+                        if dark {
+                            world.moths_move_up();
+                        }
                     }
                     if name.ends_with("boss") {
                         world.mine.pests = crate::waves(world.planet, 0);
@@ -665,6 +692,8 @@ pub fn build(world: &mut World, name: &str) {
                         den.pos = crate::cave::spots(crate::cave::floor(world.planet, 0), "B")[0].1
                             + if wet {
                                 vec2(10.0, 170.0)
+                            } else if dark {
+                                vec2(-40.0, 210.0)
                             } else {
                                 vec2(-150.0, -6.0)
                             };

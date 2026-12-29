@@ -716,6 +716,8 @@ enum Thing {
     /// A lamp of the dark planet's, and the moth about it.
     Lamp(usize),
     Moth(usize),
+    /// One of the young moths from the cave, with a lamp of its own.
+    Young(usize),
     Farmer,
 }
 
@@ -729,6 +731,7 @@ impl Thing {
             | Thing::Flower(_)
             | Thing::Lamp(_)
             | Thing::Moth(_)
+            | Thing::Young(_)
             | Thing::Lost(_)
             | Thing::Find(_)
             | Thing::Seat
@@ -862,6 +865,9 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
         add(at, 110.0, 0.0, &|| Thing::Lamp(i));
         let (e, ..) = lamps_art::moth(w.clock as f32 / 60.0, i as u32);
         add(w.globe().norm(at + e), 110.0, 0.0, &|| Thing::Moth(i));
+    }
+    for (i, moth) in w.night.works.moths.iter().enumerate() {
+        add(moth.at, 170.0, 30.0, &|| Thing::Young(i));
     }
     for (i, at) in w.map().crates.into_iter().enumerate() {
         add(at, 60.0, 0.0, &|| Thing::Crate(i));
@@ -1218,6 +1224,13 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 .at(q.x, q.y - high, 0.0, 0.8, 0.8, |p| {
                     crate::lands_art::moth(p, flap, face)
                 });
+        }
+        Thing::Young(i) => {
+            let moth = &w.night.works.moths[i];
+            let to = w.globe().delta(moth.at, moth.to);
+            p.tag("young", i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
+                crate::moth_art::lamplighter(p, i as u32, to)
+            });
         }
         Thing::Stroller(i) => {
             let s = &w.strollers[i];

@@ -930,8 +930,8 @@ impl World {
     }
 
     /// What the robots below have in their arms: a save counts it as brought home.
-    pub fn ore_below(&self) -> [u32; 3] {
-        let mut out = [0; 3];
+    pub fn ore_below(&self) -> [u32; crate::ORES] {
+        let mut out = [0; crate::ORES];
         for hand in self.hands() {
             for (sum, n) in out.iter_mut().zip(hand.load) {
                 *sum += n;

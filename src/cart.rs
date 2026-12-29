@@ -329,7 +329,7 @@ impl World {
         if n == 0 {
             return;
         }
-        for (ore, n) in crate::Ore::ALL.into_iter().zip(got) {
+        for (ore, n) in crate::Ore::BOONS.into_iter().zip(got) {
             if n > 0 {
                 self.bank(ore, n, events);
             }

@@ -1,4 +1,4 @@
-//! Who sleeps in the caves of Roundabout and Biscuit: a mole who goes under the ground and comes
+//! Who sleeps in the caves of the larger planets, but for the moth (`moth.rs`): a mole who goes under the ground and comes
 //! up where you stood, and a toad who jumps there or lashes out with her tongue. They wake, tire
 //! and are beaten as the brute is (`den.rs`), and as with him, whoever steps aside in time has
 //! them where every hit counts for two. Nothing here draws from `World::rng`.
@@ -6,7 +6,7 @@
 use crate::cave;
 use crate::den::{Den, Foe, Mark, apart, within};
 use crate::later_art::Brutal;
-use crate::planet::{DRY, MAIN};
+use crate::planet::{DARK, DRY, MAIN};
 use crate::{Event, World};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -19,6 +19,7 @@ pub enum Boss {
     Brute,
     Mole,
     Toad,
+    Moth,
 }
 
 /// Whose cave a planet's is.
@@ -26,6 +27,7 @@ pub fn boss(planet: u32) -> Boss {
     match planet {
         MAIN => Boss::Mole,
         DRY => Boss::Toad,
+        DARK => Boss::Moth,
         _ => Boss::Brute,
     }
 }
@@ -64,6 +66,8 @@ impl Foe {
                 _ => false,
             },
             Boss::Toad => self.high > 30.0,
+            // while she whistles through her teeth or reels she can be got at
+            Boss::Moth => self.high > 44.0 && self.act != Brutal::Roar,
         }
     }
 
@@ -97,6 +101,9 @@ impl Foe {
                 Some(side * if e.dot(side) < 0.0 { -1.0 } else { 1.0 })
             }
             Boss::Toad => clear(self.aim, DOWN * 1.25),
+            // her wings hurt nobody
+            Boss::Moth if self.lash => None,
+            Boss::Moth => clear(self.aim, crate::moth::WINGS * 1.25),
         }
     }
 }
@@ -158,6 +165,7 @@ impl World {
             Boss::Brute => false,
             Boss::Mole => self.step_mole(den, foe, plan, marks, near, over, events),
             Boss::Toad => self.step_toad(den, foe, plan, marks, near, over, events),
+            Boss::Moth => self.step_moth(den, foe, plan, marks, near, over, events),
         }
     }
 

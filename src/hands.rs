@@ -177,11 +177,13 @@ pub struct Hand {
     at: Option<u32>,
     /// The mate or the extractor, by its place.
     with: Option<u32>,
+    /// The lamp it winds up, by its place.
+    lights: Option<u32>,
     /// Seconds until its tool is ready again.
     pub rest: f32,
     /// Water or oil it has left.
     pub charge: f32,
-    pub load: [u32; 3],
+    pub load: [u32; crate::den::ORES],
     pub safe: f32,
     pub push: Vec2,
     pub stung: f32,
@@ -235,6 +237,8 @@ enum Next {
     Mate(usize),
     You,
     Rig(usize, bool),
+    /// A lamp to be wound up.
+    Wick(usize),
     Stay,
 }
 
@@ -259,7 +263,8 @@ impl Hand {
             with: None,
             rest: hash(robot.id, 11) * 0.6,
             charge: 0.0,
-            load: [0; 3],
+            load: [0; crate::den::ORES],
+            lights: None,
             safe: 0.0,
             push: Vec2::ZERO,
             stung: LONG,
@@ -643,6 +648,18 @@ impl World {
                 }
                 (beside(den.pos, reach * 0.8), 5.0)
             }
+            Next::Wick(k) => {
+                let at = den.wicks[k].at;
+                if within(h.pos, at, vec2(76.0, 42.0)) {
+                    if h.rest <= 0.0 {
+                        (h.at, h.with) = (None, None);
+                        self.hand_starts(h, Doing::Strike, at, events);
+                        h.lights = Some(k as u32);
+                    }
+                    return Vec2::ZERO;
+                }
+                (beside(at, 50.0), 5.0)
+            }
             Next::Rig(j, bolts) => {
                 let at = ores(plan)[j].1;
                 if within(h.pos, at, vec2(86.0, 44.0)) {
@@ -671,6 +688,7 @@ impl World {
             _ => used(h.kind).lasts,
         };
         h.begin(deed, lasts);
+        h.lights = None;
         h.aim = aim;
         h.face = if aim.x < h.pos.x { -1.0 } else { 1.0 };
         let (x, y) = (h.pos.x, h.pos.y);
@@ -694,11 +712,11 @@ impl World {
         let mut away = None;
         for p in den.pests.iter().filter(|p| p.comes()) {
             let e = h.pos - p.pos;
-            let gets = p.kind == Vermin::Flapper || !h.flies();
+            let gets = p.kind.flies() || !h.flies();
             if !gets || p.prey != Some(h.robot) || e.length() > 330.0 {
                 continue;
             }
-            if h.make.mover == Mover::Spring && p.kind != Vermin::Flapper {
+            if h.make.mover == Mover::Spring && !p.kind.flies() {
                 // up and over: it wants to be well timed
                 let there = p.act == Antic::Dash && e.length() < 120.0;
                 if there && h.hops <= 0.0 && h.rest <= 0.4 {
@@ -769,6 +787,9 @@ impl World {
         if leads.home {
             return Next::Go(leads.out, 4.0);
         }
+        if let Some(k) = self.wick_for(den, i, leads) {
+            return Next::Wick(k);
+        }
         let pick = h.ways.picks(h.kind);
         if h.kind == Kind::Oiler
             && h.charge >= 1.0
@@ -785,7 +806,7 @@ impl World {
         let first = |j: usize| {
             let p = &den.pests[j];
             match pick {
-                Pick::Bats => p.kind == Vermin::Flapper,
+                Pick::Bats => p.kind.flies(),
                 Pick::Crabs => p.kind == Vermin::Nipper,
                 Pick::Shells => p.kind == Vermin::Roller,
                 Pick::Flat => p.act == Antic::Flat,
@@ -912,6 +933,29 @@ impl World {
         }
     }
 
+    /// A lamp this one is the nearest to wind up, while somebody is about whom light helps
+    /// against and none burns.
+    fn wick_for(&self, den: &Den, i: usize, leads: &Leads) -> Option<usize> {
+        if den.wicks.is_empty() || self.mine.clear(den.floor) {
+            return None;
+        }
+        let small = den.pests.iter().any(|p| p.about() && p.kind.minds_light());
+        let large = den.foe.as_ref().is_some_and(|foe| {
+            foe.fights() && foe.awake() && !foe.open() && self.quiet_on(den.floor)
+        });
+        if !(small || large) || self.wick_near(den, leads.heart, 560.0).is_some() {
+            return None;
+        }
+        let near = |k: &usize| apart(leads.heart, den.wicks[*k].at);
+        let k = (0..den.wicks.len())
+            .filter(|&k| den.wicks[k].ready() && near(&k) < 620.0)
+            .min_by(|a, b| near(a).total_cmp(&near(b)))?;
+        let at = den.wicks[k].at;
+        let up = den.crew.iter().enumerate().filter(|(_, o)| o.up());
+        let first = up.min_by(|a, b| apart(a.1.pos, at).total_cmp(&apart(b.1.pos, at)))?;
+        (first.0 == i).then_some(k)
+    }
+
     /// Whom the oil is for: whoever is hurt of the crew, or the farmer.
     fn hand_patches(&self, den: &Den, i: usize, h: &Hand, pick: Pick) -> Option<Next> {
         let hurts = den.way == Way::Here && den.hearts > 0 && den.hearts < self.tuning.hearts;
@@ -993,6 +1037,9 @@ impl World {
             }
             Doing::Strike => {
                 h.rest = used(h.kind).rest;
+                if let Some(k) = h.lights.take() {
+                    return self.light_wick(den, k as usize, events);
+                }
                 if h.kind == Kind::Waterer {
                     h.charge -= 1.0;
                 }

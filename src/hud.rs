@@ -761,6 +761,10 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
                     "The spring runs free!".into(),
                     "Your tower fills faster now, and so does the lake up there.",
                 ),
+                crate::Boss::Moth => (
+                    "The lamps are lit!".into(),
+                    "Three young moths move up to your farm, and bring their own light.",
+                ),
             }
         }
         News::Hauled { n } => (
@@ -770,6 +774,10 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
                 format!("{n} bits of ore came up!")
             },
             "The cart kept at it while you were away.",
+        ),
+        News::FirstMetal => (
+            "Metal!".into(),
+            "Your robot bench can cut it and weld it on.",
         ),
         News::LakeFull => (
             "The lake is back!".into(),
@@ -1065,6 +1073,9 @@ pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
     }
     for lamp in &w.night.works.lamps {
         dot(w.lamp_at(lamp).0, FLAME_L, 2.2);
+    }
+    for moth in &w.night.works.moths {
+        dot(moth.at, FLAME_L, 1.8);
     }
     if let (Some(rack), Some(tower)) = (w.rack(), w.lighthouse()) {
         dot(rack, TEAL_L, 2.6);

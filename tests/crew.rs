@@ -69,6 +69,7 @@ fn with(words: &str, floor: u32, seed: u64) -> World {
                 "moss_bed",
                 "mine_bell",
                 "spring_bell",
+                "metal_bell",
             ][floor as usize]
                 .into(),
             ..Tuning::default()
@@ -90,6 +91,13 @@ fn with(words: &str, floor: u32, seed: u64) -> World {
     world.crew.who = who;
     world.crew.plan.until = Until::Done;
     world
+}
+
+/// Every floor there is, or those in `FLOORS`, as "6,7".
+fn only() -> Vec<u32> {
+    std::env::var("FLOORS").map_or((0..9).collect(), |of| {
+        of.split(',').map(|f| f.trim().parse().unwrap()).collect()
+    })
 }
 
 const HOUR: u32 = 60 * 60 * 5;
@@ -121,7 +129,8 @@ fn mixes() {
         .into_iter()
         .map(|words| {
             std::thread::spawn(move || {
-                let floors: Vec<String> = (0..8)
+                let floors: Vec<String> = only()
+                    .into_iter()
                     .map(|floor| {
                         let runs: Vec<_> = (1..=4).map(|s| alone(&words, floor, s)).collect();
                         let won = runs.iter().filter(|r| r.0).count();
@@ -278,7 +287,8 @@ fn farmers() {
     .into_iter()
     .map(|(words, brave)| {
         std::thread::spawn(move || {
-            let floors: Vec<String> = (0..8)
+            let floors: Vec<String> = only()
+                .into_iter()
                 .map(|f| {
                     let runs: Vec<_> = (1..=2).map(|s| delve(words, f, s, brave)).collect();
                     let r = runs
@@ -346,7 +356,7 @@ const MINUTE: u32 = 60 * 60;
 
 #[test]
 fn a_mixed_crew_clears_every_floor_by_itself_and_comes_home() {
-    let floors: Vec<_> = (0..8)
+    let floors: Vec<_> = (0..9)
         .map(|floor| {
             std::thread::spawn(move || {
                 let mut world = with(GOOD, floor, 1);
@@ -469,13 +479,13 @@ fn a_crew_fetches_the_ore_and_goes_again_by_itself() {
 fn a_great_deal_of_ore_does_more_and_then_makes_cogs() {
     let mut world = at("fetch");
     let k = world.tuning.clone();
-    world.mine.ore = [k.boons[0], 0, 0];
+    world.mine.ore = [k.boons[0], 0, 0, 0];
     let once = world.stays_wet();
     world.mine.ore[0] = k.deep_boons[0];
     assert!(world.stays_wet() > once);
     let cogs = world.town.cogs;
     world.crew.plan.again = false;
-    world.mine.ore = k.deep_boons;
+    world.mine.ore[..3].copy_from_slice(&k.deep_boons);
     assert!(world.rings(&mut Vec::new()));
     until_home(&mut world, 5 * MINUTE);
     let ore = world.crew.last.unwrap().ore;
@@ -488,7 +498,7 @@ fn a_great_deal_of_ore_does_more_and_then_makes_cogs() {
 
 #[test]
 fn a_careful_farmer_still_clears_every_floor_alone() {
-    let floors: Vec<_> = (0..8)
+    let floors: Vec<_> = (0..9)
         .map(|f| std::thread::spawn(move || (f, delve("", f, 1, false))))
         .collect();
     for floor in floors {
