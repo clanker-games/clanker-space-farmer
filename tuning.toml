@@ -150,7 +150,7 @@ moth_hits = 1              # hits a young moth takes, and a dust bunny that lamp
 pest_rest = [1.1, 0.95, 0.9, 0.9, 0.9] # seconds on each planet from one going for you to the next
 # Hits the brute can take on Pebble and Cushion, the mole on Roundabout, the toad on Biscuit and the
 # moth under Nightcap. One while his claws stick, he is up or she lies there counts for two.
-brute_hits = [30, 36, 36, 40, 44]
+brute_hits = [30, 36, 36, 40, 54]
 brute_speed = 80.0         # how fast he comes; past half his hits a third faster
 brute_hears = 330.0        # how near he lets you come before he wakes
 mole_speed = 165.0         # how fast the mole goes under the ground; past half his hits a third faster
@@ -162,10 +162,10 @@ cart_room = 10             # ore it carries at a time
 cart_pile = 60             # ore it piles up by the rock at most while you're on another planet
 spring = 2.5               # waterings a second the spring adds to Biscuit's tower once it runs free
 lake_fills = 45.0          # seconds the lake there then needs to fill
-moth_speed = 170.0         # how fast the moth flies; past half her hits a quarter faster
+moth_speed = 190.0         # how fast the moth flies; past half her hits a quarter faster
 wick_light = [250.0, 165.0] # how far a lamp of the works lights the floor, to the side and up or down
 wick_burns = 9.0           # seconds it burns once it is wound up
-wick_cools = 7.0           # and seconds until it can be wound up again
+wick_cools = 10.0          # and seconds until it can be wound up again
 moths = 3                  # young moths that move up to the farm once the works are cleared
 moth_light = [112.0, 72.0] # how far the small lamp of each reaches there
 moth_flies = 90.0          # how fast they go from one place to the next

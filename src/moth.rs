@@ -57,7 +57,7 @@ impl World {
                         let side = if foe.pos.x < at.x { -1.0 } else { 1.0 };
                         let to = at + vec2(side * 74.0, 16.0);
                         foe.pos = cave::keep_in(plan, foe.pos, to, 46.0);
-                        self.batter(den, self.tuning.ram, self.tuning.ram_holds, events);
+                        foe.glass = true;
                     }
                     return true;
                 }

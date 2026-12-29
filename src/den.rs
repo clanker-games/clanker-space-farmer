@@ -240,6 +240,8 @@ pub struct Foe {
     pub high: f32,
     pub lash: bool,
     pub turns: u32,
+    /// The moth is into the glass of a lamp, which costs her as she comes out of this step.
+    pub(crate) glass: bool,
     /// Steps he has got nowhere, and the way he goes round what is in his way until it is 0.
     stuck: u32,
     round: i32,
@@ -359,6 +361,7 @@ impl Foe {
             from: pos,
             high: 0.0,
             lash: false,
+            glass: false,
             turns: 0,
             pos,
             act: Brutal::Doze,
@@ -1357,7 +1360,10 @@ impl World {
         let e = near.map_or(vec2(0.0, 200.0), |at| at - foe.pos);
         let (x, y) = (foe.pos.x, foe.pos.y);
         if self.step_other(den, &mut foe, plan, &marks, near, over, events) {
-            if foe.pos.y <= cave::size(plan).1 + 170.0 {
+            if std::mem::take(&mut foe.glass) {
+                den.foe = Some(foe);
+                self.batter(den, self.tuning.ram, self.tuning.ram_holds, events);
+            } else if foe.pos.y <= cave::size(plan).1 + 170.0 {
                 den.foe = Some(foe);
             }
             return;
