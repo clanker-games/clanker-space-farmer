@@ -377,10 +377,11 @@ impl Player {
                     return Input::NONE;
                 }
                 let mut input = self.farm(w, tap);
-                // the bench and the door are nearer than what they are after now and then
+                // the bench, the rings and the door are nearer than what they are after now and then
                 let unasked = match w.chore() {
                     Ok(Chore::Forge) => self.next_robot(w).is_none() && !self.wants_a_mill(w),
                     Ok(Chore::Fly) => self.goal.is_none(),
+                    Ok(Chore::Routes) => !self.wants_routes(w),
                     _ => false,
                 };
                 input.a &= driving || !unasked;
@@ -556,8 +557,12 @@ impl Player {
         if next_new(w).is_some_and(|p| p != w.planet) {
             return None;
         }
-        // nothing opens for whoever only fills rockets
-        let has_to = w.tuning.planets_ask == PlanetsAsk::RocketAndCogs && w.has_a_rocket_for_it();
+        // where each takes a rocket too, cogs alone are no use yet, and then nobody gets by
+        // without them
+        let has_to = w.tuning.planets_ask == PlanetsAsk::RocketAndCogs;
+        if has_to && !w.has_a_rocket_for_it() {
+            return None;
+        }
         match self.style.pays {
             Pays::Farthest => w.closed().last(),
             Pays::Next => w.closed().next(),
@@ -574,7 +579,9 @@ impl Player {
         }
         let Some(at) = w.stall() else {
             // with nothing else left to do, to where there is one, with a load to sell
-            let stuck = w.tuning.planets_ask == PlanetsAsk::RocketAndCogs && w.has_flown();
+            let stuck = w.tuning.planets_ask == PlanetsAsk::RocketAndCogs
+                && w.has_flown()
+                && !w.is_paid_for_crops();
             if stuck && w.crops().iter().any(|&c| w.stored(c) >= 20) {
                 self.goal = Some(if w.is_open(MAIN) { MAIN } else { 0 });
                 return Some(self.goes_to_the_rocket(w, tap));

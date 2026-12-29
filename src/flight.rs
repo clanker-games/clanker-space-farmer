@@ -152,7 +152,7 @@ impl World {
 
     /// Where one would most likely want to go next: once the rocket here was filled on to the next
     /// planet nobody has been on, and else to town, or home from there.
-    fn first_choice(&self) -> u32 {
+    fn first_choice(&self, up: bool) -> u32 {
         let main = MAIN;
         if self.quilt.open && !self.been(YOURS) {
             return YOURS;
@@ -163,7 +163,14 @@ impl World {
         {
             return new;
         }
-        if self.planet != main {
+        if self.has_a_rocket_for_it()
+            && let Some(next) = self.closed().next()
+            && (up || self.may_open(next).is_ok())
+        {
+            // a full rocket has earned one, and it is to be chosen yet
+            return next;
+        }
+        if self.planet != main && self.is_open(main) {
             return main;
         }
         let been: Vec<u32> = self.open_planets().filter(|&p| self.been(p)).collect();
@@ -187,7 +194,7 @@ impl World {
     }
 
     pub(crate) fn open_stars(&mut self, up: bool, events: &mut Vec<Event>) {
-        let to = self.first_choice();
+        let to = self.first_choice(up);
         // what is in the hand goes in with the rest
         self.stow();
         self.open_stars_to(to, up, events);
@@ -512,6 +519,7 @@ impl World {
         self.asked = was.asked;
         self.clock = was.clock;
         self.flown = was.flown;
+        self.toward = was.toward;
         self.opened = was.opened | (1 << self.planet) & LOCKS;
         self.scene = Scene::Farm;
         self.away = was.away;

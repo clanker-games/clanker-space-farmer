@@ -2275,6 +2275,25 @@ pub(crate) fn speck(p: &mut Pen, q: Vec2, mote: Mote, u: f32, dust: Color) {
             let q = q + vec2(26.0, -80.0 - 46.0 * u);
             letters::inked(p.d, Face::Loud, q.x, q.y, 26.0, GOLD, 3.0, &format!("+{n}"));
         }
+        Mote::Cogs { n } => {
+            // it spins up out of the hopper, beside the count of the crops
+            let q = q + vec2(-34.0, -74.0 - 58.0 * ease(u));
+            let k = 1.25 * pop((u * 5.0).min(1.0));
+            crate::folk_art::cog(p, q.x, q.y, u * 5.0, k);
+            if n > 1 {
+                let words = format!("+{n}");
+                letters::inked(
+                    p.d,
+                    Face::Loud,
+                    q.x - 32.0,
+                    q.y + 8.0,
+                    22.0,
+                    GOLD_L,
+                    3.0,
+                    &words,
+                );
+            }
+        }
     }
 }
 

@@ -148,11 +148,14 @@ impl Bot {
             },
             Scene::Stars => {
                 let to = favors_on(w).filter(|_| self.neighbor);
-                let to = to.unwrap_or(self.goes_to);
+                let to = opens_now(w).or(to).unwrap_or(self.goes_to);
                 let there = w.stars.as_ref().is_some_and(|s| s.to == to);
+                // what costs too much yet is farmed for first
+                let shut = !w.is_open(to) && w.may_open(to).is_err();
                 Input {
-                    right: tap && !there,
-                    a: tap && there,
+                    right: tap && !there && !shut,
+                    a: tap && there && !shut,
+                    b: tap && shut,
                     ..Input::NONE
                 }
             }
@@ -509,6 +512,10 @@ impl Bot {
         if w.full() && !(self.friendly && w.planet > 0) && !(self.neighbor && busy_here(w)) {
             return Bot::toward(w, DOOR + vec2(0.0, 20.0), 14.0).unwrap_or(press);
         }
+        // cogs enough for the planet that a filled rocket has earned
+        if self.flies_on && w.farmer.carries() == 0 && opens_now(w).is_some() {
+            return Bot::toward(w, DOOR + vec2(0.0, 20.0), 14.0).unwrap_or(press);
+        }
         if self.rests && w.robots.len() >= 4 && w.round > 0 && w.farmer.carries() == 0 {
             return Input::NONE;
         }
@@ -762,6 +769,11 @@ fn busy_here(w: &World) -> bool {
                 Stage::Done => false,
             }
     })
+}
+
+/// The closed planet a bot would open now: the next one, once a rocket and the cogs are there.
+fn opens_now(w: &World) -> Option<u32> {
+    w.closed().next().filter(|&p| w.may_open(p).is_ok())
 }
 
 /// The next planet round with favors left on it.

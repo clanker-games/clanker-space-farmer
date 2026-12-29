@@ -5,7 +5,8 @@
 //! `planets_ask` and `planet_prices` in tuning.toml. Nothing here draws from `World::rng`.
 
 use crate::planet::*;
-use crate::{Event, World};
+use crate::{Crops, Event, Fx, Mote, World};
+use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 /// What a planet asks for before one can fly to it.
@@ -98,6 +99,30 @@ impl World {
         }
     }
 
+    /// Whether crops in the rocket bring cogs: as long as there is a planet to save up for.
+    pub fn is_paid_for_crops(&self) -> bool {
+        self.tuning.crops_a_cog > 0 && self.closed().next().is_some()
+    }
+
+    /// Crops that went into the rocket where the farmer is, and the cogs for them.
+    pub(crate) fn crops_pay(&mut self, n: u32, events: &mut Vec<Event>) {
+        if !self.is_paid_for_crops() {
+            return;
+        }
+        self.toward += n;
+        let cogs = self.toward / self.tuning.crops_a_cog;
+        self.toward %= self.tuning.crops_a_cog;
+        if cogs > 0 {
+            self.town.cogs += cogs;
+            self.fx.push(Fx {
+                mote: Mote::Cogs { n: cogs },
+                at: HOPPER + vec2(0.0, -96.0),
+                age: 0.0,
+            });
+            events.push(Event::CropsPaid { cogs });
+        }
+    }
+
     /// The rocket that is nearest to full of those never filled: on which planet, how many crops
     /// it holds that count, and how many it takes.
     pub fn nearest_rocket(&self) -> Option<(u32, u32, u32)> {
@@ -107,7 +132,7 @@ impl World {
             let cargo = match self.left(p) {
                 Some(left) => left.cargo,
                 None if p == self.planet => self.cargo,
-                None => crate::Crops::NONE,
+                None => Crops::NONE,
             };
             let n: u32 = cargo.of(p).iter().map(|&n| n.min(goal)).sum();
             (p, n, goal * 2)
@@ -175,7 +200,6 @@ impl World {
 mod tests {
     use super::*;
     use crate::{Ask, Tuning};
-    use engine::prelude::*;
 
     fn at(start: &str) -> World {
         let start = start.into();
@@ -188,33 +212,41 @@ mod tests {
         )
     }
 
-    /// Whatever is filled and whatever is paid for, in any order: as long as a planet is closed
-    /// there is an open one whose rocket was never filled, and nothing that was open closes.
+    /// Whatever is filled and whatever is paid for, in any order and either way: as long as a
+    /// planet is closed there is an open one whose rocket was never filled, or one was filled and
+    /// its planet is to be chosen yet. Nothing that was open closes.
     #[test]
     fn nobody_can_get_stuck() {
         let mut rng = Rng::new(7);
         let mut world = at("closed_farm");
-        for _ in 0..400 {
-            (world.flown, world.opened, world.town.cogs) = (0b1, 0b10, 10_000);
+        for round in 0..400 {
+            let both = round % 2 == 0;
+            world.tuning.planets_ask = if both {
+                PlanetsAsk::RocketAndCogs
+            } else {
+                PlanetsAsk::RocketOrCogs
+            };
+            (world.flown, world.opened) = (0b1, if both { 0 } else { 0b10 });
             while let Some(next) = world.closed().next() {
+                // there is always a way to more cogs
+                assert!(world.is_paid_for_crops());
+                world.town.cogs = 10_000;
                 let was = world.opened;
+                let shut: Vec<u32> = world.closed().collect();
+                let one = shut[rng.range_i32(0, shut.len() as i32) as usize];
                 let waits = |p: &u32| world.is_open(*p) && world.flown & (1 << p) == 0;
                 let waiting: Vec<u32> = (0..WILD as u32).filter(waits).collect();
-                assert!(!waiting.is_empty(), "{was:b} open, {:b} flown", world.flown);
-                let shut: Vec<u32> = world.closed().collect();
-                assert_eq!(world.rockets_to(next), Some(1));
-                if rng.range_i32(0, 2) == 0 {
-                    let one = shut[rng.range_i32(0, shut.len() as i32) as usize];
+                let may = world.may_open(one).is_ok();
+                assert!(may || !waiting.is_empty(), "stuck with {was:b}");
+                if may && (waiting.is_empty() || rng.range_i32(0, 2) == 0) {
                     assert!(world.buy_planet(one, &mut Vec::new()));
                     assert!(world.is_open(one));
                 } else {
-                    let i = rng.range_i32(0, waiting.len() as i32) as usize;
-                    world.planet = waiting[i];
+                    world.planet = waiting[rng.range_i32(0, waiting.len() as i32) as usize];
                     world.rocket_was_filled(&mut Vec::new());
-                    assert!(world.is_open(next));
+                    assert_eq!(world.is_open(next), !both);
                 }
                 assert_eq!(world.opened & was, was);
-                assert_eq!(world.opened.count_ones(), was.count_ones() + 1);
             }
         }
     }

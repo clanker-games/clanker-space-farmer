@@ -199,6 +199,7 @@ pub struct Tuning {
     pub dark_goal: u32,
     pub planets_ask: PlanetsAsk,
     pub planet_prices: [u32; WILD - 1],
+    pub crops_a_cog: u32,
     pub hold: [u32; 2],
     pub pup_load: u32,
     pub pup_flight: f32,
@@ -509,6 +510,10 @@ pub enum Event {
     /// A planet is open from now on, for so many cogs or for a filled rocket.
     PlanetOpened {
         planet: u32,
+        cogs: u32,
+    },
+    /// Crops in the rocket brought cogs.
+    CropsPaid {
         cogs: u32,
     },
     /// The rocket came down on the next planet.
@@ -1283,6 +1288,10 @@ pub enum Mote {
     Plus {
         n: u32,
     },
+    /// So many cogs that came in.
+    Cogs {
+        n: u32,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -1302,7 +1311,7 @@ impl Fx {
             Mote::Clod { .. } => 0.5,
             Mote::Steam { .. } => 0.9,
             Mote::Star { .. } => 0.55,
-            Mote::Plus { .. } => 1.1,
+            Mote::Plus { .. } | Mote::Cogs { .. } => 1.1,
         }
     }
 }
@@ -1403,6 +1412,9 @@ pub struct World {
     /// lock has been off there.
     #[serde(default)]
     pub sprung: Option<(u32, u32)>,
+    /// Crops in the rocket since they last brought a cog.
+    #[serde(default)]
+    pub toward: u32,
     /// The farms the farmer is not on, which go on by themselves, and whether one of them has its
     /// step just now.
     pub away: Vec<Left>,
@@ -1628,6 +1640,7 @@ impl World {
             flown: 0,
             opened: 0,
             sprung: None,
+            toward: 0,
             away: Vec::new(),
             afar: false,
             staying: None,
@@ -2026,7 +2039,10 @@ impl Game for World {
         let start = tuning.start.clone();
         let mut world = World::blank(seed, tuning);
         scenarios::build(&mut world, &start);
-        world.open_as_flown();
+        if start != "end" && !start.starts_with("closed") {
+            // these are about just that
+            world.open_as_flown();
+        }
         world
     }
 
@@ -2565,6 +2581,7 @@ impl Game for World {
             }
             Event::MillUp | Event::Wheeled { .. } => "spin",
             Event::PlanetOpened { .. } => "closer",
+            Event::CropsPaid { .. } => "plink",
             Event::HoseTaken { .. } => "take_up",
             Event::HoseDropped { .. } => "put_away",
             Event::PipeLaid { .. } => "squirt",

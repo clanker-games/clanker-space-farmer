@@ -731,6 +731,7 @@ impl World {
         }
         self.gulp = 1.0;
         events.push(Event::Delivered { n, by_hand });
+        self.crops_pay(n, events);
         // four in all come with the rocket, wherever they work by now
         while let Some(&at) = self.tuning.wakes.get(self.woken())
             && self.cargo.sum() >= at

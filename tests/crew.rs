@@ -479,6 +479,8 @@ fn a_crew_fetches_the_ore_and_goes_again_by_itself() {
 #[test]
 fn a_great_deal_of_ore_does_more_and_then_makes_cogs() {
     let mut world = at("fetch");
+    // cogs for crops are told apart in opens.rs
+    world.tuning.crops_a_cog = 0;
     let k = world.tuning.clone();
     world.mine.ore = [k.boons[0], 0, 0, 0];
     let once = world.stays_wet();

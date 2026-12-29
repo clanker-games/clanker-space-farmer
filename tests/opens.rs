@@ -1,5 +1,7 @@
-//! How the planets open: a filled rocket opens the next one for nothing, cogs open any of them
-//! out of turn, what is open stays open, and a save from before all of this keeps every planet.
+//! How the planets open: a filled rocket lets the farmer open one, whichever they like, for its
+//! price in cogs, and crops in a rocket bring those cogs. What is open stays open, and a save from
+//! before all of this keeps every planet. The other way it can be set is held here too: a filled
+//! rocket opens the next one for nothing, and cogs open any of them without.
 
 use engine::prelude::*;
 use space_farmer::*;
@@ -13,6 +15,14 @@ fn at(start: &str) -> World {
             ..Tuning::default()
         },
     )
+}
+
+/// The same with the other way for planets to open.
+fn either(start: &str) -> World {
+    let mut world = at(start);
+    world.tuning.planets_ask = PlanetsAsk::RocketOrCogs;
+    world.tuning.crops_a_cog = 0;
+    world
 }
 
 fn hold(world: &mut World, input: Input, steps: u32) -> Vec<Event> {
@@ -121,30 +131,33 @@ fn map_open(world: &mut World) {
     hold(world, Input::NONE, 14);
 }
 
+/// Rocket by rocket, with nothing but what the crops in them bring: one planet after another opens
+/// for its price, and nothing opens without a rocket for it.
 #[test]
-fn each_filled_rocket_opens_the_next_planet() {
+fn each_filled_rocket_opens_a_planet_for_cogs() {
     let mut world = at("robots");
+    world.town.cogs = 0;
     assert_eq!(open(&world), [0]);
-    for next in 1..WILD as u32 {
-        assert_eq!(world.next_to_open(), Some(next));
-        assert_eq!(world.rockets_to(next), Some(1));
-        let cogs = world.town.cogs;
-        let events = launch(&mut world);
-        assert_eq!(opened(&events), [(next, 0)]);
-        assert_eq!(open(&world), (0..=next).collect::<Vec<_>>());
-        assert_eq!(world.town.cogs, cogs);
-        // the map points at it
-        assert_eq!(world.stars.as_ref().unwrap().to, next);
-        go(&mut world, next);
+    let next = world.tuning.planet_prices[0];
+    for to in 1..WILD as u32 {
+        assert_eq!(world.may_open(to), Err(Shut::Rocket));
+        assert_eq!(opened(&launch(&mut world)), []);
+        // the map points at the next one
+        assert_eq!(world.stars.as_ref().unwrap().to, to);
+        // the robots may have brought a cog or two meanwhile
+        assert!(matches!(world.may_open(to), Err(Shut::Cogs(n)) if n <= next));
+        world.town.cogs = next;
+        assert_eq!(opened(&press(&mut world, A)), [(to, next)]);
+        assert_eq!((world.town.cogs, world.next_to_open()), (0, None));
+        go(&mut world, to);
+        assert_eq!(open(&world), (0..=to).collect::<Vec<_>>());
     }
-    // the last rocket has none left to open, and the skybean may come
-    assert_eq!((world.next_to_open(), world.closed().next()), (None, None));
-    assert_eq!(opened(&launch(&mut world)), []);
+    assert_eq!(world.closed().next(), None);
     assert!((0..WILD as u32).all(|p| world.been(p)));
 }
 
 #[test]
-fn cogs_open_a_planet_out_of_turn() {
+fn any_closed_planet_can_be_picked_and_farther_ones_cost_more() {
     let mut world = at("closed_ready");
     assert_eq!(open(&world), [0, 1]);
     let [next, one_on, two_on, _] = world.tuning.planet_prices;
@@ -164,27 +177,28 @@ fn cogs_open_a_planet_out_of_turn() {
     let stars = world.stars.as_ref().unwrap();
     assert_eq!((stars.to, stars.flies), (DARK, 0));
     assert!(stars.load.iter().sum::<u32>() > 0);
-    // whoever paid for one pays more for the rest
-    assert_eq!(prices(&world), [Some(one_on), Some(two_on), None]);
+    // that rocket is used up, whatever the cogs
+    world.town.cogs = 1000;
+    assert_eq!(world.may_open(2), Err(Shut::Rocket));
+    assert_eq!(prices(&world), [Some(next), Some(one_on), None]);
     go(&mut world, DARK);
     // back and forth costs nothing
-    let left = world.town.cogs;
     for to in [1, DARK, 0, DARK] {
         map_open(&mut world);
         go(&mut world, to);
     }
-    assert_eq!(world.town.cogs, left);
-    // and the next filled rocket opens the first that is closed yet
-    assert_eq!(opened(&launch(&mut world)), [(2, 0)]);
-    assert_eq!(open(&world), [0, 1, 2, DARK]);
-    assert_eq!(prices(&world), [None, Some(one_on), None]);
+    assert_eq!(world.town.cogs, 1000);
+    // and the next filled rocket lets one pick again
+    launch(&mut world);
+    assert_eq!(world.may_open(3), Ok(one_on));
 }
 
+/// Whoever is short of cogs flies back, farms on, and has them.
 #[test]
-fn too_few_cogs_open_nothing() {
+fn farming_brings_the_cogs_that_are_missing() {
     let mut world = at("closed");
-    let price = world.planet_price(DARK).unwrap();
     hold(&mut world, Input::NONE, 14);
+    let price = world.planet_price(DARK).unwrap();
     let had = world.town.cogs;
     assert_eq!(world.may_open(DARK), Err(Shut::Cogs(price - had)));
     let go = stars_go().center();
@@ -192,9 +206,26 @@ fn too_few_cogs_open_nothing() {
         assert!(events.contains(&Event::Refused));
     }
     assert_eq!((world.town.cogs, world.scene), (had, Scene::Stars));
-    assert_eq!(open(&world), [0, 1]);
+    assert_eq!(open(&world), [0]);
     press(&mut world, B);
-    assert_eq!((world.scene, world.planet), (Scene::Farm, 1));
+    assert_eq!((world.scene, world.planet), (Scene::Farm, 0));
+    // a cog for each so many crops, and not one is lost on the way
+    let each = world.tuning.crops_a_cog;
+    let mut events = Vec::new();
+    world.toward = 0;
+    for _ in 0..price - had {
+        for _ in 0..each {
+            world.deliver(Crops::pair(0, [1, 0]), false, HOPPER, &mut events);
+        }
+    }
+    assert_eq!((world.town.cogs, world.toward), (price, 0));
+    let paid = |e: &&Event| matches!(e, Event::CropsPaid { .. });
+    assert_eq!(events.iter().filter(paid).count() as u32, price - had);
+    assert_eq!(world.may_open(DARK), Ok(price));
+    // once every planet is open nothing is left to save up for
+    world.opened = 0b1_1110;
+    world.deliver(Crops::pair(0, [500, 0]), false, HOPPER, &mut events);
+    assert_eq!(world.town.cogs, price);
 }
 
 #[test]
@@ -268,32 +299,41 @@ fn a_save_keeps_what_is_open() {
     assert_eq!(back.save().unwrap(), world.save().unwrap());
 }
 
-/// The other way it can be set: each planet takes a filled rocket and cogs, whichever it is.
+/// The other way: each filled rocket opens the next planet for nothing.
 #[test]
-fn it_can_ask_for_both() {
-    let mut world = at("robots");
-    world.tuning.planets_ask = PlanetsAsk::RocketAndCogs;
-    world.town.cogs = 0;
+fn rockets_alone_can_open_them() {
+    let mut world = either("robots");
+    for next in 1..WILD as u32 {
+        assert_eq!(world.next_to_open(), Some(next));
+        assert_eq!(world.rockets_to(next), Some(1));
+        let cogs = world.town.cogs;
+        assert_eq!(opened(&launch(&mut world)), [(next, 0)]);
+        assert_eq!(open(&world), (0..=next).collect::<Vec<_>>());
+        assert_eq!(world.town.cogs, cogs);
+        assert_eq!(world.stars.as_ref().unwrap().to, next);
+        go(&mut world, next);
+    }
+    // the last rocket has none left to open
+    assert_eq!((world.next_to_open(), world.closed().next()), (None, None));
     assert_eq!(opened(&launch(&mut world)), []);
-    assert_eq!(open(&world), [0]);
-    // nothing to fly to yet, and the farm is still there to earn some
-    let [next, _, two_on, three_on] = world.tuning.planet_prices;
-    choose(&mut world, DARK);
-    assert_eq!(world.may_open(DARK), Err(Shut::Cogs(three_on)));
-    press(&mut world, B);
-    assert_eq!(world.scene, Scene::Farm);
+}
+
+/// And cogs open any of them without a rocket.
+#[test]
+fn cogs_alone_can_open_them() {
+    let mut world = either("closed_farm");
     world.town.cogs = 1000;
+    let [_, one_on, two_on, _] = world.tuning.planet_prices;
     map_open(&mut world);
-    choose(&mut world, 3);
-    assert_eq!(opened(&press(&mut world, A)), [(3, two_on)]);
-    assert_eq!(world.town.cogs, 1000 - two_on);
-    // that rocket is used up
-    assert_eq!(world.may_open(1), Err(Shut::Rocket));
-    choose(&mut world, 1);
-    assert!(press(&mut world, A).contains(&Event::Refused));
-    go(&mut world, 3);
-    launch(&mut world);
-    assert_eq!(world.may_open(1), Ok(next));
+    choose(&mut world, DARK);
+    assert_eq!(opened(&press(&mut world, A)), [(DARK, two_on)]);
+    // whoever paid for one pays more for the rest
+    let prices = |w: &World| [2, 3, 4].map(|p| w.planet_price(p));
+    assert_eq!(prices(&world), [Some(one_on), Some(two_on), None]);
+    go(&mut world, DARK);
+    // and the next filled rocket opens the first that is closed yet
+    assert_eq!(opened(&launch(&mut world)), [(2, 0)]);
+    assert_eq!(open(&world), [0, 1, 2, DARK]);
 }
 
 #[test]

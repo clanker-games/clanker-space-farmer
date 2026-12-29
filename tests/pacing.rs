@@ -4,8 +4,9 @@
 //! `cargo test --test pacing the_whole_game -- --ignored --nocapture` prints how long each stage
 //! takes each of them, when anything new comes, and what their time went into, and writes the
 //! same to `out/pacing/NAME-SEED.json`. `WHO=straight,slow` picks some of them, `SEED=2` another
-//! game, and `SEEDS=5` plays five with each and prints their middles. `ASK=both` has every planet
-//! ask for a filled rocket and cogs, and `PRICES=45,75,110,150` sets what they cost.
+//! game, and `SEEDS=5` plays five with each and prints their middles. `ASK=both` or
+//! `ASK=either` says how planets open, `PRICES=35,55,75,95` what they cost, `CROPS=10` how many crops
+//! bring a cog, and `LUMP=30` has a filled rocket bring cogs at once.
 
 mod common;
 use common::whole::*;
@@ -31,8 +32,10 @@ struct Told {
     flights: u32,
     /// The planets as they opened: the minute, which, and what was paid.
     opened: Vec<(f32, u32, u32)>,
-    /// All cogs that ever came in.
+    /// All cogs that ever came in, and those that crops in the rocket and the stall brought.
     earned: u32,
+    crops: u32,
+    sold: u32,
 }
 
 /// What is new to a player in an event, if anything is.
@@ -72,8 +75,15 @@ fn play(style: Style, seed: u64, minutes: u32) -> Told {
         start,
         ..Tuning::default()
     };
-    if var("ASK").is_some_and(|ask| ask == "both") {
-        tuning.planets_ask = PlanetsAsk::RocketAndCogs;
+    if let Some(ask) = var("ASK") {
+        tuning.planets_ask = if ask == "both" {
+            PlanetsAsk::RocketAndCogs
+        } else {
+            PlanetsAsk::RocketOrCogs
+        };
+    }
+    if let Some(crops) = var("CROPS") {
+        tuning.crops_a_cog = crops.parse().unwrap();
     }
     if let Some(prices) = var("PRICES") {
         for (price, n) in tuning.planet_prices.iter_mut().zip(prices.split(',')) {
@@ -98,6 +108,8 @@ fn play_on(mut w: World, style: Style, minutes: u32) -> Told {
         flights: 0,
         opened: Vec::new(),
         earned: 0,
+        crops: 0,
+        sold: 0,
     };
     let mut seen = BTreeSet::new();
     let mut lessons = BTreeSet::new();
@@ -111,12 +123,25 @@ fn play_on(mut w: World, style: Style, minutes: u32) -> Told {
         let input = who.input(&w);
         events.clear();
         w.step(&input, &mut events);
+        if let Ok(lump) = std::env::var("LUMP")
+            && events.contains(&Event::Ended)
+        {
+            w.town.cogs += lump.parse::<u32>().unwrap();
+        }
         for event in &events {
             if let Event::PlanetOpened { planet, cogs } = *event {
                 told.opened.push((now, planet, cogs));
             }
         }
-        told.earned += w.town.cogs.saturating_sub(had);
+        let came = w.town.cogs.saturating_sub(had);
+        told.earned += came;
+        for event in &events {
+            match event {
+                Event::CropsPaid { cogs } => told.crops += cogs,
+                Event::Traded { .. } => told.sold += came,
+                _ => {}
+            }
+        }
         if step % 300 == 0 {
             w.check_invariants().unwrap();
         }
@@ -369,10 +394,15 @@ fn the_whole_game() {
             .collect();
         if !of.is_empty() {
             println!("{}", middles(&of));
+            let mid = |n: fn(&Told) -> u32| middle(of.iter().map(|t| n(t) as f32).collect());
             println!(
-                "          opened: {} | {} cogs earned",
+                "          opened: {} | {} cogs earned, {} by crops, {} at the stall, {} robots, {} mills",
                 opened(of[0]),
-                of[0].earned
+                mid(|t| t.earned),
+                mid(|t| t.crops),
+                mid(|t| t.sold),
+                mid(|t| t.world.forge.built),
+                mid(|t| t.world.forge.mills)
             );
         }
     }

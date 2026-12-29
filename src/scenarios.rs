@@ -361,13 +361,20 @@ pub fn build(world: &mut World, name: &str) {
             world.open_stars(false, &mut Vec::new());
             return;
         }
-        // Pebble's rocket has flown and Cushion's is on its way: the star map with a planet out of
-        // turn that costs too much yet, the same with cogs enough, Cushion's rocket just filled,
-        // and the farmer by the rocket on Cushion with everything but the first two closed
+        // the star map on Pebble once its rocket has flown, with cogs enough for the next planet and
+        // not for the farthest; on Cushion with its rocket filled too, and cogs enough for any; the
+        // same just after the launch; and the farmer by that rocket while it is on its way to full
         "closed" | "closed_ready" | "closed_opens" | "closed_farm" => {
             robots(world);
             world.give_big_can();
             fill(world);
+            if name == "closed" {
+                world.flown = 0b1;
+                world.opened = 0;
+                world.town.cogs = 41;
+                world.open_stars_to(DARK, false, &mut Vec::new());
+                return;
+            }
             world.store = [120, 120, 0, 0, 0, 0, 0, 0, 0, 0];
             world.flown = 0b1;
             world.fly_to(1, [0; crate::CROPS]);
@@ -378,23 +385,27 @@ pub fn build(world: &mut World, name: &str) {
                 r.nap = None;
                 r.order.pond = i as u8 % 2;
             }
-            world.town.cogs = if name == "closed" { 52 } else { 130 };
-            world.cargo = crate::Crops::pair(1, [104, 71]);
-            world.by_robots = 175;
-            world.store[2] = 104;
-            world.store[3] = 71;
-            if name == "closed_opens" {
-                fill(world);
-                world.opened = 0b10;
-                world.rocket_was_filled(&mut Vec::new());
-                world.open_stars(true, &mut Vec::new());
-                return;
-            }
-            world.opened = 0b10;
-            world.farmer.pos = crate::DOOR + vec2(0.0, 20.0);
-            if name != "closed_farm" {
-                world.open_stars_to(DARK, false, &mut Vec::new());
-                return;
+            world.town.cogs = 130;
+            fill(world);
+            match name {
+                "closed_ready" => {
+                    world.flown = 0b11;
+                    world.open_stars_to(DARK, false, &mut Vec::new());
+                    return;
+                }
+                "closed_opens" => {
+                    world.rocket_was_filled(&mut Vec::new());
+                    world.open_stars(true, &mut Vec::new());
+                    return;
+                }
+                _ => {
+                    world.town.cogs = 22;
+                    world.cargo = crate::Crops::pair(1, [104, 71]);
+                    world.by_robots = 175;
+                    world.told_full = false;
+                    (world.store[2], world.store[3]) = (104, 71);
+                    world.farmer.pos = crate::DOOR + vec2(0.0, 20.0);
+                }
             }
         }
         "home" | "home_decorate" => {

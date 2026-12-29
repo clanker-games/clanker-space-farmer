@@ -11,7 +11,7 @@ One tiny planet, about fifteen minutes, one question: is it fun to watch the rob
 - The word "then", on the second planet: one more blank in each order, for where a robot goes on when its first place wants nothing.
 - A big can, once 140 crops are in the rocket: it waters twelve tiles, not six. The owner, playing, wanted one by the end.
 - The weld: a clean one plows more tiles before the tractor cracks again.
-- The rocket takes 120 of each crop. Launching it opens the next planet (see "Opening the planets").
+- The rocket takes 120 of each crop. Launching it lets you open another planet (see "Opening the planets").
 
 ## Choices that were left open, and what was taken
 
@@ -345,32 +345,33 @@ Between 240 and 480 plants it is the same to a millisecond or two, since no more
 
 ## Opening the planets
 
-The owner wanted the planets to open one by one, with "a price to opening them on top of requirements so you can go "out of order" but you might have to save up longer". How the two go together is a proposal, and so are the numbers; they are `planets_ask` and `planet_prices` in `tuning.toml`.
+The owner wanted the planets to open one by one, with "a price to opening them on top of requirements so you can go "out of order" but you might have to save up longer", and of two ways to read that picked "Price every planet". The numbers and what brings the cogs are a proposal; they are `planets_ask`, `planet_prices` and `crops_a_cog` in `tuning.toml`.
 
-- Each rocket filled opens the next planet on the star map, for nothing: Cushion, Roundabout, Biscuit, Nightcap. The fifth rocket has none left to open.
-- Cogs open any planet without a rocket: 40 for the next one, 70 for the one after it, 100 for the third. A planet that was paid for moves the others one price up, so buying one after the other is no cheaper than going far at once, and a rocket filled brings the far ones nearer. The first rocket has to be filled either way, since nothing flies before that.
+- Each rocket filled lets the farmer open one planet, whichever they like, and it costs cogs: 35 for the next one on the star map (Cushion, Roundabout, Biscuit, Nightcap), 55 for the one after it, then 75 and 95. A far one comes nearer, and gets cheaper, as those before it open.
+- Farming brings the cogs. As long as a planet is closed, every ten crops that go into the rocket where the farmer is bring one, by hand or by robot. Filling a rocket is worth 24 to 40 that way, about what the next planet costs, and favors, the market and the caves bring more. Once every planet is open the crops bring none, for there is nothing left to save up for.
 - What is open stays open, and flying back and forth costs nothing.
-- Nobody can get stuck: as long as a planet is closed, there is an open one whose rocket was never filled.
-- On the star map a closed planet lies in the dark with a sleeping padlock on it and its price over it. Its card says what grows there, how many rockets it takes, how full the nearest one is, and how many cogs are missing. Opening one never sends the rocket off by the same press.
+- Nobody can get stuck: either an open planet has a rocket that was never filled, or one was filled and any farm brings the cogs that are missing.
+- On the star map a closed planet lies in the dark with a sleeping padlock on it and its price over it. Its card says what grows there, whether there is a full rocket for it, how many cogs are missing and what brings them. The card on the farm says the same in a line. Opening a planet never sends the rocket off by the same press.
 - A neighbor asks for a crop from another planet only once that planet is open.
 - A save from before this keeps every planet it could fly to.
 
-What it does to the pace, as the players made of code have it (see "The pace of it"), the middle of five games each:
+What it does to the pace, as the players made of code have it (see "The pace of it"). The middle of five games each, in minutes: with all planets open after the first rocket, as it was; with a price on every planet and nothing for crops; and as it is now.
 
-| Player | Before | Now | The skybean's parcel comes |
-|---|---|---|---|
-| straight | 71 min | 71 min | 51 min, as before |
-| curious | 83 min | 83 min | 74 min, as before |
-| slow | 106 min | 106 min | 78 min, as before |
-| hopper, flies on at once and pays for the next as soon as it can | 65 min | 72 min | 29 min, where it was 16 |
-| skipper, does everything and saves up for the farthest | | 80 min | 63 min |
-| payer, does everything and pays for whatever is next | | 87 min | 64 min |
+| Player | All open | Price only | Now | The skybean's parcel comes, before and now |
+|---|---|---|---|---|
+| straight | 71 | 85 | 73 | 51, 54 |
+| curious | 83 | 109 | 88 | 74, 76 |
+| slow | 106 | 128 | 113 | 78, 80 |
+| hopper, flies on as soon as it can | 65 | | 82 | 16, 49 |
+| skipper, does everything and saves up for the farthest planet each time | | | 100 | 82 |
+| payer, does everything and buys nothing else until all are open | | | 94 | 76 |
 
-- Going on by rockets alone is as long as it was, for they were filled anyway.
-- Skipping ahead is no shortcut and no trap: the whole game takes about as long, in another order. Who pays has fewer robots for it. The curious player earns about 390 cogs in a game, and 35 to 45 on a planet, so 40 is about what a planet's favors bring.
-- The skipper never got the 100 together before Cushion's rocket was full. It opened Nightcap half a minute after Roundabout, for 70, and before Biscuit.
+- **A price alone was a drag.** Whoever only farms has 3 to 26 cogs in a whole game, so they stood at the market to sell crops, for up to a quarter of an hour at a stretch. With cogs for crops they hardly stop: the straight player needs 73 minutes and never stands still for longer than five and a half.
+- **Going out of turn takes saving up, and is no shortcut.** The skipper has the 95 for Nightcap after 30 minutes where the curious player is off to Cushion after 21, and is done twelve minutes later than that player in the end.
+- **Robots, lamps and wheels are not much cheaper for it.** Crops bring the curious player about 200 cogs in a game, and the four planets take 140 of them. It ends with 31 robots built where it was 23, but most of that comes from the longer game, in which it does more favors.
+- Cogs for no more crops than fill the rocket were tried too, so that a large farm would not earn more. It made the slow player wait longer and changed nothing for the curious one.
 
-The other way to read the owner's words is a price on every planet, on top of a filled rocket: `planets_ask = "rocket_and_cogs"`. It works in the game and was timed too, three games each. Even at 15 cogs for the next planet the straight player needs 77 minutes, the curious one 95 and the slow one 127, since who only farms has next to no cogs (3 to 26 in a whole game) and has to stop at the market to earn some. So it is left off.
+The other way to read the owner's words is still there, as `planets_ask = "rocket_or_cogs"`: each rocket filled opens the next planet for nothing, and cogs open any of them without a rocket. With 40, 70, 100 and 130 cogs and nothing for crops the game is as long as it was (70, 83 and 106 minutes), and whoever skips ahead takes 80.
 
 ## The biology table
 

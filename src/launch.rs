@@ -162,14 +162,20 @@ pub fn draw(world: &World, d: &mut DrawList) {
 fn what_now(world: &World) -> String {
     let first = world.flown.count_ones() == 1;
     let more = if first {
-        "From now on it flies back and forth"
+        "Now it flies back and forth"
     } else {
         "It takes a bigger load now"
     };
     match world.sprung {
         Some((planet, _)) => format!("{more}, and {} is open.", world.name_of(planet)),
-        None if world.closed().next().is_some() => format!("{more}. Open a planet for it!"),
-        None => format!("{more}."),
+        None => {
+            let price = world.closed().next().and_then(|p| world.planet_price(p));
+            match price.map(|n| n.saturating_sub(world.town.cogs)) {
+                None => format!("{more}."),
+                Some(0) => format!("{more}. Open a planet for it!"),
+                Some(n) => format!("{more}. {n} more cogs open a planet."),
+            }
+        }
     }
 }
 

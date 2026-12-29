@@ -290,6 +290,8 @@ fn a_pan_is_mended_for_cogs_and_the_next_takes_a_while() {
 #[test]
 fn the_mail_takes_every_crop_to_the_rocket() {
     let mut world = beside(House::Post);
+    // cogs for crops are told apart in opens.rs
+    world.tuning.crops_a_cog = 0;
     world.farmer.basket = Crops::pair(world.planet, [2, 3]);
     enter(&mut world, House::Post);
     assert_eq!(stuck(&mut world), Stuck::Cogs(1));

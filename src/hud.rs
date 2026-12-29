@@ -49,7 +49,16 @@ fn cargo(w: &World, p: &mut Pen) {
     p.tag("cargo", 0)
         .sh1(CREAM, 3.0, rr(18.0, 18.0, 272.0, 126.0, 18.0));
     if w.has_flown() {
-        // no more to fill: what there is to load, or to hand over
+        // no more to fill: what there is to load, or to hand over, and what a planet still costs
+        let next = w.closed().next().filter(|_| w.has_a_rocket_for_it());
+        let lacks = next.and_then(|p| w.planet_price(p));
+        let lacks = lacks.map(|n| n.saturating_sub(w.town.cogs));
+        let saves = lacks.is_some();
+        let words = match lacks {
+            None => "In store by the rocket".to_string(),
+            Some(0) => "Fly: you can open a planet".to_string(),
+            Some(n) => format!("{n} more cogs open a planet"),
+        };
         let crops = w.crops().iter().copied();
         let far = w.loadable().into_iter();
         let all = crops.chain(far.filter(|c| !c.grows_on(w.planet)));
@@ -81,8 +90,8 @@ fn cargo(w: &World, p: &mut Pen) {
             34.0,
             130.0,
             19.0,
-            BROWN_S,
-            "In store by the rocket",
+            if saves { RED } else { BROWN_S },
+            &words,
         );
         return;
     }
@@ -127,6 +136,8 @@ fn cargo(w: &World, p: &mut Pen) {
         format!("{left} more teach robots a word")
     } else if let Some(next) = w.next_to_open() {
         format!("Full, it opens {}", w.name_of(next))
+    } else if w.closed().next().is_some() {
+        "Full, it can open a planet".to_string()
     } else {
         "Fill the rocket".to_string()
     };
@@ -182,7 +193,7 @@ fn asks(w: &World, p: &mut Pen) {
         }
     }
     let known = w.town.met.iter().any(|&met| met != 0);
-    if known {
+    if known || w.town.cogs > 0 {
         let mine = w.town.cogs.to_string();
         let wide = letters::width(Face::Loud, &mine, 21.0) + 48.0;
         let notes = letters::width(Face::Plain, "{notes}", 17.0);

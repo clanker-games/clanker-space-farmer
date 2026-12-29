@@ -287,6 +287,8 @@ fn a_load_goes_from_store_to_store() {
     fly(&mut world, 2);
     fly(&mut world, 0);
     world.store = [90, 33, 0, 0, 0, 0, 0, 0, 0, 0];
+    // no planet is waiting to be picked
+    world.opened = 0b1_1110;
     map_open(&mut world);
     let load = world.stars.as_ref().unwrap().load;
     assert_eq!(load.iter().sum::<u32>(), world.hold());

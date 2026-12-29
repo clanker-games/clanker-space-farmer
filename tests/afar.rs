@@ -467,8 +467,8 @@ fn nobody_is_stranded_without_robots() {
     // nobody here to ask about
     press(&mut world, A);
     hold(&mut world, Input::NONE, CROSSING + LANDING + 4);
-    assert_ne!(world.planet, 1);
-    assert_eq!((world.flown, world.cargo), (1, Crops::NONE));
+    assert_eq!((world.planet, world.flown), (0, 1));
+    assert!(!world.robots.is_empty());
 }
 
 /// Four robots come with the rocket and no more, and every light is taken once, wherever a robot

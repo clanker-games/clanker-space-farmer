@@ -218,6 +218,7 @@ fn poor_welds_come_up_to_the_farmers_best() {
     let odd: u32 = (events.iter())
         .map(|e| match e {
             Event::JobDone { job } => job.notice().pay,
+            Event::CropsPaid { cogs } => *cogs,
             _ => 0,
         })
         .sum();

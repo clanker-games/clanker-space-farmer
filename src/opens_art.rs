@@ -2,7 +2,7 @@
 //! a card with the two ways in.
 
 use crate::letters::{self, Face};
-use crate::opens::{SPRINGS, Shut};
+use crate::opens::SPRINGS;
 use crate::pen::{pal::*, *};
 use crate::place_art::Rocket;
 use crate::stars_art::{CARD, back_button, go_button};
@@ -161,13 +161,13 @@ pub(crate) fn card(w: &World, p: &mut Pen, to: u32) {
     let (head, lines) = if both {
         if w.has_a_rocket_for_it() {
             (
-                "A rocket is full",
-                ["and still waits for a", "planet to open."],
+                "A full rocket",
+                ["You filled one, so you", "may pick a planet."],
             )
         } else {
             (
                 "Fill a rocket",
-                ["and it opens a planet", "of your choice."],
+                ["Each full one lets you", "pick one more planet."],
             )
         }
     } else {
@@ -203,13 +203,8 @@ pub(crate) fn card(w: &World, p: &mut Pen, to: u32) {
         letters::text(p.d, Face::Plain, x, y, 21.0, BROWN_S, line);
     }
     if both && w.has_a_rocket_for_it() {
-        bar(
-            p,
-            Rect::new(at.x + 18.0, y + 148.0, wide - 36.0, 12.0),
-            1,
-            1,
-            LEAF,
-        );
+        crate::talk::tick(p, at.x + 26.0, y + 142.0);
+        letters::text(p.d, Face::Plain, at.x + 46.0, y + 149.0, 21.0, LEAF, "Done");
     } else if let Some((planet, n, all)) = w.nearest_rocket() {
         let words = format!("{}'s: {n} of {all} crops", w.name_of(planet));
         letters::text(p.d, Face::Plain, at.x + 18.0, y + 138.0, 21.0, INK, &words);
@@ -227,7 +222,12 @@ pub(crate) fn card(w: &World, p: &mut Pen, to: u32) {
     crate::folk_art::cog(p, at.x + 38.0, y + 66.0, turn, 2.3);
     let head = format!("{} {price} cogs", if both { "And pay" } else { "Or pay" });
     letters::text(p.d, Face::Loud, x, y + 32.0, 17.0, INK, &head);
+    let every = format!("{} crops in a rocket", w.tuning.crops_a_cog);
+    let lacks = w.town.cogs < price;
     let lines = match w.closed().next() {
+        // where to get the rest
+        _ if both && lacks && w.is_paid_for_crops() => [every.as_str(), "earn one. Favors too."],
+        _ if both && lacks => ["Favors and the market", "bring them in."],
         _ if both => ["The farther ahead,", "the more it costs."],
         Some(next) if next != to => ["to go out of turn. The", "farther, the more."],
         _ => ["and it opens now, with", "no rocket to fill."],
@@ -236,9 +236,9 @@ pub(crate) fn card(w: &World, p: &mut Pen, to: u32) {
         let y = y + 58.0 + i as f32 * 24.0;
         letters::text(p.d, Face::Plain, x, y, 21.0, BROWN_S, line);
     }
-    let words = match w.may_open(to) {
-        Err(Shut::Cogs(lacks)) => format!("You have {}: {lacks} to go", w.town.cogs),
-        _ => format!("You have {}", w.town.cogs),
+    let words = match price.saturating_sub(w.town.cogs) {
+        0 => format!("You have {}", w.town.cogs),
+        lacks => format!("You have {}: {lacks} to go", w.town.cogs),
     };
     letters::text(p.d, Face::Plain, at.x + 18.0, y + 138.0, 21.0, INK, &words);
     bar(

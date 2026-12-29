@@ -124,6 +124,8 @@ pub struct Kept {
     #[serde(default)]
     opened: Option<u32>,
     #[serde(default)]
+    toward: u32,
+    #[serde(default)]
     away: Vec<KeptLeft>,
     #[serde(default)]
     home: KeptHome,
@@ -662,6 +664,7 @@ impl World {
             store: Some(self.store.to_vec()),
             flown: Some(self.flown),
             opened: Some(self.opened),
+            toward: self.toward,
             away: self.away.iter().map(KeptLeft::of).collect(),
             asked: self.asked,
             pups: self.pups.clone(),
@@ -777,6 +780,7 @@ impl World {
             .map(KeptStroller::stroller)
             .collect();
         w.flown = kept.flown.unwrap_or((1 << w.planet) - 1);
+        w.toward = kept.toward;
         w.opened = (kept.opened).unwrap_or(if w.flown != 0 { LOCKS } else { 0 });
         match kept.store {
             Some(store) => {
