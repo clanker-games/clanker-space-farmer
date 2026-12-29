@@ -950,6 +950,8 @@ pub fn flower(w: &World, d: &mut DrawList) {
             5.0,
             if age < SEED_GOES + 1.0 {
                 "Every crop, on every farm, grows faster in its light."
+            } else if w.seed_planet().is_some() {
+                "One seed came to rest, and grew into a planet. All of it is yours."
             } else {
                 "And one seed flew off, out among the stars."
             },

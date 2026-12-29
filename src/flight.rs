@@ -128,8 +128,11 @@ impl World {
             out[crop as usize] = n;
             room -= n;
         }
-        let [a, b] = self.pair();
-        for (crop, share) in [(a, room / 2), (b, room), (a, room)] {
+        // as much of one as of another, and then of whatever there is more of
+        let crops = self.crops();
+        let even = room / crops.len() as u32;
+        let first = crops[..crops.len() - 1].iter().map(|&crop| (crop, even));
+        for (crop, share) in first.chain(crops.iter().rev().map(|&crop| (crop, room))) {
             let rest = self.stored(crop) - out[crop as usize];
             let used: u32 = out.iter().sum();
             let n = rest.min(share).min(self.hold() - used);

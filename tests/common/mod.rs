@@ -184,6 +184,8 @@ impl Bot {
             | Scene::Crew
             | Scene::Smith
             | Scene::Routes
+            | Scene::Sew
+            | Scene::Seeds
             | Scene::Decorate => Input {
                 b: tap,
                 ..Input::NONE

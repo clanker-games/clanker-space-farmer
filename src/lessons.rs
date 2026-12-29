@@ -115,7 +115,7 @@ macro_rules! order_lesson {
 
 const TRACTOR_DAY: Lesson<World> = Lesson::new(
     "tractor",
-    |w| w.robots.len() >= 2 && w.robots.iter().all(|r| r.ordered),
+    |w| w.robots.len() >= 2 && w.robots.iter().all(|r| r.ordered) && w.map().has_beds(),
     &[
         Step::new(
             "tractor_weld",
@@ -139,6 +139,33 @@ const TRACTOR_DAY: Lesson<World> = Lesson::new(
             "tractor_round",
             "Keep going one way. The furrow goes all the way round",
             |w| w.round > 0,
+        ),
+    ],
+);
+
+/// The planet that is all the farmer's own: nothing is there, and the first field is a line
+/// anywhere.
+const QUILT: Lesson<World> = Lesson::new(
+    "quilt",
+    |w| w.on_own() && !w.tractor.broken() && w.landing == 0,
+    &[
+        Step::new(
+            "quilt_plow",
+            "All of it is yours. Climb on the tractor and hold {a} to plow, anywhere you like",
+            |w| w.own_tiles().0 >= 6,
+        )
+        .marker(|w| (!w.farmer.driving).then(|| Marker::Over(w.tractor.pos + vec2(0.0, -150.0)))),
+        Step::new(
+            "quilt_seeds",
+            "Every crop there is grows here. Open the seed tray with {b}, and plant with {a}",
+            |w| planted(w) >= 3,
+        )
+        .marker(|w| nearest(w, |i| w.tiles[i].tilled && w.tiles[i].crop.is_none())),
+        Step::new(
+            "quilt_ground",
+            "Pick enough of one planet's crops on a patch, and it takes on that ground",
+            // who has the machine to look at knows, and nobody is asked for ever
+            |w| w.quilt.grounds != 0 || w.scene == Scene::Sew || w.by_hand + w.by_robots >= 40,
         ),
     ],
 );
@@ -237,7 +264,8 @@ const CHIPS: Lesson<World> = Lesson::new(
 
 const NEXT_ORDERS: Lesson<World> = Lesson::new(
     "next_orders",
-    |w| w.planet > 0,
+    // where nothing is plowed yet there is nothing to send them to
+    |w| w.planet > 0 && (w.map().has_beds() || w.own_tiles().0 >= 6),
     &[Step::new(
         "next_told",
         "New crops, new orders. Press {start} to tell your robots what to do",
@@ -955,6 +983,7 @@ pub const LESSONS: &[Lesson<World>] = &[
     CHIPS,
     TRACTOR_DAY,
     OWN_FIELD,
+    QUILT,
     MAIL,
     MINES,
     MAIN_MINE,

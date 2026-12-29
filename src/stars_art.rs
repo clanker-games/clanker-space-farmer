@@ -22,6 +22,8 @@ pub fn ball(planet: u32) -> (Vec2, f32) {
         (vec2(591.0, 184.0), 101.0),
         (vec2(877.0, 192.0), 86.0),
         (vec2(1140.0, 194.0), 78.0),
+        // beside the card, where nothing hung before
+        (vec2(1172.0, 500.0), 62.0),
     ][nth(planet)]
 }
 

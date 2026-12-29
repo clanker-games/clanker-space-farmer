@@ -422,8 +422,8 @@ fn a_save_from_fewer_planets_loads() {
         hold(&mut world, Input::NONE, 60 * 20);
         let here = world.planet;
         assert!(here == 0 || world.has_flown() || world.flown != 0, "{name}");
-        for k in 1..=PLANETS as u32 {
-            fly(&mut world, (here + k) % PLANETS as u32);
+        for k in 1..=WILD as u32 {
+            fly(&mut world, (here + k) % WILD as u32);
             hold(&mut world, Input::NONE, 60 * 4);
         }
         assert_eq!(world.planet, here);
@@ -515,7 +515,7 @@ fn along(world: &mut World, way: &[Vec2]) -> f32 {
 #[test]
 fn each_planet_is_a_longer_way_round() {
     let mut laps = Vec::new();
-    for planet in 0..PLANETS as u32 {
+    for planet in 0..WILD as u32 {
         let mut world = at("robots");
         if planet > 0 {
             fly(&mut world, planet);

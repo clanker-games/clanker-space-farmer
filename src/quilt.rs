@@ -179,7 +179,7 @@ pub const NAMES: [&str; 16] = [
     "Sunday",
     "Bramble",
     "Marble",
-    "Tumbleweed",
+    "Acorn",
     "Mine",
 ];
 

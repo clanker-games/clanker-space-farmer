@@ -178,7 +178,7 @@ fn a_farm_brings_in_the_same_with_nobody_there() {
                 let mut gone = here.clone();
                 let home = here.planet;
                 let brought = here.cargo;
-                fly(&mut gone, (home + 1) % PLANETS as u32);
+                fly(&mut gone, (home + 1) % WILD as u32);
                 assert!(gone.robots.is_empty());
                 let end = here.steps + 60 * 60 * 6;
                 while here.steps < end {

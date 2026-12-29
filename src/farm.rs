@@ -305,6 +305,8 @@ pub enum Chore {
     Bean,
     Hoop,
     Flower,
+    /// The sewing machine's page.
+    Sew,
 }
 
 /// What stops the nearest tile's chore, for the line that says so.
@@ -565,6 +567,9 @@ impl World {
                 Ok(Chore::Bean)
             };
         }
+        if self.by_the_machine(from).is_some_and(|at| first(at, 74.0)) {
+            return Ok(Chore::Sew);
+        }
         if self.has_letters() && first(far(crate::life::rounds::MAILBOX + vec2(0.0, 8.0)), 46.0) {
             return Ok(Chore::Mail);
         }
@@ -779,6 +784,9 @@ impl World {
             } else {
                 self.stand_lamp(true, events);
             }
+        } else if pressed.b && self.crops().len() > 2 {
+            self.open_seeds(events);
+            return;
         } else if pressed.b {
             self.next_seed();
             events.push(Event::Swapped {
@@ -881,6 +889,7 @@ impl World {
             | Chore::Bean
             | Chore::Hoop
             | Chore::Flower
+            | Chore::Sew
             | Chore::Hang => Act::None,
             Chore::PlantBean => Act::Plant,
             Chore::Hose(_) | Chore::Unhook | Chore::Lift(_) | Chore::Stand => Act::Load,
@@ -1034,6 +1043,7 @@ impl World {
             Chore::Forge => self.open_forge_page(events),
             Chore::Ring => self.open_crew_page(events),
             Chore::Routes => self.open_routes(None, events),
+            Chore::Sew => self.open_sewing(events),
             Chore::Hose(from) => self.take_hose(from, events),
             Chore::Lay(tap) => self.lay_pipe(tap, events),
             Chore::Coil => self.drop_hose(events),

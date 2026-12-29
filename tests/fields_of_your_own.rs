@@ -103,7 +103,7 @@ fn the_net() {
 #[test]
 fn there_is_more_open_ground_than_a_farm_holds() {
     let all = Tuning::default().own;
-    let holds: Vec<usize> = (0..PLANETS as u32)
+    let holds: Vec<usize> = (0..WILD as u32)
         .map(|p| space_farmer::map(p).tiles() + all[p as usize])
         .collect();
     assert_eq!(holds, [68, 84, 300, 200, 200]);
@@ -201,10 +201,10 @@ fn a_farm_holds_so_much_and_no_more() {
     assert_eq!(plowed(&hold(&mut world, PLOW, 60)), 0);
     // nor more fields than there are flags
     let mut world = at("yard");
-    for k in 0..FLAGS as u8 {
+    for k in 0..world.flags() {
         plow(&mut world, (1 + k * 2, 14), 1);
     }
-    assert_eq!(world.own_fields().len(), FLAGS);
+    assert_eq!(world.own_fields().len(), FLAGS / 2);
     assert_eq!(world.may_plow((44, 15)), Err(Bar::Flags));
     assert_eq!(world.may_plow((2, 14)), Ok(()));
 }
@@ -511,7 +511,11 @@ fn holds(name: &str, old: &Value, new: &Value) {
             assert_eq!(sum(old), sum(new), "{name}");
         }
         (Value::Array(old), Value::Array(new)) => {
-            assert_eq!(old.len(), new.len(), "{name}");
+            // a list with a place for each planet has one more since there is a sixth
+            assert!(
+                old.len() == new.len() || (old.len(), new.len()) == (WILD, PLANETS),
+                "{name}"
+            );
             for (i, (old, new)) in old.iter().zip(new).enumerate() {
                 holds(&format!("{name}[{i}]"), old, new);
             }

@@ -93,10 +93,22 @@ fn done_button() -> Rect {
 }
 
 /// Where a planet hangs over the page, and how large it is.
-fn small(planet: u32) -> (Vec2, f32) {
-    let (at, r) = ball(planet);
-    // a little closer together, as what lies on each is told beside it
-    (vec2(64.0 + at.x * 0.9, 100.0 + at.y * 0.28), r * 0.72)
+fn small(w: &World) -> impl Fn(u32) -> (Vec2, f32) + use<> {
+    let open = w.quilt.open;
+    move |planet| {
+        if planet == YOURS {
+            return (vec2(1124.0, 154.0), 46.0);
+        }
+        let (at, r) = ball(planet);
+        // a little closer together, as what lies on each is told beside it, and closer still to
+        // make room for one more
+        let x = if open {
+            46.0 + at.x * 0.755
+        } else {
+            64.0 + at.x * 0.9
+        };
+        (vec2(x, 100.0 + at.y * 0.28), r * 0.72)
+    }
 }
 
 impl World {
@@ -489,6 +501,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
     let t = (w.clock / 5) as f32 / 12.0;
     let mut p = Pen::new(d, t);
     crate::launch::stars(&mut p, w.clock as f32 * 0.08);
+    let small = small(w);
     lines(w, &mut p, &small);
     for planet in w.there_are() {
         let (c, r) = small(planet);
@@ -502,7 +515,22 @@ pub fn draw(w: &World, d: &mut DrawList) {
         };
         let side = c.y + r + 27.0;
         letters::inked(p.d, Face::Loud, c.x, side, 21.0, color, 4.0, words);
-        if w.been(planet) {
+        if planet == YOURS && w.been(planet) {
+            // of all ten kinds, only how many there are
+            let n: u32 = Crop::ALL.iter().map(|&c| w.stored_on(planet, c)).sum();
+            let (x, n) = (c.x + r + 22.0, n.to_string());
+            letters::inked(p.d, Face::Loud, x + 26.0, c.y + 2.0, 20.0, CREAM, 4.0, &n);
+            letters::inked(
+                p.d,
+                Face::Plain,
+                x + 26.0,
+                c.y + 26.0,
+                18.0,
+                CREAM,
+                4.0,
+                "crops",
+            );
+        } else if w.been(planet) {
             // what lies there of its own crops
             let crops = Crop::pair(planet);
             for (k, crop) in crops.into_iter().enumerate() {
@@ -710,7 +738,7 @@ pub fn chip(w: &World, p: &mut Pen) {
             p.fill(COATS[i], &ell(q, y, 2.0, 2.0));
         }
         for (at, planet) in [(a, pup_.route.from), (b, pup_.route.to)] {
-            let r = [8.0, 9.5, 12.0, 10.5, 10.0][nth(planet)];
+            let r = [8.0, 9.5, 12.0, 10.5, 10.0, 9.5][nth(planet)];
             p.sh1(crate::view::land_of(planet).ground, 2.0, ell(at, y, r, r));
         }
         let (lo, hi) = (a + 13.0, b - 13.0);

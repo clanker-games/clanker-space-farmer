@@ -15,7 +15,7 @@ fn at(start: &str) -> World {
     )
 }
 
-const FARMS: [&str; PLANETS] = ["busy", "busy_moss", "busy_main", "busy_dry", "busy_dark"];
+const FARMS: [&str; WILD] = ["busy", "busy_moss", "busy_main", "busy_dry", "busy_dark"];
 
 /// One filled outline of a picture, with what it is part of.
 struct Shape {

@@ -47,6 +47,7 @@ pub(crate) fn lands(world: &mut World) {
     world.quilt.open = true;
     world.fly_to(YOURS, [0; crate::CROPS]);
     world.news = None;
+    world.lessons.taken.retain(|t| t.lesson != "quilt");
 }
 
 fn sown(world: &mut World, beds: &[Bed]) {

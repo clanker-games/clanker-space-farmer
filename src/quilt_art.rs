@@ -1058,3 +1058,66 @@ pub(crate) fn ball_seams() -> &'static [Vec<(f32, f32)>] {
         out
     })
 }
+
+/// The planet laid out flat, `k` times as large as it is, from its upper left corner: the patches
+/// as they are, the ponds, what is plowed, and the rocket.
+pub(crate) fn flat(w: &World, p: &mut Pen, corner: Vec2, k: f32) {
+    let on = |at: Vec2| corner + at * k;
+    for (i, s) in shapes().iter().enumerate() {
+        let out: Vec<Vec2> = s.out.iter().map(|&q| on(s.middle + q)).collect();
+        p.tag("patch", i as u32).fill(INK, &grown(&out, 2.6));
+    }
+    for (i, s) in shapes().iter().enumerate() {
+        let c = &cuts()[i];
+        let [cloth, print, _] = colors(w, i);
+        let out: Vec<Vec2> = s.out.iter().map(|&q| on(s.middle + q * 1.004)).collect();
+        p.tag("patch", i as u32).fill(cloth, &out);
+        let at = |q: Vec2| on(s.middle + q);
+        if w.quilt.land(i).is_none() {
+            for &dot in c.dots.iter().step_by(2) {
+                let q = at(dot);
+                p.fill(print, &ell_n(q.x, q.y, 2.3, 1.9, 0.0, 8));
+            }
+            for line in c.lines.iter().step_by(2) {
+                p.path(&line.map(at), 2.0, print);
+            }
+        } else {
+            for &(_, e, size) in &c.lumps {
+                let q = at(e);
+                p.fill(print, &ell_n(q.x, q.y, size * k * 1.3, size * k * 0.8, 0.0, 14));
+            }
+        }
+    }
+    p.tag("seam", 0);
+    for (s, c) in shapes().iter().zip(cuts()) {
+        for side in &c.seams {
+            let side: Vec<Vec2> = side.iter().map(|&q| on(s.middle + q)).collect();
+            dashes(&side, 0.0, 8.0, 5.0, |a, b| p.path(&[a, b], 1.8, THREAD));
+        }
+    }
+    p.tag("pond", 0);
+    for &(at, r) in w.map().ponds {
+        let q = on(at);
+        p.sh1(Color::hex(0x4f97b8), 1.8, ell(q.x, q.y, r.x * k, r.y * k));
+    }
+    p.tag("soil", 0);
+    for i in 0..w.tiles.len() {
+        if w.tiles[i].tilled {
+            let q = on(w.tile_at(i));
+            let (x, y) = (T * k * 0.5, 23.0 * k);
+            p.fill(SOIL, &rr(q.x - x, q.y - y, x * 2.0, y * 2.0, 0.0));
+        }
+    }
+    let q = on(HOME);
+    p.tag("rocket", 0).at(q.x, q.y, 0.0, 0.2, 0.2, |p| {
+        place_art::rocket(p, &place_art::Rocket::STILL)
+    });
+}
+
+/// Each patch where it lies, and its color: for the ball in the corner of the screen.
+pub(crate) fn on_the_map(w: &World) -> impl Iterator<Item = (Vec<Vec2>, Color)> {
+    shapes().iter().enumerate().map(|(k, s)| {
+        let out = s.out.iter().map(|&q| s.middle + q * 1.01).collect();
+        (out, colors(w, k)[0])
+    })
+}

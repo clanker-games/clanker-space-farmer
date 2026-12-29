@@ -90,6 +90,8 @@ mod room_art;
 mod rooms;
 mod roundabout;
 mod scenarios;
+mod seeds_page;
+mod sew_page;
 mod sheet;
 mod space_art;
 mod spouts;
@@ -164,6 +166,7 @@ pub use rig_page::tab as rig_tab;
 pub use robot_art::Kind;
 pub use robots::{Nap, Robot};
 pub use rooms::{Inside, MAT, ROOMS, doorstep};
+pub use sew_page::Sewing;
 pub use sheet::SHEETS;
 pub use spouts::{Spout, spout, spouts};
 pub use stall::{Deal, STALL};
@@ -1214,6 +1217,9 @@ pub enum Scene {
     /// The skybean's page, and the picture of it in flower.
     Bean,
     Flower,
+    /// The sewing machine's page, and the seed tray, on the farmer's own planet.
+    Sew,
+    Seeds,
     /// A model sheet, for whoever draws the game.
     Sheet,
 }
@@ -1420,6 +1426,8 @@ pub struct World {
     pub quilt: Quilt,
     #[serde(default = "quilt::long_ago")]
     pub(crate) sewn: Vec<f32>,
+    #[serde(default)]
+    pub sewing: Sewing,
 }
 
 /// Steps the news stays on the screen.
@@ -1617,6 +1625,7 @@ impl World {
             bean_gulp: 0.0,
             quilt: Quilt::default(),
             sewn: quilt::long_ago(),
+            sewing: Sewing::default(),
             tuning,
         }
     }
@@ -2043,6 +2052,8 @@ impl Game for World {
             Scene::Stay => self.step_stay(input, events),
             Scene::Bean => self.step_bean_page(input, events),
             Scene::Flower => self.step_flower(input),
+            Scene::Sew => self.step_sew(input, events),
+            Scene::Seeds => self.step_seeds(input, events),
             Scene::End => {
                 if self.scene_age > 90 && !pressed.b && (pressed.a || pressed.start) {
                     self.open_stars(true, events);
@@ -2201,6 +2212,14 @@ impl Game for World {
                 bean_page::draw(self, d);
             }
             Scene::Flower => bean_art::flower(self, d),
+            Scene::Sew => {
+                view::dim_farm(self, d);
+                sew_page::draw(self, d);
+            }
+            Scene::Seeds => {
+                view::farm(self, d);
+                seeds_page::draw(self, d);
+            }
         }
     }
 

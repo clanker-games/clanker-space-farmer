@@ -128,7 +128,7 @@ fn every_start_of_the_dry_planet_steps_and_draws() {
 /// Only this planet has a well, and only this one has no pond.
 #[test]
 fn water_is_by_pipe_on_one_planet_only() {
-    for planet in 0..PLANETS as u32 {
+    for planet in 0..WILD as u32 {
         let mut world = at("robots");
         if planet > 0 {
             fly(&mut world, planet);
@@ -546,13 +546,13 @@ fn the_crops_of_the_dry_planet_have_ways_of_their_own() {
 /// They grow nowhere else, and nothing else grows here.
 #[test]
 fn each_crop_has_its_own_planet() {
-    for planet in 0..PLANETS {
+    for planet in 0..WILD {
         for crop in Crop::PAIRS[planet] {
             assert_eq!(crop.planet(), planet, "{crop:?}");
         }
     }
     assert_eq!(Crop::PAIRS[DRY as usize], [Crop::Bulb, Crop::Tip]);
-    assert_eq!(Crop::ALL.len(), PLANETS * 2);
+    assert_eq!(Crop::ALL.len(), WILD * 2);
 }
 
 /// The first steps on the planet: each is shown, and each is done by doing it.

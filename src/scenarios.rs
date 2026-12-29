@@ -324,6 +324,7 @@ pub fn build(world: &mut World, name: &str) {
                     return;
                 }
                 "bean_open" => {
+                    world.quilt.open = true;
                     world.scene = Scene::Flower;
                     return;
                 }
@@ -1179,7 +1180,7 @@ pub fn build(world: &mut World, name: &str) {
         // for the first time, what has become of it after weeks, its sewing machine, as much on it
         // as it can hold, and how it looks among the others
         "quilt_land" | "quilt_first" | "quilt" | "quilt_sew" | "quilt_seeds" | "quilt_large"
-        | "quilt_stars" | "quilt_new" => {
+        | "quilt_stars" | "quilt_routes" | "quilt_new" => {
             pups(world, MAIN);
             crew(world);
             bean(world, "bean_farm");
@@ -1201,10 +1202,17 @@ pub fn build(world: &mut World, name: &str) {
                 "quilt_large" => crate::quilt_starts::full(world),
                 _ => crate::quilt_starts::grown(world),
             }
+            if name == "quilt_sew" {
+                world.farmer.pos = world.machine().unwrap_or(HOME) + vec2(-24.0, 44.0);
+            }
             world.scene = Scene::Farm;
             world.cam = world.farmer.pos + vec2(0.0, -30.0);
-            if name == "quilt_stars" {
-                world.open_stars(false, &mut Vec::new());
+            match name {
+                "quilt_stars" => world.open_stars(false, &mut Vec::new()),
+                "quilt_routes" => world.open_routes(None, &mut Vec::new()),
+                "quilt_sew" => world.open_sewing(&mut Vec::new()),
+                "quilt_seeds" => world.open_seeds(&mut Vec::new()),
+                _ => {}
             }
             return;
         }

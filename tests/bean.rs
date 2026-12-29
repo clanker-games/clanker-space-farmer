@@ -331,6 +331,7 @@ fn crops_grow_faster_in_flower() {
         world.bean.grown = grown;
         world.bean.given = [0; CROPS];
         world.bean.seen = true;
+        world.quilt.open = true;
         let crop = world.pair()[0];
         world.tiles[0].plant(crop);
         for n in 0..60 * 60 * 10 {
@@ -415,7 +416,7 @@ fn old_saves_open_and_find_the_parcel() {
         let mut world = World::load(1, Tuning::default(), &save).unwrap();
         assert_eq!(world.bean, Bean::default(), "{name}");
         hold(&mut world, Input::NONE, 60 * 20);
-        let everywhere = (0..PLANETS as u32).all(|p| world.been(p));
+        let everywhere = (0..WILD as u32).all(|p| world.been(p));
         if !everywhere {
             assert!(!world.bean.came, "{name}");
             continue;

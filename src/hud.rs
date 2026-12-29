@@ -310,6 +310,7 @@ fn does(w: &World, p: &mut Pen) {
                 format!("Something in there blinks. It opens at {n} crops in the rocket")
             }
             Ok(Chore::Forge) => "{a} Build a robot".into(),
+            Ok(Chore::Sew) => "{a} Lay the patches as you like".into(),
             Ok(Chore::Ring) => {
                 if w.crew.out.is_some() {
                     "{a} See how your crew is doing".into()
@@ -1072,7 +1073,25 @@ pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
         &ball,
         &ell_n(c.x + r * 0.55, c.y + r * 0.6, r * 1.0, r * 1.0, 0.0, 40),
     );
-    p.fill(land.dim, &dim);
+    if w.on_own() {
+        // every patch in its own color, those over the edge drawn up to it
+        for (out, color) in crate::quilt_art::on_the_map(w) {
+            let ways = || out.iter().map(|&at| wrap.delta(from, at));
+            if ways().all(|e| e.length() > reach) || ways().any(|e| e.length() > reach * 1.6) {
+                continue;
+            }
+            let out: Vec<Vec2> = ways()
+                .map(|e| {
+                    let d = (e.length() / reach).clamp(0.001, 1.0);
+                    c + e.normalized() * (trig::sin(d * PI / 2.0) * r)
+                })
+                .collect();
+            p.fill(color, &out);
+        }
+        p.fill_a(INK, 0.13, &dim);
+    } else {
+        p.fill(land.dim, &dim);
+    }
     // craters on the big one
     if big {
         for i in 0..9 {
