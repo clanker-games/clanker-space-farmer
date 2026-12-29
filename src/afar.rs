@@ -167,6 +167,7 @@ impl World {
         let (gulp, thuds) = (self.gulp, self.thuds);
         let mut away = std::mem::take(&mut self.away);
         let mut told = Vec::new();
+        let has = self.has_ore();
         self.afar = true;
         for left in &mut away {
             self.trade_places(left);
@@ -183,7 +184,7 @@ impl World {
                 });
             }
             told.clear();
-            left.mine.extract(self.tuning.pull, self.tuning.glass);
+            left.mine.extract(left.planet, &self.tuning, has);
             // what the cart brings up waits by the rock
             let k = &self.tuning;
             let got = left.mine.haul(left.planet, k.cart_room, k.cart_calm);
@@ -192,6 +193,12 @@ impl World {
                 let n = n.min(room);
                 *there += n;
                 room -= n;
+            }
+            // and what the balloon does, beside it
+            if let Some((ore, n)) = left.mine.float(left.planet, k) {
+                let pile = &mut left.mine.balloon.pile;
+                let room = (k.cart_pile).saturating_sub(pile.iter().sum());
+                pile[ore as usize] += n.min(room);
             }
         }
         self.afar = false;

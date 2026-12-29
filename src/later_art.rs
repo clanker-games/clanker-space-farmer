@@ -1431,14 +1431,26 @@ pub struct Extractor {
     pub ore: Color,
 }
 
+/// How an extractor looks for what it was told.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Told {
+    /// It takes its time, and has a glass three times as large.
+    pub slow: bool,
+    /// The balloon tied to it, by how full of air that is.
+    pub balloon: Option<f32>,
+}
+
 /// The machine you leave in a cave once it is clear: a drill on three hose legs, with a glass
 /// belly that fills.
-pub fn extractor(p: &mut Pen, o: &Extractor) {
+pub fn extractor(p: &mut Pen, o: &Extractor, told: Told) {
     let t = p.t;
+    // how wide its glass is, and how high, beside the usual one
+    let (wide, high) = if told.slow { (1.3, 1.75) } else { (1.0, 1.0) };
+    let top_of = |y: f32| -32.0 + (y + 32.0) * high;
     let done = o.full >= 1.0;
     let works = o.on && !done;
     // it stamps: up slowly, down hard
-    let beat = (t * 1.6).fract();
+    let beat = (t * if told.slow { 0.8 } else { 1.6 }).fract();
     let [lift] = if works {
         keys(
             beat,
@@ -1547,33 +1559,33 @@ pub fn extractor(p: &mut Pen, o: &Extractor) {
             2.4,
             blob(
                 &[
-                    (-22.0, -34.0),
-                    (-20.0, -58.0),
-                    (0.0, -66.0),
-                    (20.0, -58.0),
-                    (22.0, -34.0),
+                    (-22.0 * wide, top_of(-34.0)),
+                    (-20.0 * wide, top_of(-58.0)),
+                    (0.0, top_of(-66.0)),
+                    (20.0 * wide, top_of(-58.0)),
+                    (22.0 * wide, top_of(-34.0)),
                     (0.0, -30.0),
                 ],
                 0.17,
             ),
         );
         if o.full > 0.02 {
-            let top = -32.0 - o.full * 29.0;
+            let top = -32.0 - o.full * 29.0 * high;
             let slop = trig::sin(t * 10.0) * if works { 2.2 } else { 0.6 };
             p.shade(
                 o.ore,
                 &glass,
                 &poly(&[
-                    (-30.0, top + slop),
-                    (30.0, top - slop),
-                    (30.0, 0.0),
-                    (-30.0, 0.0),
+                    (-40.0, top + slop),
+                    (40.0, top - slop),
+                    (40.0, 0.0),
+                    (-40.0, 0.0),
                 ]),
             );
             for i in 0..3 {
                 let q = (t * 0.9 + i as f32 / 3.0).fract();
                 let r = 2.6 * (1.0 - q * 0.4);
-                let by = -34.0 - q * (o.full * 27.0);
+                let by = -34.0 - q * (o.full * 27.0 * high);
                 if works && by > top + 3.0 {
                     p.fill(
                         mix(o.ore, GLOVE, 0.6),
@@ -1583,11 +1595,19 @@ pub fn extractor(p: &mut Pen, o: &Extractor) {
             }
         }
         p.line(
-            &[(-15.0, -40.0), (-15.0, -52.0), (-11.0, -57.0)],
+            &[
+                (-15.0 * wide, top_of(-40.0)),
+                (-15.0 * wide, top_of(-52.0)),
+                (-11.0 * wide, top_of(-57.0)),
+            ],
             3.0,
             GLOVE,
         );
-        p.sh1(GOLD, 2.2, rr(-14.0, -71.0, 28.0, 8.0, 3.5));
+        p.sh1(GOLD, 2.2, rr(-14.0, top_of(-66.0) - 5.0, 28.0, 8.0, 3.5));
+        if let Some(air) = told.balloon {
+            let sway = trig::sin(t * 1.7) * 5.0;
+            balloon(p, vec2(0.0, top_of(-66.0) - 4.0), sway, air);
+        }
         let body = p.sh1(
             GOLD,
             2.6,
@@ -1651,6 +1671,82 @@ pub fn extractor(p: &mut Pen, o: &Extractor) {
         }
     }
 }
+
+/// A toy balloon on a string from `from`, by how full of air it is: limp at first, and then up.
+pub fn balloon(p: &mut Pen, from: Vec2, sway: f32, air: f32) {
+    let air = air.clamp(0.0, 1.0);
+    let r = 7.0 + 10.0 * air;
+    // without air it hangs over the side
+    let neck = from
+        + vec2(
+            sway * air + 24.0 * (1.0 - air),
+            -34.0 * air + 12.0 * (1.0 - air),
+        );
+    let bend = from + (neck - from) * 0.5 + vec2(4.0 - sway * 0.4, -6.0 * (1.0 - air));
+    p.path(&[from, bend, neck], 2.0, INK);
+    let lean = sway * 0.03 + (1.0 - air) * 2.4;
+    p.at(neck.x, neck.y, lean, 1.0, 1.0, |p| {
+        p.sh1(RED_S, 1.8, poly(&[(-4.0, 3.0), (4.0, 3.0), (0.0, -4.0)]));
+        let bag = p.sh1(
+            RED,
+            2.4,
+            blob(
+                &[
+                    (0.0, -1.0),
+                    (r * 0.86, -r * 0.95),
+                    (r * 0.78, -r * 1.85),
+                    (0.0, -r * 2.35),
+                    (-r * 0.78, -r * 1.85),
+                    (-r * 0.86, -r * 0.95),
+                ],
+                0.18,
+            ),
+        );
+        p.shade(RED_S, &bag, &ell(r * 0.75, -r * 0.9, r * 0.6, r * 1.1));
+        p.fill(RED_L, &ell_r(-r * 0.36, -r * 1.6, r * 0.16, r * 0.34, 0.3));
+    });
+}
+
+/// The balloon on its way with a sack of ore, `at` the bottom of the sack. A bit of what is in
+/// it falls out every now and then.
+pub fn flown_sack(p: &mut Pen, at: Vec2, ore: Color, drips: bool) {
+    let t = p.t;
+    let sway = trig::sin(t * 1.9) * 4.0;
+    if drips {
+        for i in 0..3 {
+            let q = (t * 0.8 + i as f32 / 3.0).fract();
+            let x = at.x + (i as f32 - 1.0) * 7.0 + sway * 0.4;
+            p.sh1(ore, 1.4, ell(x, at.y + 4.0 + q * q * 58.0, 3.4, 3.0));
+        }
+    }
+    p.at(at.x, at.y, sway * 0.02, 1.0, 1.0, |p| {
+        balloon(p, vec2(0.0, -30.0), sway, 1.0);
+        let sack = p.sh1(
+            SACK,
+            2.4,
+            blob(
+                &[
+                    (-5.0, -28.0),
+                    (5.0, -28.0),
+                    (15.0, -12.0),
+                    (11.0, 0.0),
+                    (-11.0, 0.0),
+                    (-15.0, -12.0),
+                ],
+                0.17,
+            ),
+        );
+        p.shade(SACK_S, &sack, &ell(12.0, -6.0, 8.0, 14.0));
+        // what is in it shows over the brim
+        for (x, y) in [(-5.0, -29.0), (1.0, -32.0), (6.0, -28.0)] {
+            p.sh1(ore, 1.6, ell(x, y, 4.6, 4.0));
+        }
+        p.line(&[(-7.0, -25.0), (0.0, -23.0), (7.0, -25.0)], 3.0, BROWN);
+    });
+}
+
+const SACK: Color = Color::hex(0xd9b37c);
+const SACK_S: Color = Color::hex(0xb58a55);
 
 /// Stands in for a later crop's plant, ripe.
 pub fn ripe(seed: u32) -> Plant {

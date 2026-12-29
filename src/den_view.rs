@@ -71,11 +71,14 @@ fn inside(w: &World, den: &Den, d: &mut DrawList, t: f32, cam: Vec2) {
         .mine
         .rigs(den.floor)
         .iter()
-        .map(|k| Rig {
+        .enumerate()
+        .map(|(i, k)| Rig {
             bolts: k.bolts,
             runs: k.runs(),
-            full: k.glass / w.tuning.glass as f32,
+            full: k.glass / k.dig.room(&w.tuning) as f32,
             since: k.since,
+            digs: k.holds,
+            told: w.looks_told(den.floor, i),
         })
         .collect();
     let f = &w.farmer;
@@ -148,6 +151,16 @@ fn inside(w: &World, den: &Den, d: &mut DrawList, t: f32, cam: Vec2) {
     cave::draw(d, t, &scene);
     let mut p = Pen::new(d, t);
     let from = VIEW * 0.5 - cam;
+    if let Some(load) = w.mine.balloon.up.filter(|l| l.floor == den.floor) {
+        // up from the glass, and out through some crack in the rock
+        let at = crate::ores(plan)[load.rig as usize].1 + from;
+        let at = at + vec2(0.0, -70.0 - 26.0 * load.spent * (1.0 + load.spent * 0.4));
+        if at.y > -20.0 {
+            let ore = load.ore.colors()[0];
+            p.tag("balloon", 0);
+            crate::later_art::flown_sack(&mut p, at, ore, load.spent > 0.4);
+        }
+    }
     let dust = mix(DUST[0], DUST[1], den.light());
     p.tag("mote", 0);
     for fx in den.fx.iter().filter(|fx| fx.age >= 0.0) {
@@ -316,11 +329,13 @@ fn written(w: &World, den: &Den, p: &mut Pen) {
             })
         }
         Job::Empty(i) => {
-            let (ore, _) = crate::ores(plan)[i as usize];
-            let n = w.mine.rigs(den.floor)[i as usize].glass.floor() as u32;
-            Some(format!("{{a}} Take {}", ore.count(n)))
+            let (own, _) = crate::ores(plan)[i as usize];
+            let work = &w.mine.rigs(den.floor)[i as usize];
+            let n = work.glass.floor() as u32;
+            let ore = work.kind(own);
+            Some(format!("{{a}} Take {}    {{b}} Its order", ore.count(n)))
         }
-        Job::Wait => Some("It's working".into()),
+        Job::Wait(_) => Some("It's working    {b} Its order".into()),
         Job::Climb => Some(
             if den.floor == 0 {
                 "{a} Climb down to the cellar"

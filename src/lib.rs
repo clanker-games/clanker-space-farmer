@@ -25,6 +25,7 @@ mod decorate;
 mod deep_art;
 mod den;
 mod den_view;
+mod digs;
 mod farm;
 mod farmer_art;
 mod fight_art;
@@ -73,6 +74,7 @@ mod planet;
 mod pup_art;
 mod pups;
 mod pups_page;
+mod rig_page;
 mod robot_art;
 mod robots;
 mod room_art;
@@ -113,6 +115,7 @@ pub use decor::{
 };
 pub use decorate::{Hands, Held};
 pub use den::{BOLTS, Den, Floor, Foe, Job, Mine, ORES, Way, Work, ores, plan};
+pub use digs::{Balloon, Blank as DigBlank, Dig, Load, Seam, offers};
 pub use farm::{Chore, Facing, Farmer, Stuck, Tile, Tractor};
 pub use flight::{CROSSING, LANDING, Stars};
 pub use folk_art::Who;
@@ -144,6 +147,7 @@ pub use pest_art::{Antic, Vermin};
 pub use pests::{Pest, WAVES, lot, waves};
 pub use planet::*;
 pub use pups::{At, Doing as PupDoes, Freight, LOADS, PUPS, Pup, Route, Routes, Waits};
+pub use rig_page::tab as rig_tab;
 pub use robot_art::Kind;
 pub use robots::{Nap, Robot};
 pub use rooms::{Inside, MAT, ROOMS, doorstep};
@@ -281,6 +285,11 @@ pub struct Tuning {
     pub brute_hears: f32,
     pub pull: f32,
     pub glass: u32,
+    pub slow_glass: u32,
+    pub slow_pull: f32,
+    pub aside_pull: f32,
+    pub balloon_load: u32,
+    pub balloon_flight: f32,
     pub boons: [u32; 3],
     pub shard_wet: f32,
     pub ember_pace: f32,
@@ -700,8 +709,13 @@ pub enum Event {
     Carted {
         n: u32,
     },
-    /// It brought up so much while the farmer was on another planet.
+    /// It brought up so much while the farmer was on another planet, or the balloon did.
     Hauled {
+        n: u32,
+    },
+    /// So much ore, up out of the cave by balloon.
+    Floated {
+        ore: Ore,
         n: u32,
     },
     /// A lamp of the works under Nightcap is wound up, or goes out.
@@ -998,6 +1012,7 @@ impl Event {
                 | Event::CrewHome { .. }
                 | Event::Boon { .. }
                 | Event::Carted { .. }
+                | Event::Floated { .. }
         )
     }
 
@@ -1245,6 +1260,8 @@ pub struct World {
     pub weld: Option<Weld>,
     /// The robot and the blank chosen in the orders.
     pub choice: (u32, u32),
+    /// The same on the page of the extractors, while that is the one that is open.
+    pub rig_choice: Option<(u32, u32)>,
     pub fx: Vec<Fx>,
     /// The rocket's swallow, 1 to 0.
     pub gulp: f32,
@@ -1460,6 +1477,7 @@ impl World {
             },
             weld: None,
             choice: (0, 0),
+            rig_choice: None,
             fx: Vec::new(),
             gulp: 0.0,
             thuds: [looks::LONG; 2],
@@ -1675,7 +1693,8 @@ impl World {
         self.follow();
         self.tick_news();
         let pressed = input.newly_pressed(&self.prev);
-        if self.scene == Scene::Farm && !self.robots.is_empty() && !self.farmer.driving {
+        let anybody = !self.robots.is_empty() || !self.told_rigs().is_empty();
+        if self.scene == Scene::Farm && anybody && !self.farmer.driving {
             if pressed.start {
                 self.open_orders(None, events);
             } else if pressed.mouse_left
@@ -1983,7 +2002,11 @@ impl Game for World {
                 hud::draw(self, d);
             }
             Scene::Orders => {
-                view::farm(self, d);
+                if self.den.is_some() {
+                    den_view::draw(self, d);
+                } else {
+                    view::farm(self, d);
+                }
                 panel::draw(self, d);
             }
             Scene::Talk => {
@@ -2300,6 +2323,7 @@ impl Game for World {
             Event::Spouted { .. } => "spout",
             Event::Tossed { .. } => "dart",
             Event::Carted { .. } => "carted",
+            Event::Floated { .. } => "plink",
             Event::Hauled { .. } => "news",
             Event::LakeFull => "news",
             Event::ThrownOut | Event::ClimbedDown => "gulp",

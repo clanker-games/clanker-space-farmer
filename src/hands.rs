@@ -1005,13 +1005,12 @@ impl World {
                     return;
                 };
                 let room = h.room(&self.tuning) - h.loaded().min(h.room(&self.tuning));
-                let (ore, at) = ores(cave::floor(self.planet, den.floor))[j];
+                let (own, at) = ores(cave::floor(self.planet, den.floor))[j];
                 let work = &mut self.mine.rigs_mut(den.floor)[j];
                 let n = (work.glass.floor() as u32).min(room);
                 if n > 0 {
-                    work.glass -= n as f32;
-                    work.since = 0.0;
-                    h.load[ore as usize] += n;
+                    h.load[work.kind(own) as usize] += n;
+                    work.take(n);
                     den.add(Mote::Plus { n }, at + vec2(-26.0, -30.0), 0.0);
                     events.push(Event::Scooped { x: at.x, y: at.y });
                 }
