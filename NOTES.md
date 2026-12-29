@@ -14,6 +14,8 @@ v0.3, dated today, and commits nothing. -->
 - The first farm: plant, water and pick two crops on a planet you can walk all the way round.
 - Four robots wake as the rocket fills, and each takes an order you write by filling in a sentence.
 - Later still the robots learn the word "then": tell each one where to go on once its first job is done.
+- Robots take chips now. A maybe chip adds "only when" to an order: only when a crate is half full, when the rocket is short of a crop, when it is dark, or when you are away. An also chip adds a whole second order for when the first is done. Three chips come in a box once your rocket has flown somewhere, and more cost a few cogs each.
+- With both, one planter keeps your two crops level by itself: "Plant pinkroots, only when the rocket is short of pinkroots. Otherwise, plant bellvines."
 - Late in the game the rocket gives you a big gold watering can, which waters twice as many tiles before it runs dry.
 - Weld the cracked tractor, and plow a furrow that meets its own start.
 - Fill the rocket with both crops and lift off.

@@ -528,6 +528,11 @@ fn a_robot_of_metal_gives_it_back() {
     world.farmer.driving = false;
     world.farmer.pos = world.forge_at() + vec2(-4.0, 42.0);
     let left = world.metal_left();
+    // with a chip in it as well, that lands back in its box
+    let id = world.crew().next().unwrap().id;
+    let r = world.robots.iter_mut().find(|r| r.id == id).unwrap();
+    r.order.rule = Some(space_farmer::Rule::default());
+    let spare = world.forge.chips.spare;
     let r = world.crew().next().unwrap();
     let pieces = r
         .made
@@ -547,6 +552,7 @@ fn a_robot_of_metal_gives_it_back() {
     assert!(events.contains(&Event::TookApart));
     let price = world.tuning.iron_prices[0];
     assert_eq!(world.metal_left(), left + pieces * price);
+    assert_eq!(world.forge.chips.spare, [spare[0] + 1, spare[1]]);
 }
 
 /// Metal wheels never crack, and are faster; a hopper sows what the plow goes over.

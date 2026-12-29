@@ -306,6 +306,45 @@ The owner chose "robots from parts": pick a body, a way to move and a tool, and 
 - Songs, embers, curls, grease, Gasket's lever and the odd jobs count for built robots as they do for the rest. The bench and all of them come along to the next planet.
 - A farm that never builds one plays exactly as it did, and an older save opens with its robots and their orders as they were. A decoration that stood where the bench now is goes back in its box.
 
+## Smarter orders
+
+The owner liked how Slime Rancher's drones are told what to do, asked for some choices that are shared and some that one machine has for itself, and picked this as the next piece: a second order, and rules such as "only when the crate is half empty". Everything else here is a proposal; the numbers are `chips_at`, `chips` and `chip_prices` in `tuning.toml`.
+
+- Robots already knew the word "then": a second place for the same job. That stays as it was and is free.
+- A chip goes into one robot. It is fitted on the page with the orders, in one of two sockets beside the robot's picture, in one press.
+  - **A maybe chip** adds "only when" to its sentence.
+  - **An also chip** adds a second sentence, "Otherwise, ...", for when the first wants nothing. A waterer is never done with a growing field, so its second begins "With the next can, ..." and it takes the two in turns.
+- The box comes with 40 crops in the rocket on any farm, once the rocket has flown somewhere. Two maybe chips and one also chip lie in it. After that they cost 3 and 6 cogs. A robot taken apart gives its chips back, and they fly along with whoever has them.
+- What a robot can be told to wait for:
+
+| "Only when" | Who | What for |
+|---|---|---|
+| it is needed | everybody | no rule, as before |
+| the red or the blue crate is half empty, or half full | all but the oiler | pick for a crate that is running low, or empty the one that is filling up |
+| the rocket is short of a crop | all but the oiler | keep both crops level |
+| it is dark, or light | everybody, but not on Nightcap | plant cloudberries for the night |
+| you are away, or here | everybody | a robot that leaves the farm to you and takes over when you fly |
+| the tower is half empty, or half full | the waterer, on Biscuit | leave the water to the pipes |
+| the ground is bone dry | the waterer | fewer trips to the pond |
+| ten are ripe | the picker | fewer walks, and time for ripe crops to seed |
+| ten tiles are bare | the planter | sow a field in one go |
+| somebody can hardly walk | the oiler | save the oil |
+
+- The first order always goes first. A picker told pinkroots first and bellvines otherwise leaves the vines while a root is ripe, unless a rule holds it back.
+- A rule holds back what a robot begins. A job begun is ended, and what it carries is delivered first. While it waits it says for what.
+- What the old orders could not say: "Plant pinkroots in every field, only when the rocket is short of pinkroots. Otherwise, plant bellvines in every field." Four robots with nobody there, for sixteen minutes, with the planter told one crop and then told this:
+
+| | One order | A rule and a second order |
+|---|---|---|
+| Pebble | 198 gold melons, 20 droopberries | 110 and 108 |
+| Cushion | 261 bellvines, 28 pinkroots | 169 and 150 |
+| Roundabout | 212 limestalks, 19 cloudberries | 112 and 117 |
+| Biscuit | 355 tealbulbs, 13 rusttips | 162 and 174 |
+| Nightcap | 170 bluetips, 27 moonleeks | 95 and 95 |
+
+- A rocket is as full as its scarcer crop. By that, the one sentence did better than the best of 160 sets of old orders dealt at random on each planet. Out of a thousand on Cushion the best had 157 of its scarcer crop, against 150.
+- A farm whose robots have no chip plays as it did, to the step, and an old save opens as it was.
+
 ## Decorations
 
 The owner asked for decorations. What they are, how they are earned and what they cost was left open: all of this is a proposal, and the numbers are on the cards in `src/decor.rs`.
@@ -330,7 +369,7 @@ One planet holds 300 pieces, and one screen as many as can be drawn in good time
 
 ## Not in it
 
-An "only when" on an order, orders for extractors.
+Orders for extractors.
 
 ## How long it takes
 

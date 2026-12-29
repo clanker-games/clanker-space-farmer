@@ -3,7 +3,7 @@
 use crate::crop_art::Crop;
 use crate::lab::Odds;
 use crate::looks::LONG;
-use crate::orders::{EVERY, Order, Trade, What};
+use crate::orders::{EVERY, Order, Rule, Trade, What, When};
 use crate::parts::{Body, Make, Mover};
 use crate::planet::*;
 use crate::robot_art::Kind;
@@ -26,6 +26,8 @@ pub enum Nap {
     /// A built hauler waits for as much as it can carry.
     NotFull,
     NobodyWorn,
+    /// Its rule says not now.
+    Until(Rule),
 }
 
 impl Nap {
@@ -41,6 +43,21 @@ impl Nap {
             Nap::NotPlowed => "It needs plowing first",
             Nap::NotFull => "Waiting for a full load",
             Nap::NobodyWorn => "Nobody squeaks",
+            Nap::Until(rule) => match (rule.when, rule.so) {
+                (When::Needed, _) => "All done",
+                (When::RedCrate, false) => "The red crate has plenty",
+                (When::BlueCrate, false) => "The blue crate has plenty",
+                (When::RedCrate, true) => "Waiting for the red crate",
+                (When::BlueCrate, true) => "Waiting for the blue crate",
+                (When::Rocket, _) => "The rocket has plenty of those",
+                (When::Sky, false) => "Waiting for the night",
+                (When::Sky, true) => "Waiting for the morning",
+                (When::You, false) => "That's for when you're away",
+                (When::You, true) => "That's for when you're here",
+                (When::Tower, false) => "The tower is still full",
+                (When::Tower, true) => "Waiting for the tower",
+                (When::Own, _) => "Not yet",
+            },
         }
     }
 }
@@ -58,6 +75,19 @@ pub struct Robot {
     pub moving: f32,
     pub away: bool,
     pub order: Order,
+    /// Its second order, for when the first wants nothing. None until it has the chip for it.
+    #[serde(default)]
+    pub also: Option<Order>,
+    /// It is at its second one, and what it holds goes where that says.
+    #[serde(default)]
+    pub at_also: bool,
+    /// Its next can is for the second one: a waterer takes the two in turns.
+    #[serde(default)]
+    pub can_also: bool,
+    /// What the rule of its first order, or of its second, waited for has come, and it sees
+    /// that through.
+    #[serde(default)]
+    pub begun: Option<bool>,
     pub ordered: bool,
     /// The tile it has picked out.
     pub job: Option<u32>,
@@ -93,6 +123,9 @@ pub struct Robot {
     pub ways: Option<crate::hands::Ways>,
     /// What it was told on the other planets, so that it goes on with that there.
     pub past: Vec<(u32, Order)>,
+    /// And the second orders of those, once it had them.
+    #[serde(default)]
+    pub past_also: Vec<(u32, Order)>,
     /// It belongs to its farm, and stays there when the farmer flies.
     #[serde(default)]
     pub stays: bool,
@@ -110,6 +143,10 @@ impl Robot {
             moving: 0.0,
             away: false,
             order: Order::first(kind),
+            also: None,
+            at_also: false,
+            can_also: false,
+            begun: None,
             ordered: false,
             job: None,
             mate: None,
@@ -131,6 +168,7 @@ impl Robot {
             trip: None,
             ways: None,
             past: Vec::new(),
+            past_also: Vec::new(),
             stays: false,
         }
     }
@@ -163,6 +201,44 @@ impl Robot {
             flies: self.flies(),
             built: self.made.is_some(),
         }
+    }
+
+    /// The order it goes by just now.
+    pub fn told(&self) -> &Order {
+        match &self.also {
+            Some(also) if self.at_also => also,
+            _ => &self.order,
+        }
+    }
+
+    /// All it was told: its order, and its second one.
+    pub fn orders(&self) -> impl Iterator<Item = &Order> {
+        std::iter::once(&self.order).chain(&self.also)
+    }
+
+    /// Its orders get "only when", with nothing to wait for yet.
+    pub(crate) fn learn_when(&mut self) {
+        for order in std::iter::once(&mut self.order).chain(&mut self.also) {
+            order.rule = order.rule.or(Some(Rule::default()));
+        }
+    }
+
+    /// Rules that mean nothing where it is now are let go: there is a tower on one planet only.
+    pub(crate) fn keep_to_rules(&mut self, crops: [Crop; 2]) {
+        for order in std::iter::once(&mut self.order).chain(&mut self.also) {
+            order.rule = order.rule.map(|rule| rule.read(self.kind, crops));
+        }
+    }
+
+    /// It was given another order: what it was at is dropped, half done or not.
+    pub fn start_over(&mut self) {
+        self.job = None;
+        self.mate = None;
+        self.work = 0.0;
+        self.second = false;
+        self.at_also = false;
+        self.can_also = false;
+        self.begun = None;
     }
 
     /// How far aside of what it works at it stands.
@@ -289,7 +365,19 @@ impl World {
 enum Do {
     /// Walk there, then start the chore.
     Go(Vec2),
+    /// There is nothing to do, and this is where it waits for something.
+    Wait(Vec2),
     Nap(Nap),
+}
+
+/// How it goes by an order.
+#[derive(Clone, Copy)]
+struct By<'a> {
+    order: &'a Order,
+    /// It may begin something, and not only end what it is at.
+    begins: bool,
+    /// It may help out where nobody was told to be.
+    helps: bool,
 }
 
 /// Of the tiles that pass, the one with the least of `cost`.
@@ -322,9 +410,8 @@ fn least(
 
 /// A crate on a farm the farmer is not on that no hauler was told to empty.
 fn no_hauler_at(world: &World, c: u8) -> bool {
-    let told = |o: &Robot| {
-        o.kind == Kind::Hauler && (o.order.crate_ == c || o.order.next_place() == Some(c))
-    };
+    let there = |order: &Order| order.crate_ == c || order.next_place() == Some(c);
+    let told = |o: &Robot| o.kind == Kind::Hauler && o.orders().any(there);
     world.afar && !world.robots.iter().any(told)
 }
 
@@ -336,28 +423,31 @@ fn no_hauler_at(world: &World, c: u8) -> bool {
 fn find(
     world: &World,
     robot: usize,
+    by: By,
     pass: impl Fn(usize) -> bool,
     cost: impl Fn(usize) -> f32,
 ) -> Option<u32> {
     let r = &world.robots[robot];
-    let (first, next) = (r.order.field, r.order.next_place());
-    let ours = |tile: usize| r.order.sees_to(field_of(tile)) || is_short(world, r, field_of(tile));
+    let (first, next) = (by.order.field, by.order.next_place());
+    let ours = |tile: usize| by.order.sees_to(field_of(tile)) || is_short(world, r, field_of(tile));
     let look = |field: u8| least(world, robot, field, &pass, &cost);
     // a job begun is a job done, wherever it is
-    r.job
-        .filter(|&t| ours(t as usize) && pass(t as usize))
-        .or_else(|| next.filter(|_| r.second).and_then(look))
+    let job = r.job.filter(|&t| ours(t as usize) && pass(t as usize));
+    if !by.begins {
+        return job;
+    }
+    job.or_else(|| next.filter(|_| r.second).and_then(look))
         .or_else(|| look(first))
         .or_else(|| next.and_then(look))
         .or_else(|| {
-            let mut short = (0..EVERY).filter(|&f| is_short(world, r, f as usize));
+            let mut short = (0..EVERY).filter(|&f| by.helps && is_short(world, r, f as usize));
             short.find_map(look)
         })
 }
 
 /// A field on a farm the farmer is not on that nobody of a robot's trade was told to look after.
 fn is_short(world: &World, r: &Robot, field: usize) -> bool {
-    let told = |o: &Robot| o.kind == r.kind && o.order.sees_to(field);
+    let told = |o: &Robot| o.kind == r.kind && o.orders().any(|order| order.sees_to(field));
     world.afar && !world.robots.iter().any(told)
 }
 
@@ -385,25 +475,190 @@ pub fn left_for_seed(tile: usize) -> bool {
     tile % 4 == 1
 }
 
+/// So many ripe or bare tiles are worth beginning with, for whoever was told to wait for them.
+const WORTH: usize = 10;
+/// Worn this much, a robot can hardly walk.
+const CREEPS: f32 = 0.8;
+
+impl World {
+    /// Whether a crop is no more in the store by the rocket than the other one that grows here:
+    /// with as many of both it is short of either.
+    pub fn is_short_of(&self, crop: Crop) -> bool {
+        self.store[crop as usize] <= self.store[crop.other() as usize]
+    }
+
+    /// Whether things are as the rule of an order wants them, for a robot told so.
+    fn is_time(&self, r: &Robot, order: &Order, second: bool) -> bool {
+        let Some(rule) = order.rule else {
+            return true;
+        };
+        // half is half: with twenty of forty in a crate it is both half empty and half full
+        let half = |n: f32, of: f32| {
+            if rule.so {
+                n * 2.0 >= of
+            } else {
+                n * 2.0 <= of
+            }
+        };
+        let in_crate = |c: usize| {
+            let n: u32 = self.crates[c].iter().sum();
+            half(n as f32, self.crate_room() as f32)
+        };
+        match rule.when {
+            When::Needed => true,
+            When::RedCrate => in_crate(0),
+            When::BlueCrate => in_crate(1),
+            When::Rocket => self.is_short_of(self.crops()[usize::from(rule.so)]),
+            When::Sky => (self.part() == crate::life::Part::Night) != rule.so,
+            When::You => self.afar != rule.so,
+            When::Tower => {
+                self.map().well.is_none() || half(self.water.works.level, self.tuning.tower_holds)
+            }
+            When::Own => r.begun == Some(second) || self.is_worth(r, order),
+        }
+    }
+
+    /// The rule that each kind has for itself.
+    fn is_worth(&self, r: &Robot, order: &Order) -> bool {
+        let tiles = |pass: &dyn Fn(usize, &crate::Tile) -> bool| {
+            (self.tiles.iter().enumerate())
+                .filter(|&(t, tile)| order.sees_to(field_of(t)) && pass(t, tile))
+                .take(WORTH)
+                .count()
+        };
+        match r.kind {
+            // which ground it waters is up to `plan_by`
+            Kind::Waterer | Kind::Hauler => true,
+            Kind::Picker => {
+                let ripe = |t: usize, tile: &crate::Tile| is_for_picking(order, t, tile);
+                tiles(&ripe) >= WORTH
+            }
+            Kind::Planter => {
+                let bare = |_: usize, tile: &crate::Tile| tile.tilled && tile.crop.is_none();
+                tiles(&bare) >= WORTH
+            }
+            Kind::Oiler => self
+                .robots
+                .iter()
+                .any(|o| o.kind != Kind::Oiler && o.trip.is_none() && o.wear > CREEPS),
+        }
+    }
+}
+
+/// Whether a picker told so takes what grows on a tile.
+fn is_for_picking(order: &Order, t: usize, tile: &crate::Tile) -> bool {
+    tile.ripe().is_some_and(|crop| {
+        // what drops no seed is not left for it
+        let seeds = !crop.regrows();
+        order.what.takes(crop, tile.quirks) && !(order.own && seeds && left_for_seed(t))
+    })
+}
+
 fn plan(world: &mut World, i: usize) -> Do {
-    let wrap = world.globe();
     let r = &world.robots[i];
     if !r.ordered {
         return Do::Nap(Nap::NoOrder);
     }
-    let (kind, order, pos) = (r.kind, r.order, r.pos);
+    let (order, also) = (r.order, r.also);
+    if also.is_none() && order.rule.is_none_or(|rule| rule.when == When::Needed) {
+        let by = By {
+            order: &order,
+            begins: true,
+            helps: true,
+        };
+        return plan_by(world, i, by);
+    }
+    // first it ends what it is at, by the order it began that by
+    let r = &world.robots[i];
+    let (told, laden) = (*r.told(), r.loaded() > 0);
+    if laden || r.job.is_some() || r.mate.is_some() {
+        let by = By {
+            order: &told,
+            // room for more in its arms, and it goes on picking
+            begins: laden && world.is_time(r, &told, r.at_also),
+            helps: false,
+        };
+        match plan_by(world, i, by) {
+            Do::Go(to) => return Do::Go(to),
+            // with its hands full there is nothing else it can do
+            stuck if laden => return stuck,
+            _ => {}
+        }
+    }
+    // then whatever its orders want, the first of them first
+    let is_picker = world.robots[i].kind == Kind::Picker;
+    let turns = world.robots[i].kind == Kind::Waterer && world.robots[i].can_also;
+    let mut idle = None;
+    for helps in [false, true] {
+        if helps && !world.afar {
+            break;
+        }
+        for second in [turns, !turns] {
+            let Some(order) = (if second { also } else { Some(order) }) else {
+                continue;
+            };
+            if !world.is_time(&world.robots[i], &order, second) {
+                let rule = order.rule.unwrap_or_default();
+                idle.get_or_insert(Do::Nap(Nap::Until(rule)));
+                continue;
+            }
+            // a picker with another order does not fill its arms for a crate with no room left
+            let brim = world.crates[order.crate_ as usize].iter().sum::<u32>();
+            if also.is_some() && is_picker && brim >= world.crate_room() {
+                idle.get_or_insert(Do::Nap(Nap::CrateFull));
+                continue;
+            }
+            let by = By {
+                order: &order,
+                begins: true,
+                helps,
+            };
+            // whoever carries nothing goes by the order it is asked about
+            world.robots[i].at_also = second;
+            match plan_by(world, i, by) {
+                Do::Go(to) => {
+                    world.robots[i].begun = Some(second);
+                    return Do::Go(to);
+                }
+                nap => {
+                    let r = &mut world.robots[i];
+                    r.begun = r.begun.filter(|&at| at != second);
+                    idle.get_or_insert(nap);
+                }
+            }
+        }
+    }
+    world.robots[i].at_also = false;
+    idle.unwrap_or(Do::Nap(Nap::NothingDry))
+}
+
+/// What it does by one of its orders.
+fn plan_by(world: &mut World, i: usize, by: By) -> Do {
+    let wrap = world.globe();
+    let order = by.order;
+    let r = &world.robots[i];
+    let (kind, pos) = (r.kind, r.pos);
     match kind {
         Kind::Waterer => {
+            if r.can == 0 && !by.begins {
+                return Do::Nap(Nap::NothingDry);
+            }
             if r.can == 0 {
                 world.robots[i].job = None;
                 return Do::Go(bank(world, world.fills_at(order.pond), pos));
             }
-            let low = world.tuning.wet * 0.45;
+            // told to wait until the ground is bone dry, it leaves what is only drying
+            let low = match order.rule {
+                Some(Rule {
+                    when: When::Own, ..
+                }) => world.tuning.wet * 0.05,
+                _ => world.tuning.wet * 0.45,
+            };
             // a row on the pipes sees to itself
             let thirsty = |t: usize| {
                 world.tiles[t].thirsty() && world.tiles[t].wet < low && !world.is_piped(t)
             };
-            let job = find(world, i, thirsty, |t| {
+            let job = find(world, i, by, thirsty, |t| {
                 if order.own {
                     t as f32 * 1000.0 + far(world, i, t)
                 } else {
@@ -415,7 +670,7 @@ fn plan(world: &mut World, i: usize) -> Do {
         }
         Kind::Planter => {
             let empty = |t: usize| world.tiles[t].tilled && world.tiles[t].crop.is_none();
-            let job = find(world, i, empty, |t| far(world, i, t));
+            let job = find(world, i, by, empty, |t| far(world, i, t));
             let nap = if order.field == 2 && !world.tiles[PLOT * 2..].iter().any(|t| t.tilled) {
                 Nap::NotPlowed
             } else {
@@ -428,18 +683,11 @@ fn plan(world: &mut World, i: usize) -> Do {
             let at = world.map().crates[order.crate_ as usize];
             let full = r.loaded() >= world.room_of(r);
             let near = near_enough(r);
-            let ripe = |t: usize| {
-                world.tiles[t].ripe().is_some_and(|crop| {
-                    // what drops no seed is not left for it
-                    let seeds = !crop.regrows();
-                    order.what.takes(crop, world.tiles[t].quirks)
-                        && !(order.own && seeds && left_for_seed(t))
-                })
-            };
+            let ripe = |t: usize| is_for_picking(order, t, &world.tiles[t]);
             let job = if full {
                 None
             } else {
-                find(world, i, ripe, |t| far(world, i, t))
+                find(world, i, by, ripe, |t| far(world, i, t))
             };
             if job.is_none() && r.loaded() > 0 {
                 let room = world.crate_room() > world.crates[order.crate_ as usize].iter().sum();
@@ -463,6 +711,9 @@ fn plan(world: &mut World, i: usize) -> Do {
             if r.loaded() > 0 {
                 return Do::Go(HOPPER + vec2(0.0, 10.0));
             }
+            if !by.begins {
+                return Do::Nap(Nap::CrateEmpty);
+            }
             let load = world.room_of(r);
             let (flies, near) = (r.flies(), near_enough(r));
             let stock = |c: u8| -> u32 {
@@ -473,7 +724,7 @@ fn plan(world: &mut World, i: usize) -> Do {
             // the other crate only while its own has no load for it
             let next = order.next_place();
             let c = next
-                .or(Some(1 - order.crate_).filter(|&c| no_hauler_at(world, c)))
+                .or(Some(1 - order.crate_).filter(|&c| by.helps && no_hauler_at(world, c)))
                 .filter(|&c| !enough(order.crate_) && enough(c))
                 .unwrap_or(order.crate_);
             let there = stock(c);
@@ -489,28 +740,33 @@ fn plan(world: &mut World, i: usize) -> Do {
                 };
                 at + vec2(side * 36.0, 2.0)
             };
-            let waits = there == 0 || order.own && there < load;
-            if wrap.distance(pos, to) > if waits { near } else { 6.0 } {
-                return Do::Go(to);
-            }
-            if there == 0 {
-                Do::Nap(Nap::CrateEmpty)
-            } else if waits {
-                Do::Nap(if world.robots[i].made.is_some() {
+            let nap = if there == 0 {
+                Nap::CrateEmpty
+            } else if order.own && there < load {
+                if r.made.is_some() {
                     Nap::NotFull
                 } else {
                     Nap::NotTen
-                })
+                }
             } else {
-                Do::Go(to)
+                return Do::Go(to);
+            };
+            if wrap.distance(pos, to) > near {
+                Do::Wait(to)
+            } else {
+                Do::Nap(nap)
             }
         }
         Kind::Oiler => {
             if r.can == 0 {
                 world.robots[i].mate = None;
-                return Do::Go(world.forge_front());
+                return if by.begins {
+                    Do::Go(world.forge_front())
+                } else {
+                    Do::Nap(Nap::NobodyWorn)
+                };
             }
-            let mate = squeaky(world, i);
+            let mate = squeaky(world, i, by);
             world.robots[i].mate = mate.map(|j| world.robots[j].id);
             let Some(j) = mate else {
                 return Do::Nap(Nap::NobodyWorn);
@@ -544,7 +800,7 @@ const SQUEAKS: f32 = 0.3;
 
 /// The robot an oiler sees to next: the one it is after, as long as that still wants oil, or
 /// by its order the most worn or the nearest of those nobody else is after.
-fn squeaky(world: &World, i: usize) -> Option<usize> {
+fn squeaky(world: &World, i: usize, by: By) -> Option<usize> {
     let me = &world.robots[i];
     let wants = |j: usize| {
         let r = &world.robots[j];
@@ -552,12 +808,12 @@ fn squeaky(world: &World, i: usize) -> Option<usize> {
         r.kind != Kind::Oiler
             && r.trip.is_none()
             && r.wear > SQUEAKS
-            && me.order.crew.is_none_or(|kind| kind == r.kind)
+            && by.order.crew.is_none_or(|kind| kind == r.kind)
             && !world.robots.iter().any(taken)
     };
     let cost = |j: usize| {
         let r = &world.robots[j];
-        if me.order.own {
+        if by.order.own {
             world.globe().distance(me.pos, r.pos)
         } else {
             -r.wear
@@ -568,7 +824,7 @@ fn squeaky(world: &World, i: usize) -> Option<usize> {
         .and_then(|id| world.robots.iter().position(|r| r.id == id))
         .filter(|&j| wants(j))
         .or_else(|| {
-            all.filter(|&j| wants(j))
+            all.filter(|&j| by.begins && wants(j))
                 .min_by(|&a, &b| cost(a).total_cmp(&cost(b)))
         })
 }
@@ -657,7 +913,7 @@ pub fn step(world: &mut World, blocks: &[(Vec2, Vec2)], events: &mut Vec<Event>)
                     r.moving = 1.0;
                 }
             }
-            Do::Go(to) => go(world, i, blocks, to, pace),
+            Do::Go(to) | Do::Wait(to) => go(world, i, blocks, to, pace),
         }
     }
     apart(world);
@@ -727,7 +983,7 @@ fn go(world: &mut World, i: usize, blocks: &[(Vec2, Vec2)], to: Vec2, pace: f32)
     let mut speed = base * pace;
     if flies {
         // with the wind: always east, unless the way is up and down or nearly there
-        if r.order.wind && way.x < -40.0 {
+        if r.told().wind && way.x < -40.0 {
             way.x += wrap.w;
         }
         speed *= 1.0 + wind * (way.x / way.length());
@@ -789,12 +1045,7 @@ fn sown_with(world: &World, i: usize, tile: usize) -> Vec<usize> {
     let Some(make) = r.made else {
         return Vec::new();
     };
-    let ours = |t: usize| {
-        r.order.in_field(field_of(t))
-            || r.order
-                .next_place()
-                .is_some_and(|f| f as usize == field_of(t))
-    };
+    let ours = |t: usize| r.told().sees_to(field_of(t));
     let taken = |t: usize| {
         let after = |o: &Robot| o.kind == Kind::Planter && o.job == Some(t as u32);
         world.robots.iter().any(after)
@@ -853,8 +1104,8 @@ fn half_way(world: &mut World, i: usize, events: &mut Vec<Event>) {
                 } else {
                     row_of(tile)
                 };
-                let crop = r.order.plants(row, world.crops());
-                let quirks = if r.order.plants_quirky(row) {
+                let crop = r.told().plants(row, world.crops());
+                let quirks = if r.told().plants_quirky(row) {
                     world.lab.mix(crop)
                 } else {
                     crate::Quirks::NONE
@@ -899,7 +1150,7 @@ fn oil(world: &mut World, i: usize, events: &mut Vec<Event>) {
 fn finish(world: &mut World, i: usize, events: &mut Vec<Event>) {
     let wet = world.stays_wet();
     let r = &world.robots[i];
-    let (pos, order) = (r.pos, r.order);
+    let (pos, order) = (r.pos, *r.told());
     match r.kind {
         Kind::Waterer => {
             if let Some(tile) = r.job.map(|job| job as usize) {
@@ -907,7 +1158,11 @@ fn finish(world: &mut World, i: usize, events: &mut Vec<Event>) {
                 world.tiles[tile].wet = wet;
                 let r = &mut world.robots[i];
                 r.can = r.can.saturating_sub(1);
-                r.second ^= r.can == 0;
+                if r.can == 0 {
+                    // the next can is for its other order, and by turns for that one's places
+                    r.can_also = r.also.is_some() && !r.can_also;
+                    r.second ^= !r.can_also;
+                }
                 r.job = None;
                 events.push(Event::Watered {
                     by_hand: false,

@@ -826,6 +826,44 @@ pub fn build(world: &mut World, name: &str) {
                 return;
             }
         }
+        // chips for the robots' orders: the box just about to come, its first chip to be fitted,
+        // and a farm that looks after itself by them, with the page that says how
+        "chips_first" | "chips" | "smart" | "smart_page" | "smart_crew" => {
+            build(
+                world,
+                if name == "smart_crew" {
+                    "moss_crew"
+                } else {
+                    "meadow"
+                },
+            );
+            seen(world);
+            world.town.cogs = 14;
+            for told in ["then", "pups", "quirks", "build", "ring", "next_short"] {
+                world.lessons.skip(told);
+            }
+            if name != "chips_first" {
+                world.open_chips();
+                world.news = None;
+            }
+            if name.starts_with("smart") {
+                world.lessons.skip("chips");
+                smart(world);
+            }
+            world.farmer.pos = vec2(20.4 * T, 15.4 * T);
+            match name {
+                "chips" => {
+                    world.open_orders(Some(2), &mut Vec::new());
+                    world.choice.1 = world.robots[2].order.blanks(Kind::Planter).len() as u32;
+                    return;
+                }
+                "smart_page" => {
+                    world.open_orders(Some(2), &mut Vec::new());
+                    return;
+                }
+                _ => {}
+            }
+        }
         // the crew: at the bell with four robots ready, before the cave is cleared and after; its
         // page; and in a floor with them
         "bell" | "bell_deep" | "bell_bed" | "bell_page" | "moss_bell" | "moss_deep"
@@ -1327,6 +1365,47 @@ fn crew(world: &mut World) {
         }
         world.robots.push(r);
     }
+}
+
+/// The four that came with the rocket have chips, and a second order each or a rule: the planter
+/// evens out the two crops, the picker sorts them into a crate each and begins with what the
+/// rocket is short of, and the hauler goes first to the crate that is filling up.
+fn smart(world: &mut World) {
+    use crate::orders::{Order, Rule, Then, When};
+    let told = |what, field, crate_, when, so| Order {
+        what,
+        field,
+        crate_,
+        then: Some(Then::Rest),
+        rule: Some(Rule { when, so }),
+        ..Order::first(Kind::Picker)
+    };
+    let any = What::Either;
+    let orders = [
+        (told(any, 3, 0, When::Needed, false), None),
+        (
+            told(What::Berries, 3, 1, When::Rocket, true),
+            Some(told(What::Melons, 3, 0, When::Needed, false)),
+        ),
+        (
+            told(What::Berries, 3, 0, When::Rocket, true),
+            Some(told(What::Melons, 3, 0, When::Needed, false)),
+        ),
+        (
+            told(any, 0, 1, When::BlueCrate, true),
+            Some(Order {
+                then: Some(Then::Go(1)),
+                ..told(any, 0, 0, When::Needed, false)
+            }),
+        ),
+    ];
+    for (r, (order, also)) in world.robots.iter_mut().zip(orders) {
+        r.order = order;
+        r.also = also;
+        r.load = [0, 0];
+    }
+    // each crate with what the picker brings there
+    world.crates = [[6, 0], [0, 9]];
 }
 
 /// Four of those eight, oiled and with their seats on the crew's page.

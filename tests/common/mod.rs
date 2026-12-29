@@ -50,6 +50,7 @@ pub fn order(what: What, field: u8, pond: u8, crate_: u8, own: bool, wind: bool)
         wind,
         then: None,
         crew: None,
+        rule: None,
     }
 }
 
@@ -223,7 +224,7 @@ impl Bot {
             let Some(want) = want.or_else(|| self.builds.get(i - 4).map(|b| b.3)) else {
                 continue;
             };
-            for (b, &blank) in r.order.blanks(r.trade()).iter().enumerate() {
+            for (b, blank) in r.order.blanks(r.trade()).into_iter().enumerate() {
                 let (now, mut want) = (r.order, want);
                 if self.neighbor && i == 0 && w.town.told(Ask::EveryField).stage != Stage::Waiting {
                     want.field = 3;
@@ -236,6 +237,7 @@ impl Bot {
                     Blank::Own => now.own == want.own,
                     Blank::Wind => now.wind == want.wind,
                     Blank::Crew => now.crew == want.crew,
+                    Blank::When | Blank::So => want.rule.is_none() || now.rule == want.rule,
                     // it takes the word as it comes, unless it was told where
                     Blank::Then => want.then.is_none() || now.then == want.then,
                 };

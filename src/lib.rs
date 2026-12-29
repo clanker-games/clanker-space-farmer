@@ -13,6 +13,7 @@ mod build_art;
 mod cart;
 mod cave;
 mod cave_art;
+mod chips;
 mod crew;
 mod crew_page;
 mod crop_art;
@@ -100,6 +101,7 @@ pub use bosses::{Boss, LANDS, LIFTS, boss};
 pub use cart::{BIN, Cart, Rails, rails};
 pub use cave::{FLOORS, floor as floor_plan, floors, hole, lairs, toward};
 pub use cave_art::Ore;
+pub use chips::{Chip, Chips};
 pub use crew::{Crew, CrewPlan, EVERYWHERE, Errand, Leg, Refusal, Report, SEATS, Trip, Until};
 pub use crop_art::{CROPS, Crop, RIPE};
 pub use decor::{
@@ -131,7 +133,7 @@ pub use life::{
     Where, evenings::CUSHION, evenings::UNVEILED, rounds::MAILBOX, rounds::SECRET,
 };
 pub use moths::Moth;
-pub use orders::{Blank, Order, Then, Trade, What};
+pub use orders::{Blank, Order, Rule, Then, Trade, What, When};
 pub use parts::{Body as RobotBody, COATS, Make, Mover, PARTS, Part as RobotPart};
 pub use pest_art::{Antic, Vermin};
 pub use pests::{Pest, WAVES, lot, waves};
@@ -308,6 +310,9 @@ pub struct Tuning {
     pub balloon_pace: f32,
     pub balloon_chore: f32,
     pub weld_lasts: [f32; 2],
+    pub chips_at: u32,
+    pub chips: [u32; 2],
+    pub chip_prices: [u32; 2],
     pub lab_at: u32,
     pub dropper_speed: f32,
     pub big_slow: f32,
@@ -854,6 +859,11 @@ pub enum Event {
     MillUp,
     /// A robot is parts again.
     TookApart,
+    /// The box of chips is there.
+    ChipsCame,
+    Fitted {
+        chip: Chip,
+    },
     /// A robot was oiled by another.
     Greased {
         x: f32,
@@ -1338,6 +1348,7 @@ pub enum News {
     Unveiled,
     LabOpened,
     ForgeOpened,
+    ChipsCame,
     Built(u8),
     FloorCleared {
         floor: u32,
@@ -1518,7 +1529,9 @@ impl World {
     pub(crate) fn learn_then(&mut self) {
         self.knows_then = true;
         for r in &mut self.robots {
-            r.order.then = r.order.then.or(Some(Then::Rest));
+            for order in std::iter::once(&mut r.order).chain(&mut r.also) {
+                order.then = order.then.or(Some(Then::Rest));
+            }
         }
     }
 
@@ -1905,6 +1918,7 @@ impl Game for World {
                 Event::PupCame { n } => News::Pup(n),
                 Event::LabOpened => News::LabOpened,
                 Event::ForgeOpened => News::ForgeOpened,
+                Event::ChipsCame => News::ChipsCame,
                 Event::Built { name } => News::Built(name),
                 Event::FloorCleared { floor, cogs } => News::FloorCleared { floor, cogs },
                 // the report itself says how it went
@@ -2044,6 +2058,8 @@ impl Game for World {
                 | Event::Built { .. }
                 | Event::MillUp
                 | Event::TookApart
+                | Event::ChipsCame
+                | Event::Fitted { .. }
                 | Event::FoundOut { .. }
                 | Event::Spliced { .. }
                 | Event::Mixed { .. }
@@ -2269,7 +2285,9 @@ impl Game for World {
             Event::LetterRead { .. } => "letter",
             Event::StarFell { .. } => "star",
             Event::Hammer { .. } => "clank",
-            Event::LabOpened | Event::ForgeOpened | Event::Built { .. } => "news",
+            Event::LabOpened | Event::ForgeOpened | Event::ChipsCame | Event::Built { .. } => {
+                "news"
+            }
             Event::MillUp | Event::Wheeled { .. } => "spin",
             Event::HoseTaken { .. } => "take_up",
             Event::HoseDropped { .. } => "put_away",
@@ -2281,6 +2299,7 @@ impl Game for World {
             Event::LampBought { .. } => "paid",
             Event::Lensed { .. } => "closer",
             Event::TookApart => "clank",
+            Event::Fitted { .. } => "plink",
             Event::Greased { .. } => "oil",
             Event::FoundOut { .. } | Event::Spliced { .. } => "closer",
             Event::LensOpened => "gulp",

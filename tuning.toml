@@ -93,6 +93,11 @@ balloon_pace = 1.95        # a balloon's pace, which goes over everything
 balloon_chore = 0.58       # and how quick at its job
 weld_lasts = [0.5, 1.6]    # how many times robot_life a botched weld lasts, and a perfect one
 
+# Chips for a robot's orders: the first adds "only when", the second a whole second order.
+chips_at = 40              # how many crops in the rocket bring the box, once it has flown somewhere
+chips = [2, 1]             # how many of each lie in it
+chip_prices = [3, 6]       # cogs for each more
+
 # Decorations.
 box_at = 34                # how many crops in the rocket bring the first box of them
 

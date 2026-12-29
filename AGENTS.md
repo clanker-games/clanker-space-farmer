@@ -1,6 +1,6 @@
 # Space Farmer
 
-A game on Clanker Engine, a 2D engine in Rust made for AI agents: everything is code or plain data, and every frame can be run, read, drawn and checked headless. You farm five planets that wrap round, a tiny one, a middling one, a large one with the town on it, a dry one with one well and a dark one with lamps, fly between them as often as you like, by hand at first, wake four small robots that take orders written as sentences, and build more of your own from parts. `docs/plan.md` says what this first playable is for and what is still open.
+A game on Clanker Engine, a 2D engine in Rust made for AI agents: everything is code or plain data, and every frame can be run, read, drawn and checked headless. You farm five planets that wrap round, a tiny one, a middling one, a large one with the town on it, a dry one with one well and a dark one with lamps, fly between them as often as you like, by hand at first, wake four small robots that take orders written as sentences, and build more of your own from parts. Chips make their orders go deeper. `docs/plan.md` says what this first playable is for and what is still open.
 
 ## Tools
 
@@ -18,6 +18,12 @@ A game on Clanker Engine, a 2D engine in Rust made for AI agents: everything is 
 - `src/lib.rs`: `World`, `Tuning`, `Event`, the scenes and which sound an event plays.
 - `src/planet.rs`: the wrap (`Wrap::delta`, `norm`, `copies`), and where the fields, ponds, crates, rocks and trees are, one `Places` for each planet, each with a size of its own: ask `World::map()`, never a number of tiles. Never subtract two places by hand: the shortest way may lie over an edge.
 - `src/farm.rs`: the tiles, the farmer's chores (`World::chore` is what A would do here), the tractor and the plow. `src/robots.rs`: how each robot reads its order. `src/orders.rs`: the orders as sentences with blanks. `src/panel.rs`: the page where they are filled in. `src/weld.rs`: the weld.
+- Chips, which make an order go deeper:
+  - `src/chips.rs`: the box, `Forge::chips`, which comes once the rocket has flown (`chips_due`), what a chip costs and how it is fitted. That a robot has one is told by its orders alone (`Robot::has_chip`): `Order::rule` is there with a maybe chip, "only when", and `Robot::also`, the second order, with an also chip. A robot without either goes the way it went before there were any: `plan` in `src/robots.rs` calls `plan_by` straight.
+  - A `Rule` is a `When` and one of two ways it has to be. To add one: a name in `When`, who is offered it in `When::all`, its words in `Order::words`, when it holds in `World::is_time`, what a robot says meanwhile in `Nap::says`, and a line in `help` in `src/panel.rs`. A rule holds back what begins: a job begun is ended, and what a robot carries is delivered.
+  - Ask `Robot::told` for the order it goes by just now and `Robot::orders` for all it was told, never `Robot::order` alone. `World::is_short_of` is what the rocket is short of.
+  - The page (`src/panel.rs`) is as many robots to a page as fit by their chips alone (`heights`), never by their words, so nothing jumps while a blank is turned. `Spot` is what can be chosen there.
+  - Starts: `chips_first` a farm the box is about to come to, `chips` the page with the box there and nothing fitted, `smart` and `smart_crew` a farm on Cushion that goes by them, `smart_page` its orders. Tests: `tests/smart.rs`, where `a_farm_evens_out -- --nocapture` prints what five farms bring in by the old orders and by these, and `START=dry N=160 ... search -- --ignored --nocapture` sets them against random old ones.
 - `src/kept.rs`: what a save keeps. A new field of the farm that a player would miss goes in `Kept` too, with `#[serde(default)]` once a release is out.
 - A crop's place in its planet's pair, `Crop::index`, is its place in the cargo, a basket and a crate. Loop over `World::crops()`, and ask `World::goal`, `can_room` and `basket_room`, not the tuning.
 - The town, on the strip past the long row, over the top edge of the planet:

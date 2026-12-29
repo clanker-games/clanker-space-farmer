@@ -48,6 +48,8 @@ pub struct Forge {
     /// The tile the plow is over, and what a poor hopper has saved up toward the next seed.
     pub over: u32,
     pub spilt: f32,
+    #[serde(default)]
+    pub chips: crate::Chips,
 }
 
 /// What lies on the bench, and what its page last said.
@@ -417,6 +419,9 @@ impl World {
             Part::Tool(r.kind),
         ] {
             self.forge.drawers[part.index()] += 1;
+        }
+        for chip in crate::Chip::ALL {
+            self.forge.chips.spare[chip as usize] += u32::from(r.has_chip(chip));
         }
         let c = self.crate_at(r.pos);
         for (there, n) in self.crates[c].iter_mut().zip(r.load) {

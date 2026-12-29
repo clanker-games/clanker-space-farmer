@@ -194,6 +194,20 @@ const THEN: Lesson<World> = Lesson::new(
     )],
 );
 
+const CHIPS: Lesson<World> = Lesson::new(
+    "chips",
+    |w| w.forge.chips.open && w.robots.iter().all(|r| r.ordered) && !w.full(),
+    &[Step::new(
+        "chips_fit",
+        "A robot can take a chip now. Press {start} and pick one beside its picture",
+        // who wants none of it is not asked for ever
+        |w| {
+            let fitted = |r: &crate::Robot| crate::Chip::ALL.iter().any(|&chip| r.has_chip(chip));
+            w.everybody().any(fitted) || w.cargo[0] + w.cargo[1] >= w.tuning.chips_at + 60
+        },
+    )],
+);
+
 const NEXT_ORDERS: Lesson<World> = Lesson::new(
     "next_orders",
     |w| w.planet > 0,
@@ -444,8 +458,12 @@ const NEXT_SHORT: Lesson<World> = Lesson::new(
         "That is enough bellvines. Press {start} and have only pinkroots planted",
         |w| {
             let planter = w.robots.iter().find(|r| r.kind == Kind::Planter);
-            planter.is_none_or(|r| r.order.what == crate::What::Berries && !r.order.own)
-                || w.cargo[1] >= w.goal()
+            planter.is_none_or(|r| {
+                // or it sees to that by itself
+                let ruled =
+                    |o: &crate::Order| o.rule.is_some_and(|r| r.when == crate::When::Rocket);
+                r.order.what == crate::What::Berries && !r.order.own || r.orders().any(ruled)
+            }) || w.cargo[1] >= w.goal()
         },
     )
     .marker(|w| robot(w, Kind::Planter))],
@@ -898,6 +916,7 @@ pub const LESSONS: &[Lesson<World>] = &[
     DARK_CROPS,
     NEXT_SHORT,
     THEN,
+    CHIPS,
     TRACTOR_DAY,
     MAIL,
     MINES,
