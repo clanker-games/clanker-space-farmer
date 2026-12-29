@@ -640,14 +640,19 @@ pub fn build(world: &mut World, name: &str) {
                 // outside, as a load comes up
                 world.den = None;
                 world.go(Scene::Farm);
-                world.farmer.pos = world.mouth().expect("a cave") + vec2(-110.0, 50.0);
+                world.farmer.pos = world.mouth().expect("a cave") + vec2(120.0, 130.0);
+                world.cam = world.farmer.pos + vec2(0.0, -30.0);
+                world.lessons.skip("quirks");
+                seen(world);
+                world.news = None;
+                world.mine.ore = [14, 16, 10, 0];
                 let flight = world.tuning.balloon_flight;
                 world.mine.balloon.up = Some(crate::Load {
                     floor: 0,
                     rig: 2,
                     ore: heaps[2].0,
                     n: world.tuning.balloon_load / 2,
-                    spent: flight - 10.0,
+                    spent: flight - 5.6,
                 });
                 return;
             }
