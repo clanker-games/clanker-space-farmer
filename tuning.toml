@@ -3,9 +3,17 @@
 start = "title"            # where the game starts: "title", "farm", or a name in src/scenarios.rs
 wrap = "hexagon"           # how the planet's edges meet: "hexagon" or "square"
 
-# What fills the rocket: this many of each crop. It ends the game.
+# What fills a rocket: this many of each crop. The first one filled opens the star map.
 goal = 120
-next_goal = 160            # the same on the second planet, where the robots work from the start
+next_goal = 160            # the same on Cushion
+main_goal = 200            # and on the main one
+dry_goal = 180             # and on Biscuit, the dry one
+dark_goal = 180            # and on Nightcap, the dark one
+hold = [40, 20]            # crops a flight takes along, and how many more for each further rocket filled
+# The rocket's pups, small rockets that fly loads by themselves: one for each rocket filled.
+pup_load = 20              # crops one carries at a time
+pup_flight = 15.0          # seconds from one planet to another
+pup_until = [40, 80, 160]  # how many of a crop one can be told to stop at
 # How many crops in the rocket wake the waterer, the picker, the planter and the hauler.
 wakes = [8, 24, 45, 70]
 
@@ -20,7 +28,7 @@ big_can = 12               # tiles the big can waters
 big_can_at = 100           # how many crops in the rocket earn the big can; the last robot wakes at 70
 basket = 8                 # crops the farmer carries
 big_basket = 16            # crops the big basket carries
-big_basket_at = 80         # how many crops in the rocket earn it, on the second planet
+big_basket_at = 80         # how many crops in the rocket earn it, on any planet but the first
 
 # Crops.
 stage = 9.0                # seconds a crop needs, wet, for each of its four stages
@@ -30,6 +38,27 @@ reseed = 14.0              # seconds until a ripe crop drops a seed on an empty 
 # The second planet's crops.
 vine_picks = 3             # times a bellvine is picked before it is spent
 root_stage = 15.0          # seconds a pinkroot needs for each stage; it never needs water
+
+# The dry planet: its crops, and its water. One watering is one tile's worth.
+bulb_keeps = 2.5           # how many times as long a watering lasts a tealbulb; a rusttip dries twice as fast
+tip_reseed = 5.0           # seconds until a ripe rusttip seeds an empty tile beside it
+hose = 15.0                # tiles a hose reaches, from the tower or from a tap that has water
+tower_holds = 80.0         # waterings the tower holds
+pump = [1.6, 3.0, 5.0, 8.0]# waterings the pump lifts in a second, with each of its wheels
+wheels = [12, 24, 40]      # cogs for each larger wheel
+
+# The dark planet, where a crop grows only by light, and sleeps without it.
+lamps = 4                  # lamps that hang in the rack from the start
+lamp_reach = [150.0, 100.0]# how far a lamp's light reaches, to the sides and up and down
+lamp_prices = [4, 4, 5, 5, 6, 6, 8, 8, 10, 10] # cogs for each lamp more
+lamp_stroll = 3.5          # tiles a strolling lamp goes to either side
+lamp_speed = 34.0          # pixels a second it goes
+beam_round = 11.0          # seconds the lighthouse takes to look all the way round
+beams = [150.0, 200.0, 255.0, 315.0] # how far its light reaches where it falls, with each of its lenses
+lenses = [14, 26, 42]      # cogs for each larger lens
+leek_keeps = 12.0          # seconds a moonleek goes on growing by the light it has soaked up
+tip_two = 1.8              # how many times as fast a bluetip grows under two lights
+own_light = 0.5            # how fast a glowing crop grows with no light but its own
 
 # Robots, in the order waterer, picker, planter, hauler.
 robot_speed = [130.0, 120.0, 104.0, 150.0]
@@ -42,7 +71,117 @@ wind = 0.4                 # how much faster the hauler flies east, and slower w
 robot_life = 260.0         # seconds of walking until a robot is worn out
 wear_slows = 0.45          # how much slower a worn out robot is; it never stops
 
+# Robots built from parts, at the bench. Three numbers are for the thimble, the tin and the barrel.
+bench_at = 90              # how many crops in the rocket open its box
+power = 3                  # robots of parts a planet has light for
+mills = [10, 14, 18, 24, 30] # cogs for each windmill, which gives light for one more
+# Cogs for a part that is not in its drawer: the three bodies; legs, wheel, spring, balloon;
+# spout, gloves, drill, hooks, oil can.
+part_prices = [2, 3, 5, 2, 3, 3, 5, 3, 3, 3, 3, 4]
+built_speed = 125.0        # pixels a second
+body_carries = [4, 9, 20]  # tiles of water, or crops
+body_sows = [1, 2, 3]      # tiles a planter plants at once
+body_oils = [2, 5, 10]     # robots oiled before it goes back for more
+body_pace = [1.4, 1.0, 0.75]# how fast it goes
+body_hands = [1.3, 1.0, 0.85]# and how quick it is at its job
+legs_last = 1.7            # how many times as long legs go without oil
+wheel_open = 1.4           # a wheel's pace on open ground
+wheel_beds = 0.75          # and in the beds
+spring_pace = 0.7          # a spring's pace
+spring_chore = 2.6         # and how many times as quick it is at its job
+balloon_pace = 1.95        # a balloon's pace, which goes over everything
+balloon_chore = 0.58       # and how quick at its job
+weld_lasts = [0.5, 1.6]    # how many times robot_life a botched weld lasts, and a perfect one
+
+# Decorations.
+box_at = 34                # how many crops in the rocket bring the first box of them
+
 # The tractor.
 drive_speed = 210.0
+road_speed = 330.0         # the tractor on the road to town, with its plow up
 weld_tiles = 40.0          # tiles a perfect weld plows before it cracks again: once round is 32
 torch_speed = 300.0        # how fast the arrow keys move the torch
+
+# The town.
+folk_speed = 46.0          # how fast its people stroll
+day = 200.0                # seconds a day of theirs lasts, night and all; it stands still while nobody plays
+night = 1.0                # how dark the night is: 0 leaves it as light as noon
+# What Burr asks for the boots, the grease, the rods, the boards and the ribbon, in cogs.
+prices = [30, 25, 25, 20, 10]
+boots = 1.2                # how much faster the boots walk
+grease = 0.5               # how fast greased robots wear out, against 1 without
+rods = 1.5                 # how much longer a weld with the strong rods holds
+boards = 20                # crops a crate holds more with the boards
+
+# Inside the houses.
+pie_crops = 2              # how many of each crop a pie takes
+pie_lasts = 120.0          # seconds a warm pie lasts, eaten at once
+pie_quick = 1.6            # how many times as quick chores by hand are meanwhile
+pan_every = 90.0           # seconds until Burr has another pan to mend
+pan_pay = 5                # cogs for a pan mended without a gap or a burn
+postage = 1                # cogs to mail everything picked to the rocket
+oil_all = 4                # cogs to have Gasket oil every robot
+overalls = 8               # cogs for overalls of another color
+
+# The market stall.
+wish = 150.0               # seconds one crop is wanted, then the other
+stall_sells = 4            # how many of a crop are sold at a time
+stall_pays = [2, 3]        # the cogs for that: for a crop nobody much wants, and for the wanted one
+stall_swaps = [3, 2]       # so many of one crop for so many of the other
+stall_crate = 7            # cogs for two of each crop
+stall_far = [4, 8]         # so many crops from another planet, and the cogs for them
+stall_quirky = [3, 6]      # so many crops with the quirk of the hour, and the cogs for them
+
+# The cave, its small ones and its brute.
+hearts = 5                 # blows the farmer can take before he throws them out
+nipper_hits = 2            # hits a crab from the walls takes; on its back one is enough
+flapper_hits = 1           # and a bat
+pest_speed = 105.0         # how fast the crabs come; the bats a third faster
+hopper_hits = 2            # hits a young toad takes; on its belly one is enough, and a digger has to come up first
+pest_rest = [1.1, 0.95, 0.9, 0.9] # seconds on each planet from one going for you to the next
+# Hits the brute can take on Pebble and Cushion, the mole on Roundabout and the toad on Biscuit. One
+# while his claws stick, he is up or she lies there counts for two.
+brute_hits = [30, 36, 36, 40]
+brute_speed = 80.0         # how fast he comes; past half his hits a third faster
+brute_hears = 330.0        # how near he lets you come before he wakes
+mole_speed = 165.0         # how fast the mole goes under the ground; past half his hits a third faster
+ram = 8                    # hits the cart does to the mole, and a spout to the toad
+ram_holds = 1.6            # and seconds they then lie there longer
+cart_speed = 300.0         # how fast the cart runs until the old mine is cleared
+cart_calm = 105.0          # and how fast once it carries ore
+cart_room = 10             # ore it carries at a time
+cart_pile = 60             # ore it piles up by the rock at most while you're on another planet
+spring = 2.5               # waterings a second the spring adds to Biscuit's tower once it runs free
+lake_fills = 45.0          # seconds the lake there then needs to fill
+pull = 5.0                 # seconds an extractor needs for one ore
+glass = 10                 # ore its glass holds
+boons = [12, 12, 8]        # shards, embers and curls that have to be carried out for what each does
+shard_wet = 1.5            # how much longer crops then stay wet
+ember_pace = 1.25          # how much faster robots then walk
+curl_pace = 1.4            # how much faster robots then do a chore
+
+# The floors below the cave, and the robots who go down there. Three numbers are for the thimble,
+# the tin and the barrel, four for legs, a wheel, a spring and a balloon.
+roller_hits = 3            # hits through its shell a roller takes; on its back one is enough
+bed_hits = [40, 48]        # hits the brute takes in his bedroom on each planet
+deep_cogs = [12, 20]       # cogs that lie about in the cellar and under his bed
+deep_boons = [40, 40, 30]  # shards, embers and curls, all told, for a second step of what each does
+deep_wet = 2.0             # how much longer crops then stay wet
+deep_pace = 1.4            # how much faster robots then walk
+deep_hands = 1.7           # how much faster robots then do a chore
+ore_a_cog = 5              # and once an ore has done all that, how many of it make a cog
+body_hearts = [3, 4, 6]    # blows a robot can take
+cave_pace = [1.0, 1.3, 0.8, 1.45]# how fast it gets about down there
+cave_hands = [1.0, 0.9, 1.45, 0.8]# and how quick it is with its tool
+hook_holds = 0.9           # seconds a crate hook keeps his claws in the ground
+pockets = 3                # ore a robot without crate hooks carries; with them as much as crops
+
+# The biology table, and the quirks it gives crops.
+lab_at = 60                # how many crops in the rocket open its box
+dropper_speed = 330.0      # how fast the arrow keys move the dropper under the lens
+big_slow = 1.4             # how much longer a big crop needs for each stage; it counts for two
+hasty = 1.7                # how many times as fast a hasty one grows
+thrifty = 3.0              # how many times as long a watering lasts a thrifty one
+sung = 1.35                # how many times as fast a robot works that is sung to
+stroll_after = 4.0         # seconds a strolling one stays once it is ripe
+stroll_speed = 66.0        # pixels a second it walks

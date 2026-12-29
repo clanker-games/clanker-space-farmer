@@ -17,6 +17,9 @@ impl Act {
         match self {
             Act::Fill | Act::Tip | Act::Load => 0.5,
             Act::Oil => 0.7,
+            Act::Hurt => 0.55,
+            // as long as `den.rs` leaves the farmer lying
+            Act::Down => 2.6,
             _ => 0.42,
         }
     }
@@ -78,6 +81,7 @@ impl World {
         self.fx.retain(|fx| fx.age < fx.life());
         self.farmer.tick();
         self.tractor.tick();
+        self.tick_town();
         for r in &mut self.robots {
             r.tick();
         }
@@ -119,7 +123,7 @@ impl World {
     }
 
     pub(crate) fn add(&mut self, mote: Mote, at: Vec2, late: f32) {
-        let at = self.tuning.wrap.norm(at);
+        let at = self.globe().norm(at);
         self.fx.push(Fx {
             mote,
             at,
@@ -169,12 +173,13 @@ impl World {
     }
 
     /// A picked crop: it holds on to the ground until the farmer's tug, then flies.
-    pub(crate) fn pull(&mut self, crop: crate::Crop, at: Vec2) {
+    pub(crate) fn pull(&mut self, crop: crate::Crop, quirks: crate::Quirks, at: Vec2) {
         let mote = Mote::Crop {
             crop,
             to: Fly::Farmer,
             late: 0.2,
             rooted: true,
+            quirks,
         };
         self.fx.push(Fx { mote, at, age: 0.0 });
         self.clods(at, 5, 0.2);

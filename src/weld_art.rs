@@ -2,7 +2,8 @@
 
 use crate::letters::{self, Face};
 use crate::pen::{pal::*, *};
-use crate::weld::{BURNT, GAP, SEAM};
+use crate::town_art::{COPPER, COPPER_L, COPPER_S};
+use crate::weld::{BURNT, GAP};
 use crate::{World, weld::Weld};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
@@ -14,7 +15,14 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let t = (world.clock / 5) as f32 / 12.0;
     let mut p = Pen::new(d, t);
     p.tag("weld", 0);
-    hood(&mut p, k, t);
+    if let Some(make) = &k.robot {
+        crate::forge_art::close_up(&mut p, k, make);
+    } else if k.pan {
+        frying_pan(&mut p, t);
+    } else {
+        hood(&mut p);
+    }
+    watches(&mut p, k, t);
     seam(&mut p, k);
     steam(&mut p, k, t);
     for pass in 0..2 {
@@ -36,7 +44,43 @@ pub fn draw(world: &World, d: &mut DrawList) {
     gauge(world, &mut p, k);
 }
 
-fn hood(p: &mut Pen, k: &Weld, t: f32) {
+/// One of Burr's pans, face down on the bench: it is as worried as the tractor.
+fn frying_pan(p: &mut Pen, t: f32) {
+    p.d.clear(WOOD);
+    for (i, y) in [92.0, 268.0, 452.0, 628.0].into_iter().enumerate() {
+        let x = i as f32 * 90.0;
+        p.path(&[vec2(-20.0, y), vec2(1300.0, y + 6.0)], 6.0, WOOD_S);
+        p.line(
+            &[
+                (x + 60.0, y + 60.0),
+                (x + 160.0, y + 48.0),
+                (x + 270.0, y + 62.0),
+            ],
+            5.0,
+            WOOD_S,
+        );
+    }
+    // the handle, off to the corner
+    p.path(&[vec2(1010.0, 160.0), vec2(1400.0, -60.0)], 112.0, INK);
+    p.path(&[vec2(1010.0, 160.0), vec2(1400.0, -60.0)], 96.0, BROWN);
+    p.path(&[vec2(1040.0, 126.0), vec2(1400.0, -78.0)], 14.0, WOOD);
+    let rim = p.sh1(COPPER, 7.0, ell_n(640.0, 372.0, 590.0, 420.0, 0.0, 90));
+    p.shade(COPPER_S, &rim, &ell_n(690.0, 560.0, 600.0, 300.0, 0.0, 60));
+    p.sh1(COPPER_L, 6.0, ell_n(640.0, 372.0, 520.0, 356.0, 0.0, 90));
+    // a shine that slides as the bench is leaned on
+    let slip = trig::sin(t * 1.2) * 8.0;
+    p.line(
+        &[
+            (196.0 + slip, 330.0),
+            (232.0 + slip, 236.0),
+            (320.0 + slip, 150.0),
+        ],
+        20.0,
+        GLOVE,
+    );
+}
+
+fn hood(p: &mut Pen) {
     p.d.clear(RED);
     p.fill_a(
         Color::hex(0xe8745c),
@@ -69,52 +113,6 @@ fn hood(p: &mut Pen, k: &Weld, t: f32) {
             0.17,
         ),
     );
-    // the eyes: it watches, and does not like it
-    let look = ((k.torch.x - 640.0) / 420.0).clamp(-1.0, 1.0);
-    let happy = k.done > 0;
-    // mended, it jumps for joy
-    let joy = wobble(k.done as f32 / 70.0, 3.0) * if happy { 1.0 } else { 0.0 };
-    // and until then it winces whenever the flame is on it
-    let wince = if k.on { trig::sin(t * 60.0) * 2.0 } else { 0.0 };
-    for x in [548.0, 734.0] {
-        let x = x + wince;
-        p.eye_ink(
-            x,
-            74.0 - joy * 26.0,
-            84.0 * (1.0 - joy * 0.22),
-            108.0 * (1.0 + joy * 0.3),
-            (look, 0.75),
-            if happy { 1.0 } else { 0.86 },
-            8.0,
-        );
-        if !happy {
-            // a worried lid
-            let lid = clipped(&ell(x, 74.0, 88.0, 99.0), &ell(x, -46.0, 130.0, 88.0));
-            p.fill(
-                INK,
-                &clipped(&ell(x, 74.0, 88.0, 99.0), &ell(x, -40.0, 130.0, 90.0)),
-            );
-            p.fill(RED_S, &lid);
-        }
-    }
-    if !happy {
-        for (i, x) in [380.0, 900.0].into_iter().enumerate() {
-            let y = 40.0 + (t * 0.6 + i as f32 * 0.5).fract() * 80.0;
-            p.sh1(
-                Color::hex(0xa7dbea),
-                5.0,
-                blob(
-                    &[
-                        (x, y),
-                        (x + 15.0, y + 32.0),
-                        (x, y + 48.0),
-                        (x - 15.0, y + 32.0),
-                    ],
-                    0.2,
-                ),
-            );
-        }
-    }
     for x in [60.0, 200.0, 1080.0, 1220.0] {
         for y in [232.0, 566.0] {
             p.sh1(Color::hex(0xb94330), 5.0, ell(x, y, 19.0, 19.0));
@@ -147,9 +145,64 @@ fn hood(p: &mut Pen, k: &Weld, t: f32) {
     );
 }
 
+/// The eyes of what is welded: it watches, and does not like it.
+fn watches(p: &mut Pen, k: &Weld, t: f32) {
+    let look = ((k.torch.x - 640.0) / 420.0).clamp(-1.0, 1.0);
+    let happy = k.done > 0;
+    // mended, it jumps for joy
+    let joy = wobble(k.done as f32 / 70.0, 3.0) * if happy { 1.0 } else { 0.0 };
+    // and until then it winces whenever the flame is on it
+    let wince = if k.on { trig::sin(t * 60.0) * 2.0 } else { 0.0 };
+    for x in [548.0, 734.0] {
+        let x = x + wince;
+        p.eye_ink(
+            x,
+            74.0 - joy * 26.0,
+            84.0 * (1.0 - joy * 0.22),
+            108.0 * (1.0 + joy * 0.3),
+            (look, 0.75),
+            if happy { 1.0 } else { 0.86 },
+            8.0,
+        );
+        if !happy {
+            // a worried lid
+            let lid = clipped(&ell(x, 74.0, 88.0, 99.0), &ell(x, -46.0, 130.0, 88.0));
+            p.fill(
+                INK,
+                &clipped(&ell(x, 74.0, 88.0, 99.0), &ell(x, -40.0, 130.0, 90.0)),
+            );
+            let color = match &k.robot {
+                Some(make) => crate::build_art::COATS[make.coat as usize][1],
+                None if k.pan => COPPER_S,
+                None => RED_S,
+            };
+            p.fill(color, &lid);
+        }
+    }
+    if !happy {
+        for (i, x) in [380.0, 900.0].into_iter().enumerate() {
+            let y = 40.0 + (t * 0.6 + i as f32 * 0.5).fract() * 80.0;
+            p.sh1(
+                Color::hex(0xa7dbea),
+                5.0,
+                blob(
+                    &[
+                        (x, y),
+                        (x + 15.0, y + 32.0),
+                        (x, y + 48.0),
+                        (x - 15.0, y + 32.0),
+                    ],
+                    0.2,
+                ),
+            );
+        }
+    }
+}
+
 fn seam(p: &mut Pen, k: &Weld) {
     p.tag("seam", 0);
-    let open = |i: usize| 14.0 * trig::sin(i as f32 / SEAM as f32 * PI).abs().sqrt();
+    let last = k.points.len() as f32 - 1.0;
+    let open = |i: usize| 14.0 * trig::sin(i as f32 / last * PI).abs().sqrt();
     let up: Vec<Vec2> = k
         .points
         .iter()
@@ -169,7 +222,12 @@ fn seam(p: &mut Pen, k: &Weld) {
     p.path(&rim, 10.0, INK);
     p.fill(DEEP, &crack);
     let shine: Vec<Vec2> = up.iter().map(|&q| q - vec2(0.0, 9.0)).collect();
-    p.path(&shine, 4.0, Color::hex(0xf0927b));
+    let lit = if k.pan || k.robot.is_some() {
+        GLOVE
+    } else {
+        Color::hex(0xf0927b)
+    };
+    p.path(&shine, 4.0, lit);
     let size = |m: f32| (9.0 + m.sqrt() * 9.0).min(24.0);
     let color = |m: f32| {
         if m < GAP {
@@ -381,10 +439,24 @@ fn gauge(world: &World, p: &mut Pen, k: &Weld) {
             30.0,
             CREAM,
             5.0,
-            &format!(
-                "It will hold for {tiles} tiles of plowing. Once round is {}.",
-                crate::RING
-            ),
+            &if k.robot.is_some() {
+                let new = world.robots.last();
+                let name = new.and_then(|r| r.made).map_or("It", |make| make.name());
+                let life = new.map_or(0.0, |r| world.lasts(r)) / 60.0;
+                if new.is_some_and(|r| r.kind == crate::Kind::Oiler) {
+                    format!("{name} holds together, and never wants for oil.")
+                } else {
+                    format!("{name} goes {life:.0} minutes between oilings.")
+                }
+            } else if k.pan {
+                let pay = world.pan_pays(k.clean());
+                format!("Good for a hundred breakfasts. Burr pays {pay} cogs.")
+            } else {
+                format!(
+                    "It will hold for {tiles} tiles of plowing. Once round is {}.",
+                    world.map().ring()
+                )
+            },
         );
         return;
     }

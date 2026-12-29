@@ -17,8 +17,59 @@ v0.3, dated today, and commits nothing. -->
 - Late in the game the rocket gives you a big gold watering can, which waters twice as many tiles before it runs dry.
 - Weld the cracked tractor, and plow a furrow that meets its own start.
 - Fill the rocket with both crops and lift off.
-- The rocket flies on to a second, mossy planet, laid out its own way. Bellvines there grow back after a picking, pinkroots never need water, and your robots want new orders for both.
-- A big basket is waiting on the second planet.
+- Five planets: tiny Pebble, mossy Cushion, dry Biscuit, dark Nightcap, and Roundabout, the largest, where the town is a real walk down the road. Take the tractor.
+- Biscuit has no pond. A pump fills a water tower there, and you walk a hose from it to the head of a row: from then on that row waters itself. Go on from tap to tap until the whole farm does, and buy the pump a larger wheel when the tower runs low.
+- Tealbulbs and rusttips grow only on Biscuit. A tealbulb keeps its water for ages, and rusttips creep along a row by themselves.
+- It is always night on Nightcap, and crops grow only by lamplight. The rest sleep where they stand, and nothing is lost. Take lamps off a rack and stand them by your rows, or send one strolling along a row on its three legs. A lighthouse looks round over one of the fields by itself, and larger lenses light more of it.
+- Bluetips and moonleeks grow only on Nightcap. A bluetip hurries under two lamps, and a moonleek soaks light up and grows on by it for a while.
+- Once a rocket is full, it flies wherever you like, there and back, as often as you like, with a load of crops.
+- Your farms keep running while you're on another planet. Pick which robots stay before you fly: they plant, water, pick and haul on their own, and Biscuit's pipes water as ever. The star map and a sign in the corner say how each farm is doing.
+- Robots who stay help out in fields nobody was told to look after, oil each other before you come home, and tell you what they brought in.
+- The star map shows the planets as they look from space, turning slowly: Pebble with its craters, Cushion under its clouds, Biscuit cracked and red, Nightcap with its glowing mushrooms and a striped cap on, and Roundabout with its hills and the lamps of the town lit on the night side. Each farm is a green patch that grows as you plant.
+- Your rocket has pups! One small rocket comes along for each rocket you fill, and carries crops from planet to planet by itself while you farm. Give it a route by filling in a sentence, at its landing ring or on the star map.
+- Some crops grow on one planet only. Limestalks bear two and drink for two, cloudberries hurry after dark, and neighbors ask for what does not grow at home.
+- A home of your own on each planet, under a big hat. Decorate each its own way, and pick the paper and the floor.
+- Things to find on the way: a windmill, a robot fast asleep, a lake with ducks, a giant kettle, singing stones, a stone arch, a boat on a dry lake, a hill asleep in a nightcap and more.
+- Cushion is laid out its own way. Bellvines there grow back after a picking, pinkroots never need water, and your robots want new orders for both.
+- A big basket is waiting on whichever planet you fill next.
+- There is a town on the largest planet, and neighbors on every one: Auntie Crumb bakes, Burr mends and sells, Dash brings the mail, Gasket is retired, and Blip lives in a melon.
+- They ask for favors, thirty four in all on five planets, and pay in cogs. Burr's shelf has springy boots, good grease, strong rods, crate boards and a blue ribbon.
+- The town has days now, a little over three minutes each, and they stand still while you're away. Everybody has rounds of their own: they open shop, call on each other, sit in the sun, and drop by your farm once they know you.
+- Seven kinds of evening, and a place kept for you at each: a story on Bunday, the band on Tunesday, Burr's secret on Weldsday, a picnic on Thirstday, one long supper on Fryday and falling stars on Starday. Snoozeday is for nothing, until your farm has a place to sit: then they all come over to yours.
+- Birthdays, with cake and paper hats. A present counts twice.
+- It gets dark: windows and lamps light up, and lanterns hang over the square.
+- Your neighbors remember. They talk about what you did, what you gave them and what you said, and they talk to each other when you're near enough to hear.
+- Grow from a neighbor to an old friend, one talk at a time. Good friends lend a hand when they drop by the farm. No friendship ever fades.
+- Odd things lie about of a morning. Put them in your pocket and give one away at the end of a talk. Everybody loves two of them, and keeps what you gave on a shelf at home.
+- A mailbox by the rocket, with letters from the neighbors and from people a long way off.
+- Every house in town is open. Walk up to a door and go in: whoever lives there is at home, and the room remembers the favors you did.
+- Each room has one thing to use. Bake a pie and your gloves go quicker for two minutes. Mend Burr's pans for cogs. Mail everything picked straight to the rocket. Oil every robot with one pull of Gasket's lever. Try on overalls in six colors from Blip's trunk.
+- The market stall trades. Sell crops for cogs, swap one kind for the other, or buy a small crate. One of the two crops is wanted at a time and pays better.
+- The notice board has three odd jobs up at a time, for a few cogs each. The cogs come the moment a job is done.
+- A notebook keeps track of who asked for what, where everybody is and how close you are, with the week and your pocket on its second page. Press Q, or Y on a gamepad.
+- A cave: once the tractor is welded you keep the wrench, and the sleeping rock north of the rocket opens its mouth. Somebody with big claws sleeps in there, and small ones live in the walls: crabs that run at you and bats that swoop.
+- Clear the cave and set up extractors on its ore. What they dig up makes the robots faster and the fields stay wet longer.
+- The second planet has a cave of its own.
+- Roundabout has a cave too, an old mine. A runaway cart goes round and round in it and bowls over whoever is on the rails. Its bell rings before it comes. Diggers come up out of the floor where you stood, and so does the night porter, a large mole.
+- Get the mole to come up on the rails, and the cart does more to him than any wrench. Once the mine is yours the cart calms down, collects what the extractors dig up and tips it into a bin by the rock, also while you are on another planet.
+- Biscuit has one as well, and it is wet. Spouts in its floor bubble and then blow: they toss you and your robots about, and lay whoever lives there on their backs. Young toads jump at you, and Madam sits on the spring in her bath cap.
+- With her off the spring, Biscuit's tower fills faster by itself, and the lake comes back: the boat floats again, and you can fill your can there.
+- Send robots into the cave. Ring the bell by the sleeping rock, pick up to four you have built, and tell each where to stand and whom to go for. Go in with them, or farm on while they do it.
+- Every part counts down there: barrels take the most blows, balloons float over crabs, drills go through shells, hooks turn anybody on their back, and an oil can mends the others and you.
+- There is a hole where the brute slept. Two more floors lie under each cave, with new shells that roll at you, ten more extractors to set up, and his bed.
+- Robots that have had enough see stars, walk home and want some oil. Nothing is ever lost, and what they cleared stays clear.
+- A crew fetches the ore, too, again and again if you like. A great deal of it does more for the robots than the first dozen did.
+- A biology table for your crops. Its box opens once 60 crops are in the rocket. Look at a drop under the microscope, catch three of the right germs, and that kind of crop has a new quirk for good.
+- Six quirks, two at a time: big crops count for two, hasty ones shoot up, thrifty ones hardly drink, glowing ones light up the night, singing ones hurry your robots along, and strolling ones walk to the crate by themselves. Four of the six are hidden in the odd things in your pocket.
+- Quirky seed goes in your hand, or in a robot's orders. Pies take after their filling, the market stall pays for the quirk everybody talks about, and a row of singing crops plays whatever tune you plant.
+- Seven favors can be done another way with a quirky crop, and Blip has a new one to ask: something weird.
+- Build robots of your own. The box past the tractor opens once 90 crops are in the rocket: pick one of three bodies, one of four ways to move and one of five tools, and weld them together.
+- No mix is best at everything. Barrels carry the most, thimbles are quick, a wheel is fast on open ground, a spring is quick at its job, and a balloon goes straight over everything.
+- A new job for a robot: with the oil can it keeps the others oiled, so you don't have to.
+- Windmills on the bench give power for more robots, up to eight. Take one apart and you have its parts back.
+- Decorate your farm: press E and set down fences, paths, lamps, seats, a fountain, a carousel and more, 46 kinds in six sets, turned and painted as you like. A first box comes once your farm gets going, more can be had for cogs or for ore from the caves, and six keepsakes come only for things you have done.
+- Neighbors come to look at what you set down. They try it, sit on it and have something to say about it, and two of them ask for something of their own.
+- Touch what you set down: ring the gong, play a tune, light the lamps, or sit down and swing your legs.
 - Your farm is saved as you go, in three slots.
 - Everything moves like an old cartoon: the farmer winds up for each chore, robots jump for an order and droop when they need oil, crops leap as they ripen, and the tractor coughs until it is welded.
 

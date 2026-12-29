@@ -83,48 +83,6 @@ fn play(mut bot: Bot, seed: u64, minutes: u32) -> Played {
     out
 }
 
-/// The buttons of a run as `sim`'s inline script.
-fn script(inputs: &[Input]) -> String {
-    let token = |i: &Input| {
-        let held = [
-            (i.left, "left"),
-            (i.right, "right"),
-            (i.up, "up"),
-            (i.down, "down"),
-            (i.a, "a"),
-            (i.b, "b"),
-            (i.start, "start"),
-            (i.mouse_left, "mouse_left"),
-        ];
-        let mut out: String = held
-            .iter()
-            .filter(|h| h.0)
-            .map(|h| h.1)
-            .collect::<Vec<_>>()
-            .join("+");
-        if let Some((x, y)) = i.pointer {
-            out = format!("{}@{x},{y}", if out.is_empty() { "wait" } else { &out });
-        }
-        if out.is_empty() {
-            "wait".to_string()
-        } else {
-            out
-        }
-    };
-    let mut out: Vec<(String, u32)> = Vec::new();
-    for input in inputs {
-        let token = token(input);
-        match out.last_mut() {
-            Some(last) if last.0 == token => last.1 += 1,
-            _ => out.push((token, 1)),
-        }
-    }
-    out.iter()
-        .map(|(token, n)| format!("{token}:{n}"))
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
 #[test]
 fn a_whole_game_ends_in_a_launch() {
     let played = play(Bot::new(), 1, 40);
@@ -183,6 +141,53 @@ fn the_next_planet_can_be_filled_too() {
         "{} seconds",
         world.steps / 60
     );
+}
+
+/// The whole game with the bench in it: as soon as its box is open the bot builds three of its
+/// own, tells them what to do, and takes them along to the next planet.
+#[test]
+fn a_player_builds_robots_and_takes_them_along() {
+    let mut bot = Bot::new();
+    bot.idle = 25;
+    bot.flies_on = true;
+    let any = order(What::Either, 3, 1, 1, false, false);
+    bot.builds = vec![
+        (RobotBody::Barrel, Mover::Legs, Kind::Waterer, any),
+        (RobotBody::Thimble, Mover::Spring, Kind::Picker, any),
+        (RobotBody::Tin, Mover::Wheel, Kind::Oiler, any),
+    ];
+    let mut world = World::new(
+        1,
+        Tuning {
+            start: "title".into(),
+            ..Tuning::default()
+        },
+    );
+    let mut events = Vec::new();
+    let (mut opened, mut built) = (0, Vec::new());
+    for step in 0..60 * 60 * 40 {
+        let input = bot.input(&world);
+        events.clear();
+        world.step(&input, &mut events);
+        if step % 30 == 0 {
+            world.check_invariants().unwrap();
+        }
+        for event in &events {
+            match event {
+                Event::ForgeOpened => opened = world.steps / 60,
+                Event::Built { .. } => built.push(world.steps / 60),
+                _ => {}
+            }
+        }
+        if world.planet == 1 && world.scene == Scene::End {
+            break;
+        }
+    }
+    println!("the box opened at {opened} s, and they were built at {built:?}");
+    assert_eq!((world.planet, world.scene), (1, Scene::End));
+    assert_eq!(built.len(), 3);
+    assert_eq!(world.crew().filter(|r| r.ordered).count(), 3);
+    assert!(world.crew().all(|r| r.made.unwrap().clean > 0.8));
 }
 
 /// Put away and taken up again every minute, the farm still fills the rocket.
@@ -288,7 +293,8 @@ fn orders_that_know_the_crops_do_better() {
                 planter,
                 order(either, 0, 0, 0, false, false),
             ],
-            8,
+            // it takes a while to show: they find the fields half grown
+            16,
         );
         println!("{cargo:?}");
         cargo[0].min(cargo[1])

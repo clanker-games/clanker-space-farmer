@@ -30,9 +30,43 @@ const A: Input = Input {
 };
 
 /// Every start, so a name that is dropped is noticed.
-const STARTS: [&str; 12] = [
-    "title", "farm", "growing", "robots", "orders", "tractor", "weld", "full", "launch", "end",
-    "landing", "meadow",
+const STARTS: [&str; 36] = [
+    "mouth",
+    "cave",
+    "hall",
+    "works",
+    "works2",
+    "title",
+    "farm",
+    "growing",
+    "robots",
+    "orders",
+    "tractor",
+    "weld",
+    "full",
+    "launch",
+    "end",
+    "landing",
+    "meadow",
+    "parts",
+    "parts_page",
+    "parts_weld",
+    "crew",
+    "crew_orders",
+    "moss_crew",
+    "bell",
+    "bell_deep",
+    "bell_bed",
+    "bell_page",
+    "moss_bell",
+    "moss_deep",
+    "moss_bed",
+    "fetch",
+    "cellar",
+    "bedroom",
+    "raid",
+    "raid_bed",
+    "moss_raid",
 ];
 
 #[test]
@@ -235,16 +269,13 @@ fn a_pinkroot_grows_dry_and_nobody_waters_it() {
 fn the_rocket_flies_on_with_what_was_won() {
     let mut world = at("end");
     let told = world.robots[2].order;
-    hold(&mut world, Input::NONE, 100);
-    let events = hold(&mut world, A, 1);
-    assert!(events.contains(&Event::Landed));
+    fly(&mut world, 1);
     assert_eq!((world.planet, world.scene), (1, Scene::Farm));
-    assert_eq!((world.cargo, world.steps), ([0, 0], 0));
+    assert_eq!((world.cargo, world.steps), ([0, 0], 1));
     assert_eq!(world.farmer.can, world.tuning.big_can);
     assert_eq!(world.robots.len(), 4);
     assert_eq!(world.robots[2].order.field, told.field);
     assert!(world.robots.iter().all(|r| !r.ordered));
-    assert_eq!(asked(&world), "");
     hold(&mut world, Input::NONE, 2);
     assert_eq!(asked(&world), "next_told");
     // and from the first planet's end one may stay instead, and lose nothing
@@ -257,10 +288,15 @@ fn the_rocket_flies_on_with_what_was_won() {
     let had = world.cargo;
     hold(&mut world, b, 1);
     assert_eq!((world.planet, world.scene), (0, Scene::Farm));
-    assert_eq!((world.cargo, world.full()), (had, true));
+    // it is full for good, and flies whenever they like
+    assert_eq!((world.cargo, world.full()), (had, false));
+    assert!(world.has_flown());
     assert_eq!((world.news, world.farmer.facing), (None, Facing::Down));
     hold(&mut world, Input::NONE, 30);
-    assert_eq!(asked(&world), "launch_door");
+    world.farmer.pos = DOOR + vec2(0.0, 20.0);
+    hold(&mut world, Input::NONE, 1);
+    assert_eq!(world.chore(), Ok(Chore::Fly));
+    assert_eq!(asked(&world), "");
 }
 
 #[test]
@@ -391,7 +427,7 @@ fn with_the_wind_it_goes_round_the_planet() {
     for _ in 0..60 * 60 {
         let was = world.robots[0].pos;
         hold(&mut world, Input::NONE, 1);
-        let step = world.tuning.wrap.delta(was, world.robots[0].pos).x;
+        let step = world.globe().delta(was, world.robots[0].pos).x;
         assert!(step > -3.0, "it flew west");
         east += step;
     }
@@ -498,10 +534,7 @@ fn the_tractor_is_taught_again_where_it_is_cracked_again() {
             .map(|t| t.step)
     };
     assert_eq!(step(&world), Some(2));
-    world.scene = Scene::End;
-    world.scene_age = 100;
-    hold(&mut world, A, 1);
-    assert_eq!(world.planet, 1);
+    fly(&mut world, 1);
     hold(&mut world, Input::NONE, 1);
     assert!(step(&world).unwrap_or(0) == 0);
 }
@@ -528,8 +561,7 @@ fn the_time_to_fill_the_rocket_stops_when_it_is_full() {
 #[test]
 fn robots_loaded_in_the_doorway_still_walk_out_of_it() {
     let mut world = at("end");
-    hold(&mut world, Input::NONE, 100);
-    hold(&mut world, A, 1);
+    fly(&mut world, 1);
     let mut loaded = World::load(1, Tuning::default(), &world.save().unwrap()).unwrap();
     hold(&mut loaded, Input::NONE, 90);
     hold(&mut world, Input::NONE, 90);
@@ -590,7 +622,7 @@ fn a_worn_robot_is_slow_and_oil_mends_it() {
         world.robots[0].can = 0;
         let from = world.robots[0].pos;
         hold(&mut world, Input::NONE, 60);
-        world.tuning.wrap.distance(from, world.robots[0].pos)
+        world.globe().distance(from, world.robots[0].pos)
     };
     assert!(
         far(1.0) > 20.0 && far(1.0) < far(0.0) * 0.7,
@@ -623,7 +655,7 @@ fn the_furrow_runs_round_and_meets_its_start() {
             .iter()
             .filter(|e| matches!(e, Event::Plowed { .. }))
             .count(),
-        RING
+        world.map().ring()
     );
     assert_eq!(events.iter().filter(|e| **e == Event::Round).count(), 1);
 }

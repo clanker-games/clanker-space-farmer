@@ -7,7 +7,8 @@ use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
 
 /// What an extractor can stand on. Each kind has a shape of its own as well as a color.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Ore {
     /// Tall splinters of teal glass.
     Shard,
@@ -38,6 +39,38 @@ impl Ore {
                 Color::hex(0xfbd3ec),
             ],
         }
+    }
+    /// What enough of it does for the farm.
+    pub fn does(self) -> &'static str {
+        match self {
+            Ore::Shard => "Crops stay wet longer",
+            Ore::Ember => "Robots walk faster",
+            Ore::Curl => "Robots work faster",
+        }
+    }
+    /// And what a great deal more of it does.
+    pub fn does_more(self) -> &'static str {
+        match self {
+            Ore::Shard => "Crops stay wet much longer",
+            Ore::Ember => "Robots walk much faster",
+            Ore::Curl => "Robots work much faster",
+        }
+    }
+    /// What it becomes, for the news of it, and what it becomes after that.
+    pub fn does_to(self, step: u32) -> &'static str {
+        match (self, step) {
+            (Ore::Shard, ..2) => "Glass beads",
+            (Ore::Ember, ..2) => "Hot boilers",
+            (Ore::Curl, ..2) => "New springs",
+            (Ore::Shard, _) => "Bigger beads",
+            (Ore::Ember, _) => "Hotter boilers",
+            (Ore::Curl, _) => "Twin springs",
+        }
+    }
+    /// How many of it are told: "1 shard", "7 shards".
+    pub fn count(self, n: u32) -> String {
+        let name = self.name().to_lowercase();
+        format!("{n} {name}{}", if n == 1 { "" } else { "s" })
     }
     pub fn name(self) -> &'static str {
         match self {
@@ -514,66 +547,61 @@ pub fn spider(p: &mut Pen, seed: u32) {
 
 /// A lamp you set up: `on` from 0, folded up and dark, to 1, and past it as it pops open.
 pub fn lamp(p: &mut Pen, on: f32, seed: u32) {
-    let t = p.t;
-    let lit = on > 0.5;
-    let sway = trig::sin(t * 1.5 + seed as f32) * 0.05;
     p.shadow(0.0, 0.0, 19.0, 5.6);
-    for x in [-13.0, 13.0, 0.0] {
-        p.path(
-            &[vec2(0.0, -20.0), vec2(x, if x == 0.0 { 3.0 } else { -1.0 })],
-            5.4,
-            INK,
-        );
-        p.path(
-            &[vec2(0.0, -20.0), vec2(x, if x == 0.0 { 3.0 } else { -1.0 })],
-            2.0,
-            STEEL,
-        );
+    lamp_alone(p, on, seed);
+}
+
+/// The same with no shadow under it.
+pub fn lamp_alone(p: &mut Pen, on: f32, seed: u32) {
+    let sway = trig::sin(p.t * 1.5 + seed as f32) * 0.05;
+    for (w, color) in [(5.4, INK), (2.0, STEEL)] {
+        for x in [-13.0, 13.0, 0.0] {
+            let foot = vec2(x, if x == 0.0 { 3.0 } else { -1.0 });
+            p.path(&[vec2(0.0, -20.0), foot], w, color);
+        }
     }
     let h = 40.0 + 36.0 * on.max(0.2);
     let hook = vec2(15.0, -h + 4.0);
     p.hose((0.0, -18.0), (hook.x, hook.y), 74.0, -0.8, 6.4, None);
-    p.at(
-        hook.x,
-        hook.y,
-        sway - (1.0 - on.min(1.0)) * 0.5,
-        1.0,
-        1.0,
-        |p| {
-            let glass = if lit { Color::hex(0xfff0b8) } else { STEEL_S };
-            if lit {
-                for i in 0..7 {
-                    let way = Vec2::from_angle(PI * (0.08 + 0.14 * i as f32));
-                    let from = vec2(0.0, 17.0) + way * (17.0 + bounce(t + i as f32 * 0.1) * 1.2);
-                    p.path(&[from, from + way * 6.0], 2.6, GOLD_L);
-                }
-            }
-            p.sh1(glass, 2.0, ell(0.0, 16.0, 11.0, 12.0));
-            let open = if lit { blink(t, seed + 9) } else { 0.0 };
-            p.eye_ink(-4.0, 16.0, 2.9, 4.0, (0.0, 0.3), open, 1.2);
-            p.eye_ink(4.0, 16.0, 2.9, 4.0, (0.0, 0.3), open, 1.2);
-            if lit {
-                p.smile(0.0, 21.6, 3.4, 2.0);
-            }
-            let hood = p.sh1(
-                RED,
-                2.2,
-                blob(
-                    &[
-                        (-17.0, 9.0),
-                        (-11.0, -1.0),
-                        (0.0, -6.0),
-                        (11.0, -1.0),
-                        (17.0, 9.0),
-                        (0.0, 11.0),
-                    ],
-                    0.15,
-                ),
-            );
-            p.shade(RED_S, &hood, &ell(8.0, 9.0, 14.0, 4.4));
-            p.sh1(GOLD, 1.8, ell(0.0, -6.0, 4.0, 3.4));
-        },
+    let turn = sway - (1.0 - on.min(1.0)) * 0.5;
+    p.at(hook.x, hook.y, turn, 1.0, 1.0, |p| bulb(p, on > 0.5, seed));
+}
+
+/// The lamp itself, hung from the origin: a bulb with a face, under its hood.
+pub fn bulb(p: &mut Pen, lit: bool, seed: u32) {
+    let t = p.t;
+    let glass = if lit { Color::hex(0xfff0b8) } else { STEEL_S };
+    if lit {
+        for i in 0..7 {
+            let way = Vec2::from_angle(PI * (0.08 + 0.14 * i as f32));
+            let from = vec2(0.0, 17.0) + way * (17.0 + bounce(t + i as f32 * 0.1) * 1.2);
+            p.path(&[from, from + way * 6.0], 2.6, GOLD_L);
+        }
+    }
+    p.sh1(glass, 2.0, ell(0.0, 16.0, 11.0, 12.0));
+    let open = if lit { blink(t, seed + 9) } else { 0.0 };
+    p.eye_ink(-4.0, 16.0, 2.9, 4.0, (0.0, 0.3), open, 1.2);
+    p.eye_ink(4.0, 16.0, 2.9, 4.0, (0.0, 0.3), open, 1.2);
+    if lit {
+        p.smile(0.0, 21.6, 3.4, 2.0);
+    }
+    let hood = p.sh1(
+        RED,
+        2.2,
+        blob(
+            &[
+                (-17.0, 9.0),
+                (-11.0, -1.0),
+                (0.0, -6.0),
+                (11.0, -1.0),
+                (17.0, 9.0),
+                (0.0, 11.0),
+            ],
+            0.15,
+        ),
     );
+    p.shade(RED_S, &hood, &ell(8.0, 9.0, 14.0, 4.4));
+    p.sh1(GOLD, 1.8, ell(0.0, -6.0, 4.0, 3.4));
 }
 
 /// How a way into a cave looks from the planet.

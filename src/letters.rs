@@ -28,6 +28,12 @@ fn glyph(face: Face, c: char) -> &'static Glyph {
     }
 }
 
+/// Whether there is a letter for it.
+#[cfg(test)]
+pub(crate) fn has(c: char) -> bool {
+    MORE.contains(&c) || (32..127).contains(&(c as usize))
+}
+
 /// A piece of a line: words, or a button's mark.
 fn pieces(text: &str) -> Vec<&str> {
     let mut out = Vec::new();
@@ -61,7 +67,12 @@ fn cap_scale(size: f32) -> u32 {
 
 fn cap_width(mark: &str, size: f32) -> f32 {
     let s = cap_scale(size) as f32;
-    buttons::shown_len(mark) as f32 * 8.0 * s + 6.0 * s
+    // an action of the game's own is as wide as the longer of its two names
+    let own = <crate::World as Game>::ACTIONS
+        .iter()
+        .find(|action| action.mark() == mark)
+        .map(buttons::field_of);
+    own.unwrap_or_else(|| buttons::shown_len(mark)) as f32 * 8.0 * s + 6.0 * s
 }
 
 pub fn width(face: Face, text: &str, size: f32) -> f32 {
@@ -80,6 +91,22 @@ pub fn width(face: Face, text: &str, size: f32) -> f32 {
             }
         })
         .sum()
+}
+
+/// The outlines of a word whose middle is at `x` on the line `y`, for a pen to paint on a sign.
+pub fn outlines(face: Face, x: f32, y: f32, size: f32, text: &str) -> Vec<Vec<Vec2>> {
+    let k = size / 1000.0;
+    let mut x = x - width(face, text, size) / 2.0;
+    let mut out = Vec::new();
+    for c in text.chars() {
+        let (step, parts) = glyph(face, c);
+        out.extend(parts.iter().map(|part| {
+            let at = |&(px, py): &(i16, i16)| vec2(x + f32::from(px) * k, y + f32::from(py) * k);
+            part.iter().map(at).collect::<Vec<Vec2>>()
+        }));
+        x += f32::from(*step) * k;
+    }
+    out
 }
 
 /// Draws `text` from `x` on the line `y` its letters stand on, and gives where it ends.

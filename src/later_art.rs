@@ -1,6 +1,6 @@
-//! Eight crops for later planets, and what waits in the caves of the mines. The bellvine and the
-//! pinkroot grow on the second planet; the rest is drawn ahead, and not in the game yet. `sheet:later` and `sheet:mines` show them. The names are only
-//! names to work with.
+//! Eight crops for the later planets, and what waits in the caves of the mines. The crops grow
+//! two to a planet, on Cushion, Roundabout, Biscuit and Nightcap. `sheet:later` and
+//! `sheet:mines` show them.
 
 use crate::crop_art::{Plant, growing, leaf};
 use crate::pen::{pal::*, *};
@@ -65,38 +65,47 @@ const PINK_S: Color = Color::hex(0xbb5a9c);
 const DUSK: Color = Color::hex(0x7d6796);
 const DUSK_S: Color = Color::hex(0x5d4b75);
 const FLAX: Color = Color::hex(0xcd8a4a);
+/// A rusttip's own color, where it is only a dot or a bar.
+pub const RUSTY: Color = FLAX;
 const FLAX_S: Color = Color::hex(0x95572d);
-const LIME: Color = Color::hex(0xb7d93c);
+pub const LIME: Color = Color::hex(0xb7d93c);
 const LIME_S: Color = Color::hex(0x7fa522);
 const WINE: Color = Color::hex(0xa9536a);
 const SHOOT: Color = Color::hex(0xc9cf6a);
-const PALE: Color = Color::hex(0xdfeadb);
+pub const PALE: Color = Color::hex(0xdfeadb);
 const PALE_S: Color = Color::hex(0xb0c8b4);
 const DEEP: Color = Color::hex(0x2f6d5c);
 
 /// A long leaf out of the ground at `x` that leans, and curls over at its end by `curl`.
 fn blade(p: &mut Pen, x: f32, lean: f32, h: f32, w: f32, curl: f32, color: Color) {
-    p.at(x, 1.0, lean, 1.0, 1.0, |p| {
-        let out = blob(
-            &[
-                (-w * 0.7, 0.0),
-                (-w + curl * h * 0.1, -h * 0.45),
-                (curl * h * 0.42 - w * 0.4, -h * 0.86),
-                (curl * h * 0.7, -h),
-                (curl * h * 0.42 + w * 0.6, -h * 0.74),
-                (w + curl * h * 0.1, -h * 0.4),
-                (w * 0.7, 0.0),
-            ],
-            0.17,
-        );
-        p.sh1(color, 1.7, out);
-    });
+    p.sh1(color, 1.7, bladed(x, lean, h, w, curl));
+}
+
+/// Its outline.
+fn bladed(x: f32, lean: f32, h: f32, w: f32, curl: f32) -> Out {
+    let (s, c) = trig::sin_cos(lean);
+    let out = blob(
+        &[
+            (-w * 0.7, 0.0),
+            (-w + curl * h * 0.1, -h * 0.45),
+            (curl * h * 0.42 - w * 0.4, -h * 0.86),
+            (curl * h * 0.7, -h),
+            (curl * h * 0.42 + w * 0.6, -h * 0.74),
+            (w + curl * h * 0.1, -h * 0.4),
+            (w * 0.7, 0.0),
+        ],
+        0.17,
+    );
+    out.into_iter()
+        .map(|q| vec2(x + q.x * c - q.y * s, 1.0 + q.x * s + q.y * c))
+        .collect()
 }
 
 /// A pair of eyes, open once it is ripe.
 fn eyes(p: &mut Pen, o: &Plant, x: f32, y: f32, apart: f32, r: f32) {
     let open = match o.since {
         _ if o.stage < RIPE => return,
+        _ if o.asleep => 0.0,
         s if s < 0.12 => 0.0,
         s if s < 0.6 => 1.15,
         _ => blink(p.t, o.seed),
@@ -197,6 +206,7 @@ fn bellvine(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
             );
             if i == 2 {
                 eyes(p, o, 0.0, 2.6, 3.3, 2.9);
+                crate::lab_art::face(p, o, &crate::lab_art::Face::at(0.0, 2.0, 8.4));
             }
         });
     }
@@ -262,6 +272,113 @@ pub fn picked_root(p: &mut Pen) {
     p.line(&[(-7.0, -12.0), (-2.0, -10.8)], 1.3, INK);
 }
 
+/// A picked crop of a later planet, standing at the origin as `crop_art::picked` has it.
+pub fn picked(p: &mut Pen, kind: Later) {
+    match kind {
+        Later::Bellvine => picked_bell(p),
+        Later::Pinkroot => picked_root(p),
+        Later::Cloudberry => {
+            // a cluster on a leaf
+            for side in [-1.0, 1.0] {
+                p.at(0.0, -2.0, 0.0, 1.0, 1.0, |p| {
+                    leaf(p, side * 3.0, side * 1.25, 17.0, 5.4, DUSK, false)
+                });
+            }
+            for (x, y, r) in [(-7.6, -8.0, 7.4), (7.6, -8.0, 7.4), (0.0, -19.0, 7.6)] {
+                p.sh1(PINK, 2.0, ell(x, y, r, r));
+                p.fill(
+                    PINK_L,
+                    &ell_r(x - r * 0.36, y - r * 0.42, r * 0.34, r * 0.22, -0.6),
+                );
+            }
+        }
+        Later::Bluetip => picked_tip(p, [PINE, SKY_S, SKY]),
+        Later::Rusttip => picked_tip(p, [FLAX, GOLD, SKY]),
+        Later::Limestalk => {
+            for side in [-1.0, 1.0] {
+                p.at(0.0, -23.0, 0.0, 1.0, 1.0, |p| {
+                    leaf(p, side, side * 1.0, 14.0, 4.6, WINE, false)
+                });
+            }
+            let fruit = p.sh1(LIME, 2.1, ell(0.0, -11.0, 13.0, 12.4));
+            p.shade(LIME_S, &fruit, &ell(5.0, -3.0, 13.0, 7.0));
+            p.fill(Color::hex(0xe4f29a), &ell_r(-5.0, -17.0, 3.8, 2.4, -0.6));
+        }
+        Later::Tealbulb => {
+            for (lean, h) in [(-0.6, 15.0), (0.6, 15.0), (0.0, 19.0)] {
+                p.at(0.0, -20.0, 0.0, 1.0, 1.0, |p| {
+                    leaf(p, lean * 5.0, lean, h, 3.8, SHOOT, false)
+                });
+            }
+            let bulb = p.sh1(
+                TEAL,
+                2.1,
+                blob(
+                    &[
+                        (-14.0, -9.0),
+                        (-9.0, -20.0),
+                        (0.0, -24.0),
+                        (9.0, -20.0),
+                        (14.0, -9.0),
+                        (8.0, 0.0),
+                        (0.0, 1.6),
+                        (-8.0, 0.0),
+                    ],
+                    0.17,
+                ),
+            );
+            p.shade(TEAL_S, &bulb, &ell(4.0, -1.0, 14.0, 6.0));
+            for x in [-1.0, 1.0] {
+                p.line(
+                    &[(x * 3.0, -22.0), (x * 7.6, -12.0), (x * 5.0, -2.0)],
+                    1.4,
+                    TEAL_S,
+                );
+            }
+        }
+        Later::Moonleek => {
+            // one leek, leaning
+            p.at(-3.0, 0.0, 0.2, 1.0, 1.0, |p| {
+                for (lean, h, color) in [(-0.4, 17.0, DEEP), (0.42, 17.0, DEEP), (0.0, 20.0, TEAL)]
+                {
+                    p.at(0.0, -18.0, 0.0, 1.0, 1.0, |p| {
+                        leaf(p, lean * 5.0, lean, h, 4.4, color, false)
+                    });
+                }
+                let stalk = p.sh1(PALE, 2.1, rr(-6.4, -21.0, 12.8, 22.0, 5.0));
+                p.shade(PALE_S, &stalk, &rr(2.0, -30.0, 10.0, 40.0, 0.0));
+                for x in [-3.0, 0.0, 3.0] {
+                    p.line(&[(x, 1.0), (x * 1.4, 4.6)], 1.8, INK);
+                }
+            });
+        }
+    }
+}
+
+/// One head off the grass, on a bit of its stalk.
+fn picked_tip(p: &mut Pen, [stalk, bead, eye]: [Color; 3]) {
+    p.at(2.0, -7.0, 0.3, 1.0, 1.0, |p| {
+        p.path(&[vec2(0.0, 7.0), vec2(0.0, -2.0)], 5.6, INK);
+        p.path(&[vec2(0.0, 7.0), vec2(0.0, -2.0)], 2.4, stalk);
+        for (j, r) in [(3, 3.2), (2, 4.2), (1, 5.0)] {
+            for x in [-1.0, 1.0] {
+                p.sh1(
+                    bead,
+                    1.6,
+                    ell_r(
+                        x * r * 0.75,
+                        -(j as f32) * 7.0 - 3.0,
+                        r * 0.8,
+                        r * 1.2,
+                        x * 0.5,
+                    ),
+                );
+            }
+        }
+        p.sh1(eye, 1.8, ell(0.0, -3.0, 7.6, 7.6));
+    });
+}
+
 /// A bush of dark leaves with a pink root under it, which rises out of the ground.
 fn pinkroot(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
     let up = [0.0, 0.0, 3.0, 9.0, 21.0][stage] + if stage == 4 { b * 1.4 } else { 0.0 };
@@ -322,6 +439,7 @@ fn pinkroot(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
     );
     p.line(&[(-r * 0.7, 0.6), (-r * 0.2, 1.8)], 1.3, INK);
     eyes(p, o, -1.0, -up * 0.5 - 1.5, 4.0, 3.5);
+    crate::lab_art::face(p, o, &crate::lab_art::Face::at(-1.0, -up * 0.5, r * 0.94));
     // the earth it stands in
     p.fill(SOIL_WET, &ell(0.0, 5.4, r + 3.0, 3.2));
 }
@@ -385,24 +503,25 @@ fn cloudberry(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
             }
             if i == 4 {
                 eyes(p, o, x, y + 0.4, 3.9, 3.5);
+                crate::lab_art::face(p, o, &crate::lab_art::Face::at(x, y, s));
             }
         }
     });
 }
 
-/// Grass in a fan, with two heads of blue beads that nod over it.
+/// Grass in a fan, with two heads of beads that nod over it. A field of it is a lot of
+/// beads, so those of a head are one shape, with ink between them.
 fn tipgrass(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32, colors: [Color; 3]) {
     let [color, dark, bead] = colors;
     let nod = trig::sin(p.t * TAU * 1.6 - 0.8) * if stage == 4 { 1.0 } else { 0.3 };
     let blades = [
-        (-1.05, 26.0),
-        (1.05, 26.0),
-        (-0.62, 34.0),
-        (0.62, 34.0),
-        (-0.22, 38.0),
-        (0.26, 37.0),
+        (-1.0, 28.0),
+        (1.0, 28.0),
+        (-0.48, 35.0),
+        (0.44, 36.0),
+        (0.0, 38.0),
     ];
-    let n = [0, 3, 4, 6, 6][stage];
+    let n = [0, 3, 5, 5, 5][stage];
     for (i, (lean, h)) in blades.into_iter().rev().take(n).enumerate() {
         let c = if i % 2 == 0 { dark } else { color };
         blade(
@@ -410,7 +529,7 @@ fn tipgrass(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32, colors: [Color
             lean * 5.0,
             lean + b * 0.03 * lean,
             h * (0.25 + k * 0.72),
-            4.0,
+            4.6,
             lean * 0.3,
             c,
         );
@@ -421,10 +540,10 @@ fn tipgrass(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32, colors: [Color
     for (side, h) in [(-1.0, 41.0), (1.0, 47.0)] {
         let h = h * k;
         let tip = vec2(side * 12.0 + nod * 1.6, -h);
+        // the blades hide the lower half of it
         let stalk = [
-            (0.0, 0.0),
-            (side * 3.0, -h * 0.55),
-            (side * 8.0 + nod, -h * 0.92),
+            (side * 3.0, -h * 0.5),
+            (side * 8.0 + nod, -h * 0.9),
             (tip.x, tip.y),
         ];
         p.line(&stalk, 5.0, INK);
@@ -432,20 +551,15 @@ fn tipgrass(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32, colors: [Color
         p.at(tip.x, tip.y, side * 0.62 + nod * 0.09, 1.0, 1.0, |p| {
             // the head: beads in pairs up to a point
             let s = if stage == 3 { 0.55 } else { 1.0 };
-            for (j, r) in [(3, 2.8), (2, 3.6), (1, 4.2)] {
-                for x in [-1.0, 1.0] {
-                    p.sh1(
-                        if stage == 3 { TEAL_L } else { bead },
-                        1.4,
-                        ell_r(
-                            x * r * 0.75 * s,
-                            -(j as f32) * 6.4 * s - 3.0,
-                            r * 0.78 * s,
-                            r * 1.2 * s,
-                            x * 0.5,
-                        ),
-                    );
-                }
+            p.sh1(if stage == 3 { TEAL_L } else { bead }, 1.4, ear(s));
+            p.line(&[(0.0, -20.0 * s), (0.0, -6.0)], 1.3, INK);
+            for y in [-11.6, -17.6] {
+                let (w, y) = (if y < -12.0 { 4.6 } else { 6.0 }, y * s - 0.6);
+                p.path(
+                    &[vec2(-w * s, y), vec2(0.0, y + 2.2 * s), vec2(w * s, y)],
+                    1.3,
+                    INK,
+                );
             }
             p.sh1(
                 if stage == 3 { TEAL_L } else { SKY },
@@ -454,11 +568,36 @@ fn tipgrass(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32, colors: [Color
             );
             if stage == 4 {
                 p.at(0.0, -2.0, -side * 0.62, 1.0, 1.0, |p| {
-                    eyes(p, o, 0.0, 0.0, 2.6, 2.4)
+                    eyes(p, o, 0.0, 0.0, 2.6, 2.4);
+                    // one of the two does all that quirks do
+                    if side > 0.0 {
+                        crate::lab_art::face(p, o, &crate::lab_art::Face::at(0.0, 0.0, 8.0));
+                    }
                 });
             }
         });
     }
+}
+
+/// The outline of one head of such grass: three pairs of beads up to a point.
+fn ear(s: f32) -> Out {
+    // out and in along the right side, from the foot up
+    let side = [
+        (5.4, -4.0),
+        (7.6, -8.6),
+        (7.0, -12.4),
+        (4.9, -13.6),
+        (6.4, -16.6),
+        (5.5, -20.0),
+        (3.6, -20.8),
+        (4.6, -23.6),
+        (2.6, -26.4),
+    ];
+    let left = side.iter().rev().map(|&(x, y)| (-x, y));
+    let mut out: Vec<(f32, f32)> = side.to_vec();
+    out.push((0.0, -24.6));
+    out.extend(left);
+    out.iter().map(|&(x, y)| vec2(x * s, y * s)).collect()
 }
 
 /// A tall pale stalk with wine red leaves, and limes that hang off it.
@@ -534,6 +673,7 @@ fn limestalk(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
         );
         if i == 3 {
             eyes(p, o, x, y + 0.6, 4.0, 3.4);
+            crate::lab_art::face(p, o, &crate::lab_art::Face::at(x, y, r));
         }
     }
 }
@@ -603,6 +743,7 @@ fn tealbulb(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
             );
         }
         eyes(p, o, 0.0, -r * 0.62, 4.6, 3.8);
+        crate::lab_art::face(p, o, &crate::lab_art::Face::at(0.0, -r * 0.62, r));
     });
     // its own small roots grip the soil
     for x in [-0.55, 0.0, 0.55] {
@@ -620,18 +761,15 @@ fn moonleek(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
         p.at(side * (w + 0.8), 4.0, side * 0.05 + sway, 1.0, 1.0, |p| {
             let after = trig::sin(p.t * TAU * 1.6 - 1.0 - i as f32 * 0.6)
                 * if stage == 4 { 0.06 } else { 0.02 };
-            for (j, (lean, l)) in [(-0.2, 30.0), (0.22, 29.0), (0.02, 34.0)]
-                .into_iter()
-                .enumerate()
-            {
-                let c = if j == 2 { TEAL } else { DEEP };
+            // a field of it is a lot of leaves, so there are two to a stalk
+            for (lean, l, c) in [(side * 0.3, 29.0, DEEP), (side * -0.08, 34.0, TEAL)] {
                 p.at(0.0, -h * 0.86, 0.0, 1.0, 1.0, |p| {
                     blade(
                         p,
                         lean * 6.0,
                         lean + side * 0.14 + after,
                         l * k,
-                        w * 0.62,
+                        w * 0.74,
                         (lean + side * 0.2) * 0.9,
                         c,
                     )
@@ -659,24 +797,12 @@ fn moonleek(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
                 &stalk,
                 &rr(w * 0.3, -h * 1.2, w * 2.0, h * 1.6, 0.0),
             );
-            if stage >= 2 {
-                p.line(
-                    &[(-w * 0.8, -h * 0.94), (0.0, -h * 0.8), (w * 0.8, -h * 0.94)],
-                    1.4,
-                    PALE_S,
-                );
+            // one of the two looks about
+            if i == 1 {
+                eyes(p, o, 0.0, -h * 0.52, 3.7, 3.3);
+                let face = crate::lab_art::Face::at(0.0, -h * 0.5, w * 1.1);
+                crate::lab_art::face(p, o, &face);
             }
-            eyes(
-                p,
-                &Plant {
-                    seed: o.seed + i as u32 * 13,
-                    ..*o
-                },
-                0.0,
-                -h * 0.52,
-                3.4,
-                3.0,
-            );
         });
     }
 }
@@ -690,21 +816,34 @@ const MASK: Color = Color::hex(0xb9bac4);
 const MASK_S: Color = Color::hex(0x8d8fa0);
 
 /// What the cave's brute is at.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Brutal {
     Idle,
+    /// Asleep, sat against his own arms.
+    Doze,
     Stomp,
     /// A wind-up it can be seen coming by, then the swipe.
     Swipe,
     Roar,
+    /// Its claws stick in the ground, and it is out of breath.
+    Winded,
     /// It is hit.
     Reel,
     /// It has had enough, and sits down seeing stars.
     Beaten,
+    /// It stomps off, and is sorry for itself.
+    Sulk,
 }
 
 /// The clawed thing that lives in the caves, facing you. `u` is how far through the act.
 pub fn brute(p: &mut Pen, act: Brutal, u: f32) {
+    walking(p, act, u, Vec2::ZERO);
+}
+
+/// The same on his way somewhere: `stride` is how far he goes in one turn of his stomp, as he is
+/// drawn. A foot on the ground stays where it is, and the one in the air goes ahead.
+pub fn walking(p: &mut Pen, act: Brutal, u: f32, stride: Vec2) {
     let t = p.t;
     let b = bounce(t * 0.6);
     let (s, c) = trig::sin_cos(u * TAU);
@@ -720,6 +859,18 @@ pub fn brute(p: &mut Pen, act: Brutal, u: f32) {
             -26.0 - b,
             66.0 + b * 2.0,
         ],
+        Brutal::Doze => {
+            let breath = trig::sin(t * 1.7);
+            [
+                25.0 - breath * 1.6,
+                0.9 + breath * 0.045,
+                0.07,
+                34.0,
+                40.0,
+                -38.0,
+                40.0,
+            ]
+        }
         Brutal::Stomp => [
             -s.abs() * 7.0,
             1.0 + (s.abs() - 0.5) * 0.1,
@@ -728,6 +879,15 @@ pub fn brute(p: &mut Pen, act: Brutal, u: f32) {
             62.0 + s.min(0.0) * 16.0,
             -26.0 + c * 6.0,
             62.0 - s.max(0.0) * 16.0,
+        ],
+        Brutal::Sulk => [
+            4.0 - s.abs() * 5.0,
+            0.95 + (s.abs() - 0.5) * 0.08,
+            s * 0.08,
+            20.0 + c * 7.0,
+            74.0 + s.min(0.0) * 6.0,
+            -20.0 + c * 7.0,
+            74.0 - s.max(0.0) * 6.0,
         ],
         Brutal::Swipe => keys(
             u,
@@ -760,6 +920,29 @@ pub fn brute(p: &mut Pen, act: Brutal, u: f32) {
                 (1.0, rest),
             ],
         ),
+        // bent over the arm that struck, and puffing
+        Brutal::Winded => {
+            let puff = if u < 0.82 { trig::sin(t * 9.0) } else { 0.0 };
+            let [down, tall, lean, rx, ry, lx, ly] = keys(
+                u,
+                &[
+                    (0.0, [5.0, 0.95, -0.22, -52.0, 60.0, -42.0, 48.0]),
+                    (0.12, [15.0, 0.84, -0.2, -44.0, 66.0, -30.0, 62.0]),
+                    (0.82, [15.0, 0.84, -0.2, -44.0, 66.0, -30.0, 62.0]),
+                    (0.92, [2.0, 1.08, 0.06, 20.0, 44.0, -30.0, 58.0]),
+                    (1.0, rest),
+                ],
+            );
+            [
+                down + puff,
+                tall + puff * 0.025,
+                lean,
+                rx,
+                ry - puff,
+                lx,
+                ly - puff,
+            ]
+        }
         Brutal::Beaten => [
             27.0 + b,
             0.9,
@@ -778,8 +961,21 @@ pub fn brute(p: &mut Pen, act: Brutal, u: f32) {
     // short legs, with three toes each
     for f in [-1.0, 1.0] {
         let (x, y) = match act {
-            Brutal::Stomp => (f * 23.0, -(f * s).max(0.0) * 15.0),
-            Brutal::Beaten => (f * 36.0, 0.0),
+            Brutal::Stomp | Brutal::Sulk => {
+                // the right foot is up in the first half of a turn, the left one in the second
+                let q = (u + if f > 0.0 { 0.0 } else { 0.5 }).rem_euclid(1.0);
+                let ahead = if q < 0.5 {
+                    ease(q * 2.0) * 0.5 - 0.25
+                } else {
+                    0.25 - (q - 0.5)
+                };
+                (
+                    f * 23.0 + stride.x * ahead,
+                    stride.y * ahead - (f * s).max(0.0) * 15.0,
+                )
+            }
+            Brutal::Beaten | Brutal::Doze => (f * 36.0, 0.0),
+            Brutal::Winded => (f * 29.0, 0.0),
             _ => (f * 23.0, 0.0),
         };
         let hip = (f * 18.0 + shake, -40.0 + down);
@@ -854,7 +1050,8 @@ pub fn brute(p: &mut Pen, act: Brutal, u: f32) {
     };
     // the far arm goes behind, except the one that strikes
     arm(p, -1.0);
-    if act != Brutal::Swipe {
+    let over = act == Brutal::Swipe || act == Brutal::Winded && u < 0.88;
+    if !over {
         arm(p, 1.0);
     }
     p.at(
@@ -927,7 +1124,25 @@ pub fn brute(p: &mut Pen, act: Brutal, u: f32) {
             face(p, act, u, t, roar, beaten);
         },
     );
-    if act == Brutal::Swipe {
+    if act == Brutal::Winded && u < 0.82 {
+        // sweat flies off him
+        for i in 0..3 {
+            let q = (t * 1.7 + i as f32 / 3.0).fract();
+            let way = [-1.0, 0.7, -0.3][i];
+            p.sh1(
+                WATER,
+                1.6,
+                ell_r(
+                    way * (30.0 + q * 26.0),
+                    -128.0 - trig::sin(q * PI) * 20.0 + q * 16.0,
+                    3.0,
+                    4.8,
+                    way * 0.6,
+                ),
+            );
+        }
+    }
+    if over {
         arm(p, 1.0);
         if struck {
             // three cuts in the air, where the claws went
@@ -943,6 +1158,28 @@ pub fn brute(p: &mut Pen, act: Brutal, u: f32) {
                 p.path(&cut, 7.0 - i as f32, INK);
                 p.path(&cut, 3.4 - i as f32 * 0.4, CREAM);
             }
+        }
+    }
+    if act == Brutal::Doze {
+        // a bubble at his nose, and what he says in his sleep
+        let breath = trig::sin(t * 1.7);
+        let r = 5.0 + breath * 3.0;
+        let bubble = p.sh1(GLASS, 1.6, ell(10.0 + r, -51.0 - r * 0.4, r, r));
+        p.shade(
+            GLOVE,
+            &bubble,
+            &ell(8.0 + r, -53.0 - r * 0.6, r * 0.36, r * 0.3),
+        );
+        for i in 0..3 {
+            let q = (t * 0.27 + i as f32 / 3.0).fract();
+            let at = vec2(
+                40.0 + q * 34.0 + trig::sin(q * 9.0) * 5.0,
+                -108.0 - q * 52.0,
+            );
+            let k = (0.35 + q * 0.65) * 11.0 * (1.0 - ease((q - 0.85) / 0.15));
+            let z = [vec2(-k, -k), vec2(k, -k), vec2(-k, k), vec2(k, k)].map(|e| at + e * 0.8);
+            p.path(&z, 7.0, INK);
+            p.path(&z, 3.4, CREAM);
         }
     }
     if beaten {
@@ -1030,6 +1267,36 @@ fn face(p: &mut Pen, act: Brutal, u: f32, t: f32, roar: bool, beaten: bool) {
                 &poly(&[(x - 3.0, top), (x + 3.0, top), (x, top + 7.0)]),
             );
         }
+    } else if act == Brutal::Winded && u < 0.82 {
+        // out of breath, his tongue out
+        let puff = bounce(t * 0.9);
+        let mouth = p.sh1(HIDE_S, 2.2, ell(0.0, -35.0, 12.0, 6.6 + puff * 1.4));
+        p.shade(RED, &mouth, &ell(0.0, -29.0, 9.0, 6.0));
+        p.sh1(TONGUE, 1.8, ell(3.0, -27.0 + puff, 5.0, 6.4));
+    } else if act == Brutal::Doze {
+        let breath = 1.0 + trig::sin(t * 1.7) * 0.4;
+        let mouth = p.sh1(HIDE_S, 2.2, ell(-2.0, -35.0, 8.0, 3.4 + breath * 2.2));
+        p.shade(RED, &mouth, &ell(-2.0, -30.0, 6.0, 4.0));
+        for x in [-6.0, 2.0] {
+            let top = -38.0 - breath * 1.6;
+            p.fill(
+                GLOVE,
+                &poly(&[(x - 2.6, top), (x + 2.6, top), (x, top + 5.4)]),
+            );
+        }
+    } else if act == Brutal::Sulk {
+        // the corners of it down, and a lip that shakes
+        let lip = trig::sin(t * 15.0) * 0.7;
+        p.line(
+            &[
+                (-10.0, -32.0),
+                (-4.0, -37.6 + lip),
+                (4.0, -37.6 - lip),
+                (10.0, -32.0),
+            ],
+            2.8,
+            INK,
+        );
     } else if beaten || act == Brutal::Reel {
         p.line(
             &[
@@ -1078,7 +1345,29 @@ fn face(p: &mut Pen, act: Brutal, u: f32, t: f32, roar: bool, beaten: bool) {
             }
             continue;
         }
-        let open = if roar { 1.1 } else { blink(t, 9) };
+        if act == Brutal::Doze {
+            let lid = p.sh1(MASK_S, 2.0, ell(x, -54.0, 8.4, 6.6));
+            p.shade(MASK, &lid, &ell(x, -58.0, 8.4, 5.0));
+            p.line(&[(x - 8.0, -53.6), (x, -49.6), (x + 8.0, -53.6)], 2.6, INK);
+            p.path(
+                &[vec2(x - f * 9.0, -65.0), vec2(x + f * 10.0, -66.0)],
+                6.4,
+                INK,
+            );
+            p.path(
+                &[vec2(x - f * 8.4, -65.0), vec2(x + f * 9.4, -66.0)],
+                2.6,
+                CORAL,
+            );
+            continue;
+        }
+        let open = if roar {
+            1.1
+        } else if act == Brutal::Winded && u < 0.82 || act == Brutal::Sulk {
+            0.6
+        } else {
+            blink(t, 9)
+        };
         let white = p.sh1(GLOVE, 2.0, ell(x, -55.0, 8.4, 9.6 * open.max(0.16)));
         if open > 0.3 {
             let look = if act == Brutal::Swipe && u < 0.55 {
@@ -1095,6 +1384,20 @@ fn face(p: &mut Pen, act: Brutal, u: f32, t: f32, roar: bool, beaten: bool) {
         } else {
             0.0
         };
+        // sorry for itself, they go up in the middle
+        if act == Brutal::Sulk {
+            p.path(
+                &[vec2(x - f * 10.0, -70.0), vec2(x + f * 11.0, -62.0)],
+                7.0,
+                INK,
+            );
+            p.path(
+                &[vec2(x - f * 9.4, -69.6), vec2(x + f * 10.0, -62.4)],
+                2.8,
+                CORAL,
+            );
+            continue;
+        }
         p.path(
             &[vec2(x - f * 11.0, -59.0 + mad), vec2(x + f * 11.0, -68.0)],
             7.0,

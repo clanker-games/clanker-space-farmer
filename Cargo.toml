@@ -10,8 +10,9 @@ publish = false
 engine.workspace = true
 serde.workspace = true
 
-# Not limited.
+# Not limited. This one the engine has already: tests read old saves with it.
 [dev-dependencies]
+serde_json = { version = "=1.0.154", features = ["float_roundtrip", "raw_value"] }
 
 [lints]
 workspace = true

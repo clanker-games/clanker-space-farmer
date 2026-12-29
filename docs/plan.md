@@ -11,7 +11,7 @@ One tiny planet, about fifteen minutes, one question: is it fun to watch the rob
 - The word "then", once 150 crops are in the rocket: one more blank in each order, for where a robot goes on when its first place wants nothing.
 - A big can, once a hundred crops are in the rocket: it waters twelve tiles, not six. The owner, playing, wanted one by the end.
 - The weld: a clean one plows more tiles before the tractor cracks again.
-- The rocket takes 120 of each crop. Launching it flies on to a second planet, and there ends the game.
+- The rocket takes 120 of each crop. Launching it opens the way to the other planets (see "Five planets").
 
 ## Choices that were left open, and what was taken
 
@@ -22,8 +22,8 @@ Each is easy to change.
 | How the planet wraps | as hexagons: over the top you come out half the map to the side | `wrap` in tuning.toml |
 | What you work toward | filling the rocket | `goal` |
 | Whether robots wear out | slowly: they get slower and never stop, and a press of A beside one oils it | `robot_life`, `wear_slows` |
-| Fighting | none here; it comes later, in the mines | |
-| A town | not in the first playable | |
+| Fighting | in the cave only, by hand with a wrench, by a crew of robots you built, or both | `# The cave` in tuning.toml, `src/den.rs`, `src/hands.rs` |
+| A town | a street of five houses past the long row, whose people ask for favors | `src/asks.rs`, `src/town.rs` |
 | Crops ripe and left | drop a seed on the empty tile beside them | `reseed` |
 
 ## The second planet
@@ -43,9 +43,279 @@ The end card never begins a new game, since that would save over the farm: it fl
 
 It takes 160 of each, and a big basket comes at 80 crops.
 
+## Five planets
+
+The owner asked for larger planets later in the game, so that it takes longer to go round and the town is farther away, with a couple of neighbors on each planet and a main one that has more of the town, and for a home on each planet to decorate. He said that certain plants should grow only on certain planets, and that he wants to go back and forth. The names, sizes, crops of the large one, who lives where and every number are proposals.
+
+| | Pebble | Cushion | Roundabout, the main one | Biscuit, the dry one | Nightcap, the dark one |
+|---|---|---|---|---|---|
+| Size in tiles | 32 by 28, as before | 48 by 42 | 80 by 70 | 64 by 56 | 56 by 49 |
+| Once round sideways, on foot | 8.3 s | 12.6 s | 20.9 s | 16.8 s | 14.7 s |
+| Crops that grow only there | gold melons, droopberries | bellvines, pinkroots | limestalks, cloudberries | tealbulbs, rusttips | bluetips, moonleeks |
+| Who lives there | Burr with his shop, Gasket | Dash's mail stop | Crumb, Blip, Dash and the post, the market, the notice board | Gasket's second boiler, Dash's mail stop | Burr, who keeps the lighthouse, Dash's mail stop |
+
+- From the rocket on Roundabout to the town is 11 seconds on foot along a road, and 5.4 on the tractor, which is quick on it.
+- Filling a rocket the first time opens the star map, where the planets are seen from space and turn slowly, each farm a green patch that grows with what is planted. From then on the rocket flies wherever you like, back too, as often as you like, and nothing has to be full.
+- A flight takes 40 crops along, and 20 more for each further rocket filled. What another planet wants shows on the map.
+- A farm goes on while you are away, with the robots who stay on it (see "Farms that keep running").
+- Tools, cogs, the biology table, the bench and the box of decorations fly along, and so does every robot that is not told to stay. Fields, stores, what stands on the farm and the home stay. Robots remember the orders they had on each planet.
+- Limestalks bear two at a time and drink for two. Cloudberries grow twice as fast after dark.
+- Several favors want a crop from elsewhere, and the market buys four of one for 8 cogs. A bot does all 34 favors in an hour and a quarter with eighteen flights.
+- On the way there is something to find: a windmill, a sleeping robot, a lake with ducks, a kettle as large as a house, a wrecked rocket, stones that sing, and a ring of toadstools on Cushion.
+- The home is a house under a hat with a bed and a chest. It is for decorating only: any piece can stand in it, with six papers and five floors to choose from, and each home keeps what is put there.
+- Saves from before open with their farm as it was.
+
+### Water by pipe
+
+The owner asked for lots of automation and picked the dry planet as the next piece. It has no pond, so the thing to build there is the water. Everything else here is a proposal; the numbers are `hose`, `tower_holds`, `pump`, `wheels`, `bulb_keeps`, `tip_reseed` and `dry_goal` in `tuning.toml`.
+
+- A pump over the one well fills a tower by itself. At the head of every row stands a tap, and one for each eight tiles of the long row.
+- Take a hose off the reel by the tower, walk it to a tap and press the button: the hose snaps into a tidy pipe, and that row waters itself from then on. A pipe costs nothing but the walk.
+- A hose is 15 tiles long. The far rows are reached from any tap that has water already, so the pipes grow row by row across the farm.
+- The tower holds 80 waterings, and a full farm drinks more than the first pump lifts. Three larger wheels for 12, 24 and 40 cogs make it quicker, and the last keeps up with everything.
+- Robots leave a piped row alone, so a waterer has the rest to see to, or can be given another job. Until there are pipes it fetches water at the well or the tower.
+- Tealbulbs keep one watering two and a half times as long. Rusttips dry twice as fast, but creep along their row by themselves, which is what pipes are for.
+- To see there: a stone arch, a dry lake with a boat that hopes, cactuses with faces, tumbleweeds. The Thirstday picnic is by the lake all the same.
+- Five favors: a first row on the pipes, letters washed up round the lake, a mast of limestalks for the boat (it gets its sail), rusttips for Crumb's biscuits and tealbulbs for Burr's street pump.
+
+### Farming by lamplight
+
+The owner said that some plants should grow only on some planets, had the dark planet drawn early, and picked it to be played next. His are the dark and the two crops. The rest is a proposal, the name too; the numbers begin at `lamps` in `tuning.toml`.
+
+- It is always night, and a crop grows only while light is on it. In the dark it sleeps: it doesn't grow, doesn't dry and is not lost, so a farm without lamps is slow and never punished.
+- Four lamps hang in a rack by the rocket. Take one, carry it to a row, and either stand it there or send it strolling: it hops up and down along the row on its three legs, and lights less of it at a time but all of it in turn. A ring on the ground shows how far it would shine and stroll before you let go. Ten more lamps cost 4 to 10 cogs each.
+- A lighthouse stands between the rocket and the street, and its light goes round every eleven seconds, over the second field. Three larger lenses, for 14, 26 and 42 cogs, light more at once.
+- Bluetips grow only while they are lit, and nearly twice as fast under two lamps: lamps stood close together are for them. Moonleeks soak light up and grow on by it for twelve seconds, so the lighthouse alone or a strolling lamp keeps a whole row of them awake.
+- Lit pieces of your own light crops too, so a garden of lanterns works, and a glowing crop off the biology table grows by its own light at half the pace. The farmer's hat has a lamp, which wakes whatever they stand by.
+- Robots need nothing new. With the four lamps out they bring in 100 crops in five minutes, and 57 with none. A farm left behind keeps its lamps and its lighthouse going.
+- Warm light is light to grow by. What glows teal, violet or orange is only pretty: mushrooms as tall as trees, crystals, small bell flowers.
+- To see there: a pond with the moon in it, a lighthouse with a face, and a hill that went to sleep with its cap on.
+- Six favors: a first lamp by a row, five bulbs that rolled off in the dark, a lamp sent for a stroll, cloudberries to light Dash's bag, moonleeks for a soup that puts Burr to sleep, and a mustache of bluetips for Blip.
+- It draws in 31 ms at its fullest at 1920x1080 on a machine where Biscuit takes 26, and in 25 elsewhere on it. Drawn ahead, with less on it, it took 32 to 37. What costs is the height of each shape, so each light has two rings and not three, a leek two leaves to a stalk, and nothing has a rim of light.
+
+### Farms that keep running
+
+The owner picked this as the next piece, so that rocket routes always have something to carry: robots and pipes keep working on a farm you flew away from. Everything else here is a proposal.
+
+- Every farm takes the same steps, near or far. A farm whose robots look after all of it brings in exactly as much with you gone as with you standing idle on it, to the crop, which a test holds on all five planets.
+- Before the first flight from a farm a page asks who stays: up to come along, down to stay, or everybody at once in one press. It says which of the four jobs nobody sees to and what comes of that. After that the choice holds, and is changed from the star map.
+- There are no new robots: the four that wake with a rocket and up to eight built ones are shared out among the farms, and each built one takes a light wherever it works. That is the choice to make. Biscuit with its pipes needs the fewest.
+- A robot who stays belongs to its farm. It is there when you come back, and stays again until you take it along.
+- With nobody there to change orders, a robot sees to fields that nobody of its trade was told to, once its own want nothing. Otherwise four robots with a field each would stop within two minutes.
+- They wear out while you are gone, so an oil can pays off, but they have oiled each other by the time you land. Nothing else waits for you but ripe crops, if nobody picks.
+- A farm where nobody stayed still ripens, and drops its own seeds. Extractors fill their glasses.
+- What wants the farmer waits: a full rocket is told of and is yours to launch, robots wake and boxes open when you are there, and a crew farms until you are back.
+- Nobody is stranded: once a rocket has flown it flies from every planet, before the one there is full. Before this it did so only from a planet whose rocket had been filled.
+- How each farm does shows over its planet on the star map and in a sign in the corner: what came in since you left, or in red what stops it. As you land the robots say what they brought in.
+
+### Rockets on a route
+
+The owner asked for "a simple automation system for the rocket ship so you can auto transfer between them", and picked it as the next piece. Everything else here is a proposal; the numbers are `pup_load`, `pup_flight` and `pup_until` in `tuning.toml`.
+
+- The rocket has pups: small rockets of their own, so the big one is always there to fly, and nobody is ever stranded because it is out on an errand.
+- One comes for each rocket filled, three in all, for nothing. The first is there after the first flight. They need no oil and no power.
+- Each has one sentence with blanks, as the robots do: "Carry bellvines from Cushion to Roundabout, a full load at a time, until 80 are there." What it carries is either crop of the planet it loads on, both, or whatever the neighbors at the other end ask for.
+- It is told what to do at the landing rings by the rocket, or from the star map, and stopped by one press. A pup that is stopped lands what it carries first.
+- 20 crops a trip, 15 seconds a flight: about 37 crops a minute, a little more than four robots bring in.
+- It loads from the store by the rocket and unloads into the store by the other. Without enough for a load it waits there, and with enough at the other end it stops until there is room.
+- A route from a farm where robots stayed goes on for good, since they keep filling its store.
+- Where each load is shows on the farm, in a sign in its corner, on the star map and on the page.
+
+## The town
+
+This is how the street began, on the first planet. Since there are more planets, Crumb, Blip and Dash live on Roundabout.
+
+The owner asked for people to meet, quests, and houses and shops for them. He has not said who they are: the people, their names, their words, the favors, the pay and the prices are all proposals, and each is one line to change in `src/asks.rs`, `src/town.rs` or `tuning.toml`.
+
+- It stands in the strip past the long row, which is a straight way round the planet over the top edge: he wanted towns in those ways.
+- Dash, the mail snail, comes to the rocket when the first robot wakes, with four letters that lead you to town. Whoever goes there sooner can.
+- A favor never blocks the rocket and never fails. What it asks for is a test on the farm, so one done before it was asked is thanked for at once.
+- They lean on what the farm does already: crops from the basket, the weld, the furrow, a robot told to look after every field, oil, and a walk round the planet for what is lost.
+- Pay is cogs, spent on five things at Burr's shop, which come along to the next planet. The street's flags go up for good once everyone has had pie, and Blip's berry grows in its pot.
+- On Cushion there is only a mail stop, with Dash, three favors, and Burr's shelf to order from. Favors left open elsewhere stay open: the star map says what they want.
+- The pump fills your can.
+
+### Inside, the stall and the board
+
+He asked to go inside the houses and for the stall and the board to work. What each is for is a proposal too, and its numbers are in `tuning.toml`. None is needed to fill the rocket, and the farm goes on while you are in.
+
+| Where | What it does | What it costs |
+|---|---|---|
+| The pie shop | A pie, eaten warm: chores by hand are 1.6 times as quick for two minutes | two of each crop |
+| Burr's workshop | A cracked pan to weld, for up to five cogs by how clean it is; his shelf is here too | a minute and a half until the next |
+| The post office | Everything in your basket and both crates goes straight to the rocket | 1 cog |
+| Gasket's boiler | A dial for every robot, and a lever that oils them all | 4 cogs |
+| Blip's melon | Overalls in six colors, for looks | 8 cogs the first time |
+| The market stall | Sells four of a crop for two cogs, or three for the crop wanted just now; swaps three of one for two of the other; a crate of two and two | 7 cogs for the crate |
+| The notice board | Three of ten odd jobs at a time, one taken on at once, three to seven cogs each | |
+
+The rooms remember: pies and jam stand on Auntie Crumb's shelves once she could bake them, Burr pins up the drawing he was mailed, and the marbles are back in their jar.
+
+A bot that does every favor has nine of the eleven at home done in about six minutes. The last two wait for robots to wear and to haul, so it launches after about fourteen, where one that does none launches after nine and a half.
+
+### The days
+
+He asked for living neighbors, after asking what people like about Animal Crossing: neighbors who change over time, visit the farm and remember. How it is done is a proposal, words and names and all.
+
+- A day is 200 seconds (`day` in `tuning.toml`) on the farm's own clock, and stands still while nobody plays. A clock tied to the real one was the other way: it would have made evenings something to miss, and a planet is filled in a quarter of an hour.
+- Nothing is lost by staying away. Friendship only rises, letters and finds wait, and every evening comes round again.
+- The week, each with an evening and a place kept for you:
+
+| Day | The evening | What joining in brings |
+|---|---|---|
+| Bunday | Gasket tells a story; from the second week it is about you | a bun, which is half a warm pie |
+| Tunesday | The band: a squeezebox and a barrel | |
+| Weldsday | Burr builds his secret, a statue of the farmer, in six steps as the town gets to know you | |
+| Thirstday | A picnic at the dark pond, or a birthday with cake: each has one, a week apart | a full can |
+| Fryday | One long supper | a warm pie |
+| Starday | Stars fall, and lie where they fell | star crumbs |
+| Snoozeday | Nothing, on purpose. Once eight pieces worth a look stand on the farm, everybody comes over to it | a decoration or two, another each week |
+
+- Friendship has four steps, at 4, 12, 24 and 38 points: the first talk of a day is 2, an evening 2, a present 1 to 5, a favor 3. Somebody who does it all has old friends in about six days, twenty minutes; the owner wants it far quicker than Stardew Valley. A neighbor visits the farm, a friend gives you something, a good friend helps when they drop by (a warm pie, a tighter weld, crates to the rocket, oil, water), and an old friend writes.
+- Presents are eight odd finds, two or three of a morning, or a crop. Each neighbor loves two finds. What they were given stands on a shelf in their house.
+- Whoever drops by looks at a decoration or two, of the set they like best, tries it and sits on it. Crumb likes the farmyard, Burr the cavern, Dash the fairground, Gasket the tinworks and Blip the stars. Good friends each send a piece by post, and somebody who only ever flies over writes about the lights.
+- Two favors ask for a seat and for a lamp at the farm. The first box has both.
+- They speak of what you did for three days after, each in their own way, and of each other. Over two weeks of talking to everybody daily, about one line in ten comes twice.
+- Dash is wherever you are, the others visit by turns, and all of them come for the evening. Burr brings his secret along.
+
+## The cave
+
+The owner's plan for the mines: nothing is mined by hand. You clear out a cave, fighting the big clawed creature of the first prototype, then set up extractors. He asked for the walk in, a fight with a wrench, and the extractors, with the fight kept simple. How it plays, what losing costs and what the ore is for were not said: those below are proposals.
+
+- The way in is the mouth of a sleeping rock north of the rocket. It shuts its teeth until the farmer has a wrench, which is kept from the first weld of the tractor.
+- The farm goes on above, and its news waits until the brute is gone.
+- Small ones come first, which the owner asked for after the cave was built. They come out of the holes in the walls, where eyes always were, in two lots: three crabs under pebbles, then two crabs and two bats. The second planet has four and five.
+- A crab hunches down, snaps its claws and runs at you. Step aside and it lands on its back, where one hit is enough, against two on its feet. A bat rises, swoops through where you stood, and is dizzy after. One goes for you at a time.
+- The brute sleeps through all of it. With the last of them gone your hearts come back, and the quiet wakes him. A lot that is gone stays gone, also when you are thrown out, so the way back to him is short.
+- He follows, lifts an arm, and swipes at where you stood. Step back in time and his claws stick in the ground: for a moment every hit counts for two. Past half his hits he roars and is faster.
+- The farmer takes five blows. After the last he throws you out of the cave. Nothing is lost, and he has all his strength again when you come back.
+- Beaten, he sulks off down the passage, unhurt, and the lamps come on. He does not come back.
+- Each heap of ore takes one extractor, three turns of the wrench to set up, for nothing. It fills a glass of ten and stops: come back and empty it by hand.
+- What is carried out makes the robots better, once each: twelve shards and crops stay wet half as long again, twelve embers and robots walk a quarter faster, eight curls and they do their chores faster. That comes along to the second planet.
+- The second planet has a smaller cave of its own, with three heaps of ore and a brute who takes a few more hits.
+
+A careful bot is through with the small ones in about twenty seconds, and beats him in twenty more without a scratch. One that stands and swings loses just before he does. A whole visit, fight and extractors, takes about a minute and a half. With all three gifts, four robots alone bring in about 138 crops in five minutes, where they bring in 98 without.
+
+The extractors take no orders.
+
+## Robots in the cave
+
+The owner said caves are to be cleared both ways, by fighting himself and by sending in robots he built, and chose this as the next piece. Everything below is a proposal: the two deeper floors, the bell, what each part does there and every number (`# The floors below the cave` in tuning.toml).
+
+- There is more to clear. Where the brute slept is a hole with a ladder: under each cave lies a cellar, and under that his bedroom. In the cellar live bats and shells, in three lots, each in a corner of its own. In the bedroom two lots of crabs come first, and then the brute, in front of his bed, with more hits in him. A floor stays clear, and so does every lot, whoever cleared it.
+- A shell rolls at you, and no wrench gets through it. Step aside, and hit it while it lies there kicking.
+- A bell by the mouth of the rock opens the crew's page. Up to four built robots go: the four that woke with the rocket stay on the farm. The crew has a sentence ("Clear out the cellar and come home once two of them are down"), and so has each robot: where it stands (goes in front, stays with the others, hangs back) and whom it sees to first, three choices for each tool.
+- They walk there, wait for each other, fight, set up the extractors and walk home. It is all played out whether you go in after them, fight beside them or farm on, and a sign in the corner says how each is doing. Meanwhile their work on the farm waits: that is what a trip costs.
+- What the parts are for down there:
+
+  | Part | In the cave |
+  |---|---|
+  | Thimble, tin, barrel | 3, 4 and 6 hearts; a thimble is quick, and no blow stops a barrel at what it does |
+  | Legs, wheel, spring, balloon | shake off blows; fast; over whatever runs at it and quick with its tool; out of reach of crabs and shells, and bats like it |
+  | Spout | from far off: bats drop, a crab on the run slips, shells don't mind |
+  | Gloves | the quickest, no use on a shell that is shut |
+  | Seed drill | straight through shells, four hits for one while the brute's claws stick, and an extractor is up in no time |
+  | Crate hooks | turn anybody over, hold his claws in the ground a while longer, and carry the most ore |
+  | Oil can | gives hearts back, to you as well, and gets up whoever is down |
+
+- When it goes badly nothing is lost. A robot out of hearts sits there seeing stars, and walks home with the rest when they have had enough. It wants oil. Call them home at any time by the bell. A crew that can do nothing to whoever is left turns round by itself.
+- Once every floor is clear the same crew fetches ore, once or again and again: they farm in between and go when the glasses are worth the walk.
+- Ore goes on being worth something: 40 shards, 40 embers or 30 curls do what the first dozen did, only more, and past that every five make a cog.
+- By yourself you can still do all of it. More of them go for somebody at a time when there are more of you.
+
+Played by the bot: a careful farmer alone clears each floor in under a minute and a half without being thrown out. One that only stands and swings never gets past the cellar alone, and does with a crew along. Out of 180 crews of four dealt at random, nine in ten clear a given floor by themselves; four waterers in balloons never do, and one robot alone seldom gets past him. No part is in all the best crews. A trip takes a minute to a minute and a half.
+
+## The caves of Roundabout and Biscuit
+
+The owner chose more caves as a next piece. What is in them was not said: everything here is a proposal, names and numbers too. Each is one large floor in place of three, and in each the place itself is the best weapon.
+
+- **The old mine**, under Roundabout. A railway goes round a great rock in the middle, and the last cart on it never learned to stop. Its bell rings as it comes. Whoever is on the rails is bowled over: you, a robot, a crab.
+- Diggers live there beside crabs, bats and shells: a pot for a helmet, a candle on it, and a heap of earth that goes where you go. Nothing gets at one under the floor. It comes up where you stood, and is stuck there for a moment.
+- At the end of the platform sleeps the night porter, a mole in a cap, glasses and a waistcoat. He blows his whistle, goes under, and comes up below you. Step aside and he gropes for his glasses, where every hit counts for two. If he comes up on the rails, the cart does eight hits at once, and he lies there longer.
+- Once it is cleared the cart is calm. It stops by each extractor, takes ten at a time and tips them into a bin by the rock, so nobody has to go down for the ore. It goes on while the farmer is on another planet, up to 60.
+- **The wet cave**, under Biscuit. Seven spouts in its floor bubble for a second and then blow, each on a beat of its own. They toss you and robots about and do no harm. A robot with a spout has a full can after. Whoever lives there lands on the back.
+- Young toads hop, crouch and jump at where you stood. Water is nothing to them.
+- Madam Toad sits on the spring, in a bath cap and pearls. Her tongue comes for you, and sticks to the floor if you stepped aside. Every other time she leaps to where you stand, and lies there flat. Have her land on a spout as it bubbles, and that is eight hits.
+- With her gone the spring runs free: Biscuit's tower gets two and a half waterings a second more, and within a minute the dry lake is full. The boat floats, and the can can be filled there.
+- Each has a bell, so crews go in as they do elsewhere. The ore is the same three kinds and does the same.
+
+Played by the bot: a careful farmer alone clears the mine in 58 seconds and the wet cave in 63 without being thrown out, a mixed crew of four alone in about 45. Of 180 crews dealt at random 97 in a hundred clear either. One who only stands and swings clears neither alone.
+
+## The biology table
+
+The owner asked for a "biology" table to modify crops, and that some quests could have it as an option. Everything else here is a proposal; the numbers are at the end of `tuning.toml`.
+
+- A box stands by the rocket and opens once 60 crops are in it: by then the player knows what a plain crop does. The table comes along to the second planet.
+- A crop can have two quirks at a time out of six. Changing them is free, nothing planted is lost by it, and no crop is ever worse off. What grows keeps the quirks it was planted with, and so does what it seeds.
+
+| Quirk | What it does in the field | What it does in a pie | Where it comes from |
+|---|---|---|---|
+| Big | a pick counts for two, each stage takes 1.4 times as long | lasts longer | there from the start |
+| Hasty | grows 1.7 times as fast | quicker gloves still | there from the start |
+| Thrifty | one watering lasts three times as long | the can does not run dry | a stone or a button |
+| Glowing | a lamp at night, and grows dry then | the farmer glows | a crumb or a feather |
+| Singing | robots within earshot work 1.35 times as fast | all robots do | a shell or a spring |
+| Strolling | climbs out and walks to the nearest crate | a quicker step | a sock or a ticket |
+
+- By hand: the first time a crop gets a quirk, a drop goes under the lens and three of the right germs have to be sucked up with a dropper. A wrong one is spat out, and it cannot fail. After that it is a press on the table's page. The four that are not there from the start are found by trying odd things from the pocket, two finds for each.
+- The seed in hand goes plain melon, quirky melon, plain berry, quirky berry. A planter's order can name quirky seed, a picker's and a hauler's "only what is plain", so the quirky ones can be kept for whoever wants them.
+- The rocket takes quirky crops as any other. The market stall has a row for three of the quirk everybody talks of, for 6 cogs.
+- Another way through seven favors, never the only one: four big droopberries for the jam, six glowing crops for the street's pie, a strolling droopberry for Blip's friend, strolled crops count three for Gasket's feet, a glowing crop for the light Blip wants; on the second planet three big pinkroots for the soup and two singing bellvines for the bells. They stand in `INSTEAD` in `src/asks.rs`. One new favor, "Something weird", wants a single crop with any quirk.
+
+Four robots alone, in eight minutes: 117 plain melons, 168 big ones, 171 hasty, 262 both. A farm that never opens the table plays exactly as it did.
+
+## Robots from parts
+
+The owner chose "robots from parts": pick a body, a way to move and a tool, and weld them together. Everything else here is a proposal; the numbers are under "Robots built from parts" in `tuning.toml`.
+
+- A box stands past the tractor and opens once 90 crops are in the rocket. In it are parts for three robots. After that a part costs 2 to 5 cogs, so cogs from favors, the stall and the board turn into robots.
+- A robot is three parts, and each is good for something else:
+
+| Part | What it changes |
+|---|---|
+| Thimble | small and quick; waters 4 tiles, carries 4 crops, sows 1 tile at a time |
+| Tin | a bit of everything: 9, 9 and 2 |
+| Barrel | big and slow: 20, 20 and 3 |
+| Hose legs | the same pace everywhere, and 1.7 times as long between oilings |
+| Wheel | fast on open ground, slow in the beds |
+| Spring | slow on its way, quick at its job |
+| Balloon | straight over everything and fast, slow at its job |
+| Spout, gloves, seed drill, crate hooks | the four jobs there were |
+| Oil can | a new one: it oils the other robots |
+
+- No mix is the best everywhere. A barrel on a wheel hauls the most from the near crate, one on a balloon does as well from the far one, a thimble on a spring plants every field fastest, and a tin on legs waters best where the pond is a walk away. `tests/parts.rs` holds that, over fifteen places to work; `write_the_table` prints it.
+- What keeps the farm from filling up with robots is power: each needs one light. A planet has three, and up to five windmills on the bench's roof give one more each, for 10 cogs and up. The four robots that wake with the rocket need none and are as they were.
+- The weld is the tractor's, half as long. Nothing is paid before it holds, and whoever walks away has lost nothing. How clean it is says how long the robot goes between two oilings: half of what the first four do, or up to 1.6 times it. A poor weld wears a plaster.
+- Taken apart, a robot's parts lie in the drawers again and its load goes to a crate. Color and name are for the eye alone.
+- Its order is a sentence like everybody's. The page now shows four robots at a time. The oil can's reads "Oil whoever squeaks, the most worn first".
+- Songs, embers, curls, grease, Gasket's lever and the odd jobs count for built robots as they do for the rest. The bench and all of them come along to the next planet.
+- A farm that never builds one plays exactly as it did, and an older save opens with its robots and their orders as they were. A decoration that stood where the bench now is goes back in its box.
+
+## Decorations
+
+The owner asked for decorations. What they are, how they are earned and what they cost was left open: all of this is a proposal, and the numbers are on the cards in `src/decor.rs`.
+
+- E, or the right shoulder of a gamepad, opens a tray of six sets and gives you a glove to place with, by keys or by mouse. Pieces can be turned, painted in one of five colors, moved and put away, and nothing placed is ever lost. Fences and paths join up, and are laid in a run with the button held. Flags are strung between two poles that stand near.
+- The farm goes on while you decorate. No piece is solid: the farmer and the robots hop over low ones and tall ones lean out of the way, so nobody can be walled in, and the farm brings in the same with or without them.
+- A piece can stand anywhere but in a bed or a pond, before a door, the rocket's hopper, a crate or the cave, or where the tractor waits.
+- A first box comes free after 34 crops: six pickets, six pieces of paving, two flower boxes, a bench and a lantern.
+
+| Set | Pieces | Paid with |
+|---|---|---|
+| Farmyard | pickets, gate, paving, flower box, bench, lantern, barrow, straw friend | 2 to 8 cogs |
+| Stargazer | star fence, night path, moon lamp, moon seat, telescope, comet fountain, little planets, star bowl | 3 to 18 cogs |
+| Tinworks | pipe fence, cog plates, lamp head, tin flower, kettle stove, gramophone, spring stool, garden bot | 3 to 12 cogs |
+| Cavern | stone teeth, glowing path, shard lamp, ember bowl, glow caps, curly spring, geode seat, crystal gong | 3 to 8 bits of ore |
+| Fairground | ribbon fence, dance floor, flag poles, tea table, balloons, popcorn cart, strong hammer, crop carousel | 3 to 20 cogs |
+| Keepsakes | golden plow, the street's pie, Old Grump, robot vane, Blip's kite, little rocket | earned: the furrow round the planet, every favor on the street, a cleared cave, four robots at work, Blip's ask, the second planet |
+
+Most of them do something when touched, each with its own sound, and one can sit on four of them. Ore spent on the cavern set is counted apart, so the robots keep what the ore gave them. When the rocket flies, what is in the box comes along and what stands on the farm stays.
+
+One planet holds 300 pieces, and one screen as many as can be drawn in good time.
+
 ## Not in it
 
-Building robots from parts, an "only when" on an order, a town.
+An "only when" on an order, orders for extractors.
 
 ## How long it takes
 
@@ -53,6 +323,6 @@ A bot that never hesitates fills the rocket in about ten minutes, one that rests
 
 ## For later
 
-- The mines, the owner's plan: not mined by hand. You clear out a cave, fighting yourself and with robots you have built, then set up extractors. The big clawed creature of the first prototype is an enemy there.
+- More of the mines: deeper floors, or caves whose rock has a trick of its own.
 - The first prototype's tractor has a long swept hood and handlebars, and its farmer a yellow helmet with a dark visor: a second tractor and a second suit, perhaps.
-- Crops for other planets, the owner's other old ones, two of which now grow on the second planet: a purple berry cluster, blue-tipped grass in green and in rust, a red stalk with lime fruit, a teal bulb with yellow shoots, and a pale leek with dark leaves.
+- Crops for other planets, the owner's other old ones, all of which now grow on Cushion, Roundabout, Biscuit and Nightcap: a purple berry cluster, blue-tipped grass in green and in rust, a red stalk with lime fruit, a teal bulb with yellow shoots, and a pale leek with dark leaves.

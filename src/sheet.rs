@@ -1,24 +1,126 @@
 //! Model sheets: every pose laid out like the frames of a film, to judge motion by.
 //! `start` in tuning.toml names one, such as "sheet:farmer". No player comes here.
 
-use crate::cave::{self, DEN, HALL};
+use crate::cave::{self, Beast, DEN, HALL, Rig};
 use crate::cave_art::{self, Ore, WayIn};
 use crate::crop_art::{self, Crop, Plant};
 use crate::farmer_art::{Act, Farmer, View, farmer};
+use crate::folk_art::{Act as FolkAct, Folk, Mood, Who, folk};
 use crate::later_art::{self, Brutal, Extractor, Later};
 use crate::letters::{self, Face};
 use crate::pen::{pal::*, *};
+use crate::pest_art::{self, Antic, Critter, Vermin};
 use crate::place_art::{self, Rocket};
 use crate::robot_art::{Kind, Pose, robot};
+use crate::town_art::{self, House, Prop, Stand};
 use crate::tractor_art;
 use crate::{RIPE, World};
 use engine::prelude::*;
-use std::f32::consts::TAU;
+use std::f32::consts::{PI, TAU};
 
-pub const SHEETS: [&str; 16] = [
-    "hall", "cave", "cleared", "caves", "mine", "walk", "later", "mines", "ahead", "farmer",
-    "farmer2", "robots", "robots2", "crops", "machines", "cast",
+pub const SHEETS: [&str; 50] = [
+    "diggers",
+    "hoppers",
+    "mole",
+    "toad",
+    "cart",
+    "wet",
+    "bouts",
+    "bouts2",
+    "rollers",
+    "deep",
+    "built",
+    "builtwork",
+    "gaits",
+    "gaits2",
+    "quirks",
+    "pests",
+    "strolls",
+    "darkcrop",
+    "lamps",
+    "lands",
+    "decor",
+    "every",
+    "sit",
+    "plays",
+    "wrench",
+    "stomp",
+    "folk",
+    "folk2",
+    "town",
+    "marks",
+    "globes",
+    "hall",
+    "cave",
+    "cleared",
+    "caves",
+    "mine",
+    "walk",
+    "later",
+    "mines",
+    "ahead",
+    "acts",
+    "acts2",
+    "finds",
+    "farmer",
+    "farmer2",
+    "robots",
+    "robots2",
+    "crops",
+    "machines",
+    "cast",
 ];
+
+/// Every tool at somebody, what a blow does and who has had enough, on bodies and movers that
+/// change from row to row.
+fn bouts(d: &mut DrawList, seed: usize) {
+    use crate::fight_art::{Bout, Brawl};
+    use crate::parts::{Body, Make, Mover};
+    let row = |i: usize| -> (&'static str, Bout, Kind) {
+        [
+            ("Jab", Bout::Strike, Kind::Picker),
+            ("Squirt", Bout::Strike, Kind::Waterer),
+            ("Drill", Bout::Strike, Kind::Planter),
+            ("Hook", Bout::Strike, Kind::Hauler),
+            ("Bonk", Bout::Strike, Kind::Oiler),
+            ("Hurt", Bout::Hurt, Kind::ALL[seed]),
+            ("Down", Bout::Down, Kind::ALL[seed + 3]),
+        ][i]
+    };
+    let made = |i: usize| Make {
+        body: Body::ALL[(i + seed * 2) % 3],
+        mover: Mover::ALL[(i + seed) % 4],
+        coat: i as u8,
+        name: 0,
+        clean: 1.0,
+    };
+    let frame = |i: usize| {
+        move |p: &mut Pen, u: f32| {
+            let (_, bout, kind) = row(i);
+            let brawl = Brawl {
+                bout,
+                u,
+                aim: vec2(if kind == Kind::Waterer { 96.0 } else { 58.0 }, 0.0),
+                dizzy: bout == Bout::Down,
+                ..Brawl::NONE
+            };
+            crate::build_art::built(
+                p,
+                &made(i),
+                kind,
+                &Pose {
+                    brawl,
+                    ..Pose::STILL
+                },
+            );
+        }
+    };
+    let frames: Vec<_> = (0..7).map(frame).collect();
+    let all: Vec<Row> = (0..7)
+        .map(|i| (row(i).0, 0.7, &frames[i] as &dyn Fn(&mut Pen, f32)))
+        .collect();
+    rows(d, 0.92, 9, &all);
+}
 
 /// A row of frames: its name, how long it lasts, and how a frame of it is drawn at a moment.
 type Row<'a> = (&'a str, f32, &'a dyn Fn(&mut Pen, f32));
@@ -41,6 +143,15 @@ fn rows(d: &mut DrawList, scale: f32, columns: usize, rows: &[Row]) {
 
 pub fn draw(world: &World, d: &mut DrawList) {
     d.clear(GROUND);
+    match SHEETS[world.choice.0 as usize % SHEETS.len()] {
+        "built" => return crate::forge_art::sheet(d, world.clock, false),
+        "builtwork" => return crate::forge_art::sheet(d, world.clock, true),
+        "bouts" => return bouts(d, 0),
+        "bouts2" => return bouts(d, 1),
+        "gaits" => return crate::forge_art::frames(d, 0),
+        "gaits2" => return crate::forge_art::frames(d, 2),
+        _ => {}
+    }
     let walk = |view, basket| {
         move |p: &mut Pen, u: f32| {
             farmer(
@@ -135,6 +246,395 @@ pub fn draw(world: &World, d: &mut DrawList) {
         }
     };
     match SHEETS[world.choice.0 as usize] {
+        "quirks" => crate::lab_art::sheet(d, (world.clock / 5) as f32 / 12.0),
+        "strolls" => crate::lab_art::strolls(d),
+        "decor" => pieces(world, d),
+        "every" => every(world, d),
+        "sit" => seats(world, d),
+        "plays" => plays(world, d),
+        "wrench" => rows(
+            d,
+            0.95,
+            12,
+            &[
+                ("Swing", 0.5, &act(View::Side, Act::Swing, [0, 0])),
+                ("Toward", 0.5, &act(View::Front, Act::Swing, [0, 0])),
+                ("Away", 0.5, &act(View::Back, Act::Swing, [0, 0])),
+                ("Hurt", 0.6, &act(View::Side, Act::Hurt, [0, 0])),
+                ("Down", 2.6, &|p, u| {
+                    p.at(34.0, 0.0, 0.0, 0.75, 0.75, |p| {
+                        act(View::Side, Act::Down, [0, 0])(p, u / 1.3)
+                    })
+                }),
+            ],
+        ),
+        "pests" => {
+            let one = |kind, act, high: f32, way: Vec2| {
+                move |p: &mut Pen, u: f32| {
+                    let high = match act {
+                        Antic::Off => 24.0 * 4.0 * u * (1.0 - u),
+                        Antic::Dash if kind == Vermin::Flapper => 42.0 - 34.0 * trig::sin(u * PI),
+                        _ => high,
+                    };
+                    let stride = if act == Antic::Roam {
+                        way * 34.0
+                    } else {
+                        Vec2::ZERO
+                    };
+                    if act == Antic::Roam && kind == Vermin::Nipper {
+                        // at a mark on the ground that it passes
+                        p.sh1(RED, 1.4, ell(-way.x * (u * 34.0 - 17.0), 5.0, 3.0, 2.0));
+                    }
+                    pest_art::critter(
+                        p,
+                        &Critter {
+                            kind,
+                            act,
+                            u,
+                            high,
+                            way,
+                            walked: u,
+                            stride,
+                            seed: 0,
+                        },
+                    );
+                }
+            };
+            let (n, f) = (Vermin::Nipper, Vermin::Flapper);
+            let right = vec2(1.0, 0.0);
+            rows(
+                d,
+                0.86,
+                9,
+                &[
+                    ("Roam", 0.4, &one(n, Antic::Roam, 0.0, right)),
+                    ("Crouch", 0.55, &one(n, Antic::Crouch, 0.0, right)),
+                    ("Dash", 0.4, &one(n, Antic::Dash, 0.0, right)),
+                    ("Flat", 1.7, &one(n, Antic::Flat, 0.0, right)),
+                    ("Off", 0.7, &one(n, Antic::Off, 0.0, right)),
+                    ("Hover", 0.3, &one(f, Antic::Roam, 22.0, right)),
+                    ("Swoop", 0.8, &one(f, Antic::Dash, 0.0, right)),
+                    ("Dizzy", 1.0, &one(f, Antic::Flat, 18.0, right)),
+                    ("Asleep", 3.6, &|p, _| {
+                        p.at(0.0, 0.0, 0.0, 0.52, 0.52, |p| {
+                            later_art::brute(p, Brutal::Doze, 0.0)
+                        })
+                    }),
+                ],
+            )
+        }
+        "diggers" | "hoppers" => {
+            let kind = if world.choice.0 == 0 {
+                Vermin::Digger
+            } else {
+                Vermin::Hopper
+            };
+            let one = |act| {
+                move |p: &mut Pen, u: f32| {
+                    // the share of a hop it is off the ground for
+                    let hop = trig::sin((u / 0.55).min(1.0) * PI);
+                    let roams = act == Antic::Roam;
+                    pest_art::critter(
+                        p,
+                        &Critter {
+                            kind,
+                            act,
+                            u,
+                            high: match (kind, act) {
+                                (_, Antic::Off) => 96.0 * u * (1.0 - u),
+                                (_, Antic::Out) => 50.0 * trig::sin(u * PI),
+                                (Vermin::Hopper, Antic::Dash) => 62.0 * trig::sin(u * PI),
+                                (Vermin::Hopper, Antic::Roam) => 26.0 * hop,
+                                _ => 0.0,
+                            },
+                            way: vec2(1.0, 0.0),
+                            walked: u,
+                            stride: if roams { vec2(34.0, 0.0) } else { Vec2::ZERO },
+                            seed: 0,
+                        },
+                    );
+                }
+            };
+            rows(
+                d,
+                1.1,
+                9,
+                &[
+                    ("Out", 0.8, &one(Antic::Out)),
+                    ("Roam", 0.6, &one(Antic::Roam)),
+                    ("Crouch", 0.7, &one(Antic::Crouch)),
+                    ("Dash", 0.5, &one(Antic::Dash)),
+                    ("Flat", 1.7, &one(Antic::Flat)),
+                    ("Off", 0.7, &one(Antic::Off)),
+                ],
+            )
+        }
+        "mole" => {
+            let one = |act, stride: Vec2| {
+                move |p: &mut Pen, u: f32| {
+                    crate::boss_art::mole(p, act, u, stride);
+                }
+            };
+            let still = Vec2::ZERO;
+            rows(
+                d,
+                0.56,
+                9,
+                &[
+                    ("Doze", 3.0, &one(Brutal::Doze, still)),
+                    ("Whistle", 1.5, &one(Brutal::Roar, still)),
+                    ("Under", 0.5, &one(Brutal::Stomp, vec2(160.0, 30.0))),
+                    ("Up", 1.2, &one(Brutal::Swipe, still)),
+                    ("Winded", 1.25, &one(Brutal::Winded, still)),
+                    ("Reel", 0.5, &one(Brutal::Reel, still)),
+                    ("Beaten", 2.0, &one(Brutal::Beaten, still)),
+                    ("Off home", 0.6, &one(Brutal::Sulk, vec2(-160.0, 60.0))),
+                ],
+            )
+        }
+        "cart" => {
+            use crate::pit_art::{self, Trolley};
+            let one = |way: Vec2, wild, load| {
+                move |p: &mut Pen, u: f32| {
+                    let cart = Trolley {
+                        at: Vec2::ZERO,
+                        way,
+                        s: u * 68.0,
+                        pace: 200.0,
+                        wild,
+                        load,
+                        since: if wild { u * 1.4 } else { 9.0 },
+                    };
+                    pit_art::cart(p, &cart);
+                }
+            };
+            let (over, down, up) = (vec2(1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0));
+            rows(
+                d,
+                0.86,
+                9,
+                &[
+                    ("Wild", 0.4, &one(over, true, [0; 3])),
+                    ("Loaded", 0.4, &one(over, false, [4, 3, 2])),
+                    ("Toward", 0.4, &one(down, true, [0; 3])),
+                    ("Away", 0.4, &one(up, false, [0, 3, 0])),
+                    ("Luggage", 1.0, &|p: &mut Pen, u| {
+                        pit_art::luggage(p, (u * 9.0) as u32);
+                    }),
+                    ("Frame", 1.0, &|p: &mut Pen, _| pit_art::frame(p, 80.0, 1)),
+                    ("Bin", 0.5, &|p: &mut Pen, u| {
+                        pit_art::bin(p, u > 0.3, u - 0.3)
+                    }),
+                ],
+            )
+        }
+        "wet" => {
+            use crate::pit_art;
+            use crate::spouts::Spout;
+            rows(
+                d,
+                0.7,
+                9,
+                &[
+                    ("Bubbles", 1.3, &|p: &mut Pen, u| {
+                        pit_art::spout(p, Spout::Bubbles(u), false);
+                    }),
+                    ("Blows", 0.9, &|p: &mut Pen, u| {
+                        pit_art::spout(p, Spout::Blows(u), false);
+                    }),
+                    ("Calm", 2.0, &|p: &mut Pen, _| {
+                        pit_art::spout(p, Spout::Still(0.0), true);
+                    }),
+                    ("Pool", 2.0, &|p: &mut Pen, u| {
+                        pit_art::pool(p, (u * 9.0) as u32)
+                    }),
+                    ("Fern", 2.0, &|p: &mut Pen, u| {
+                        pit_art::fern(p, (u * 9.0) as u32)
+                    }),
+                    ("Spring", 9.0, &|p: &mut Pen, u| {
+                        p.at(0.0, 0.0, 0.0, 0.55, 0.55, |p| {
+                            pit_art::basin(p);
+                            pit_art::spring(p, u * 1.4);
+                        });
+                    }),
+                ],
+            )
+        }
+        "toad" => {
+            use crate::boss_art::{Toad, toad};
+            use crate::bosses::{LANDS, LIFTS};
+            let one = |act: Brutal, lash: bool| {
+                move |p: &mut Pen, u: f32| {
+                    let k = ((u - LIFTS) / (LANDS - LIFTS)).clamp(0.0, 1.0);
+                    let high = match act {
+                        Brutal::Swipe if !lash => trig::sin(k * PI) * 60.0,
+                        Brutal::Sulk => trig::sin((u / 0.6).min(1.0) * PI) * 46.0,
+                        _ => 0.0,
+                    };
+                    let o = Toad {
+                        act,
+                        u,
+                        lash,
+                        reach: vec2(120.0, 26.0),
+                        high,
+                        way: 1.0,
+                    };
+                    toad(p, &o);
+                }
+            };
+            rows(
+                d,
+                0.5,
+                9,
+                &[
+                    ("Doze", 3.0, &one(Brutal::Doze, false)),
+                    ("Croak", 1.5, &one(Brutal::Roar, false)),
+                    ("Leap", 1.35, &one(Brutal::Swipe, false)),
+                    ("Flat out", 1.25, &one(Brutal::Winded, false)),
+                    ("Tongue", 1.35, &one(Brutal::Swipe, true)),
+                    ("Stuck", 1.25, &one(Brutal::Winded, true)),
+                    ("Reel", 0.5, &one(Brutal::Reel, false)),
+                    ("Beaten", 2.0, &one(Brutal::Beaten, false)),
+                    ("Off home", 0.6, &one(Brutal::Sulk, false)),
+                ],
+            )
+        }
+        "rollers" => {
+            let one = |act| {
+                move |p: &mut Pen, u: f32| {
+                    if act == Antic::Roam {
+                        p.sh1(RED, 1.4, ell(-(u * 22.0 - 11.0), 5.0, 3.0, 2.0));
+                    }
+                    pest_art::critter(
+                        p,
+                        &Critter {
+                            kind: Vermin::Roller,
+                            act,
+                            u,
+                            high: if act == Antic::Off {
+                                96.0 * u * (1.0 - u)
+                            } else {
+                                0.0
+                            },
+                            way: vec2(1.0, 0.0),
+                            walked: u,
+                            stride: vec2(22.0, 0.0),
+                            seed: 0,
+                        },
+                    );
+                }
+            };
+            rows(
+                d,
+                1.3,
+                9,
+                &[
+                    ("Roam", 0.7, &one(Antic::Roam)),
+                    ("Crouch", 0.6, &one(Antic::Crouch)),
+                    ("Dash", 0.7, &one(Antic::Dash)),
+                    ("Flat", 1.7, &one(Antic::Flat)),
+                    ("Off", 0.7, &one(Antic::Off)),
+                ],
+            )
+        }
+        "deep" => rows(
+            d,
+            1.15,
+            4,
+            &[
+                ("Bell", 2.0, &|p, u| crate::deep_art::bell(p, u * 3.0)),
+                ("Hole", 1.0, &|p, u| crate::deep_art::hole(p, u * 1.4)),
+                ("Bed", 4.0, &|p, _| crate::deep_art::bed(p)),
+            ],
+        ),
+        "stomp" => rows(
+            d,
+            0.62,
+            8,
+            &[
+                // to the right, at a mark on the ground that he passes
+                ("Stomp", 1.0, &|p, u| {
+                    p.sh1(RED, 1.6, ell(-u * 57.0 + 28.0, 2.0, 5.0, 3.0));
+                    later_art::walking(p, Brutal::Stomp, u, vec2(57.0, 0.0));
+                }),
+                ("Swipe", 1.2, &|p, u| later_art::brute(p, Brutal::Swipe, u)),
+                ("Winded", 1.2, &|p, u| {
+                    later_art::brute(p, Brutal::Winded, u)
+                }),
+                ("Reel", 0.5, &|p, u| later_art::brute(p, Brutal::Reel, u)),
+                ("Sulk", 1.0, &|p, u| {
+                    later_art::walking(p, Brutal::Sulk, u, vec2(-57.0, 0.0))
+                }),
+            ],
+        ),
+        "folk" => townsfolk(world, d),
+        "folk2" => frames(d),
+        // what they do of a day, one of them a row, and then the livelier ones frame by frame
+        "acts" => {
+            for (r, who) in Who::ALL.into_iter().enumerate() {
+                for (c, act) in FolkAct::ALL.into_iter().enumerate() {
+                    let mut p = Pen::new(d, 0.4 + c as f32 * 0.3);
+                    let at = vec2(64.0 + c as f32 * 104.0, 136.0 + r as f32 * 140.0);
+                    p.at(at.x, at.y, 0.0, 0.86, 0.86, |p| {
+                        folk(
+                            p,
+                            &Folk {
+                                act,
+                                ..Folk::still(who)
+                            },
+                        )
+                    });
+                }
+            }
+        }
+        "acts2" => {
+            let does = |who, act| {
+                move |p: &mut Pen, _: f32| {
+                    folk(
+                        p,
+                        &Folk {
+                            act,
+                            ..Folk::still(who)
+                        },
+                    )
+                }
+            };
+            rows(
+                d,
+                0.8,
+                12,
+                &[
+                    ("Dance", 1.0, &does(Who::Crumb, FolkAct::Dance)),
+                    ("Dance", 1.0, &does(Who::Dash, FolkAct::Dance)),
+                    ("Play", 1.0, &does(Who::Gasket, FolkAct::Play)),
+                    ("Play", 1.0, &does(Who::Burr, FolkAct::Play)),
+                    ("Work", 1.0, &does(Who::Burr, FolkAct::Work)),
+                    ("Eat", 2.0, &does(Who::Blip, FolkAct::Eat)),
+                ],
+            );
+        }
+        "finds" => {
+            let mut p = Pen::new(d, 0.4);
+            for (i, find) in crate::Find::ALL.into_iter().enumerate() {
+                p.at(100.0 + i as f32 * 150.0, 150.0, 0.0, 3.2, 3.2, |p| {
+                    crate::life_art::find(p, find)
+                });
+            }
+            p.at(420.0, 400.0, 0.0, 2.0, 2.0, crate::life_art::supper);
+            for stage in 0..7 {
+                p.at(110.0 + stage as f32 * 170.0, 660.0, 0.0, 1.3, 1.3, |p| {
+                    town_art::prop(p, Prop::Secret, 0, 0, stage)
+                });
+            }
+            for n in 0..2 {
+                p.at(960.0 + n as f32 * 130.0, 400.0, 0.0, 1.9, 1.9, |p| {
+                    town_art::prop(p, Prop::Mailbox, 0, 0, n)
+                });
+            }
+        }
+        "town" => buildings(world, d),
+        "marks" => marks(world, d),
+        "globes" => globes(world, d),
         "farmer" => rows(
             d,
             0.95,
@@ -366,6 +866,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
         "mine" => mine(world, d),
         "hall" => hall(world, d),
         "walk" => stroll(world, d),
+        name @ ("lamps" | "darkcrop" | "lands") => crate::lands::sheet(name, world.clock, d),
         _ => cast(world, d),
     }
 }
@@ -708,7 +1209,7 @@ fn den(world: &World, d: &mut DrawList, cleared: bool) {
     let t = (world.clock / 5) as f32 / 12.0;
     let slow = (t * 0.14).fract();
     let lamps = [1.0; 5];
-    let works = [0.86, 0.45, 1.0, 0.3 + slow * 0.6, 0.62];
+    let works = [0.86, 0.45, 1.0, 0.3 + slow * 0.6, 0.62].map(Rig::at_work);
     let o = Farmer {
         lamp: true,
         ..Farmer::STILL
@@ -717,7 +1218,10 @@ fn den(world: &World, d: &mut DrawList, cleared: bool) {
         plan: &DEN,
         lamps: if cleared { &lamps } else { &[] },
         works: if cleared { &works } else { &[] },
-        brute: (!cleared).then(|| (lair(), Brutal::Idle, 0.0)),
+        brute: (!cleared).then(|| Beast::new(lair(), Brutal::Idle, 0.0)),
+        pests: &[],
+        crew: &[],
+        hole: None,
         farmer: Some(if cleared {
             (
                 lair() + vec2(20.0, 60.0),
@@ -737,8 +1241,11 @@ fn den(world: &World, d: &mut DrawList, cleared: bool) {
                 },
             )
         }),
+        sore: false,
         cam: vec2(16.0 * 48.0, 8.6 * 48.0),
         cleared: if cleared { 1.0 } else { 0.0 },
+        cart: None,
+        tide: 0.0,
     };
     cave::draw(d, t, &scene);
 }
@@ -756,6 +1263,9 @@ fn hall(world: &World, d: &mut DrawList) {
         lamps: &[],
         works: &[],
         brute: None,
+        pests: &[],
+        crew: &[],
+        hole: None,
         farmer: Some((
             vec2(330.0, 340.0),
             vec2(1.0, 0.0),
@@ -765,8 +1275,11 @@ fn hall(world: &World, d: &mut DrawList) {
                 ..Farmer::STILL
             },
         )),
+        sore: false,
         cam: vec2(480.0, 330.0),
         cleared: 0.0,
+        cart: None,
+        tide: 0.0,
     };
     cave::draw(d, t, &scene);
 }
@@ -886,14 +1399,20 @@ fn mine(world: &World, d: &mut DrawList) {
             plan: &DEN,
             lamps: &[],
             works: &[],
-            brute: Some((lair(), act, u)),
+            brute: Some(Beast::new(lair(), act, u)),
+            pests: &[],
+            crew: &[],
+            hole: None,
             farmer: Some((
                 at,
                 vec2(if runs { -1.0 } else { 1.0 }, 0.0),
                 walks(on, true),
             )),
+            sore: false,
             cam: cam + vec2(0.0, thud),
             cleared: 0.0,
+            cart: None,
+            tide: 0.0,
         };
         cave::draw(d, t, &scene);
         let on_screen = |q: Vec2| q - cam + middle;
@@ -919,7 +1438,10 @@ fn mine(world: &World, d: &mut DrawList) {
             plan: &DEN,
             lamps: &lit,
             works: &[],
-            brute: Some((lair() + vec2(0.0, 30.0), Brutal::Beaten, 0.0)),
+            brute: Some(Beast::new(lair() + vec2(0.0, 30.0), Brutal::Beaten, 0.0)),
+            pests: &[],
+            crew: &[],
+            hole: None,
             farmer: Some((
                 lair() + vec2(-140.0, 146.0),
                 vec2(0.0, 1.0),
@@ -928,8 +1450,11 @@ fn mine(world: &World, d: &mut DrawList) {
                     ..walks(false, false)
                 },
             )),
+            sore: false,
             cam: vec2(896.0, 392.0),
             cleared: ease((s - 1.7) / 1.9),
+            cart: None,
+            tide: 0.0,
         };
         cave::draw(d, t, &scene);
         let at = lair() - vec2(256.0, 80.0) - vec2(0.0, 32.0);
@@ -949,8 +1474,11 @@ fn mine(world: &World, d: &mut DrawList) {
         let scene = cave::Scene {
             plan: &DEN,
             lamps: &[1.0; 5],
-            works: &[full(0.72), full(0.2), full(0.62), full(0.4), full(0.1)],
+            works: &[0.72, 0.2, 0.62, 0.4, 0.1].map(|a| Rig::at_work(full(a))),
             brute: None,
+            pests: &[],
+            crew: &[],
+            hole: None,
             farmer: Some((
                 vec2(300.0 + go, 550.0),
                 if on { vec2(1.0, 0.0) } else { vec2(0.0, 1.0) },
@@ -960,8 +1488,11 @@ fn mine(world: &World, d: &mut DrawList) {
                     ..walks(on, on)
                 },
             )),
+            sore: false,
             cam: vec2(768.0, 392.0),
             cleared: 1.0,
+            cart: None,
+            tide: 0.0,
         };
         cave::draw(d, t, &scene);
         if s < 1.0 {
@@ -1055,5 +1586,370 @@ fn caves(world: &World, d: &mut DrawList) {
             cave_art::peepers(p, i, (-0.7, 0.3), false);
             p.t = was;
         });
+    }
+}
+
+/// Everyone in town, large and in motion: at ease, walking, talking, waving and glad.
+fn townsfolk(world: &World, d: &mut DrawList) {
+    let now = world.clock as f32 / 60.0;
+    let mut p = Pen::new(d, (world.clock / 5) as f32 / 12.0);
+    let clip = (now % 2.4, now % 3.2);
+    for (i, who) in Who::ALL.into_iter().enumerate() {
+        let x = 170.0 + i as f32 * 240.0;
+        let big = if who == Who::Blip { 2.3 } else { 1.95 };
+        p.tag("folk", i as u32).at(x, 268.0, 0.0, big, big, |p| {
+            folk(
+                p,
+                &Folk {
+                    talks: clip.1 > 2.0,
+                    ..Folk::still(who)
+                },
+            )
+        });
+        letters::centered(p.d, Face::Loud, x, 306.0, 24.0, INK, who.name());
+        // the walk stays under the name, its ground going by
+        let walk = Folk {
+            side: true,
+            phase: now * 7.6,
+            moving: 1.0,
+            stride: vec2(6.0, 0.0),
+            ..Folk::still(who)
+        };
+        // a snail is long
+        let k = if who == Who::Dash { 0.92 } else { 1.2 };
+        p.at(x - 58.0, 500.0, 0.0, k, k, |p| folk(p, &walk));
+        let mood = if clip.0 < 1.2 { Mood::Wave } else { Mood::Glad };
+        let o = Folk {
+            mood,
+            spent: if mood == Mood::Glad {
+                clip.0 - 1.2
+            } else {
+                clip.0
+            },
+            ..Folk::still(who)
+        };
+        p.at(x + 62.0, 500.0, 0.0, k, k, |p| folk(p, &o));
+        // as large as in the game, one after the other
+        const PACE: f32 = 46.0;
+        let u = (now * PACE / 1380.0 + i as f32 * 0.2 + 0.08).fract();
+        p.at(1380.0 * u - 60.0, 670.0, 0.0, 1.0, 1.0, |p| {
+            folk(
+                p,
+                &Folk {
+                    phase: now * PACE / 6.0,
+                    ..walk
+                },
+            )
+        });
+    }
+}
+
+/// The walks of the town, frame by frame.
+fn frames(d: &mut DrawList) {
+    let walk = |who: Who| {
+        move |p: &mut Pen, u: f32| {
+            folk(
+                p,
+                &Folk {
+                    side: true,
+                    phase: u * TAU,
+                    moving: 1.0,
+                    ..Folk::still(who)
+                },
+            )
+        }
+    };
+    rows(
+        d,
+        1.12,
+        8,
+        &[
+            ("Crumb", 0.8, &walk(Who::Crumb)),
+            ("Burr", 0.8, &walk(Who::Burr)),
+            ("Dash", 0.8, &walk(Who::Dash)),
+            ("Gasket", 0.8, &walk(Who::Gasket)),
+            ("Blip", 0.8, &walk(Who::Blip)),
+        ],
+    );
+}
+
+/// What there is to steer by on the larger planets, the farmer's house, and the middle of town.
+/// What stands on the dry planet is on a sheet of its own.
+fn marks(world: &World, d: &mut DrawList) {
+    let mut p = Pen::new(d, (world.clock / 5) as f32 / 12.0);
+    let up = Stand {
+        flag: 1.0,
+        potted: true,
+        seed: 3,
+    };
+    p.at(150.0, 330.0, 0.0, 1.0, 1.0, |p| {
+        town_art::house(p, House::Home, &up)
+    });
+    for (i, what) in Prop::ALL.into_iter().skip(11).take(9).enumerate() {
+        let (x, y) = [
+            (330.0, 330.0),
+            (510.0, 330.0),
+            (690.0, 330.0),
+            (880.0, 330.0),
+            (1120.0, 330.0),
+            (160.0, 660.0),
+            (480.0, 660.0),
+            (800.0, 660.0),
+            (1100.0, 660.0),
+        ][i];
+        p.at(x, y, 0.0, 1.0, 1.0, |p| town_art::prop(p, what, 0, 0, 6));
+    }
+}
+
+/// The houses and shops, and below them what stands in a street, as large as in the game.
+fn buildings(world: &World, d: &mut DrawList) {
+    let mut p = Pen::new(d, (world.clock / 5) as f32 / 12.0);
+    let up = |i: usize| Stand {
+        flag: 1.0,
+        potted: true,
+        seed: i as u32,
+    };
+    for (i, what) in House::ALL.into_iter().take(6).enumerate() {
+        let x = [118.0, 336.0, 548.0, 770.0, 1000.0, 1186.0][i];
+        p.at(x, 260.0, 0.0, 1.12, 1.12, |p| {
+            town_art::house(p, what, &up(i))
+        });
+    }
+    for (i, what) in Prop::ALL.into_iter().take(11).enumerate() {
+        let x = [
+            70.0, 175.0, 300.0, 440.0, 600.0, 740.0, 850.0, 950.0, 1060.0, 1240.0, 1165.0,
+        ][i];
+        p.at(x, 440.0, 0.0, 1.2, 1.2, |p| {
+            town_art::prop(p, what, 0, 0, 6)
+        });
+    }
+    town_art::bunting(&mut p, vec2(1080.0, 340.0), vec2(1260.0, 350.0), 7);
+    let goods: [&dyn Fn(&mut Pen); 5] = [
+        &town_art::boot,
+        &town_art::grease,
+        &town_art::rods,
+        &town_art::boards,
+        &|p: &mut Pen| town_art::ribbon(p, BLUE),
+    ];
+    for (i, good) in goods.into_iter().enumerate() {
+        p.at(1090.0 + i as f32 * 42.0, 440.0, 0.0, 1.1, 1.1, |p| good(p));
+    }
+    // the farmer and a neighbor by a door, to see the size of things
+    for (i, what) in [House::Pies, House::Tools, House::Melon]
+        .into_iter()
+        .enumerate()
+    {
+        let x = 220.0 + i as f32 * 420.0;
+        p.at(x, 670.0, 0.0, 1.0, 1.0, |p| {
+            town_art::house(p, what, &up(i))
+        });
+        p.at(x - 120.0, 690.0, 0.0, 1.0, 1.0, |p| {
+            farmer(p, &Farmer::STILL)
+        });
+        let who = [Who::Crumb, Who::Burr, Who::Blip][i];
+        p.at(x + 120.0, 690.0, 0.0, 1.0, 1.0, |p| {
+            folk(p, &Folk::still(who))
+        });
+    }
+}
+
+/// Every decoration of a set, `goal` in tuning.toml choosing which, as it stands and turned,
+/// painted, dark or near.
+fn pieces(world: &World, d: &mut DrawList) {
+    use crate::decor_art::{About, Joins, piece};
+    use crate::{Placed, Set};
+    let t = (world.clock / 5) as f32 / 12.0;
+    let set = Set::ALL[world.tuning.goal as usize % Set::ALL.len()];
+    let mut p = Pen::new(d, t);
+    for (i, kind) in set.pieces().enumerate() {
+        let card = kind.card();
+        let (x, y) = (
+            84.0 + (i % 4) as f32 * 318.0,
+            190.0 + (i / 4) as f32 * 350.0,
+        );
+        letters::text(p.d, Face::Plain, x - 60.0, y - 160.0, 20.0, INK, card.name);
+        for k in 0..6u8 {
+            let at = vec2(x + (k % 3) as f32 * 100.0, y + (k / 3) as f32 * 130.0);
+            let it = Placed {
+                piece: kind,
+                cell: (k, 0),
+                turn: k % card.turns,
+                paint: if card.paints { k } else { 0 },
+                on: k != 1,
+                since: 9.0,
+                touched: if k == 2 { t % 2.0 } else { 9.0 },
+            };
+            let about = About {
+                joins: if card.joins && k == 3 {
+                    Joins {
+                        right: 48.0,
+                        ..Joins::NONE
+                    }
+                } else {
+                    Joins::NONE
+                },
+                near: if k == 4 { 1.0 } else { 0.0 },
+                look: (0.6, 0.2),
+                seed: u32::from(k),
+                ..About::default()
+            };
+            p.tag("decor", u32::from(k))
+                .at(at.x, at.y, 0.0, 1.25, 1.25, |p| piece(p, &it, &about));
+        }
+    }
+}
+
+/// The farmer on every seat, one row for each moment.
+fn seats(world: &World, d: &mut DrawList) {
+    use crate::decor_art::{About, piece};
+    use crate::{Facing, Piece, Placed};
+    let mut p = Pen::new(d, 0.0);
+    let bench = (0..4).map(|turn| (Piece::Bench, turn));
+    let more = [
+        (Piece::MoonSeat, 0),
+        (Piece::Stool, 0),
+        (Piece::GeodeSeat, 0),
+    ];
+    for (i, (kind, turn)) in bench.chain(more).enumerate() {
+        for (k, since) in [0.05, 1.2, 1.9, 6.2].into_iter().enumerate() {
+            p.t = since + (world.clock / 5) as f32 / 12.0;
+            let at = vec2(100.0 + i as f32 * 180.0, 150.0 + k as f32 * 175.0);
+            let it = Placed {
+                piece: kind,
+                cell: (0, 0),
+                turn,
+                paint: 0,
+                on: true,
+                since: 9.0,
+                touched: since,
+            };
+            let wrap = world.globe();
+            let Some((_, facing, high)) = it.seat(wrap, it.at(wrap)) else {
+                continue;
+            };
+            let pose = Farmer {
+                view: facing.view(),
+                act: Act::Sit,
+                u: since,
+                ..Farmer::STILL
+            };
+            let flip = if facing == Facing::Left { -1.0 } else { 1.0 };
+            let sitter = |p: &mut Pen| {
+                p.at(
+                    at.x,
+                    at.y - (high - crate::farmer_art::SEAT) * 1.25,
+                    0.0,
+                    1.25 * flip,
+                    1.25,
+                    |p| farmer(p, &pose),
+                );
+            };
+            if facing == Facing::Up {
+                sitter(&mut p);
+            }
+            p.at(at.x, at.y, 0.0, 1.25, 1.25, |p| {
+                piece(p, &it, &About::default())
+            });
+            if facing != Facing::Up {
+                sitter(&mut p);
+            }
+        }
+    }
+}
+
+/// What each piece does after a touch, a row for each: `goal` turns the page.
+fn plays(world: &World, d: &mut DrawList) {
+    use crate::decor_art::{About, piece};
+    use crate::{Piece, Placed, Use};
+    let plays: Vec<Piece> = Piece::ALL
+        .into_iter()
+        .filter(|p| matches!(p.card().touch, Some(Use::Play(_) | Use::Light)) && !p.flat())
+        .collect();
+    let mut p = Pen::new(d, 0.0);
+    for (r, &kind) in plays
+        .iter()
+        .skip(world.tuning.goal as usize * 5)
+        .take(5)
+        .enumerate()
+    {
+        for k in 0..14 {
+            let since = k as f32 * 0.12;
+            p.t = 3.0 + since;
+            let at = vec2(50.0 + k as f32 * 90.0, 136.0 + r as f32 * 140.0);
+            let it = Placed {
+                piece: kind,
+                cell: (0, 0),
+                turn: 0,
+                paint: 0,
+                on: true,
+                since: 9.0,
+                touched: since,
+            };
+            p.at(at.x, at.y, 0.0, 1.0, 1.0, |p| {
+                piece(p, &it, &About::default())
+            });
+        }
+    }
+}
+
+/// The planets from space, as they turn: a row for each, an eighth of a turn at a time, each with
+/// more planted than the one before.
+fn globes(world: &World, d: &mut DrawList) {
+    let mut p = Pen::new(d, 0.0);
+    p.d.clear(NIGHT);
+    for planet in 0..3 {
+        for k in 0..8 {
+            let c = vec2(84.0 + k as f32 * 159.0, 120.0 + planet as f32 * 240.0);
+            let t =
+                world.clock as f32 / 60.0 + k as f32 * crate::space_art::DAY[planet as usize] / 8.0;
+            let r = [44.0, 56.0, 72.0][planet as usize];
+            let farm = (k > 0).then(|| (k - 1) as f32 / 6.0);
+            crate::space_art::globe(&mut p, planet, c, r, t, farm, false);
+        }
+    }
+}
+
+/// Every decoration once, by its name, a row for each set.
+fn every(world: &World, d: &mut DrawList) {
+    use crate::decor_art::{About, flat_top, flat_under, piece};
+    use crate::{CELL, Placed, Set};
+    let mut p = Pen::new(d, 2.0 + (world.clock / 5) as f32 / 12.0);
+    for (r, set) in Set::ALL.into_iter().enumerate() {
+        for (k, kind) in set.pieces().enumerate() {
+            let card = kind.card();
+            let at = vec2(84.0 + k as f32 * 158.0, 98.0 + r as f32 * 118.0);
+            let it = Placed {
+                piece: kind,
+                cell: (0, 0),
+                turn: 0,
+                paint: 0,
+                on: true,
+                since: 9.0,
+                touched: 9.0,
+            };
+            let about = About {
+                seed: k as u32,
+                on_card: true,
+                ..About::default()
+            };
+            let size = (84.0 / card.tall.max(1.0)).min(120.0 / (card.foot.0 as f32 * CELL + 14.0));
+            let size = size.min(1.1);
+            p.tag("decor", (r * 8 + k) as u32);
+            if kind.flat() {
+                p.at(at.x, at.y - 26.0, 0.0, size, size, |p| {
+                    for pass in 0..2 {
+                        flat_under(p, &it, &about.joins, pass);
+                    }
+                    flat_top(p, &it, &about.joins);
+                });
+            } else {
+                // a deep one comes down past its middle
+                let deep = (card.foot.1 as f32 - 1.0) * CELL / 2.0 * size;
+                p.at(at.x, at.y - 6.0 - deep, 0.0, size, size, |p| {
+                    piece(p, &it, &about)
+                });
+            }
+            letters::centered(p.d, Face::Plain, at.x, at.y + 16.0, 15.0, INK, card.name);
+        }
     }
 }

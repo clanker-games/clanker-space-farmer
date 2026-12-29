@@ -2,11 +2,14 @@
 
 use crate::crop_art::picked;
 use crate::farm::{Chore, Stuck};
+use crate::folk_art::Who;
 use crate::letters::{self, Face};
+use crate::life::{Part, Weekday, Where};
 use crate::pen::{pal::*, *};
 use crate::planet::*;
 use crate::robot_art::Kind;
-use crate::{LESSONS, News, World};
+use crate::town_art::House;
+use crate::{Ask, LESSONS, News, World};
 use engine::prelude::*;
 use std::f32::consts::PI;
 
@@ -14,12 +17,30 @@ pub fn draw(w: &World, d: &mut DrawList) {
     let t = (w.clock / 5) as f32 / 12.0;
     let mut p = Pen::new(d, t);
     cargo(w, &mut p);
+    asks(w, &mut p);
     tools(w, &mut p);
-    does(w, &mut p);
-    planet_at(w, &mut p, vec2(1190.0, 630.0), 62.0, false);
-    if let Some((news, age)) = w.news {
+    // while the rocket comes down there is nothing to do but look
+    let down = w.landing == 0;
+    if down {
+        does(w, &mut p);
+    }
+    // nobody sees the planet from a room
+    if w.inside.is_none() {
+        planet_at(w, &mut p, vec2(1190.0, 630.0), 62.0, false);
+        hour(w, &mut p, vec2(1190.0, 630.0), 73.0);
+    }
+    warm(w, &mut p);
+    crate::water_art::gauge(w, &mut p);
+    crate::lamps_art::gauge(w, &mut p);
+    crate::crew_page::chip(w, &mut p);
+    if down {
+        crate::pups_page::chip(w, &mut p);
+        crate::stay::chip(w, &mut p);
+    }
+    if let Some((news, age)) = w.news.filter(|_| w.landing == 0) {
         banner(w, &mut p, news, age);
-    } else {
+    } else if w.inside.is_none() && down {
+        // what is asked of a new player is all out on the farm
         lesson(w, &mut p);
     }
 }
@@ -27,6 +48,39 @@ pub fn draw(w: &World, d: &mut DrawList) {
 fn cargo(w: &World, p: &mut Pen) {
     p.tag("cargo", 0)
         .sh1(CREAM, 3.0, rr(18.0, 18.0, 272.0, 126.0, 18.0));
+    if w.has_flown() {
+        // no more to fill: what there is to load, or to hand over
+        let crops = w.crops().into_iter();
+        let far = w.loadable().into_iter();
+        let all = crops.chain(far.filter(|c| c.planet() != w.planet as usize));
+        let all: Vec<_> = all.collect();
+        // one row stands in the middle of the card, two fill it
+        let (wide, step, size) = if all.len() > 6 {
+            (4, 62.0, 16.0)
+        } else {
+            (3, 84.0, 18.0)
+        };
+        let top = if all.len() > wide { 58.0 } else { 76.0 };
+        for (i, crop) in all.into_iter().enumerate() {
+            let (x, y) = (
+                40.0 + (i % wide) as f32 * step,
+                top + (i / wide) as f32 * 38.0,
+            );
+            p.at(x, y, 0.0, 0.72, 0.72, |p| picked(p, crop));
+            let words = w.stored(crop).to_string();
+            letters::text(p.d, Face::Loud, x + 15.0, y - 3.0, size, INK, &words);
+        }
+        letters::text(
+            p.d,
+            Face::Plain,
+            34.0,
+            130.0,
+            19.0,
+            BROWN_S,
+            "In store by the rocket",
+        );
+        return;
+    }
     for crop in w.crops() {
         let i = crop.index();
         let y = 34.0 + i as f32 * 36.0;
@@ -52,11 +106,11 @@ fn cargo(w: &World, p: &mut Pen) {
     }
     let words = if w.full() {
         "The rocket is full".to_string()
-    } else if w.robots.len() < 4 {
-        let left = w.tuning.wakes[w.robots.len()].saturating_sub(w.cargo[0] + w.cargo[1]);
+    } else if w.woken() < 4 {
+        let left = w.tuning.wakes[w.woken()].saturating_sub(w.cargo[0] + w.cargo[1]);
         format!(
             "{left} more wake the {}",
-            Kind::ALL[w.robots.len()].name().to_lowercase()
+            Kind::WOKEN[w.woken()].name().to_lowercase()
         )
     } else if w.planet > 0 && !w.farmer.big_basket {
         let left = w
@@ -76,20 +130,108 @@ fn cargo(w: &World, p: &mut Pen) {
     letters::text(p.d, Face::Plain, 34.0, 130.0, 19.0, BROWN_S, &words);
 }
 
-/// The seed, the can and the basket.
+/// The asks under way, below the cargo, and the cogs in hand.
+fn asks(w: &World, p: &mut Pen) {
+    let open: Vec<Ask> = w.open_asks().collect();
+    let job = w.town.board.taken;
+    if !open.is_empty() || job.is_some() {
+        // the newest few; the notebook has them all
+        let shown = open.len().min(if job.is_some() { 3 } else { 4 });
+        let lines = shown + usize::from(job.is_some());
+        let high = 14.0 + lines as f32 * 30.0;
+        p.tag("asks", 0)
+            .sh1(CREAM, 3.0, rr(18.0, 156.0, 272.0, high, 16.0));
+        for (i, &ask) in open.iter().rev().take(shown).enumerate() {
+            let y = 163.0 + i as f32 * 30.0;
+            let ready = w.ready(ask);
+            p.sh1(ask.card().who.color(), 1.8, ell(38.0, y + 15.0, 7.0, 7.0));
+            letters::text(
+                p.d,
+                Face::Plain,
+                54.0,
+                y + 21.0,
+                18.0,
+                if ready { LEAF } else { INK },
+                ask.card().short,
+            );
+            let (n, of) = w.progress(ask);
+            if ready {
+                crate::talk::tick(p, 268.0, y + 15.0);
+            } else if of > 1 {
+                let words = format!("{n}/{of}");
+                let wide = letters::width(Face::Loud, &words, 15.0);
+                letters::text(p.d, Face::Loud, 280.0 - wide, y + 20.0, 15.0, INK, &words);
+            }
+        }
+    }
+    if let Some(job) = job {
+        // the board's job comes last, with a pin for its dot
+        let y = 163.0 + open.len().min(3) as f32 * 30.0;
+        let notice = job.notice();
+        p.tag("job", 0)
+            .path(&[vec2(38.0, y + 15.0), vec2(38.0, y + 24.0)], 3.0, INK);
+        p.sh1(GOLD, 1.8, ell(38.0, y + 12.0, 6.0, 6.0));
+        letters::text(p.d, Face::Plain, 54.0, y + 21.0, 18.0, INK, notice.short);
+        if notice.of > 1 {
+            let words = format!("{}/{}", w.town.board.n, notice.of);
+            let wide = letters::width(Face::Loud, &words, 15.0);
+            letters::text(p.d, Face::Loud, 280.0 - wide, y + 20.0, 15.0, INK, &words);
+        }
+    }
+    let known = w.town.met.iter().any(|&met| met != 0);
+    if known {
+        let mine = w.town.cogs.to_string();
+        let wide = letters::width(Face::Loud, &mine, 21.0) + 48.0;
+        let notes = letters::width(Face::Plain, "{notes}", 17.0);
+        p.tag("purse", 0)
+            .sh1(CREAM, 3.0, rr(18.0, 574.0, wide + notes + 48.0, 42.0, 15.0));
+        crate::talk::purse(p, 38.0, 603.0, 21.0, INK, &mine);
+        // the notebook, and its button
+        let x = 18.0 + wide;
+        p.sh1(RED_L, 2.0, rr(x + 4.0, 583.0, 20.0, 24.0, 3.0));
+        for k in 0..3 {
+            let y = 589.0 + k as f32 * 5.6;
+            p.path(&[vec2(x + 9.0, y), vec2(x + 19.0, y)], 1.8, INK);
+        }
+        letters::text(p.d, Face::Plain, x + 32.0, 601.0, 17.0, INK, "{notes}");
+    }
+}
+
+/// How much is left of a warm pie, beside the tools.
+fn warm(w: &World, p: &mut Pen) {
+    let left = w.town.warm / w.tuning.pie_lasts;
+    if left <= 0.0 {
+        return;
+    }
+    let x = 18.0 + tools_width(w.farmer.big_basket) + 14.0;
+    p.tag("warm", 0)
+        .sh1(CREAM, 3.0, rr(x, 640.0, 66.0, 62.0, 16.0));
+    p.at(x + 33.0, 682.0, 0.0, 0.62, 0.62, |p| {
+        crate::room_art::pie(p, 0)
+    });
+    p.fill(GLOVE_S, &rr(x + 9.0, 689.0, 48.0, 6.0, 3.0));
+    p.fill(GOLD, &rr(x + 9.0, 689.0, (48.0 * left).max(3.0), 6.0, 3.0));
+}
+
 /// Two numbers of two digits want more room.
 fn tools_width(big_basket: bool) -> f32 {
     if big_basket { 366.0 } else { 330.0 }
 }
 
+/// The seed, the can and the basket.
 fn tools(w: &World, p: &mut Pen) {
     let f = &w.farmer;
     let wide = tools_width(f.big_basket);
     p.tag("tools", 0)
         .sh1(CREAM, 3.0, rr(18.0, 626.0, wide, 76.0, 18.0));
     p.sh1(GOLD_L, 2.0, rr(28.0, 634.0, 88.0, 60.0, 12.0));
-    p.at(60.0, 684.0, 0.0, 0.95, 0.95, |p| picked(p, f.seed));
-    letters::text(p.d, Face::Plain, 88.0, 670.0, 17.0, INK, "{b}");
+    p.at(60.0, 684.0, 0.0, 0.95, 0.95, |p| {
+        crate::lab_art::seed_in_hand(p, f.seed, w.in_hand())
+    });
+    // in a room the button leads out, and no seed is wanted
+    if w.inside.is_none() {
+        letters::text(p.d, Face::Plain, 88.0, 670.0, 17.0, INK, "{b}");
+    }
     // the can, and how much is in it
     let tin = if f.big_can { GOLD } else { TEAL };
     p.at(146.0, 680.0, 0.0, 1.0, 1.0, |p| {
@@ -156,12 +298,55 @@ fn does(w: &World, p: &mut Pen) {
     let crate_name = |c: u32| if c == 0 { "red" } else { "blue" };
     let words = if w.farmer.driving {
         "Arrows drive    {a} climb off".to_string()
+    } else if w.sits() {
+        "{a} Get up".to_string()
     } else {
         match w.chore() {
             Ok(Chore::Pick(_)) => "{a} Pick".into(),
-            Ok(Chore::Plant(_)) => format!("{{a}} Plant {}", w.farmer.seed.plural()),
+            Ok(Chore::Plant(_)) => format!("{{a}} Plant {}", w.in_hand().name(w.farmer.seed)),
+            Ok(Chore::Lab) => "{a} Use the biology table".into(),
+            Err(Some(Stuck::Shut(n))) => {
+                format!("Something in there blinks. It opens at {n} crops in the rocket")
+            }
+            Ok(Chore::Forge) => "{a} Build a robot".into(),
+            Ok(Chore::Ring) => {
+                if w.crew.out.is_some() {
+                    "{a} See how your crew is doing".into()
+                } else {
+                    "{a} Send robots into the cave".into()
+                }
+            }
+            Err(Some(Stuck::NoCrew)) => {
+                "A bell to call a cave crew with. Build a robot first".into()
+            }
+            Err(Some(Stuck::Nailed(n))) => {
+                format!("Something in there clanks. It opens at {n} crops in the rocket")
+            }
             Ok(Chore::Water(_)) => "{a} Water".into(),
             Ok(Chore::Fill(_)) => "{a} Fill your can".into(),
+            Ok(Chore::Hose(from)) => {
+                if from == crate::water::TOWER {
+                    "{a} Take the hose".into()
+                } else {
+                    "{a} Lead a hose on from this tap".into()
+                }
+            }
+            Ok(Chore::Lay(_)) => "{a} Hook up this row".into(),
+            Ok(Chore::Coil) => "Walk it to a tap    {a} Put it back".into(),
+            Ok(Chore::Wheel(n)) => format!("{{a}} A larger wheel for the pump: {n} cogs"),
+            Err(Some(Stuck::Hosing)) => "Walk the hose to a tap    {b} Let go of it".into(),
+            Err(Some(Stuck::TowerDry)) => "The tower is dry. The well never is".into(),
+            Ok(Chore::Unhook) => "{a} Take a lamp".into(),
+            Ok(Chore::Lift(_)) => "{a} Pick up this lamp".into(),
+            Ok(Chore::Stand) => "{a} Stand it here    {b} Send it strolling".into(),
+            Ok(Chore::Hang) => "{a} Hang it back on the rack".into(),
+            Ok(Chore::MoreLamp(n)) => format!("{{a}} One more lamp: {n} cogs"),
+            Ok(Chore::Lens(n)) => format!("{{a}} A larger lens for the lighthouse: {n} cogs"),
+            Err(Some(Stuck::NoStand)) => "No room for a lamp here. Try beside a row".into(),
+            Err(Some(Stuck::AllLamps)) => "Every lamp there is, and all of them out".into(),
+            Err(Some(Stuck::BestLens)) => "The largest lens there is. It sees everything".into(),
+            Err(Some(Stuck::Asleep)) => "It's asleep. It wants light to grow by".into(),
+            Err(Some(Stuck::BestWheel)) => "The largest wheel there is, and going round".into(),
             Ok(Chore::Tip) => "{a} Tip it into the rocket".into(),
             Ok(Chore::Drop(c)) => format!("{{a}} Put it in the {} crate", crate_name(c)),
             Ok(Chore::Take(c)) => format!("{{a}} Take from the {} crate", crate_name(c)),
@@ -169,31 +354,142 @@ fn does(w: &World, p: &mut Pen) {
             Ok(Chore::Drive) => "{a} Climb on".into(),
             Ok(Chore::Oil(_)) => "{a} Oil this worn robot".into(),
             Ok(Chore::Launch) => "{a} Climb in and launch".into(),
+            Ok(Chore::Fly) => "{a} Fly to another planet".into(),
+            Ok(Chore::Routes) => "{a} Tell your rocket pups where to fly".into(),
+            Ok(Chore::Talk(who)) => {
+                let brings = w.letter_for(who)
+                    || w.open_ask(who).is_some_and(|ask| {
+                        w.ready(ask)
+                            || matches!(ask.card().need, crate::asks::Need::Crops(_))
+                                && w.has_some(ask)
+                            || matches!(ask.card().need, crate::asks::Need::Quirky(_))
+                                && w.farmer.odds.all() > 0
+                    });
+                if w.letter_for(who) {
+                    format!("{{a}} Give {} the letter", who.name())
+                } else if brings {
+                    format!("{{a}} Show {}", who.name())
+                } else {
+                    format!("{{a}} Talk to {}", who.name())
+                }
+            }
+            Ok(Chore::Touch(i)) => format!(
+                "{{a}} {}",
+                crate::decorate::touches(&w.laid_out()[i as usize])
+            ),
+            Ok(Chore::Shop) => {
+                if w.planet == 0 {
+                    "{a} Look at Burr's shelf".into()
+                } else {
+                    "{a} Look in Burr's book".into()
+                }
+            }
+            Ok(Chore::GoIn(house)) => format!("{{a}} Go in {}", house.whose()),
+            Ok(Chore::Use(house)) => format!("{{a}} {}", uses(w, house)),
+            Ok(Chore::Stall) => "{a} Trade at the stall".into(),
+            Ok(Chore::Board) => "{a} Read the notice board".into(),
+            Ok(Chore::Mail) => match w.town.life.post.waiting.len() {
+                0 => "{a} Read your old letters".into(),
+                1 => "{a} Open your letter".into(),
+                n => format!("{{a}} Open your {n} letters"),
+            },
+            Ok(Chore::Join) => joins(w).into(),
+            Err(Some(Stuck::NoFilling)) => {
+                let [one, two] = w.crops().map(crate::Crop::plural);
+                let n = w.tuning.pie_crops;
+                format!("A pie takes {n} {one} and {n} {two}")
+            }
+            Err(Some(Stuck::NoBox)) => "Your box of decorations hasn't come yet".into(),
+            Err(Some(Stuck::NoPan)) => "Every pan is mended for now".into(),
+            Err(Some(Stuck::NothingToSend)) => "Nothing picked to mail".into(),
+            Err(Some(Stuck::NoRobots)) => "Four dials, and no robots here".into(),
+            Err(Some(Stuck::NoneWorn)) => "Every robot runs sweetly".into(),
+            Err(Some(Stuck::Cogs(n))) => format!(
+                "It costs {n} {}, and you have {}",
+                if n == 1 { "cog" } else { "cogs" },
+                w.town.cogs
+            ),
+            Err(None) if w.at_home() => "{b} Go out    {decorate} Decorate".into(),
+            Err(None) if w.inside.is_some() => "{b} Go out".into(),
+            Ok(Chore::Enter) => {
+                if w.mine.cleared {
+                    "{a} Go down to your extractors".into()
+                } else {
+                    "{a} Go into the cave".into()
+                }
+            }
+            Err(Some(Stuck::NoWrench)) => {
+                "It growls! Weld the tractor first, and bring the wrench".into()
+            }
             Err(Some(Stuck::CanEmpty)) => "Your can is empty".into(),
             Err(Some(Stuck::BasketFull)) => "Your basket is full".into(),
             Err(Some(Stuck::CrateFull)) => "This crate is full".into(),
             Err(Some(Stuck::Growing)) => "Growing".into(),
-            Err(None) => {
-                if w.robots.is_empty() {
-                    return;
-                }
-                "{start} Orders".into()
-            }
+            Err(None) => match (w.robots.is_empty(), w.can_decorate()) {
+                (true, false) => return,
+                (true, true) => "{decorate} Decorate".into(),
+                (false, false) => "{start} Orders".into(),
+                (false, true) => "{start} Orders    {decorate} Decorate".into(),
+            },
         }
     };
-    let width = letters::width(Face::Plain, &words, 26.0) + 44.0;
-    p.tag("does", 0).sh1(
-        CREAM,
-        3.0,
-        rr(640.0 - width / 2.0, 652.0, width, 48.0, 16.0),
-    );
-    letters::centered(p.d, Face::Plain, 640.0, 685.0, 26.0, INK, &words);
+    // under the middle of the room, or of the farm
+    pill(p, if w.inside.is_some() { 787.0 } else { 640.0 }, &words);
+}
+
+/// What the place kept for the farmer is for.
+fn joins(w: &World) -> &'static str {
+    match w.weekday() {
+        Weekday::Bunday => "{a} Sit down for the story",
+        Weekday::Tunesday => "{a} Join the dance",
+        Weekday::Weldsday => "{a} Hold the lamp for a bit",
+        Weekday::Thirstday if w.birthday().is_some() => "{a} Have some cake",
+        Weekday::Thirstday if w.planet == DRY => "{a} Sit down to the picnic",
+        Weekday::Thirstday => "{a} Dip your feet in",
+        Weekday::Fryday => "{a} Sit down to supper",
+        Weekday::Snoozeday => "{a} Sit down with everybody",
+        Weekday::Starday => "{a} Look up with everybody",
+    }
+}
+
+/// The line at the foot of the picture, about `x`.
+pub fn pill(p: &mut Pen, x: f32, words: &str) {
+    let width = letters::width(Face::Plain, words, 26.0) + 44.0;
+    p.tag("does", 0)
+        .sh1(CREAM, 3.0, rr(x - width / 2.0, 652.0, width, 48.0, 16.0));
+    letters::centered(p.d, Face::Plain, x, 685.0, 26.0, INK, words);
+}
+
+/// What the thing in a house would do, and what it costs.
+fn uses(w: &World, house: House) -> String {
+    let k = &w.tuning;
+    match house {
+        House::Pies => match w.filling() {
+            Some(quirk) => format!("Bake a {} pie, and see what it does", quirk.name()),
+            None => format!(
+                "Bake a pie: chores go quicker for {:.0} seconds",
+                k.pie_lasts
+            ),
+        },
+        House::Tools => format!("Mend a pan, for up to {} cogs", k.pan_pay),
+        House::Post => {
+            let n = w.farmer.carries() + w.crates.iter().flatten().sum::<u32>();
+            format!("Mail all {n} crops to the rocket: {} cog", k.postage)
+        }
+        House::Boiler => format!("Oil every robot: {} cogs", k.oil_all),
+        House::Home => "Decorate your room".into(),
+        House::Melon | House::Stop => "Look in the dressing-up trunk".into(),
+    }
 }
 
 fn lesson(w: &World, p: &mut Pen) {
-    let Some(now) = w.lessons.now(LESSONS) else {
-        return;
-    };
+    if let Some(now) = w.lessons.now(LESSONS) {
+        asked(p, &now);
+    }
+}
+
+/// A lesson's line, over the picture.
+pub fn asked(p: &mut Pen, now: &engine::lessons::Now<World>) {
     let words = now.step.text;
     let width = letters::width(Face::Plain, words, 26.0) + 52.0;
     // it drops in from above
@@ -204,12 +500,173 @@ fn lesson(w: &World, p: &mut Pen) {
     letters::text(p.d, Face::Plain, x + 26.0, y + 35.0, 26.0, INK, words);
 }
 
-fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
+/// What the robots who stayed have to tell.
+pub fn while_away(planet: u32, came: [u32; 2], robots: u32) -> String {
+    let [one, two] = crate::Crop::PAIRS[nth(planet)].map(crate::Crop::plural);
+    let who = if robots == 1 {
+        "The robot who stayed"
+    } else {
+        "The robots who stayed"
+    };
+    match came {
+        [0, 0] => format!("{who} brought in nothing yet."),
+        [n, 0] => format!("{who} brought in {n} {one}."),
+        [0, n] => format!("{who} brought in {n} {two}."),
+        [n, m] => format!("{who} brought in {n} {one} and {m} {two}."),
+    }
+}
+
+pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
     let k = (age as f32 / 12.0)
         .min(1.0)
-        .min((210 - age.min(210)) as f32 / 12.0);
+        .min((crate::NEWS - age.min(crate::NEWS)) as f32 / 12.0);
     let y = 150.0 - 190.0 * (1.0 - k);
+    let back = match news {
+        News::Back {
+            planet,
+            came,
+            robots,
+        } => while_away(planet, came, robots),
+        _ => String::new(),
+    };
     let (big, small) = match news {
+        News::Back { planet, .. } => (
+            format!("Home on {}", crate::planet_name(planet)),
+            back.as_str(),
+        ),
+        News::FullAfar(planet) => (
+            format!("{}'s rocket is full!", crate::planet_name(planet)),
+            "The robots there filled it by themselves. Go and fly it.",
+        ),
+        News::At(planet) => (
+            crate::planet_name(planet).to_string(),
+            match planet {
+                0 => "The old street, and the first field you ever plowed.",
+                1 => "Soft moss, bells on poles, and nobody in a hurry.",
+                DRY => "Baked hard and red. One well, one pump, and a lot of hose.",
+                DARK => "Always bedtime. Crops grow by lamplight, and the rest sleep.",
+                _ => "The big one. Town is down the road, past the windmill.",
+            },
+        ),
+        News::Pup(n) => (
+            if n == 1 {
+                "Your rocket has a pup!".into()
+            } else {
+                "Another rocket pup!".into()
+            },
+            "It carries crops from planet to planet by itself.",
+        ),
+        News::Day(day) => {
+            let day = Weekday::of(day);
+            (day.name().to_string(), w.plan_of(day))
+        }
+        News::Evening(day) => {
+            let (big, small) = match day.call() {
+                _ if let Some(who) = w.birthday() => (
+                    match who {
+                        Who::Crumb => "Happy birthday, Auntie Crumb!",
+                        Who::Burr => "Happy birthday, Burr!",
+                        Who::Dash => "Happy birthday, Dash!",
+                        Who::Gasket => "Happy birthday, Gasket!",
+                        Who::Blip => "Happy birthday, Blip!",
+                    },
+                    "There is cake by the water, and a plate for you.",
+                ),
+                _ if day == Weekday::Snoozeday => (
+                    "Knock, knock!",
+                    "Everybody is over at yours, sitting on things.",
+                ),
+                Some(_) if day == Weekday::Thirstday && w.planet == DRY => (
+                    "Picnic!",
+                    if w.lake() < 1.0 {
+                        "Everybody is off to the lake. It is quite empty."
+                    } else {
+                        "Everybody is off to the lake. It is quite full!"
+                    },
+                ),
+                Some(_) if day == Weekday::Weldsday && w.is_unveiled() => {
+                    ("Rub, rub, rub!", "Burr is out with the polish.")
+                }
+                call => call.unwrap_or(("Evening", "")),
+            };
+            (big.to_string(), small)
+        }
+        News::Joined(day) => {
+            let (big, small) = match day {
+                Weekday::Bunday => (
+                    "What a story!",
+                    "The bun was warm, too. Your gloves feel it.",
+                ),
+                Weekday::Tunesday => ("What a dance!", "Nobody counted the steps. Nobody could."),
+                Weekday::Weldsday if w.is_unveiled() => {
+                    ("What a shine!", "You can see your face in your face.")
+                }
+                Weekday::Weldsday => ("Steady hands!", "Nobody says what it is. Yet."),
+                Weekday::Thirstday if w.birthday().is_some() => {
+                    ("Hip, hip!", "You got the piece with the star on it.")
+                }
+                Weekday::Thirstday if w.planet == DRY => (
+                    "Lovely and dry!",
+                    "Everybody shared their water. Your can is full.",
+                ),
+                Weekday::Thirstday => ("Lovely and cool!", "And your can is full again."),
+                Weekday::Fryday => (
+                    "What a supper!",
+                    "Warm pie for afters. Your gloves go quicker.",
+                ),
+                Weekday::Starday => ("There goes one!", "Whatever falls is yours to keep."),
+                Weekday::Snoozeday => (
+                    "What a nice place!",
+                    "And they brought you something for it.",
+                ),
+            };
+            (big.to_string(), small)
+        }
+        News::Kept(find) => (find.name().to_string(), find.says()),
+        News::Post(n) => (
+            "You've got mail!".into(),
+            if n == 1 {
+                "One letter, in the box by the rocket."
+            } else {
+                "In the box by the rocket."
+            },
+        ),
+        News::LentAHand(who) => (
+            format!("Thank you, {}!", who.name()),
+            match who {
+                Who::Crumb => "A warm pie, just for passing by.",
+                Who::Burr => "The tractor is good and tight.",
+                Who::Dash => "Your crates are on their way to the rocket.",
+                Who::Gasket => "Every robot is oiled.",
+                Who::Blip => "The Boss of Water has been round your fields.",
+            },
+        ),
+        News::Closer(who) => {
+            let level = w.town.life.bond(who).level;
+            (
+                format!(
+                    "{} is {}!",
+                    who.name(),
+                    [
+                        "a neighbor now",
+                        "a neighbor now",
+                        "a friend now",
+                        "a good friend",
+                        "an old friend",
+                    ][level.min(4) as usize]
+                ),
+                match level {
+                    1 => "They will drop by the farm, now and then.",
+                    2 => "There is something for you in your pocket.",
+                    3 => "They will lend a hand when they drop by.",
+                    _ => "For good, and for always.",
+                },
+            )
+        }
+        News::Unveiled => (
+            "The sheet is off!".into(),
+            "Burr's secret is a secret no more.",
+        ),
         News::Woke(kind) => (
             format!("The {} woke up!", kind.name().to_lowercase()),
             match kind {
@@ -217,11 +674,52 @@ fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
                 Kind::Picker => "It picks into a crate.",
                 Kind::Planter => "It plants every empty tile.",
                 Kind::Hauler => "It flies crates to the rocket.",
+                Kind::Oiler => "It oils the others.",
+            },
+        ),
+        News::FirstBox => (
+            "Make it yours!".into(),
+            "A box of things for your farm. Press {decorate} to decorate.",
+        ),
+        News::GotPiece { piece, n } => (
+            if n > 1 {
+                format!("{} x{n}!", piece.card().name)
+            } else {
+                format!("{}!", piece.card().name)
+            },
+            if w.scene == crate::Scene::Decorate {
+                "It's in your box."
+            } else {
+                "It's in your box. Press {decorate} to place it."
             },
         ),
         News::BigCan => (
             "A bigger watering can!".into(),
             "It waters twice as much before it runs dry.",
+        ),
+        News::AllPiped => (
+            "Every row has water!".into(),
+            "Put the can down. The pump does the rest.",
+        ),
+        News::Wheeled(n) => (
+            if n > 2 {
+                "The largest wheel there is!".into()
+            } else {
+                "A larger wheel!".into()
+            },
+            "The pump lifts more, and more rows can drink.",
+        ),
+        News::Lensed(n) => (
+            if n as usize + 1 < crate::LENSES {
+                "A larger lens!".into()
+            } else {
+                "The largest lens there is!".into()
+            },
+            "The lighthouse sees further, and more crops wake as it does.",
+        ),
+        News::AllAwake => (
+            "Everything is awake!".into(),
+            "There's a light on every crop you have here.",
         ),
         News::BigBasket => (
             "A bigger basket!".into(),
@@ -236,12 +734,151 @@ fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
             "The furrow meets itself: 32 new tiles.",
         ),
         News::Cracked => ("The weld cracked".into(), "Weld it again where it stands."),
+        News::Wrench => (
+            "You kept the wrench!".into(),
+            "It's good for more than tractors.",
+        ),
+        News::Cleared => {
+            let crewed = w.raid().is_some();
+            match crate::boss(w.planet) {
+                crate::Boss::Brute => (
+                    "The cave is yours!".into(),
+                    if crewed {
+                        "Your crew sets up the extractors."
+                    } else {
+                        "Now set up an extractor on every ore."
+                    },
+                ),
+                crate::Boss::Mole => (
+                    "The old mine is yours!".into(),
+                    if crewed {
+                        "Your crew sets up the extractors, and the cart carries the ore."
+                    } else {
+                        "Set up the extractors. The cart brings the ore out by itself."
+                    },
+                ),
+                crate::Boss::Toad => (
+                    "The spring runs free!".into(),
+                    "Your tower fills faster now, and so does the lake up there.",
+                ),
+            }
+        }
+        News::Hauled { n } => (
+            if n == 1 {
+                "1 bit of ore came up!".into()
+            } else {
+                format!("{n} bits of ore came up!")
+            },
+            "The cart kept at it while you were away.",
+        ),
+        News::LakeFull => (
+            "The lake is back!".into(),
+            "And the boat floats. You can fill your can there, too.",
+        ),
+        News::FloorCleared { floor, cogs } => (
+            format!("+{cogs} cogs!"),
+            if floor == 1 {
+                "The cellar is yours, and so is the jar behind the mushrooms."
+            } else {
+                "The bedroom is yours, and so is what was under the mattress."
+            },
+        ),
+        News::CrewHome(report) => (
+            if report.ore > 0 {
+                format!("+{} ore!", report.ore)
+            } else if report.cleared {
+                "Your crew did it!".into()
+            } else {
+                "Your crew is back".into()
+            },
+            if report.cleared {
+                "Every extractor is set up, and everybody is home."
+            } else if report.ore > 0 {
+                "Your crew is home from the extractors."
+            } else if report.vain {
+                "They could get no further. Another tool might."
+            } else if report.downs > 0 {
+                "It was too much for them. Some oil, and they can go again."
+            } else {
+                "Nobody the worse for it."
+            },
+        ),
+        News::ThrownOut => (
+            "Out you go!".into(),
+            "Nothing is lost, but he gets his breath back too.",
+        ),
+        News::Boon(ore) => {
+            let step = w.boon_step(ore);
+            (
+                format!("{} for the robots!", ore.does_to(step)),
+                if step > 1 {
+                    ore.does_more()
+                } else {
+                    ore.does()
+                },
+            )
+        }
         News::Full => ("The rocket is full!".into(), "Climb in at the door."),
+        News::MailOut => (
+            "The mail is here!".into(),
+            "Somebody slow waits by the rocket.",
+        ),
+        News::Found { n, of } => (
+            if n == of {
+                "That's all of them!".into()
+            } else {
+                format!("Found {n} of {of}!")
+            },
+            if n == of { "Bring them back." } else { "" },
+        ),
+        News::AskTaken(ask) => (ask.card().title.into(), ask.card().todo),
+        News::AskDone(Ask::StreetPie) => (
+            "The flags are up!".into(),
+            "There's pie for the whole street.",
+        ),
+        News::Baked => match w.town.flavor {
+            Some(quirk) => (format!("{} pie!", quirk.label()), quirk.in_a_pie()),
+            None => ("Warm pie!".into(), "Your gloves go quicker while it lasts."),
+        },
+        News::LabOpened => (
+            "The odd box is open!".into(),
+            "A biology table, behind the rocket. It gives crops quirks.",
+        ),
+        News::ForgeOpened => (
+            "The robot bench is open!".into(),
+            "Parts for three robots, out past the tractor. Weld your own.",
+        ),
+        News::Built(name) => (
+            format!("{} is awake!", crate::parts::called(name)),
+            "Press {start} and tell it what to do.",
+        ),
+        News::Sent { n } => (format!("{n} by air mail!"), "Straight into the rocket."),
+        News::OiledAll => ("Good as new!".into(), "Every robot is oiled."),
+        News::JobTaken(job) => (job.notice().title.into(), job.notice().short),
+        News::JobDone(job) => (format!("+{} cogs", job.notice().pay), job.notice().title),
+        News::AskDone(ask) => (format!("+{} cogs", ask.card().pay), ask.card().title),
     };
     p.tag("news", 0);
-    letters::inked(p.d, Face::Loud, 777.0, y, 52.0, GOLD, 6.0, &big);
-    letters::inked(p.d, Face::Plain, 777.0, y + 42.0, 28.0, CREAM, 4.0, small);
-    let _ = w;
+    let (size, under): (f32, f32) = if news.is_small() {
+        (36.0, 24.0)
+    } else {
+        (52.0, 28.0)
+    };
+    // a long one is smaller, so that it stays clear of the cargo
+    let size = size.min(size * 900.0 / letters::width(Face::Loud, &big, size));
+    letters::inked(
+        p.d,
+        Face::Loud,
+        777.0,
+        y,
+        size,
+        GOLD,
+        5.0 + size / 52.0,
+        &big,
+    );
+    let y = y + size * 0.4 + 21.0;
+    let under = under.min(under * 940.0 / letters::width(Face::Plain, small, under));
+    letters::inked(p.d, Face::Plain, 777.0, y, under, CREAM, 4.0, small);
 }
 
 pub fn cursor(d: &mut DrawList, x: f32, y: f32) {
@@ -263,12 +900,42 @@ pub fn cursor(d: &mut DrawList, x: f32, y: f32) {
     });
 }
 
+/// What day it is, over the little planet, and what of it is over: the sun goes across its rim
+/// from left to right, and then the moon does.
+fn hour(w: &World, p: &mut Pen, c: Vec2, r: f32) {
+    let life = &w.town.life;
+    let share = life.share(w.tuning.day);
+    let dusk = Part::Night.begins();
+    let night = share >= dusk;
+    let u = if night {
+        (share - dusk) / (1.0 - dusk)
+    } else {
+        share / dusk
+    };
+    let (s, co) = trig::sin_cos(PI + PI * u);
+    p.tag("hour", 0);
+    // on the dark planet it is the moon all day
+    let sky = night || w.is_dark();
+    crate::life_art::sky(p, c.x + co * r, c.y + s * r, 11.0, sky);
+    if !w.town_is_known() {
+        return;
+    }
+    let name = life.weekday().name();
+    let wide = letters::width(Face::Loud, name, 19.0) + 28.0;
+    p.tag("day", 0).sh1(
+        CREAM,
+        2.6,
+        rr(c.x - wide / 2.0, c.y - r - 56.0, wide, 32.0, 12.0),
+    );
+    letters::centered(p.d, Face::Loud, c.x, c.y - r - 33.0, 19.0, INK, name);
+}
+
 /// The planet as a ball, turned so the farmer is in its middle: the map, and in the launch the
 /// view. Half the way round fits on the side that shows.
 pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
-    let wrap = w.tuning.wrap;
+    let wrap = w.globe();
     let land = crate::view::land(w);
-    let reach = W * 0.5;
+    let reach = wrap.w * 0.5;
     let big = r > 100.0;
     let from = if title { HOME } else { w.farmer.pos };
     // where a place shows on the ball, unless it is on the far side
@@ -321,9 +988,27 @@ pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
         return;
     }
     let k = r / reach * PI / 2.0;
-    for (at, size) in w.map().ponds {
+    for &(at, size) in w.map().ponds {
         if let Some(q) = on(at) {
             p.fill(NIGHT_2, &ell(q.x, q.y, size.x * k, size.y * k));
+        }
+    }
+    if let Some(well) = w.map().well {
+        // the bed of the lake, dry as it is, until it is not
+        if let Some(q) = on(well.lake.0) {
+            p.fill(
+                mix(land.lip, NIGHT_2, w.lake()),
+                &ell(q.x, q.y, well.lake.1.x * k, well.lake.1.y * k),
+            );
+        }
+    }
+    if w.is_dark() {
+        // where light falls that crops grow by
+        for pool in w.pools() {
+            if let Some(q) = on(pool.at) {
+                let r = pool.reach * (k * 1.25);
+                p.fill(crate::lamps_art::WARM[0], &ell(q.x, q.y, r.x, r.y));
+            }
         }
     }
     for field in w.map().fields {
@@ -336,14 +1021,14 @@ pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
             );
         }
     }
-    for i in 0..RING {
+    for i in 0..w.map().ring() {
         if w.tiles[PLOT * 2 + i].tilled
             && let Some(q) = on(w.map().tile_at(PLOT * 2 + i))
         {
             p.fill(SOIL, &ell(q.x, q.y, r * 0.05, r * 0.034));
         }
     }
-    for tile in 0..TILES {
+    for tile in 0..w.tiles.len() {
         if let Some(crop) = w.tiles[tile].ripe()
             && let Some(q) = on(w.map().tile_at(tile))
         {
@@ -361,11 +1046,62 @@ pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
     if big {
         return;
     }
+    for &(house, at) in w.map().houses {
+        dot(at, house.color(), 3.0);
+    }
     dot(HOME, CREAM, 4.0);
     dot(w.tractor.pos, RED, 3.0);
-    for robot in &w.robots {
-        let color = [TEAL_L, RED_L, GOLD, PLUM][robot.kind as usize];
+    for robot in w.robots.iter().filter(|r| r.here()) {
+        let color = [TEAL_L, RED_L, GOLD, PLUM, STEEL][robot.kind as usize];
         dot(robot.pos, color, 2.2);
+    }
+    dot(w.forge_at(), WOOD, 2.8);
+    if let Some(well) = w.map().well {
+        dot(well.pump, RED_L, 2.8);
+        dot(well.tower, WATER, 2.8);
+        for pipe in &w.water.works.laid {
+            dot(w.source(pipe.tap), WATER, 1.3);
+        }
+    }
+    for lamp in &w.night.works.lamps {
+        dot(w.lamp_at(lamp).0, FLAME_L, 2.2);
+    }
+    if let (Some(rack), Some(tower)) = (w.rack(), w.lighthouse()) {
+        dot(rack, TEAL_L, 2.6);
+        dot(tower, CREAM, 3.4);
+    }
+    if let Some(at) = w.map().cave {
+        dot(at, ROCK, 3.6);
+        if w.brims() {
+            dot(at, GOLD, 2.6 + trig::sin(w.clock as f32 * 0.12) * 0.6);
+        }
+    }
+    // whoever has something for you, or wants to hear of something
+    let beat = 3.0 + trig::sin(w.clock as f32 * 0.12) * 0.7;
+    for v in &w.town.folk {
+        if v.place == Where::Away {
+            continue;
+        }
+        if crate::view::calls(w, v.who).is_some() {
+            dot(v.pos, GOLD, beat);
+        } else if v.place == Where::Out && w.town.met.iter().any(|m| m & (1 << v.who as u32) != 0) {
+            dot(v.pos, v.who.color(), 2.4);
+        }
+    }
+    if let Some(at) = w.kept_seat()
+        && !w.has_joined()
+    {
+        dot(at, GOLD, beat);
+    }
+    if !w.town.life.post.waiting.is_empty() {
+        dot(crate::MAILBOX, RED_L, beat);
+    }
+    if let Some((ask, places)) = w.finds() {
+        for (i, &at) in places.iter().enumerate() {
+            if w.town.told(ask).got & (1 << i) == 0 {
+                dot(at, GLOVE, 1.8);
+            }
+        }
     }
     dot(w.farmer.pos, GLOVE, 3.4);
 }

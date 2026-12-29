@@ -1,9 +1,10 @@
 //! What the game asks of a new player, one thing at a time.
 
 use crate::farm::Farmer;
+use crate::folk_art::Who;
 use crate::planet::*;
 use crate::robot_art::Kind;
-use crate::{Scene, World};
+use crate::{Ask, Boss, Scene, World};
 use engine::prelude::*;
 
 type Step = LessonStep<World>;
@@ -14,8 +15,8 @@ fn planted(w: &World) -> usize {
 
 /// The tile nearest the farmer that passes.
 fn nearest(w: &World, pass: impl Fn(usize) -> bool) -> Option<Marker> {
-    let far = |i: usize| w.tuning.wrap.distance(w.farmer.pos, w.map().tile_at(i));
-    let tile = (0..TILES)
+    let far = |i: usize| w.globe().distance(w.farmer.pos, w.map().tile_at(i));
+    let tile = (0..w.tiles.len())
         .filter(|&i| pass(i))
         .min_by(|&a, &b| far(a).total_cmp(&far(b)))?;
     Some(Marker::Over(w.map().tile_at(tile) + vec2(0.0, -34.0)))
@@ -30,9 +31,9 @@ fn got(w: &World, any: impl Fn(&Farmer) -> bool) -> bool {
 }
 
 fn pond(w: &World) -> Option<Marker> {
-    let far = |i: &usize| w.tuning.wrap.distance(w.farmer.pos, w.map().ponds[*i].0);
+    let far = |i: &usize| w.globe().distance(w.farmer.pos, w.map().water(*i).0);
     let i = (0..2).min_by(|a, b| far(a).total_cmp(&far(b)))?;
-    Some(Marker::Over(w.map().ponds[i].0 + vec2(0.0, -10.0)))
+    Some(Marker::Over(w.map().water(i).0 + vec2(0.0, -10.0)))
 }
 
 const FIRST: Lesson<World> = Lesson::new(
@@ -142,6 +143,43 @@ const TRACTOR_DAY: Lesson<World> = Lesson::new(
     ],
 );
 
+/// Past the point where the mail is news: who would rather farm is not asked for ever.
+fn past_mail(w: &World) -> bool {
+    w.robots.len() >= 4 || w.planet > 0
+}
+
+const MAIL: Lesson<World> = Lesson::new(
+    "mail",
+    |w| w.mail_is_out() && w.robots.iter().all(|r| r.ordered),
+    &[
+        Step::new(
+            "mail_dash",
+            "The mail is on its way to you. Press {a} beside Dash",
+            |w| !w.mail_is_out() || past_mail(w),
+        )
+        .marker(|w| {
+            Some(Marker::Over(
+                w.town.find(Who::Dash)?.pos + vec2(6.0, -158.0),
+            ))
+        }),
+        Step::new(
+            "mail_town",
+            "Take the letters to town, straight down past the long row",
+            |w| w.progress(Ask::MailRound).0 > 0 || past_mail(w),
+        )
+        .marker(|w| {
+            let far = |v: &&crate::Villager| w.globe().distance(v.pos, w.farmer.pos);
+            let v = w
+                .town
+                .folk
+                .iter()
+                .filter(|v| v.place == crate::Where::Out && w.letter_for(v.who))
+                .min_by(|a, b| far(a).total_cmp(&far(b)))?;
+            Some(Marker::Over(v.pos + vec2(0.0, -62.0 - v.who.tall())))
+        }),
+    ],
+);
+
 const THEN: Lesson<World> = Lesson::new(
     "then",
     |w| w.knows_then && !w.full(),
@@ -177,7 +215,7 @@ fn settled(w: &World) -> bool {
 
 const NEXT_CROPS: Lesson<World> = Lesson::new(
     "next_crops",
-    |w| w.planet > 0,
+    |w| w.planet == 1,
     &[
         Step::new(
             "next_vine",
@@ -192,6 +230,187 @@ const NEXT_CROPS: Lesson<World> = Lesson::new(
         )
         .marker(|w| nearest(w, |i| w.tiles[i].tilled && w.tiles[i].crop.is_none())),
     ],
+);
+
+const MAIN_CROPS: Lesson<World> = Lesson::new(
+    "main_crops",
+    |w| w.planet == 2,
+    &[
+        Step::new(
+            "main_stalk",
+            "Limestalks drink for two, and two hang on each. Plant and water a row",
+            |w| of(w, crate::Crop::Stalk) >= 6 || settled(w) || planted_full(w),
+        )
+        .marker(|w| nearest(w, |i| w.tiles[i].tilled && w.tiles[i].crop.is_none())),
+        Step::new(
+            "main_cloud",
+            "Cloudberries grow twice as fast after dark. Press {b} and plant some",
+            |w| of(w, crate::Crop::Cloud) >= 6 || settled(w) || planted_full(w),
+        )
+        .marker(|w| nearest(w, |i| w.tiles[i].tilled && w.tiles[i].crop.is_none())),
+    ],
+);
+
+/// Whether the farmer has seen to the pipes already.
+fn piped(w: &World) -> bool {
+    !w.water.works.laid.is_empty()
+}
+
+const DRY_WATER: Lesson<World> = Lesson::new(
+    "dry_water",
+    |w| w.planet == DRY,
+    &[
+        Step::new(
+            "dry_hose",
+            "No pond, but a pump! Take the hose off the reel by the tower",
+            |w| w.water.hose.is_some() || piped(w),
+        )
+        .marker(|w| {
+            let well = w.map().well?;
+            Some(Marker::Over(
+                well.tower + crate::water::REEL + vec2(0.0, -46.0),
+            ))
+        }),
+        Step::new(
+            "dry_tap",
+            "Walk it to the tap at the head of a row, and press {a}",
+            piped,
+        )
+        .marker(|w| Some(Marker::Over(w.next_tap()? + vec2(0.0, -40.0)))),
+        Step::new(
+            "dry_plant",
+            "That row waters itself now. Plant it, and see",
+            |w| {
+                let laid = |i: usize| w.is_laid(i);
+                let on = |tap: &crate::water::Tap| {
+                    tap.tiles
+                        .clone()
+                        .filter(|&t| w.tiles[t].crop.is_some())
+                        .count()
+                        >= 4
+                };
+                (w.taps().iter().enumerate()).any(|(i, tap)| laid(i) && on(tap)) || planted_full(w)
+            },
+        )
+        .marker(|w| {
+            nearest(w, |i| {
+                w.tiles[i].tilled && w.tiles[i].crop.is_none() && w.is_piped(i)
+            })
+        }),
+        Step::new(
+            "dry_on",
+            "A hose goes on from any tap that has water. Hook up two rows more",
+            |w| w.water.works.laid.len() >= 3,
+        )
+        .marker(|w| Some(Marker::Over(w.next_tap()? + vec2(0.0, -40.0)))),
+    ],
+);
+
+const DRY_CROPS: Lesson<World> = Lesson::new(
+    "dry_crops",
+    |w| w.planet == DRY && w.water.works.laid.len() >= 3,
+    &[
+        Step::new(
+            "dry_bulb",
+            "Tealbulbs keep water: one drink lasts them ages. Plant a row",
+            |w| of(w, crate::Crop::Bulb) >= 6 || settled(w) || planted_full(w),
+        )
+        .marker(|w| nearest(w, |i| w.tiles[i].tilled && w.tiles[i].crop.is_none())),
+        Step::new(
+            "dry_tip",
+            "Rusttips dry fast, but creep along a row by themselves. {b}, then plant two",
+            |w| of(w, crate::Crop::Tip) >= 2 || settled(w) || planted_full(w),
+        )
+        .marker(|w| nearest(w, |i| w.tiles[i].tilled && w.tiles[i].crop.is_none())),
+        Step::new(
+            "dry_wheel",
+            "More rows drink more. For cogs, the pump gets a larger wheel",
+            |w| w.water.works.wheel > 0 || w.cargo[0] + w.cargo[1] >= 60,
+        )
+        .marker(|w| {
+            let well = w.map().well?;
+            Some(Marker::Over(
+                well.pump + crate::water::WHEEL + vec2(0.0, -60.0),
+            ))
+        }),
+    ],
+);
+
+/// Crops that light falls on, wherever it comes from.
+fn lit_crops(w: &World) -> usize {
+    (0..w.tiles.len())
+        .filter(|&i| w.tiles[i].crop.is_some() && !w.sleeps(i))
+        .count()
+}
+
+const DARK_LAMPS: Lesson<World> = Lesson::new(
+    "dark_lamps",
+    |w| w.is_dark(),
+    &[
+        Step::new(
+            "dark_take",
+            "Nothing grows in the dark. Take a lamp off the rack with {a}",
+            |w| w.night.held || !w.night.works.lamps.is_empty(),
+        )
+        .marker(|w| Some(Marker::Over(w.rack()? + vec2(0.0, -118.0)))),
+        Step::new(
+            "dark_stand",
+            "Carry it to a row and press {a} to stand it there",
+            |w| !w.night.works.lamps.is_empty(),
+        )
+        .marker(|w| nearest(w, |i| w.tiles[i].tilled)),
+        Step::new(
+            "dark_plant",
+            "Plant and water where its light falls. The rest only sleeps",
+            |w| lit_crops(w) >= 4 || planted_full(w),
+        )
+        .marker(|w| {
+            nearest(w, |i| {
+                w.tiles[i].tilled && w.tiles[i].crop.is_none() && w.is_lit(i)
+            })
+        }),
+    ],
+);
+
+const DARK_CROPS: Lesson<World> = Lesson::new(
+    "dark_crops",
+    |w| w.is_dark() && !w.night.works.lamps.is_empty() && lit_crops(w) >= 4,
+    &[
+        Step::new(
+            "dark_leek",
+            "Moonleeks soak light up. Press {b} and plant some where the lighthouse looks",
+            |w| of(w, crate::Crop::Leek) >= 6 || settled(w) || planted_full(w),
+        )
+        .marker(|w| {
+            // the field that the beam goes over
+            let open = |i: &usize| w.tiles[*i].tilled && w.tiles[*i].crop.is_none();
+            let i = (PLOT..PLOT * 2).find(open)?;
+            Some(Marker::Over(w.map().tile_at(i) + vec2(0.0, -34.0)))
+        }),
+        Step::new(
+            "dark_stroll",
+            "Take another lamp, and press {b} to send it strolling along a row",
+            |w| w.night.works.lamps.iter().any(|l| l.strolls) || settled(w),
+        )
+        .marker(|w| Some(Marker::Over(w.rack()? + vec2(0.0, -118.0)))),
+    ],
+);
+
+const MAIN_TOWN: Lesson<World> = Lesson::new(
+    "main_town",
+    |w| w.planet == 2 && w.robots.iter().all(|r| r.ordered),
+    &[Step::new(
+        "main_road",
+        "The town is down the road, past the windmill. The tractor is quick on it",
+        |w| w.globe().distance(w.farmer.pos, w.square()) < 700.0,
+    )
+    .marker(|w| {
+        // along the road: the first of its turns that is still ahead
+        let road = crate::roundabout::ROAD;
+        let far = |at: Vec2| w.globe().distance(w.farmer.pos, at);
+        let near = (0..road.len()).min_by(|&a, &b| far(road[a]).total_cmp(&far(road[b])))?;
+        Some(Marker::Over(road[(near + 1).min(road.len() - 1)]))
+    })],
 );
 
 /// The lessons of a farm whose rocket still stands there: a rocket is launched more than once.
@@ -219,7 +438,7 @@ fn planted_full(w: &World) -> bool {
 
 const NEXT_SHORT: Lesson<World> = Lesson::new(
     "next_short",
-    |w| w.planet > 0 && w.cargo[0] >= w.goal() && w.cargo[1] * 4 < w.goal() * 3,
+    |w| w.planet == 1 && w.cargo[0] >= w.goal() && w.cargo[1] * 4 < w.goal() * 3,
     &[Step::new(
         "next_roots",
         "That is enough bellvines. Press {start} and have only pinkroots planted",
@@ -242,6 +461,332 @@ const LAUNCH: Lesson<World> = Lesson::new(
     )
     .marker(|_| Some(Marker::Over(DOOR + vec2(0.0, -76.0))))],
 );
+
+const MINES: Lesson<World> = Lesson::new(
+    "mines",
+    |w| w.wrench() && w.robots.len() >= 3 && w.robots.iter().all(|r| r.ordered) && w.planet == 0,
+    &[Step::new(
+        "mines_mouth",
+        "Something growls in the big sleeping rock. Press {a} at its mouth",
+        // who wants none of it is not asked for ever
+        |w| w.mine.visits > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.then_at,
+    )
+    .marker(|w| Some(Marker::Over(w.map().cave? + vec2(5.0, -126.0))))],
+);
+
+/// Who wants none of a cave is not asked for ever.
+fn leaves_it(w: &World) -> bool {
+    let been = w.den.is_some() || w.mine.cleared || w.mine.pests > 0;
+    been || w.crew.trips > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.then_at
+}
+
+const MAIN_MINE: Lesson<World> = Lesson::new(
+    "main_mine",
+    |w| w.wrench() && w.planet == MAIN && w.robots.iter().all(|r| r.ordered),
+    &[Step::new(
+        "main_mouth",
+        "A bell goes round and round in the big rock. Press {a} at its mouth",
+        leaves_it,
+    )
+    .marker(|w| Some(Marker::Over(w.map().cave? + vec2(5.0, -126.0))))],
+);
+
+const DRY_CAVE: Lesson<World> = Lesson::new(
+    "dry_cave",
+    |w| w.wrench() && w.planet == DRY && w.water.works.laid.len() >= 3,
+    &[Step::new(
+        "dry_mouth",
+        "It splashes in the big rock, on a planet with no lake! Press {a} at its mouth",
+        leaves_it,
+    )
+    .marker(|w| Some(Marker::Over(w.map().cave? + vec2(5.0, -126.0))))],
+);
+
+const QUIRKS: Lesson<World> = Lesson::new(
+    "quirks",
+    |w| w.lab.open && w.robots.iter().all(|r| r.ordered) && !w.full(),
+    &[
+        Step::new(
+            "quirks_table",
+            "The odd box behind the rocket is open. Press {a} at the biology table",
+            // who wants none of it is not asked for ever
+            |w| w.scene == Scene::Lab || has_mixed(w) || past_quirks(w),
+        )
+        .marker(|w| Some(Marker::Over(w.table()? + vec2(0.0, -120.0)))),
+        Step::new(
+            "quirks_seed",
+            "Your seed has a quirk now. Press {b} to change seeds, and plant some",
+            |w| w.tiles.iter().any(|t| !t.quirks.is_none()) || past_quirks(w),
+        ),
+    ],
+);
+
+const BUILD: Lesson<World> = Lesson::new(
+    "build",
+    |w| w.forge.open && w.robots.iter().all(|r| r.ordered) && !w.full(),
+    &[
+        Step::new(
+            "build_bench",
+            "The box past the tractor is open. Press {a} at the robot bench",
+            // who wants none of it is not asked for ever
+            |w| matches!(w.scene, Scene::Forge | Scene::Weld) || past_building(w),
+        )
+        .marker(|w| Some(Marker::Over(w.forge_at() + vec2(0.0, -136.0)))),
+        Step::new(
+            "build_robot",
+            "Pick a body, a way to move and a tool, and weld them together",
+            |w| w.forge.built > 0 || past_building(w),
+        )
+        .marker(|w| Some(Marker::Over(w.forge_at() + vec2(0.0, -136.0)))),
+        Step::new(
+            "build_order",
+            "It wants to know what to do. Press {start} for its order",
+            |w| w.crew().any(|r| r.ordered) || past_building(w) && w.crew().next().is_none(),
+        ),
+    ],
+);
+
+/// Enough went by since the bench opened, and nothing came of it.
+fn past_building(w: &World) -> bool {
+    w.forge.built > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.bench_at + 110
+}
+
+/// How many robots of parts know their work.
+fn hands(w: &World) -> usize {
+    w.crew().filter(|r| r.ordered).count()
+}
+
+const RING: Lesson<World> = Lesson::new(
+    "ring",
+    |w| hands(w) >= 2 && w.wrench() && w.map().cave.is_some() && !w.full(),
+    &[Step::new(
+        "ring_bell",
+        "Your robots would go in the cave for you. Press {a} at the bell by the big rock",
+        // who wants none of it is not asked for ever
+        |w| w.crew.trips > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.bench_at + 170,
+    )
+    .marker(|w| Some(Marker::Over(w.map().bell? + vec2(0.0, -112.0))))],
+);
+
+const PUPS: Lesson<World> = Lesson::new(
+    "pups",
+    |w| !w.pups.is_empty() && w.robots.iter().all(|r| r.ordered),
+    &[Step::new(
+        "pups_route",
+        "A small rocket came along. Press {a} by its ring and give it a route",
+        // who wants none of it is not asked for ever
+        |w| {
+            w.scene == Scene::Routes
+                || w.pups.iter().any(|p| p.on || p.brought > 0)
+                || w.pups.iter().any(|p| p.sat > 60 * 100)
+        },
+    )
+    .marker(|w| {
+        // above what it says to a farmer who is near
+        let near = w.globe().distance(w.ring(0), w.farmer.pos) < 130.0;
+        let up = if near { 156.0 } else { 96.0 };
+        Some(Marker::Over(w.ring(0) + vec2(0.0, -up)))
+    })],
+);
+
+fn has_mixed(w: &World) -> bool {
+    w.lab.mix.iter().any(|mix| !mix.is_none())
+}
+
+fn past_quirks(w: &World) -> bool {
+    w.cargo[0] + w.cargo[1] >= w.tuning.lab_at + 60 && !has_mixed(w)
+}
+
+fn foe(w: &World) -> Option<&crate::Foe> {
+    w.den.as_ref()?.foe.as_ref()
+}
+
+fn hits(w: &World) -> u32 {
+    foe(w).map_or(0, |f| w.brute_hits(w.floor()).saturating_sub(f.left))
+}
+
+/// Small ones gone from this cave, of all the lots.
+fn swatted(w: &World) -> usize {
+    w.den
+        .as_ref()
+        .map_or(0, |d| w.tally(d).iter().filter(|t| t.1).count())
+}
+
+/// The farmer is in the cave of one of them, who has not had enough yet.
+fn fights(w: &World, who: Boss) -> bool {
+    w.den.is_some() && !w.mine.cleared && crate::boss(w.planet) == who
+}
+
+/// The farmer is in a cave with nobody left in it.
+fn cleared_out(w: &World) -> bool {
+    w.mine.cleared && w.den.as_ref().is_some_and(|d| d.foe.is_none())
+}
+
+/// The old mine: rails, and a mole.
+const OLD_MINE: Lesson<World> = Lesson::new(
+    "old_mine",
+    |w| fights(w, Boss::Mole),
+    &[
+        Step::new(
+            "mine_rails",
+            "A cart runs wild down here. When its bell rings, keep off the rails",
+            |w| w.quiet() || swatted(w) > 1,
+        ),
+        Step::new(
+            "mine_heap",
+            "A heap of earth that follows you is a digger. Step off as it stops",
+            crate::World::quiet,
+        ),
+        Step::new("mine_breath", "All quiet. Somebody snores up there", |w| {
+            w.mine.cleared || foe(w).is_some_and(crate::Foe::awake)
+        }),
+        Step::new(
+            "mine_mole",
+            "He comes up under you. Step aside, and hit him as he gropes for his glasses",
+            |w| w.mine.cleared || hits(w) >= 5,
+        ),
+        Step::new(
+            "mine_cart",
+            "Stand by the rails. Where he comes up after you, the cart does the rest",
+            |w| w.mine.cleared,
+        ),
+    ],
+);
+
+const MINE_WORKS: Lesson<World> = Lesson::new(
+    "mine_works",
+    |w| cleared_out(w) && crate::boss(w.planet) == Boss::Mole,
+    &[
+        Step::new(
+            "mine_bolt",
+            "Set up an extractor on the ore: three turns of the wrench, {a}",
+            |w| w.mine.works.iter().any(crate::Work::runs),
+        ),
+        Step::new(
+            "mine_haul",
+            "The cart stops by it now, and carries the ore up by itself",
+            |w| w.mine.cart.brought > 0,
+        ),
+    ],
+);
+
+/// The wet cave: spouts, and a toad.
+const WET_CAVE: Lesson<World> = Lesson::new(
+    "wet_cave",
+    |w| fights(w, Boss::Toad),
+    &[
+        Step::new(
+            "wet_spout",
+            "Where it bubbles, it blows. It only tosses you, but it lays them on their backs",
+            |w| w.quiet() || swatted(w) > 1,
+        ),
+        Step::new(
+            "wet_hop",
+            "When a young toad crouches, step aside. It lands on its belly",
+            crate::World::quiet,
+        ),
+        Step::new(
+            "wet_breath",
+            "All quiet. Somebody sits on the spring",
+            |w| w.mine.cleared || foe(w).is_some_and(crate::Foe::awake),
+        ),
+        Step::new(
+            "wet_tongue",
+            "Step aside of her tongue. It sticks to the floor, so hit her then!",
+            |w| w.mine.cleared || hits(w) >= 5,
+        ),
+        Step::new(
+            "wet_leap",
+            "She leaps to where you stand. Make it a spout that bubbles",
+            |w| w.mine.cleared,
+        ),
+    ],
+);
+
+/// What is told in the cave, and nowhere else.
+pub(crate) const CAVE: &[Lesson<World>] = &[
+    OLD_MINE,
+    MINE_WORKS,
+    WET_CAVE,
+    Lesson::new(
+        "cave_fight",
+        |w| fights(w, Boss::Brute),
+        &[
+            Step::new("cave_in", "Your hat has a lamp. Somebody is home", |w| {
+                w.quiet() || w.den.as_ref().is_some_and(|d| d.out)
+            }),
+            Step::new(
+                "cave_pests",
+                "They live in the walls! Swing the wrench with {a}",
+                |w| w.quiet() || swatted(w) > 0,
+            ),
+            Step::new(
+                "cave_dodge",
+                "When one hunches down, step aside. It lands on its back",
+                crate::World::quiet,
+            ),
+            Step::new("cave_breath", "All quiet. Catch your breath", |w| {
+                w.mine.cleared || foe(w).is_some_and(crate::Foe::awake)
+            }),
+            Step::new(
+                "cave_swing",
+                "That woke him! Step back when he lifts his arm",
+                |w| w.mine.cleared || hits(w) >= 5,
+            ),
+            Step::new(
+                "cave_stuck",
+                "When he misses, his claws stick. Hit him then!",
+                |w| w.mine.cleared,
+            ),
+        ],
+    ),
+    Lesson::new(
+        "cave_works",
+        |w| cleared_out(w) && crate::boss(w.planet) != Boss::Mole,
+        &[
+            Step::new(
+                "cave_bolt",
+                "Set up an extractor on the ore: three turns of the wrench, {a}",
+                |w| w.mine.works.iter().any(crate::Work::runs),
+            ),
+            Step::new(
+                "cave_glass",
+                "It works by itself now. Empty its glass with {a} when there is ore in it",
+                |w| w.mine.ore.iter().any(|&n| n > 0),
+            ),
+        ],
+    ),
+    Lesson::new(
+        "deep",
+        |w| cleared_out(w) && w.mine.floors() > 1 && w.mine.works.iter().any(crate::Work::runs),
+        &[
+            Step::new(
+                "deep_hole",
+                "He slept on a hole, and there is a ladder in it. Climb down with {a}",
+                |w| w.floor() > 0 || w.mine.clear(1) || w.mine.visits > 7,
+            ),
+            Step::new(
+                "deep_shell",
+                "Shells are shut tight. Step aside as one rolls, and hit it while it kicks",
+                |w| {
+                    let gone = |t: &(crate::Vermin, bool)| t.0 == crate::Vermin::Roller && t.1;
+                    let den = w.den.as_ref();
+                    w.mine.clear(1) || den.is_some_and(|d| w.tally(d).iter().any(gone))
+                },
+            ),
+            Step::new(
+                "deep_crew",
+                "It's a lot for one. Your robots can come along: ring the bell by the rock",
+                |w| w.crew.trips > 0 || w.mine.clear(1) || w.scene != Scene::Cave,
+            ),
+        ],
+    ),
+];
+
+/// All of them, for a save and its check.
+pub(crate) fn every() -> Vec<Lesson<World>> {
+    [LESSONS, CAVE].concat()
+}
 
 pub const LESSONS: &[Lesson<World>] = &[
     LAUNCH,
@@ -272,9 +817,23 @@ pub const LESSONS: &[Lesson<World>] = &[
     FIRST,
     NEXT_ORDERS,
     NEXT_CROPS,
+    MAIN_CROPS,
+    MAIN_TOWN,
+    DRY_WATER,
+    DRY_CROPS,
+    DARK_LAMPS,
+    DARK_CROPS,
     NEXT_SHORT,
     THEN,
     TRACTOR_DAY,
+    MAIL,
+    MINES,
+    MAIN_MINE,
+    DRY_CAVE,
+    QUIRKS,
+    BUILD,
+    RING,
+    PUPS,
 ];
 
 #[cfg(test)]
@@ -283,6 +842,6 @@ mod tests {
 
     #[test]
     fn the_lessons_are_sound() {
-        engine::lessons::check_lessons(LESSONS).unwrap();
+        engine::lessons::check_lessons(&every()).unwrap();
     }
 }

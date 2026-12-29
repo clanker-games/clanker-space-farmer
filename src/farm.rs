@@ -2,9 +2,12 @@
 
 use crate::crop_art::{Crop, RIPE};
 use crate::farmer_art::{Act, View};
+use crate::folk_art::Who;
+use crate::lab::{Odds, Quirk, Quirks, SILENT};
 use crate::looks::LONG;
 use crate::planet::*;
 use crate::robots::{Nap, bank};
+use crate::town_art::House;
 use crate::weld::Weld;
 use crate::{Event, Fly, Mote, Scene, World};
 use engine::prelude::*;
@@ -24,6 +27,13 @@ pub struct Tile {
     pub since: f32,
     /// Times this plant has been picked: one that grows back is spent in the end.
     pub picks: u32,
+    /// What it was given at the biology table.
+    pub quirks: Quirks,
+    /// Seconds since it last sang.
+    pub sang: f32,
+    /// Seconds it still grows by the light it has had, where it is always night.
+    #[serde(default)]
+    pub lit: f32,
 }
 
 impl Tile {
@@ -35,10 +45,13 @@ impl Tile {
         self.crop.is_some_and(Crop::drinks) && self.stage < RIPE
     }
     pub fn clear(&mut self) {
+        self.lit = 0.0;
         self.crop = None;
         self.stage = 0;
         self.grown = 0.0;
         self.picks = 0;
+        self.quirks = Quirks::NONE;
+        self.sang = SILENT;
     }
     /// Takes the ripe crop: the plant goes with it, unless it grows back.
     pub fn pick(&mut self, vine_picks: u32) -> Option<Crop> {
@@ -59,10 +72,14 @@ impl Tile {
         self.crop = Some(crop);
         self.since = 0.0;
     }
+    pub fn plant_quirky(&mut self, crop: Crop, quirks: Quirks) {
+        self.plant(crop);
+        self.quirks = quirks;
+    }
 }
 
-pub fn field(tilled_ring: bool) -> Vec<Tile> {
-    (0..TILES)
+pub fn field(map: &Places, tilled_ring: bool) -> Vec<Tile> {
+    (0..map.tiles())
         .map(|i| Tile {
             tilled: i < PLOT * 2 || tilled_ring,
             crop: None,
@@ -71,6 +88,9 @@ pub fn field(tilled_ring: bool) -> Vec<Tile> {
             wet: 0.0,
             since: LONG,
             picks: 0,
+            quirks: Quirks::NONE,
+            sang: SILENT,
+            lit: 0.0,
         })
         .collect()
 }
@@ -102,11 +122,15 @@ pub struct Farmer {
     pub moving: f32,
     /// The seed in hand.
     pub seed: Crop,
+    /// It is of the quirky kind, as the biology table has it now.
+    pub quirky: bool,
     pub can: u32,
     /// The can in hand is the big one.
     pub big_can: bool,
     pub big_basket: bool,
     pub basket: [u32; 2],
+    /// Which of them are quirky.
+    pub odds: Odds,
     /// Seconds left of the chore in hand.
     pub busy: f32,
     /// Seconds left of a wave.
@@ -131,10 +155,12 @@ impl Farmer {
             phase: 0.0,
             moving: 0.0,
             seed: Crop::Melon,
+            quirky: false,
             can,
             big_can: false,
             big_basket: false,
             basket: [0, 0],
+            odds: Odds::default(),
             busy: 0.0,
             wave: 0.0,
             driving: false,
@@ -149,6 +175,45 @@ impl Farmer {
     pub fn carries(&self) -> u32 {
         self.basket[0] + self.basket[1]
     }
+
+    /// The legs of one step of a walk, at `speed` and so many times as quick as at first:
+    /// whether a foot came down.
+    pub(crate) fn stride_out(
+        &mut self,
+        way: Vec2,
+        speed: f32,
+        quick: f32,
+        events: &mut Vec<Event>,
+    ) -> bool {
+        use std::f32::consts::PI;
+        let steps = STEPS * quick;
+        let (was, faced) = (self.phase, self.facing);
+        self.phase += DT * steps;
+        self.stride = way.normalized() * (speed / steps);
+        self.moving = (self.moving + DT * 9.0).min(1.0);
+        let stepped = (was / PI).floor() != (self.phase / PI).floor();
+        if stepped {
+            events.push(Event::Stepped);
+        }
+        self.facing = match (way.x != 0.0, way.x > 0.0, way.y > 0.0) {
+            (true, true, _) => Facing::Right,
+            (true, false, _) => Facing::Left,
+            (false, _, true) => Facing::Down,
+            (false, _, false) => Facing::Up,
+        };
+        if self.facing != faced && self.moving > 0.8 {
+            self.still = 0.0;
+        }
+        stepped
+    }
+
+    /// The legs of one step of standing still.
+    pub(crate) fn stand(&mut self) {
+        if self.moving >= 0.9 {
+            self.still = 0.0;
+        }
+        self.moving = (self.moving - DT * 9.0).max(0.0);
+    }
 }
 
 /// Which way the front of a side view is; 0 seen from the front or the back.
@@ -161,7 +226,12 @@ fn lean_x(facing: Facing) -> f32 {
 }
 
 /// Radians of the walk in a second: two steps to a turn.
-const STEPS: f32 = 12.5;
+pub(crate) const STEPS: f32 = 12.5;
+
+/// The pump's place among the ponds.
+const PUMP: u32 = 9;
+/// And the lake's, once it is back.
+const LAKE: u32 = 8;
 
 /// What A would do, here and now.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -169,6 +239,7 @@ pub enum Chore {
     Pick(u32),
     Plant(u32),
     Water(u32),
+    /// At a pond, or at the pump in town.
     Fill(u32),
     Tip,
     Drop(u32),
@@ -177,6 +248,49 @@ pub enum Chore {
     Drive,
     Oil(u32),
     Launch,
+    /// The rocket flies: the star map.
+    Fly,
+    Talk(Who),
+    /// A decoration, by its number.
+    Touch(u32),
+    Shop,
+    /// Through a door.
+    GoIn(House),
+    /// The one thing there is to use in a house.
+    Use(House),
+    Stall,
+    Board,
+    /// What waits in the mailbox, or what was read before.
+    Mail,
+    /// In with everybody, of an evening.
+    Join,
+    /// In at the mouth of the cave.
+    Enter,
+    /// The biology table.
+    Lab,
+    /// The robot bench.
+    Forge,
+    /// The bell for the crew.
+    Ring,
+    /// The pups' landing rings.
+    Routes,
+    /// Take the end of a hose, at the tower or at a tap that has water.
+    Hose(u8),
+    /// The hose in hand goes on a tap.
+    Lay(u8),
+    /// The hose goes back where it came from.
+    Coil,
+    /// A larger wheel for the pump, for so many cogs.
+    Wheel(u32),
+    /// A lamp off the rack, or one that stands about, by its number.
+    Unhook,
+    Lift(u8),
+    /// The lamp in hand goes on the ground, or back on the rack.
+    Stand,
+    Hang,
+    /// One lamp more, or a larger lens for the lighthouse, for so many cogs.
+    MoreLamp(u32),
+    Lens(u32),
 }
 
 /// What stops the nearest tile's chore, for the line that says so.
@@ -186,6 +300,39 @@ pub enum Stuck {
     BasketFull,
     CrateFull,
     Growing,
+    /// Too few crops in the basket for a pie.
+    NoFilling,
+    /// Burr has no pan to mend yet.
+    NoPan,
+    NothingToSend,
+    NoRobots,
+    NoneWorn,
+    /// It costs this many.
+    Cogs(u32),
+    /// Nobody goes into the cave with empty hands.
+    NoWrench,
+    /// The table's box is shut until the rocket holds this many crops.
+    Shut(u32),
+    /// The robot bench, before so many crops.
+    Nailed(u32),
+    /// Nobody was built yet who would come at the bell.
+    NoCrew,
+    /// There is nothing yet to put about the room.
+    NoBox,
+    /// A hose in hand, and no tap near.
+    Hosing,
+    /// The tower has run dry.
+    TowerDry,
+    /// The pump has the largest wheel there is.
+    BestWheel,
+    /// What grows here has no light to grow by.
+    Asleep,
+    /// A lamp in hand, and no room for it here.
+    NoStand,
+    /// Every lamp there is to have is out.
+    AllLamps,
+    /// The lighthouse has the largest lens there is.
+    BestLens,
 }
 
 impl World {
@@ -207,7 +354,11 @@ impl World {
         }
         // a wet tile needs nothing yet, and some crops never do
         if !tile.thirsty() || tile.wet > self.tuning.wet * 0.35 {
-            return Err(Some(Stuck::Growing));
+            return Err(Some(if self.sleeps(i) {
+                Stuck::Asleep
+            } else {
+                Stuck::Growing
+            }));
         }
         if self.farmer.can > 0 {
             Ok(Chore::Water(i as u32))
@@ -218,8 +369,10 @@ impl World {
 
     /// The chore at hand: of all that is in reach, the nearest.
     pub fn chore(&self) -> Result<Chore, Option<Stuck>> {
+        if let Some(inside) = &self.inside {
+            return self.room_chore(inside);
+        }
         let f = &self.farmer;
-        let wrap = self.tuning.wrap;
         let lean = match f.facing {
             Facing::Left => vec2(-1.0, 0.0),
             Facing::Right => vec2(1.0, 0.0),
@@ -227,6 +380,43 @@ impl World {
             Facing::Down => vec2(0.0, 1.0),
         };
         let from = f.pos + lean * 14.0;
+        // with a hose in hand there is one thing to do
+        if self.water.hose.is_some() {
+            return match self.tap_at_hand(from).or(self.tap_at_hand(f.pos)) {
+                Some(tap) => Ok(Chore::Lay(tap)),
+                None if self.by_its_start(f.pos) => Ok(Chore::Coil),
+                None => Err(Some(Stuck::Hosing)),
+            };
+        }
+        // and so there is with a lamp
+        if self.night.held {
+            return if self.by_the_rack(from) || self.by_the_rack(f.pos) {
+                Ok(Chore::Hang)
+            } else if self.lamp_spot().is_some() {
+                Ok(Chore::Stand)
+            } else {
+                Err(Some(Stuck::NoStand))
+            };
+        }
+        // the place kept for you of an evening goes before all else
+        let far = |at: Vec2| self.globe().distance(f.pos, at);
+        if !self.has_joined() && self.kept_seat().is_some_and(|at| far(at) < 34.0) {
+            return Ok(Chore::Join);
+        }
+        match self.at_hand(from) {
+            // whoever has nothing new to say is in nobody's way
+            Some((_, who)) if !self.has_news(who) => {
+                self.chore_beside(from, None).or(Ok(Chore::Talk(who)))
+            }
+            Some((near, who)) if near < 26.0 && !self.full() => Ok(Chore::Talk(who)),
+            folk => self.chore_beside(from, folk),
+        }
+    }
+
+    /// The chore at hand with somebody standing by.
+    fn chore_beside(&self, from: Vec2, folk: Option<(f32, Who)>) -> Result<Chore, Option<Stuck>> {
+        let f = &self.farmer;
+        let wrap = self.globe();
         let far = |at: Vec2| wrap.distance(from, at);
         if self.full() && far(DOOR) < 62.0 {
             return Ok(Chore::Launch);
@@ -234,13 +424,28 @@ impl World {
         if f.carries() > 0 && far(HOPPER) < 58.0 {
             return Ok(Chore::Tip);
         }
+        // once any rocket was filled it flies from everywhere, so nobody is ever stranded on a
+        // planet with the robots on another
+        if self.flown != 0 && far(DOOR) < 46.0 {
+            return Ok(Chore::Fly);
+        }
+        if !self.pups.is_empty() && self.by_the_rings(from) {
+            return Ok(Chore::Routes);
+        }
+        if self.mouth().is_some_and(|at| far(at) < 58.0) {
+            return if self.wrench() {
+                Ok(Chore::Enter)
+            } else {
+                Err(Some(Stuck::NoWrench))
+            };
+        }
         for (c, &at) in self.map().crates.iter().enumerate() {
             let stock: u32 = self.crates[c].iter().sum();
             if far(at) < 48.0 && (f.carries() > 0 || stock > 0) {
                 if f.carries() == 0 {
                     return Ok(Chore::Take(c as u32));
                 }
-                return if stock < self.tuning.crate_room {
+                return if stock < self.crate_room() {
                     Ok(Chore::Drop(c as u32))
                 } else {
                     Err(Some(Stuck::CrateFull))
@@ -251,7 +456,7 @@ impl World {
         let e = wrap.delta(from, self.tractor.pos);
         let tractor = vec2((e.x.abs() - 46.0).max(0.0), e.y).length();
         let mut best: Option<(f32, Result<Chore, Option<Stuck>>)> = None;
-        for i in 0..TILES {
+        for i in 0..self.tiles.len() {
             let d = far(self.map().tile_at(i));
             if d > 60.0 || !self.tiles[i].tilled {
                 continue;
@@ -270,26 +475,169 @@ impl World {
                 Chore::Drive
             });
         }
+        // a tap is right beside a row: whichever is nearer
+        if let Some(hose) = self.hose_at_hand(f.pos)
+            && best
+                .as_ref()
+                .is_none_or(|b| wrap.distance(f.pos, self.source(hose)) < b.0)
+        {
+            return Ok(Chore::Hose(hose));
+        }
+        // whoever stops right at a lamp means the lamp, and whoever walks past it the row
+        if f.moving < 0.2
+            && let Some(lamp) = self.lamp_at_hand(f.pos, 16.0)
+        {
+            return Ok(Chore::Lift(lamp as u8));
+        }
         if let Some((_, Ok(chore))) = best {
             return Ok(chore);
         }
+        if let Some(lamp) = self.lamp_at_hand(f.pos, 40.0) {
+            return Ok(Chore::Lift(lamp as u8));
+        }
+        // a door, the stall and the board, all in town
+        if let Some(house) = self.door_at_hand() {
+            return Ok(Chore::GoIn(house));
+        }
+        // somebody right before you goes before what they stand by
+        let first = |at: f32, reach: f32| at < reach && folk.is_none_or(|(near, _)| at < near);
+        if let Some(table) = self.table()
+            && first(far(table + vec2(0.0, 8.0)), 56.0)
+            && !self
+                .robots
+                .iter()
+                .any(|r| r.wear > 0.4 && r.here() && far(r.pos) < 46.0)
+        {
+            return if self.lab.open {
+                Ok(Chore::Lab)
+            } else {
+                Err(Some(Stuck::Shut(self.tuning.lab_at)))
+            };
+        }
+        if first(far(self.forge_at() + vec2(0.0, 12.0)), crate::forge::REACH)
+            && !self
+                .robots
+                .iter()
+                .any(|r| r.wear > 0.4 && r.here() && far(r.pos) < 46.0)
+        {
+            return if self.forge.open {
+                Ok(Chore::Forge)
+            } else {
+                Err(Some(Stuck::Nailed(self.tuning.bench_at)))
+            };
+        }
+        if self.bell_front().is_some_and(|at| first(far(at), 50.0)) {
+            // the wrench goes in before anybody else does
+            return if self.crew().next().is_none() {
+                Err(Some(Stuck::NoCrew))
+            } else if !self.wrench() {
+                Err(Some(Stuck::NoWrench))
+            } else {
+                Ok(Chore::Ring)
+            };
+        }
+        if self.has_letters() && first(far(crate::life::rounds::MAILBOX + vec2(0.0, 8.0)), 46.0) {
+            return Ok(Chore::Mail);
+        }
+        if self.stall().is_some_and(|at| first(far(at), 52.0)) {
+            return Ok(Chore::Stall);
+        }
+        if self.board().is_some_and(|at| first(far(at), 46.0)) {
+            return Ok(Chore::Board);
+        }
+        // somebody to talk to, or the hatch of the shop
+        if (self.map().hatch).is_some_and(|at| first(far(at), 46.0)) {
+            return Ok(Chore::Shop);
+        }
+        if let Some((_, who)) = folk {
+            return Ok(Chore::Talk(who));
+        }
         for r in &self.robots {
-            if r.wear > 0.4 && far(r.pos) < 46.0 {
+            if r.wear > 0.4 && r.here() && far(r.pos) < 46.0 {
                 return Ok(Chore::Oil(r.id));
             }
         }
+        if let Some(from) = self.hose_at_hand(f.pos) {
+            return Ok(Chore::Hose(from));
+        }
+        if let Some(well) = self.map().well
+            && far(well.pump + crate::water::WHEEL + vec2(0.0, 22.0)) < 44.0
+        {
+            return match self.next_wheel() {
+                Some(n) if n <= self.town.cogs => Ok(Chore::Wheel(n)),
+                Some(n) => Err(Some(Stuck::Cogs(n))),
+                None => Err(Some(Stuck::BestWheel)),
+            };
+        }
+        if self.by_the_rack(from) {
+            return match self.next_lamp() {
+                _ if self.racked() > 0 => Ok(Chore::Unhook),
+                Some(n) if n <= self.town.cogs => Ok(Chore::MoreLamp(n)),
+                Some(n) => Err(Some(Stuck::Cogs(n))),
+                None => Err(Some(Stuck::AllLamps)),
+            };
+        }
+        if (self.lighthouse()).is_some_and(|at| first(far(at + vec2(0.0, 14.0)), 52.0)) {
+            return match self.next_lens() {
+                Some(n) if n <= self.town.cogs => Ok(Chore::Lens(n)),
+                Some(n) => Err(Some(Stuck::Cogs(n))),
+                None => Err(Some(Stuck::BestLens)),
+            };
+        }
         if f.can < self.can_room() {
-            for (p, (at, r)) in self.map().ponds.iter().enumerate() {
-                let e = wrap.delta(*at, f.pos);
-                if vec2(e.x / (r.x + 44.0), e.y / (r.y + 44.0)).length() < 1.0 {
+            let beside = |(at, r): (Vec2, Vec2)| {
+                let e = wrap.delta(at, f.pos);
+                vec2(e.x / (r.x + 44.0), e.y / (r.y + 44.0)).length() < 1.0
+            };
+            for (p, &pond) in self.map().ponds.iter().enumerate() {
+                if beside(pond) {
                     return Ok(Chore::Fill(p as u32));
                 }
             }
+            if self.map().well.is_some() {
+                if beside(self.map().water(0)) {
+                    return Ok(Chore::Fill(0));
+                }
+                let shore = self.map().well.map(|well| well.lake);
+                if self.lake() >= 1.0 && shore.is_some_and(beside) {
+                    return Ok(Chore::Fill(LAKE));
+                }
+                if beside(self.map().water(1)) {
+                    return if self.water.works.level >= 1.0 {
+                        Ok(Chore::Fill(1))
+                    } else {
+                        Err(Some(Stuck::TowerDry))
+                    };
+                }
+            }
+            if self.pump().is_some_and(|at| far(at) < 44.0) {
+                return Ok(Chore::Fill(PUMP));
+            }
+        }
+        // last of all, so no decoration ever keeps the hands from the farm
+        if let Some(i) = self.to_touch(f.pos) {
+            return Ok(Chore::Touch(i as u32));
         }
         match best {
             Some((_, stuck)) => stuck,
             None => Err(None),
         }
+    }
+
+    /// Where the town's pump stands, if this planet has one.
+    fn pump(&self) -> Option<Vec2> {
+        let pump = |p: &&(crate::town_art::Prop, Vec2)| p.0 == crate::town_art::Prop::Pump;
+        self.map().props.iter().find(pump).map(|p| p.1)
+    }
+
+    /// Seconds a chore by hand takes: less with a warm pie inside.
+    fn chore_lasts(&self) -> f32 {
+        self.tuning.chore
+            / match self.taste() {
+                Some(Quirk::Hasty) => self.tuning.pie_quick * 1.4,
+                _ if self.town.warm > 0.0 => self.tuning.pie_quick,
+                _ => 1.0,
+            }
     }
 
     /// How many tiles a full can waters.
@@ -318,10 +666,14 @@ impl World {
 
     /// Crops into the rocket.
     pub fn deliver(&mut self, load: [u32; 2], by_hand: bool, from: Vec2, events: &mut Vec<Event>) {
+        if self.afar {
+            return self.deliver_afar(load, events);
+        }
         for crop in self.crops() {
             let n = load[crop.index()];
             if n > 0 {
                 self.cargo[crop.index()] += n;
+                self.store[crop as usize] += n;
                 self.fly(crop, from, Fly::Rocket, n);
             }
         }
@@ -333,12 +685,21 @@ impl World {
         }
         self.gulp = 1.0;
         events.push(Event::Delivered { n, by_hand });
-        while self.robots.len() < 4
-            && self.cargo[0] + self.cargo[1] >= self.tuning.wakes[self.robots.len()]
+        // four in all come with the rocket, wherever they work by now
+        while let Some(&at) = self.tuning.wakes.get(self.woken())
+            && self.cargo[0] + self.cargo[1] >= at
         {
-            let kind = crate::robot_art::Kind::ALL[self.robots.len()];
+            let kind = crate::robot_art::Kind::WOKEN[self.woken()];
             self.wake(kind);
             events.push(Event::Woke { kind });
+        }
+        if !self.lab.open && self.cargo[0] + self.cargo[1] >= self.tuning.lab_at {
+            self.open_lab();
+            events.push(Event::LabOpened);
+        }
+        if !self.forge.open && self.cargo[0] + self.cargo[1] >= self.tuning.bench_at {
+            self.open_forge();
+            events.push(Event::ForgeOpened);
         }
         if !self.farmer.big_can && self.cargo[0] + self.cargo[1] >= self.tuning.big_can_at {
             self.give_big_can();
@@ -369,48 +730,66 @@ impl World {
 
     pub fn step_farmer(&mut self, input: &Input, blocks: &[(Vec2, Vec2)], events: &mut Vec<Event>) {
         let pressed = input.newly_pressed(&self.prev);
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         self.farmer.busy = (self.farmer.busy - DT).max(0.0);
         self.farmer.wave = (self.farmer.wave - DT).max(0.0);
         if self.farmer.driving {
             self.drive(input, blocks, events);
             return;
         }
-        if pressed.b {
-            self.farmer.seed = self.farmer.seed.other();
+        if pressed.b && self.water.hose.is_some() {
+            self.drop_hose(events);
+        } else if pressed.b && self.night.held {
+            // off it goes along the row, or back to where it hangs
+            if self.by_the_rack(self.farmer.pos) {
+                self.hang_lamp(events);
+            } else {
+                self.stand_lamp(true, events);
+            }
+        } else if pressed.b {
+            self.next_seed();
             events.push(Event::Swapped {
                 crop: self.farmer.seed,
             });
         }
         let way = vec2(input.axis_x(), input.axis_y());
-        let held_up = self.farmer.busy > self.tuning.chore * 0.45;
+        if self.sits() {
+            if way == Vec2::ZERO && !pressed.a {
+                self.farmer.stand();
+                return;
+            }
+            self.get_up();
+            if pressed.a {
+                // the press that got them up does nothing else
+                self.farmer.busy = 0.2;
+                return;
+            }
+        }
+        let chore_lasts = self.chore_lasts();
+        let held_up = self.farmer.busy > chore_lasts * 0.45;
+        // on springs the steps are longer and a little quicker
+        let quick = if self.town.owns(crate::town::Good::Boots) {
+            self.tuning.boots
+        } else {
+            1.0
+        };
+        let quick = if self.taste() == Some(Quirk::Strolling) {
+            quick * 1.2
+        } else {
+            quick
+        };
+        let speed = self.tuning.walk_speed * quick;
+        let steps = STEPS * quick.sqrt();
         if way != Vec2::ZERO && !held_up {
+            // whoever walks up to a door stays before it, and does not slide along the wall
+            let door = way.x == 0.0 && self.door_at_hand().is_some();
             let f = &mut self.farmer;
-            f.pos = walk(
-                wrap,
-                blocks,
-                f.pos,
-                way.normalized() * (self.tuning.walk_speed * DT),
-            );
-            let (was, faced) = (f.phase, f.facing);
-            let mut stepped = false;
-            f.phase += DT * STEPS;
-            f.stride = way.normalized() * (self.tuning.walk_speed / STEPS);
-            f.moving = (f.moving + DT * 9.0).min(1.0);
-            if (was / std::f32::consts::PI).floor() != (f.phase / std::f32::consts::PI).floor() {
-                events.push(Event::Stepped);
-                stepped = true;
+            let was = f.pos;
+            f.pos = walk(wrap, blocks, f.pos, way.normalized() * (speed * DT));
+            if door && way.y < 0.0 {
+                f.pos.x = was.x;
             }
-            f.facing = match (way.x != 0.0, way.x > 0.0, way.y > 0.0) {
-                (true, true, _) => Facing::Right,
-                (true, false, _) => Facing::Left,
-                (false, _, true) => Facing::Down,
-                (false, _, false) => Facing::Up,
-            };
-            if f.facing != faced && f.moving > 0.8 {
-                f.still = 0.0;
-            }
-            if stepped {
+            if f.stride_out(way, speed, steps / STEPS, events) {
                 let heel = f.pos - way.normalized() * 8.0;
                 self.add(
                     Mote::Dust {
@@ -422,10 +801,7 @@ impl World {
                 );
             }
         } else {
-            if self.farmer.moving >= 0.9 {
-                self.farmer.still = 0.0;
-            }
-            self.farmer.moving = (self.farmer.moving - DT * 9.0).max(0.0);
+            self.farmer.stand();
         }
         if !input.a || self.farmer.busy > 0.0 {
             return;
@@ -440,7 +816,7 @@ impl World {
         {
             return;
         }
-        self.farmer.busy = self.tuning.chore;
+        self.farmer.busy = chore_lasts;
         let from = self.farmer.pos;
         self.farmer.begin(match chore {
             Chore::Pick(_) => Act::Pick,
@@ -450,17 +826,40 @@ impl World {
             Chore::Tip | Chore::Drop(_) => Act::Tip,
             Chore::Take(_) => Act::Load,
             Chore::Oil(_) => Act::Oil,
-            Chore::Weld | Chore::Drive | Chore::Launch => Act::None,
+            Chore::Weld
+            | Chore::Drive
+            | Chore::Launch
+            | Chore::Fly
+            | Chore::Talk(_)
+            | Chore::Touch(_)
+            | Chore::Shop
+            | Chore::GoIn(_)
+            | Chore::Use(_)
+            | Chore::Stall
+            | Chore::Board
+            | Chore::Mail
+            | Chore::Join
+            | Chore::Enter
+            | Chore::Lab
+            | Chore::Forge
+            | Chore::Ring
+            | Chore::Routes
+            | Chore::Coil
+            | Chore::Hang => Act::None,
+            Chore::Hose(_) | Chore::Unhook | Chore::Lift(_) | Chore::Stand => Act::Load,
+            Chore::Lay(_) => Act::Oil,
+            Chore::Wheel(_) | Chore::MoreLamp(_) | Chore::Lens(_) => Act::Oil,
         });
         self.farmer.tipped = self.farmer.basket;
         let flying = self.fx.len();
         match chore {
             Chore::Pick(i) => {
-                let picks = self.tuning.vine_picks;
-                if let Some(crop) = self.tiles[i as usize].pick(picks) {
-                    self.farmer.basket[crop.index()] += 1;
+                if let Some((crop, n, quirks)) = self.reap(i as usize) {
+                    let n = n.min(self.basket_room() - self.farmer.carries());
+                    self.farmer.basket[crop.index()] += n;
+                    self.farmer.odds.add(crop.index(), quirks, n);
                     let at = self.map().tile_at(i as usize);
-                    self.pull(crop, at);
+                    self.pull(crop, quirks, at);
                     events.push(Event::Picked {
                         crop,
                         by_hand: true,
@@ -471,7 +870,8 @@ impl World {
             }
             Chore::Plant(i) => {
                 let crop = self.farmer.seed;
-                self.tiles[i as usize].plant(crop);
+                let quirks = self.in_hand();
+                self.tiles[i as usize].plant_quirky(crop, quirks);
                 // the seeds are still in the hand
                 self.tiles[i as usize].since = -0.16;
                 let at = self.map().tile_at(i as usize);
@@ -484,8 +884,10 @@ impl World {
                 });
             }
             Chore::Water(i) => {
-                self.tiles[i as usize].wet = self.tuning.wet;
-                self.farmer.can -= 1;
+                self.tiles[i as usize].wet = self.stays_wet();
+                if self.taste() != Some(Quirk::Thrifty) {
+                    self.farmer.can -= 1;
+                }
                 let at = self.map().tile_at(i as usize);
                 self.splash(at, 0.14);
                 events.push(Event::Watered {
@@ -495,10 +897,16 @@ impl World {
                 });
             }
             Chore::Fill(p) => {
-                self.farmer.can = self.can_room();
+                let room = self.can_room();
+                let n = self.draw_from(p as usize, room - self.farmer.can);
+                self.farmer.can += n;
                 self.fills += 1;
                 self.farmer.busy = 0.45;
-                let at = bank(self, p as usize, from);
+                let at = match self.pump() {
+                    Some(at) if p == PUMP => at + vec2(-22.0, 2.0),
+                    _ if p == LAKE => from + vec2(16.0 * lean_x(self.farmer.facing), 4.0),
+                    _ => bank(self, p as usize, from),
+                };
                 self.splash(at, 0.12);
                 events.push(Event::Filled {
                     by_hand: true,
@@ -519,12 +927,14 @@ impl World {
             Chore::Drop(c) => {
                 let c = c as usize;
                 let mut room = self
-                    .tuning
-                    .crate_room
+                    .crate_room()
                     .saturating_sub(self.crates[c].iter().sum());
                 for crop in self.crops() {
-                    let n = self.farmer.basket[crop.index()].min(room);
+                    let had = self.farmer.basket[crop.index()];
+                    let n = had.min(room);
                     room -= n;
+                    let odds = self.farmer.odds.shift(crop.index(), n, had);
+                    self.crate_odds[c].join(odds);
                     self.farmer.basket[crop.index()] -= n;
                     self.crates[c][crop.index()] += n;
                     if n > 0 {
@@ -541,8 +951,11 @@ impl World {
                 let c = c as usize;
                 let mut room = self.basket_room();
                 for crop in self.crops() {
-                    let n = self.crates[c][crop.index()].min(room);
+                    let had = self.crates[c][crop.index()];
+                    let n = had.min(room);
                     room -= n;
+                    let odds = self.crate_odds[c].shift(crop.index(), n, had);
+                    self.farmer.odds.join(odds);
                     self.crates[c][crop.index()] -= n;
                     self.farmer.basket[crop.index()] += n;
                     if n > 0 {
@@ -568,12 +981,43 @@ impl World {
                 if let Some(r) = self.robots.iter_mut().find(|r| r.id == id) {
                     r.wear = 0.0;
                     r.oiled = -0.35;
+                    self.town.oiled += 1;
                     let (x, y) = (r.pos.x, r.pos.y);
                     self.stars(vec2(x, y - 30.0), 6, 0.4);
                     events.push(Event::Oiled { robot: id, x, y });
                 }
             }
+            Chore::Talk(who) => self.begin_talk(who, events),
+            Chore::Touch(i) => self.touch(i as usize, events),
+            Chore::Shop => self.open_shop(events),
+            Chore::GoIn(house) => self.go_into(house, events),
+            Chore::Stall => self.open_stall(events),
+            Chore::Board => self.open_board(events),
+            Chore::Mail => self.open_letter(events),
+            Chore::Join => self.join_in(events),
+            Chore::Lab => self.open_bench(events),
+            Chore::Forge => self.open_forge_page(events),
+            Chore::Ring => self.open_crew_page(events),
+            Chore::Routes => self.open_routes(None, events),
+            Chore::Hose(from) => self.take_hose(from, events),
+            Chore::Lay(tap) => self.lay_pipe(tap, events),
+            Chore::Coil => self.drop_hose(events),
+            Chore::Wheel(_) => self.buy_wheel(events),
+            Chore::Unhook => self.take_lamp(None, events),
+            Chore::Lift(lamp) => self.take_lamp(Some(lamp as usize), events),
+            Chore::Stand => self.stand_lamp(false, events),
+            Chore::Hang => self.hang_lamp(events),
+            Chore::MoreLamp(_) => self.buy_lamp(events),
+            Chore::Lens(_) => self.buy_lens(events),
+            // only in a room
+            Chore::Use(_) => {}
+            Chore::Enter => {
+                self.go_in();
+                events.push(Event::Entered);
+            }
+            Chore::Fly => self.open_stars(false, events),
             Chore::Launch => {
+                self.crew_at_once();
                 self.scene = Scene::Launch;
                 self.scene_age = 0;
                 events.push(Event::Launched);
@@ -589,7 +1033,7 @@ impl World {
 
     fn drive(&mut self, input: &Input, blocks: &[(Vec2, Vec2)], events: &mut Vec<Event>) {
         let pressed = input.newly_pressed(&self.prev);
-        let wrap = self.tuning.wrap;
+        let wrap = self.globe();
         if (pressed.a || pressed.b) && self.farmer.busy <= 0.0 {
             self.get_off();
             return;
@@ -601,6 +1045,14 @@ impl World {
         if on_row && way.y == 0.0 && way.x != 0.0 {
             way.y = (e.y / 24.0).clamp(-0.5, 0.5);
         }
+        // there is no plowing on a road, so it gets a move on
+        let grounds = crate::ground::grounds(self.planet);
+        let road = !on_row && grounds.on_road(wrap, self.tractor.pos);
+        let speed = if road {
+            self.tuning.road_speed
+        } else {
+            self.tuning.drive_speed
+        };
         let k = &mut self.tractor;
         k.moving = way != Vec2::ZERO;
         if input.axis_x() != 0.0 {
@@ -608,19 +1060,14 @@ impl World {
         }
         if k.moving {
             let was = k.pos;
-            k.pos = walk(
-                wrap,
-                blocks,
-                k.pos,
-                way.normalized() * (self.tuning.drive_speed * DT),
-            );
+            k.pos = walk(wrap, blocks, k.pos, way.normalized() * (speed * DT));
             k.roll += wrap.distance(was, k.pos) / 30.0;
         }
         k.down = on_row && input.axis_x() != 0.0;
         self.farmer.pos = wrap.norm(k.pos + vec2(0.0, 2.0));
         if k.down {
             let share = wrap.norm(k.pos + vec2(-k.face * 86.0, 0.0));
-            let i = PLOT * 2 + ((share.x / T) as usize).min(RING - 1);
+            let i = PLOT * 2 + ((share.x / T) as usize).min(self.map().ring() - 1);
             if !self.tiles[i].tilled {
                 self.tiles[i].tilled = true;
                 self.tractor.strength = self.tractor.strength.saturating_sub(1);
@@ -645,8 +1092,7 @@ impl World {
         self.tractor.moving = false;
         self.tractor.down = false;
         self.farmer.pos = self
-            .tuning
-            .wrap
+            .globe()
             .norm(self.tractor.pos + vec2(-8.0 * self.tractor.face, 26.0));
         self.farmer.facing = Facing::Down;
     }
@@ -654,28 +1100,39 @@ impl World {
     /// Left on the long row, the tractor rolls off it, so it stands on no tile.
     pub fn park(&mut self) {
         let e = self
-            .tuning
-            .wrap
+            .globe()
             .delta(self.tractor.pos, vec2(self.tractor.pos.x, RING_Y));
         if !self.farmer.driving && e.y.abs() < 45.0 {
-            self.tractor.pos = self
-                .tuning
-                .wrap
-                .norm(self.tractor.pos - vec2(0.0, 70.0 * DT));
+            self.tractor.pos = self.globe().norm(self.tractor.pos - vec2(0.0, 70.0 * DT));
             self.tractor.roll += 1.4 * DT;
         }
     }
 
     /// Crops drink and grow, and a ripe one left alone drops a seed beside it.
     pub fn grow(&mut self, events: &mut Vec<Event>) {
-        for i in 0..TILES {
+        let pools = self.pools();
+        for i in 0..self.tiles.len() {
+            // where it is always night, what no light falls on sleeps: it takes no harm
+            let by = if self.is_dark() {
+                self.light_on(i, &pools)
+            } else {
+                1.0
+            };
+            if by <= 0.0 && self.tiles[i].crop.is_some() {
+                self.tiles[i].sang = (self.tiles[i].sang + DT).min(LONG);
+                continue;
+            }
+            let (dries, lit) = self.pace_of(&self.tiles[i]);
+            let lasts = self.tiles[i]
+                .crop
+                .map_or(0.0, |crop| self.stage_for(crop, self.tiles[i].quirks));
             let tile = &mut self.tiles[i];
-            tile.wet = (tile.wet - DT).max(0.0);
+            tile.wet = (tile.wet - DT * dries).max(0.0);
+            tile.sang = (tile.sang + DT).min(LONG);
             let Some(crop) = tile.crop else { continue };
             if tile.stage < RIPE {
-                if tile.wet > 0.0 || !crop.drinks() {
-                    let lasts = self.tuning.stage_of(crop);
-                    tile.grown += DT;
+                if tile.wet > 0.0 || !crop.drinks() || lit {
+                    tile.grown += DT * by;
                     if tile.grown >= lasts {
                         tile.grown = 0.0;
                         tile.stage += 1;
@@ -697,14 +1154,20 @@ impl World {
                 continue;
             }
             tile.grown += DT;
-            if tile.grown < self.tuning.reseed {
+            let reseed = if crop == Crop::Tip {
+                self.tuning.tip_reseed
+            } else {
+                self.tuning.reseed
+            };
+            if tile.grown < reseed {
                 continue;
             }
             tile.grown = 0.0;
             tile.since = 0.0;
-            for j in beside(i) {
+            for j in beside(self.map(), i) {
                 if self.tiles[j].tilled && self.tiles[j].crop.is_none() {
-                    self.tiles[j].plant(crop);
+                    let quirks = self.tiles[i].quirks;
+                    self.tiles[j].plant_quirky(crop, quirks);
                     let at = self.map().tile_at(j);
                     events.push(Event::Reseeded {
                         crop,
@@ -737,10 +1200,10 @@ impl crate::Tuning {
 }
 
 /// The tiles left and right of a tile in its row; the long row meets itself.
-fn beside(i: usize) -> Vec<usize> {
+fn beside(map: &Places, i: usize) -> Vec<usize> {
     if i >= PLOT * 2 {
         let k = i - PLOT * 2;
-        return vec![PLOT * 2 + (k + 1) % RING, PLOT * 2 + (k + RING - 1) % RING];
+        return map.along(k).to_vec();
     }
     let mut out = Vec::new();
     if i % COLS + 1 < COLS {

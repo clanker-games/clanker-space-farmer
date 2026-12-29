@@ -2,6 +2,7 @@
 //! robots that need them; the last blank is each kind's own choice.
 
 use crate::crop_art::Crop;
+use crate::lab::Quirks;
 use crate::robot_art::Kind;
 use serde::{Deserialize, Serialize};
 
@@ -13,16 +14,40 @@ pub enum What {
     /// The second: droopberries, or pinkroots.
     Berries,
     Either,
+    /// For the planter: the first crop from the seed mixed at the biology table, or the second.
+    QuirkyMelons,
+    QuirkyBerries,
+    /// For who picks or hauls: whatever has no quirk.
+    Plain,
 }
 
 impl What {
-    pub const ALL: [What; 3] = [What::Melons, What::Berries, What::Either];
-    pub fn takes(self, crop: Crop) -> bool {
+    pub fn takes(self, crop: Crop, quirks: Quirks) -> bool {
         match self {
-            What::Melons => crop.index() == 0,
-            What::Berries => crop.index() == 1,
+            What::Melons | What::QuirkyMelons => crop.index() == 0,
+            What::Berries | What::QuirkyBerries => crop.index() == 1,
             What::Either => true,
+            What::Plain => quirks.is_none(),
         }
+    }
+
+    /// What a robot of a kind can be told, where there is quirky seed of these crops.
+    fn all(kind: Kind, quirky: [bool; 2]) -> Vec<What> {
+        use What::*;
+        // a planter plants one thing; the rest may take either
+        let (list, given): (&[What], [bool; 4]) = if kind == Kind::Planter {
+            (
+                &[Melons, QuirkyMelons, Berries, QuirkyBerries],
+                [true, quirky[0], true, quirky[1]],
+            )
+        } else {
+            (
+                &[Melons, Berries, Either, Plain],
+                [true, true, true, quirky[0] || quirky[1]],
+            )
+        };
+        let given = list.iter().zip(given).filter(|(_, given)| *given);
+        given.map(|(&what, _)| what).collect()
     }
 }
 
@@ -52,6 +77,9 @@ pub struct Order {
     /// None until the robots learn the word.
     #[serde(default)]
     pub then: Option<Then>,
+    /// For who has the oil: only robots with this tool, or all of them.
+    #[serde(default)]
+    pub crew: Option<Kind>,
 }
 
 /// What comes after the first job.
@@ -72,6 +100,28 @@ pub enum Blank {
     Own,
     Wind,
     Then,
+    /// Whom to oil.
+    Crew,
+}
+
+/// What an order has to know of the robot it is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Trade {
+    pub kind: Kind,
+    pub flies: bool,
+    /// The farmer built it: it may carry more than ten, or less.
+    pub built: bool,
+}
+
+/// One of the four that came with the rocket.
+impl From<Kind> for Trade {
+    fn from(kind: Kind) -> Trade {
+        Trade {
+            kind,
+            flies: kind == Kind::Hauler,
+            built: false,
+        }
+    }
 }
 
 /// A bit of an order's sentence.
@@ -82,6 +132,11 @@ pub enum Bit {
 }
 
 impl Order {
+    /// Its own field, or the one it goes on to.
+    pub fn sees_to(&self, field: usize) -> bool {
+        self.in_field(field) || self.next_place().is_some_and(|f| f as usize == field)
+    }
+
     /// What a robot is offered to begin with.
     pub fn first(kind: Kind) -> Order {
         let what = if kind == Kind::Planter {
@@ -97,6 +152,7 @@ impl Order {
             own: false,
             wind: false,
             then: None,
+            crew: None,
         }
     }
 
@@ -113,15 +169,21 @@ impl Order {
     }
 
     /// The blanks of its sentence, in the order they are read.
-    pub fn blanks(&self, kind: Kind) -> &'static [Blank] {
-        let all = Order::all_blanks(kind);
+    pub fn blanks(&self, trade: impl Into<Trade>) -> &'static [Blank] {
+        let trade = trade.into();
+        let kind = trade.kind;
+        if kind == Kind::Oiler {
+            return &[Blank::Crew, Blank::Own];
+        }
+        let all = Order::all_blanks(trade);
         // after every field there is nowhere left to go
         let last = self.then.is_some() && (kind == Kind::Hauler || self.field != EVERY);
         if last { all } else { &all[..all.len() - 1] }
     }
 
-    fn all_blanks(kind: Kind) -> &'static [Blank] {
-        match kind {
+    fn all_blanks(trade: Trade) -> &'static [Blank] {
+        match trade.kind {
+            Kind::Oiler => &[],
             Kind::Waterer => &[Blank::Field, Blank::Pond, Blank::Own, Blank::Then],
             Kind::Picker => &[
                 Blank::What,
@@ -131,21 +193,33 @@ impl Order {
                 Blank::Then,
             ],
             Kind::Planter => &[Blank::What, Blank::Field, Blank::Own, Blank::Then],
-            Kind::Hauler => &[
+            Kind::Hauler if trade.flies => &[
                 Blank::What,
                 Blank::Crate,
                 Blank::Own,
                 Blank::Wind,
                 Blank::Then,
             ],
+            Kind::Hauler => &[Blank::What, Blank::Crate, Blank::Own, Blank::Then],
         }
     }
 
-    fn words(&self, kind: Kind, blank: Blank, crops: [Crop; 2]) -> &'static str {
+    fn words(&self, trade: Trade, blank: Blank, crops: [Crop; 2]) -> &'static str {
+        let kind = trade.kind;
         match blank {
+            Blank::Crew => match self.crew {
+                Some(Kind::Waterer) => "only waterers",
+                Some(Kind::Picker) => "only pickers",
+                Some(Kind::Planter) => "only planters",
+                Some(Kind::Hauler) => "only haulers",
+                _ => "whoever squeaks",
+            },
             Blank::What => match self.what {
                 What::Melons => crops[0].plural(),
                 What::Berries => crops[1].plural(),
+                What::QuirkyMelons => crops[0].quirky(),
+                What::QuirkyBerries => crops[1].quirky(),
+                What::Plain => "only what is plain",
                 What::Either => {
                     if kind == Kind::Picker {
                         "whatever is ripe"
@@ -155,6 +229,12 @@ impl Order {
                 }
             },
             Blank::Field => FIELDS[self.field as usize % 4],
+            Blank::Pond if crops[0].planet() == crate::planet::DRY as usize => {
+                ["the well", "the tower"][self.pond as usize % 2]
+            }
+            Blank::Pond if crops[0].planet() == crate::planet::DARK as usize => {
+                ["the moon pond", "the little pond"][self.pond as usize % 2]
+            }
             Blank::Pond => ["the star pond", "the little pond"][self.pond as usize % 2],
             Blank::Crate => CRATES[self.crate_ as usize % 2],
             Blank::Then => match self.then {
@@ -171,15 +251,20 @@ impl Order {
                 (Kind::Planter, false) => "in every row",
                 (Kind::Planter, true) => "in every other row",
                 (Kind::Hauler, false) => "right away",
+                (Kind::Hauler, true) if trade.built => "once it's worth the trip",
                 (Kind::Hauler, true) => "once ten are waiting",
+                (Kind::Oiler, false) => "the most worn first",
+                (Kind::Oiler, true) => "the nearest first",
             },
         }
     }
 
     /// The whole order, as it is read on the planet where `crops` grow.
-    pub fn sentence(&self, kind: Kind, crops: [Crop; 2]) -> Vec<Bit> {
+    pub fn sentence(&self, trade: impl Into<Trade>, crops: [Crop; 2]) -> Vec<Bit> {
         use Bit::{Fill, Say};
-        let fill = |blank| Fill(blank, self.words(kind, blank, crops));
+        let trade = trade.into();
+        let kind = trade.kind;
+        let fill = |blank| Fill(blank, self.words(trade, blank, crops));
         let mut out = match kind {
             Kind::Waterer => {
                 vec![
@@ -226,21 +311,31 @@ impl Order {
                 }
                 out
             }
-            Kind::Hauler => vec![
-                Say("Carry"),
-                fill(Blank::What),
-                Say("from"),
-                fill(Blank::Crate),
-                Say("to the rocket"),
+            Kind::Hauler => {
+                let mut out = vec![
+                    Say("Carry"),
+                    fill(Blank::What),
+                    Say("from"),
+                    fill(Blank::Crate),
+                    Say("to the rocket"),
+                    Say(","),
+                    fill(Blank::Own),
+                ];
+                if trade.flies {
+                    out.extend([Say(","), Say("flying"), fill(Blank::Wind)]);
+                }
+                out.push(Say("."));
+                out
+            }
+            Kind::Oiler => vec![
+                Say("Oil"),
+                fill(Blank::Crew),
                 Say(","),
                 fill(Blank::Own),
-                Say(","),
-                Say("flying"),
-                fill(Blank::Wind),
                 Say("."),
             ],
         };
-        if self.blanks(kind).contains(&Blank::Then) {
+        if self.blanks(trade).contains(&Blank::Then) {
             out.pop();
             out.extend([Say(","), Say("then"), fill(Blank::Then), Say(".")]);
         }
@@ -249,17 +344,35 @@ impl Order {
 
     /// The next answer for a blank, or the one before.
     pub fn turn(&mut self, kind: Kind, blank: Blank, by: i32) {
+        self.turn_among(kind, blank, by, [false; 2]);
+    }
+
+    /// The same, where there is quirky seed of these of the planet's crops.
+    pub fn turn_among(&mut self, kind: Kind, blank: Blank, by: i32, quirky: [bool; 2]) {
         let next = |now: u8, n: i32| (i32::from(now) + by).rem_euclid(n) as u8;
         match blank {
             Blank::What => {
-                // a planter plants one thing; the rest may take either
-                let n = if kind == Kind::Planter { 2 } else { 3 };
-                self.what = What::ALL[next(self.what as u8, n) as usize];
+                let all = What::all(kind, quirky);
+                let now = all.iter().position(|&what| what == self.what);
+                self.what = match now {
+                    Some(now) => all[next(now as u8, all.len() as i32) as usize],
+                    // seed there is no longer
+                    None => all[0],
+                };
             }
             Blank::Field => self.field = next(self.field, 4),
             Blank::Pond => self.pond = next(self.pond, 2),
             Blank::Crate => self.crate_ = next(self.crate_, 2),
             Blank::Own => self.own = !self.own,
+            Blank::Crew => {
+                let all = Kind::WOKEN.map(Some);
+                let now = all
+                    .iter()
+                    .position(|&c| c == self.crew)
+                    .map_or(0, |i| i + 1);
+                let to = next(now as u8, 5) as usize;
+                self.crew = to.checked_sub(1).and_then(|i| all[i]);
+            }
             Blank::Wind => self.wind = !self.wind,
             Blank::Then => {
                 // rest, then every place but the one it begins in
@@ -290,12 +403,18 @@ impl Order {
 
     /// The crop a planter puts in a row.
     pub fn plants(&self, row: usize, crops: [Crop; 2]) -> Crop {
-        let main = crops[usize::from(self.what == What::Berries)];
+        let second = matches!(self.what, What::Berries | What::QuirkyBerries);
+        let main = crops[usize::from(second)];
         if self.own && row % 2 == 1 {
             main.other()
         } else {
             main
         }
+    }
+
+    /// Whether it is quirky seed in that row. What goes between the rows is always plain.
+    pub fn plants_quirky(&self, row: usize) -> bool {
+        matches!(self.what, What::QuirkyMelons | What::QuirkyBerries) && !(self.own && row % 2 == 1)
     }
 }
 
@@ -303,7 +422,7 @@ impl Order {
 mod tests {
     use super::*;
 
-    fn read(order: &Order, kind: Kind) -> String {
+    fn read(order: &Order, kind: impl Into<Trade>) -> String {
         let mut out = String::new();
         for bit in order.sentence(kind, Crop::PAIRS[0]) {
             let (Bit::Say(words) | Bit::Fill(_, words)) = bit;
@@ -365,10 +484,38 @@ mod tests {
     }
 
     #[test]
+    fn the_order_of_a_built_one_says_what_its_parts_can() {
+        let order = Order {
+            own: true,
+            ..Order::first(Kind::Hauler)
+        };
+        let on_legs = Trade {
+            kind: Kind::Hauler,
+            flies: false,
+            built: true,
+        };
+        assert_eq!(
+            read(&order, on_legs),
+            "Carry whatever is there from the red crate to the rocket, once it's worth the trip."
+        );
+        assert!(!order.blanks(on_legs).contains(&Blank::Wind));
+        let mut order = Order::first(Kind::Oiler);
+        assert_eq!(
+            read(&order, Kind::Oiler),
+            "Oil whoever squeaks, the most worn first."
+        );
+        order.turn(Kind::Oiler, Blank::Crew, 1);
+        assert_eq!(
+            read(&order, Kind::Oiler),
+            "Oil only waterers, the most worn first."
+        );
+    }
+
+    #[test]
     fn every_blank_turns_and_comes_back() {
         for kind in Kind::ALL {
             let first = Order {
-                then: Some(Then::Rest),
+                then: (kind != Kind::Oiler).then_some(Then::Rest),
                 ..Order::first(kind)
             };
             for &blank in first.blanks(kind) {

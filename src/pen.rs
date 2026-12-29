@@ -2,6 +2,7 @@
 //! Every figure is worked out from a pose as it is drawn, with no frames kept. A figure is
 //! drawn about its own ground point in its own pixels, and the pen places, turns and scales it.
 
+use crate::view::VIEW;
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
 
@@ -296,10 +297,12 @@ pub fn spline(p: &[Vec2]) -> Vec<Vec2> {
 
 /// Drawn larger than this, a figure's curves get twice their points.
 const CLOSE: f32 = 1.9;
+/// And than this, twice as many again, and only a sharp corner stays one.
+const HUGE: f32 = 3.0;
 
 /// The same line with a point more between every two, on the curve through them. A real
-/// corner stays one.
-fn finer(p: &[Vec2], closed: bool) -> Vec<Vec2> {
+/// corner, where it turns by more than the cosine `bend`, stays one.
+fn finer(p: &[Vec2], closed: bool, bend: f32) -> Vec<Vec2> {
     let n = p.len();
     if n < 3 {
         return p.to_vec();
@@ -309,7 +312,7 @@ fn finer(p: &[Vec2], closed: bool) -> Vec<Vec2> {
             return true;
         }
         let (a, b) = (p[i] - p[(i + n - 1) % n], p[(i + 1) % n] - p[i]);
-        a.dot(b) < 0.62 * a.length() * b.length()
+        a.dot(b) < bend * a.length() * b.length()
     };
     let mut out = Vec::with_capacity(n * 2);
     for i in 0..n {
@@ -344,10 +347,34 @@ pub struct Pen<'a> {
     pub t: f32,
     /// What light there is: every color goes this far toward this one, 0 for full day.
     pub gloom: (Color, f32),
+    /// The color of the light that falls on everything, white by day. What gives light of its
+    /// own is as bright under any.
+    pub sun: Color,
+    /// Everything is of one metal: the color of its dark, of itself and of its light. Ink stays.
+    pub cast: Option<[Color; 3]>,
     /// Draws only this one color, and every shape this much larger. A figure drawn so and then
     /// drawn again as itself has a rim of light.
     pub rim: Option<(Color, f32)>,
 }
+
+/// A color as it looks under a colored light.
+pub fn under(color: Color, sun: Color) -> Color {
+    let dim = |c: u8, s: u8| (u32::from(c) * u32::from(s) / 255) as u8;
+    Color {
+        r: dim(color.r, sun.r),
+        g: dim(color.g, sun.g),
+        b: dim(color.b, sun.b),
+        a: color.a,
+    }
+}
+
+/// What gives light of its own: windows, the star of a lamp, a flame.
+const SHINES: [Color; 4] = [
+    Color::hex(0xf6d58a),
+    Color::hex(0xffe3a1),
+    Color::hex(0xffb03a),
+    Color::hex(0xfff0b8),
+];
 
 /// The color a share of the way from one to another.
 pub fn mix(a: Color, b: Color, k: f32) -> Color {
@@ -376,6 +403,8 @@ impl<'a> Pen<'a> {
             tag: ("art", 0),
             t,
             gloom: (INK, 0.0),
+            sun: Color::WHITE,
+            cast: None,
             rim: None,
         }
     }
@@ -408,7 +437,10 @@ impl<'a> Pen<'a> {
         }
         let mut points: Vec<Vec2> = out.iter().map(|&p| self.m.at(p)).collect();
         if self.m.grow() > CLOSE {
-            points = finer(&points, true);
+            points = finer(&points, true, 0.62);
+            if self.m.grow() > HUGE {
+                points = finer(&points, true, 0.42);
+            }
         }
         let mut color = self.lit(color);
         if let Some((rim, wide)) = self.rim {
@@ -418,10 +450,42 @@ impl<'a> Pen<'a> {
             points = grown(&points, wide);
             color = rim;
         }
-        self.d.polygon(&points, color).tag(self.tag.0, self.tag.1);
+        self.put(&points, color);
     }
 
-    fn lit(&self, color: Color) -> Color {
+    /// Hands an outline on, unless all of it lies past an edge of the view: the engine works
+    /// through every row of a shape, also of one off to the side.
+    fn put(&mut self, out: &[Vec2], color: Color) {
+        let past = |far: &dyn Fn(&Vec2) -> bool| out.iter().all(far);
+        if past(&|q| q.x < 0.0)
+            || past(&|q| q.x > VIEW.x)
+            || past(&|q| q.y < 0.0)
+            || past(&|q| q.y > VIEW.y)
+        {
+            return;
+        }
+        self.d.polygon(out, color).tag(self.tag.0, self.tag.1);
+    }
+
+    pub(crate) fn lit(&self, color: Color) -> Color {
+        let color = match self.cast {
+            Some(metal) if color != INK => {
+                let [r, g, b] = [color.r, color.g, color.b].map(f32::from);
+                let light = (r * 0.3 + g * 0.59 + b * 0.11) / 255.0;
+                let shown = if light < 0.5 {
+                    mix(metal[0], metal[1], light * 2.0)
+                } else {
+                    mix(metal[1], metal[2], light * 2.0 - 1.0)
+                };
+                shown.with_alpha(color.a)
+            }
+            _ => color,
+        };
+        let color = if self.sun == Color::WHITE || SHINES.contains(&color) {
+            color
+        } else {
+            under(color, self.sun)
+        };
         if self.gloom.1 <= 0.0 {
             color
         } else {
@@ -466,7 +530,10 @@ impl<'a> Pen<'a> {
     pub fn path(&mut self, points: &[Vec2], w: f32, color: Color) {
         let mut placed: Vec<Vec2> = points.iter().map(|&p| self.m.at(p)).collect();
         if self.m.grow() > CLOSE {
-            placed = finer(&placed, false);
+            placed = finer(&placed, false, 0.62);
+            if self.m.grow() > HUGE {
+                placed = finer(&placed, false, 0.42);
+            }
         }
         let mut half = w * self.m.grow() / 2.0;
         let mut color = self.lit(color);
@@ -475,7 +542,7 @@ impl<'a> Pen<'a> {
             color = rim;
         }
         let out = ribbon(&placed, half);
-        self.d.polygon(&out, color).tag(self.tag.0, self.tag.1);
+        self.put(&out, color);
     }
 
     pub fn shadow(&mut self, x: f32, y: f32, rx: f32, ry: f32) {

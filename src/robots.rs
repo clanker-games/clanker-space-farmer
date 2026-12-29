@@ -1,8 +1,10 @@
 //! The robots at work. Each reads its order, picks a job nobody else has, and walks there.
 
 use crate::crop_art::Crop;
+use crate::lab::Odds;
 use crate::looks::LONG;
-use crate::orders::{EVERY, Order};
+use crate::orders::{EVERY, Order, Trade, What};
+use crate::parts::{Body, Make, Mover};
 use crate::planet::*;
 use crate::robot_art::Kind;
 use crate::{Event, Fly, World};
@@ -21,6 +23,9 @@ pub enum Nap {
     CrateEmpty,
     NotTen,
     NotPlowed,
+    /// A built hauler waits for as much as it can carry.
+    NotFull,
+    NobodyWorn,
 }
 
 impl Nap {
@@ -34,6 +39,8 @@ impl Nap {
             Nap::CrateEmpty => "The crate is empty",
             Nap::NotTen => "Waiting for ten",
             Nap::NotPlowed => "It needs plowing first",
+            Nap::NotFull => "Waiting for a full load",
+            Nap::NobodyWorn => "Nobody squeaks",
         }
     }
 }
@@ -42,6 +49,8 @@ impl Nap {
 pub struct Robot {
     pub id: u32,
     pub kind: Kind,
+    /// What it is built of, if the farmer built it. The first four came with the rocket.
+    pub made: Option<Make>,
     pub pos: Vec2,
     /// 1 when it faces right, -1 left.
     pub face: f32,
@@ -52,6 +61,8 @@ pub struct Robot {
     pub ordered: bool,
     /// The tile it has picked out.
     pub job: Option<u32>,
+    /// The robot it is on its way to oil.
+    pub mate: Option<u32>,
     /// The side of the tile it works from: -1 when it stands left of it.
     pub side: f32,
     /// How far through a chore it is, 0 when it is not at one.
@@ -60,6 +71,8 @@ pub struct Robot {
     /// A waterer told "then" takes its places in turns, a canful each: this one is the next's.
     pub second: bool,
     pub load: [u32; 2],
+    /// Which of them are quirky.
+    pub odds: Odds,
     /// From 0, fresh, to 1: a worn robot is slow and never stops.
     pub wear: f32,
     pub nap: Option<Nap>,
@@ -73,6 +86,16 @@ pub struct Robot {
     pub turn: f32,
     /// How far it goes in a radian of its phase.
     pub stride: Vec2,
+    /// Seconds it has been all but there with the oil can.
+    pub beside: f32,
+    /// Its part in a trip to the cave, and what it is told to do there.
+    pub trip: Option<crate::crew::Leg>,
+    pub ways: Option<crate::hands::Ways>,
+    /// What it was told on the other planets, so that it goes on with that there.
+    pub past: Vec<(u32, Order)>,
+    /// It belongs to its farm, and stays there when the farmer flies.
+    #[serde(default)]
+    pub stays: bool,
 }
 
 impl Robot {
@@ -80,6 +103,7 @@ impl Robot {
         Robot {
             id,
             kind,
+            made: None,
             pos: DOOR,
             face: 1.0,
             phase: 0.0,
@@ -88,11 +112,13 @@ impl Robot {
             order: Order::first(kind),
             ordered: false,
             job: None,
+            mate: None,
             side: -1.0,
             work: 0.0,
             can: 0,
             second: false,
             load: [0, 0],
+            odds: Odds::default(),
             wear: 0.0,
             nap: Some(Nap::NoOrder),
             age: 0,
@@ -101,6 +127,49 @@ impl Robot {
             run: 0.0,
             turn: 1.0,
             stride: Vec2::ZERO,
+            beside: 0.0,
+            trip: None,
+            ways: None,
+            past: Vec::new(),
+            stays: false,
+        }
+    }
+
+    /// Up here, and not in the cave.
+    pub fn here(&self) -> bool {
+        self.trip != Some(crate::crew::Leg::Under)
+    }
+
+    /// One of the farmer's own, before the bench.
+    pub fn built(id: u32, kind: Kind, make: Make, at: Vec2) -> Robot {
+        Robot {
+            made: Some(make),
+            pos: at,
+            ..Robot::new(id, kind)
+        }
+    }
+
+    pub fn flies(&self) -> bool {
+        match self.made {
+            Some(make) => make.mover == Mover::Balloon,
+            None => self.kind == Kind::Hauler,
+        }
+    }
+
+    /// What its order has to know of it.
+    pub fn trade(&self) -> Trade {
+        Trade {
+            kind: self.kind,
+            flies: self.flies(),
+            built: self.made.is_some(),
+        }
+    }
+
+    /// How far aside of what it works at it stands.
+    pub fn reach(&self) -> f32 {
+        match self.made {
+            Some(make) => crate::build_art::reach(&make, self.kind),
+            None => [34.0, 25.0, 0.0, 36.0, 0.0][self.kind as usize],
         }
     }
 
@@ -121,10 +190,96 @@ impl Robot {
 }
 
 impl World {
+    /// How much a robot holds: tiles of water, crops, or robots' worth of oil.
+    pub fn room_of(&self, r: &Robot) -> u32 {
+        let k = &self.tuning;
+        match (r.made, r.kind) {
+            (Some(make), kind) => k.body_room(make.body, kind),
+            (None, Kind::Waterer) => k.robot_can,
+            (None, Kind::Picker) => k.picker_load,
+            (None, Kind::Hauler) => k.hauler_load,
+            (None, Kind::Planter | Kind::Oiler) => 1,
+        }
+    }
+
+    /// Pixels a second over the ground it is on, rested and without wind.
+    pub fn speed_of(&self, r: &Robot) -> f32 {
+        let k = &self.tuning;
+        match &r.made {
+            Some(make) => self.speed_on(make, self.map().in_beds(r.pos)),
+            None => k.robot_speed[r.kind as usize % k.robot_speed.len()],
+        }
+    }
+
+    /// The same of what is built so, in the beds or on open ground.
+    pub fn speed_on(&self, make: &Make, beds: bool) -> f32 {
+        let k = &self.tuning;
+        let by_mover = match make.mover {
+            Mover::Legs => 1.0,
+            Mover::Wheel if beds => k.wheel_beds,
+            Mover::Wheel => k.wheel_open,
+            Mover::Spring => k.spring_pace,
+            Mover::Balloon => k.balloon_pace,
+        };
+        k.built_speed * k.body_pace[make.body as usize] * by_mover
+    }
+
+    /// How many times as quick it is at a chore.
+    fn hands_of(&self, r: &Robot) -> f32 {
+        r.made.map_or(1.0, |make| self.hands_on(&make))
+    }
+
+    pub fn hands_on(&self, make: &Make) -> f32 {
+        let by_mover = match make.mover {
+            Mover::Spring => self.tuning.spring_chore,
+            Mover::Balloon => self.tuning.balloon_chore,
+            _ => 1.0,
+        };
+        self.tuning.body_hands[make.body as usize] * by_mover
+    }
+
+    /// Seconds it walks from one oiling until it is worn out.
+    pub fn lasts(&self, r: &Robot) -> f32 {
+        self.life_of(r.made.as_ref())
+    }
+
+    /// The same of what is built so, or nothing for who carries the oil.
+    pub fn lasts_for(&self, make: &Make, kind: Kind) -> Option<f32> {
+        (kind != Kind::Oiler).then(|| self.life_of(Some(make)))
+    }
+
+    fn life_of(&self, made: Option<&Make>) -> f32 {
+        let k = &self.tuning;
+        let mut life = k.robot_life;
+        if let Some(make) = made {
+            life *= k.weld_lasts[0] + (k.weld_lasts[1] - k.weld_lasts[0]) * make.clean;
+            if make.mover == Mover::Legs {
+                life *= k.legs_last;
+            }
+        }
+        if self.town.owns(crate::town::Good::Grease) {
+            life /= k.grease;
+        }
+        life
+    }
+
     /// The crate a place is nearest to.
-    fn crate_at(&self, pos: Vec2) -> usize {
-        let far = |c: usize| self.tuning.wrap.distance(pos, self.map().crates[c]);
+    pub(crate) fn crate_at(&self, pos: Vec2) -> usize {
+        let far = |c: usize| self.globe().distance(pos, self.map().crates[c]);
         usize::from(far(1) < far(0))
+    }
+
+    /// How many of a crop in a crate a hauler told this much would take.
+    fn stock_for(&self, what: What, c: usize, crop: Crop) -> u32 {
+        let (all, odd) = (
+            self.crates[c][crop.index()],
+            self.crate_odds[c].of(crop.index()),
+        );
+        match what {
+            What::Plain => all.saturating_sub(odd),
+            _ if what.takes(crop, crate::Quirks::NONE) => all,
+            _ => 0,
+        }
     }
 }
 
@@ -145,7 +300,7 @@ fn least(
 ) -> Option<u32> {
     let mut best = None;
     let mut low = f32::MAX;
-    for tile in 0..TILES {
+    for tile in 0..world.tiles.len() {
         if !(field == EVERY || field as usize == field_of(tile)) || !pass(tile) {
             continue;
         }
@@ -163,8 +318,19 @@ fn least(
     best
 }
 
+/// A crate on a farm the farmer is not on that no hauler was told to empty.
+fn no_hauler_at(world: &World, c: u8) -> bool {
+    let told = |o: &Robot| {
+        o.kind == Kind::Hauler && (o.order.crate_ == c || o.order.next_place() == Some(c))
+    };
+    world.afar && !world.robots.iter().any(told)
+}
+
 /// The tile it is at or the next one: of its own field first, then of the one it goes on to.
 /// One waterer never gets a whole field wet enough to leave it, so it takes them in turns.
+///
+/// With the farmer on another planet there is nobody to tell it that a field is short of hands:
+/// once its own places want nothing, it helps out where nobody of its trade was told to be.
 fn find(
     world: &World,
     robot: usize,
@@ -173,9 +339,7 @@ fn find(
 ) -> Option<u32> {
     let r = &world.robots[robot];
     let (first, next) = (r.order.field, r.order.next_place());
-    let ours = |tile: usize| {
-        r.order.in_field(field_of(tile)) || next.is_some_and(|f| f as usize == field_of(tile))
-    };
+    let ours = |tile: usize| r.order.sees_to(field_of(tile)) || is_short(world, r, field_of(tile));
     let look = |field: u8| least(world, robot, field, &pass, &cost);
     // a job begun is a job done, wherever it is
     r.job
@@ -183,19 +347,28 @@ fn find(
         .or_else(|| next.filter(|_| r.second).and_then(look))
         .or_else(|| look(first))
         .or_else(|| next.and_then(look))
+        .or_else(|| {
+            let mut short = (0..EVERY).filter(|&f| is_short(world, r, f as usize));
+            short.find_map(look)
+        })
+}
+
+/// A field on a farm the farmer is not on that nobody of a robot's trade was told to look after.
+fn is_short(world: &World, r: &Robot, field: usize) -> bool {
+    let told = |o: &Robot| o.kind == r.kind && o.order.sees_to(field);
+    world.afar && !world.robots.iter().any(told)
 }
 
 fn far(world: &World, robot: usize, tile: usize) -> f32 {
     world
-        .tuning
-        .wrap
+        .globe()
         .distance(world.robots[robot].pos, world.map().tile_at(tile))
 }
 
 /// The bank of a pond nearest to a place.
 pub fn bank(world: &World, pond: usize, from: Vec2) -> Vec2 {
-    let (at, r) = world.map().ponds[pond];
-    let e = world.tuning.wrap.delta(at, from);
+    let (at, r) = world.map().water(pond);
+    let e = world.globe().delta(at, from);
     let q = vec2(e.x / r.x, e.y / r.y);
     let q = if q.length() < 0.01 {
         vec2(0.0, 1.0)
@@ -211,7 +384,7 @@ pub fn left_for_seed(tile: usize) -> bool {
 }
 
 fn plan(world: &mut World, i: usize) -> Do {
-    let wrap = world.tuning.wrap;
+    let wrap = world.globe();
     let r = &world.robots[i];
     if !r.ordered {
         return Do::Nap(Nap::NoOrder);
@@ -221,10 +394,13 @@ fn plan(world: &mut World, i: usize) -> Do {
         Kind::Waterer => {
             if r.can == 0 {
                 world.robots[i].job = None;
-                return Do::Go(bank(world, order.pond as usize, pos));
+                return Do::Go(bank(world, world.fills_at(order.pond), pos));
             }
             let low = world.tuning.wet * 0.45;
-            let thirsty = |t: usize| world.tiles[t].thirsty() && world.tiles[t].wet < low;
+            // a row on the pipes sees to itself
+            let thirsty = |t: usize| {
+                world.tiles[t].thirsty() && world.tiles[t].wet < low && !world.is_piped(t)
+            };
             let job = find(world, i, thirsty, |t| {
                 if order.own {
                     t as f32 * 1000.0 + far(world, i, t)
@@ -232,7 +408,8 @@ fn plan(world: &mut World, i: usize) -> Do {
                     world.tiles[t].wet * 60.0 + far(world, i, t)
                 }
             });
-            take(world, i, job, 34.0, -15.0).unwrap_or(Do::Nap(Nap::NothingDry))
+            let aside = world.robots[i].reach();
+            take(world, i, job, aside, -15.0).unwrap_or(Do::Nap(Nap::NothingDry))
         }
         Kind::Planter => {
             let empty = |t: usize| world.tiles[t].tilled && world.tiles[t].crop.is_none();
@@ -242,16 +419,19 @@ fn plan(world: &mut World, i: usize) -> Do {
             } else {
                 Nap::NoRoom
             };
-            take(world, i, job, 0.0, -4.0).unwrap_or(Do::Nap(nap))
+            let aside = world.robots[i].reach();
+            take(world, i, job, aside, -4.0).unwrap_or(Do::Nap(nap))
         }
         Kind::Picker => {
             let at = world.map().crates[order.crate_ as usize];
-            let full = r.loaded() >= world.tuning.picker_load;
+            let full = r.loaded() >= world.room_of(r);
+            let near = near_enough(r);
             let ripe = |t: usize| {
                 world.tiles[t].ripe().is_some_and(|crop| {
                     // what drops no seed is not left for it
                     let seeds = !crop.regrows();
-                    order.what.takes(crop) && !(order.own && seeds && left_for_seed(t))
+                    order.what.takes(crop, world.tiles[t].quirks)
+                        && !(order.own && seeds && left_for_seed(t))
                 })
             };
             let job = if full {
@@ -260,8 +440,7 @@ fn plan(world: &mut World, i: usize) -> Do {
                 find(world, i, ripe, |t| far(world, i, t))
             };
             if job.is_none() && r.loaded() > 0 {
-                let room =
-                    world.tuning.crate_room > world.crates[order.crate_ as usize].iter().sum();
+                let room = world.crate_room() > world.crates[order.crate_ as usize].iter().sum();
                 world.robots[i].job = None;
                 let side = if wrap.delta(at, pos).x < 0.0 {
                     -1.0
@@ -269,58 +448,132 @@ fn plan(world: &mut World, i: usize) -> Do {
                     1.0
                 };
                 let to = at + vec2(side * 36.0, 2.0);
-                return if room || wrap.distance(pos, to) > 6.0 {
+                return if room || wrap.distance(pos, to) > near {
                     Do::Go(to)
                 } else {
                     Do::Nap(Nap::CrateFull)
                 };
             }
-            take(world, i, job, 25.0, -13.0).unwrap_or(Do::Nap(Nap::NothingRipe))
+            let aside = world.robots[i].reach();
+            take(world, i, job, aside, -13.0).unwrap_or(Do::Nap(Nap::NothingRipe))
         }
         Kind::Hauler => {
             if r.loaded() > 0 {
                 return Do::Go(HOPPER + vec2(0.0, 10.0));
             }
+            let load = world.room_of(r);
+            let (flies, near) = (r.flies(), near_enough(r));
             let stock = |c: u8| -> u32 {
-                world
-                    .crops()
-                    .iter()
-                    .filter(|&&crop| order.what.takes(crop))
-                    .map(|&crop| world.crates[c as usize][crop.index()])
-                    .sum()
+                let of = |crop: Crop| world.stock_for(order.what, c as usize, crop);
+                world.crops().map(of).iter().sum()
             };
-            let enough = |c: u8| {
-                stock(c)
-                    >= if order.own {
-                        world.tuning.hauler_load
-                    } else {
-                        1
-                    }
-            };
+            let enough = |c: u8| stock(c) >= if order.own { load } else { 1 };
             // the other crate only while its own has no load for it
-            let c = order
-                .next_place()
+            let next = order.next_place();
+            let c = next
+                .or(Some(1 - order.crate_).filter(|&c| no_hauler_at(world, c)))
                 .filter(|&c| !enough(order.crate_) && enough(c))
                 .unwrap_or(order.crate_);
             let there = stock(c);
-            let to = world.map().crates[c as usize] + vec2(0.0, 3.0);
-            if wrap.distance(pos, to) > 6.0 {
+            let at = world.map().crates[c as usize];
+            let to = if flies {
+                at + vec2(0.0, 3.0)
+            } else {
+                // whoever cannot hang over a crate stands beside it
+                let side = if wrap.delta(at, pos).x < 0.0 {
+                    -1.0
+                } else {
+                    1.0
+                };
+                at + vec2(side * 36.0, 2.0)
+            };
+            let waits = there == 0 || order.own && there < load;
+            if wrap.distance(pos, to) > if waits { near } else { 6.0 } {
                 return Do::Go(to);
             }
             if there == 0 {
                 Do::Nap(Nap::CrateEmpty)
-            } else if order.own && there < world.tuning.hauler_load {
-                Do::Nap(Nap::NotTen)
+            } else if waits {
+                Do::Nap(if world.robots[i].made.is_some() {
+                    Nap::NotFull
+                } else {
+                    Nap::NotTen
+                })
             } else {
                 Do::Go(to)
             }
         }
+        Kind::Oiler => {
+            if r.can == 0 {
+                world.robots[i].mate = None;
+                return Do::Go(world.forge_front());
+            }
+            let mate = squeaky(world, i);
+            world.robots[i].mate = mate.map(|j| world.robots[j].id);
+            let Some(j) = mate else {
+                return Do::Nap(Nap::NobodyWorn);
+            };
+            let (at, aside) = (world.robots[j].pos, world.robots[i].reach());
+            // the rocket or a crate may stand where it would: then it oils from where it is
+            let me = &mut world.robots[i];
+            me.beside = if wrap.distance(pos, at) < WAITS {
+                me.beside + DT
+            } else {
+                0.0
+            };
+            if me.beside > 1.6 {
+                return Do::Go(pos);
+            }
+            if world.robots[i].side * wrap.delta(at, pos).x < -30.0 {
+                world.robots[i].side *= -1.0;
+            }
+            Do::Go(at + vec2(world.robots[i].side * aside, -2.0))
+        }
     }
+}
+
+/// How near is near enough to wait: several built ones may want the same place.
+fn near_enough(r: &Robot) -> f32 {
+    if r.made.is_some() { 64.0 } else { 6.0 }
+}
+
+/// Worn this much, a robot is one for the oil can.
+const SQUEAKS: f32 = 0.3;
+
+/// The robot an oiler sees to next: the one it is after, as long as that still wants oil, or
+/// by its order the most worn or the nearest of those nobody else is after.
+fn squeaky(world: &World, i: usize) -> Option<usize> {
+    let me = &world.robots[i];
+    let wants = |j: usize| {
+        let r = &world.robots[j];
+        let taken = |o: &Robot| o.id != me.id && o.mate == Some(r.id);
+        r.kind != Kind::Oiler
+            && r.trip.is_none()
+            && r.wear > SQUEAKS
+            && me.order.crew.is_none_or(|kind| kind == r.kind)
+            && !world.robots.iter().any(taken)
+    };
+    let cost = |j: usize| {
+        let r = &world.robots[j];
+        if me.order.own {
+            world.globe().distance(me.pos, r.pos)
+        } else {
+            -r.wear
+        }
+    };
+    let all = 0..world.robots.len();
+    me.mate
+        .and_then(|id| world.robots.iter().position(|r| r.id == id))
+        .filter(|&j| wants(j))
+        .or_else(|| {
+            all.filter(|&j| wants(j))
+                .min_by(|&a, &b| cost(a).total_cmp(&cost(b)))
+        })
 }
 
 /// Sets out for a tile, to stand `aside` of it and `behind`, so the crop stays in front.
 fn take(world: &mut World, i: usize, job: Option<u32>, aside: f32, behind: f32) -> Option<Do> {
-    let wrap = world.tuning.wrap;
+    let wrap = world.globe();
     let map = world.map();
     let r = &mut world.robots[i];
     let Some(tile) = job else {
@@ -341,15 +594,34 @@ fn take(world: &mut World, i: usize, job: Option<u32>, aside: f32, behind: f32) 
 }
 
 pub fn step(world: &mut World, blocks: &[(Vec2, Vec2)], events: &mut Vec<Event>) {
+    let springs = world.boon_of(crate::Ore::Curl);
     for i in 0..world.robots.len() {
         world.robots[i].age += 1;
+        if world.robots[i].trip.is_some() {
+            if world.robots[i].here()
+                && let Some(to) = world.walks_in(i)
+            {
+                let pace = 1.0 - world.tuning.wear_slows * world.robots[i].wear;
+                go(world, i, blocks, to, pace);
+                world.robots[i].work = 0.0;
+            }
+            continue;
+        }
+        if world.robots[i].work <= 0.0 && is_waited_on(world, i) {
+            // it holds still for the oil can
+            world.robots[i].moving = 0.0;
+            continue;
+        }
         let pace = 1.0 - world.tuning.wear_slows * world.robots[i].wear;
+        // whoever is sung to works to the beat
+        let pace = pace * world.to_the_beat(world.robots[i].pos);
         if world.robots[i].work > 0.0 {
             let was = world.robots[i].work;
+            let hands = world.hands_of(&world.robots[i]);
             let r = &mut world.robots[i];
-            r.work += DT * pace / world.tuning.robot_chore;
+            r.work += DT * pace * springs * hands / world.tuning.robot_chore;
             r.moving = 0.0;
-            if r.kind == Kind::Planter {
+            if r.kind == Kind::Planter && r.made.is_none() {
                 r.phase += DT * 1.6 * pace;
             }
             if was < 0.5 && world.robots[i].work >= 0.5 {
@@ -363,16 +635,21 @@ pub fn step(world: &mut World, blocks: &[(Vec2, Vec2)], events: &mut Vec<Event>)
         }
         match plan(world, i) {
             Do::Nap(nap) => {
+                let globe = world.globe();
                 let r = &mut world.robots[i];
                 r.nap = Some(nap);
                 r.moving = 0.0;
                 r.away = false;
                 // out of the doorway while it waits for its first order
                 if nap == Nap::NoOrder && r.age < 70 {
-                    let k = i as f32;
+                    let k = if r.made.is_some() { r.id % 3 } else { i as u32 } as f32;
                     let step = vec2(-0.55 - 0.42 * k, 0.62) * (pace * 60.0 * DT);
-                    r.pos = world.tuning.wrap.norm(r.pos + step);
-                    let turns = if r.kind == Kind::Planter { 1.6 } else { 9.0 };
+                    r.pos = globe.norm(r.pos + step);
+                    let turns = match r.made {
+                        Some(make) => beat(make, step.length() / DT, 1.0),
+                        None if r.kind == Kind::Planter => 1.6,
+                        None => 9.0,
+                    };
                     r.phase += DT * turns;
                     r.stride = step / (DT * turns);
                     r.moving = 1.0;
@@ -384,34 +661,72 @@ pub fn step(world: &mut World, blocks: &[(Vec2, Vec2)], events: &mut Vec<Event>)
     apart(world);
 }
 
+/// How near an oil can has to be for a robot to hold still for it.
+const WAITS: f32 = 84.0;
+
+/// Whether somebody with an oil can has all but reached it.
+fn is_waited_on(world: &World, i: usize) -> bool {
+    let r = &world.robots[i];
+    world
+        .robots
+        .iter()
+        .any(|o| o.mate == Some(r.id) && o.can > 0 && world.globe().distance(o.pos, r.pos) < WAITS)
+}
+
+/// How fast a built one's phase runs, in radians a second, or hops for a spring.
+pub(crate) fn beat(make: Make, speed: f32, pace: f32) -> f32 {
+    match make.mover {
+        // short legs take more steps
+        Mover::Legs => {
+            pace * match make.body {
+                Body::Thimble => 19.0,
+                Body::Tin => 15.0,
+                Body::Barrel => 11.5,
+            }
+        }
+        // its wheel rolls just as far as it goes
+        Mover::Wheel => speed / (crate::build_art::wheel(make.body) * crate::view::SMALL),
+        Mover::Spring => 1.9 * pace,
+        Mover::Balloon => 9.0 * pace,
+    }
+}
+
 fn go(world: &mut World, i: usize, blocks: &[(Vec2, Vec2)], to: Vec2, pace: f32) {
-    let wrap = world.tuning.wrap;
-    let life = world.tuning.robot_life;
-    let speeds = world.tuning.robot_speed;
+    let wrap = world.globe();
+    let life = world.lasts(&world.robots[i]);
+    // a fire of embers in their boilers
+    let pace = pace * world.boon_of(crate::Ore::Ember);
+    let base = world.speed_of(&world.robots[i]);
     let wind = world.tuning.wind;
     let map = world.map();
     let r = &mut world.robots[i];
     r.nap = None;
-    r.wear = (r.wear + DT / life).min(1.0);
+    // whoever carries the oil never wants for any
+    if r.kind != Kind::Oiler {
+        r.wear = (r.wear + DT / life).min(1.0);
+    }
     let mut way = wrap.delta(r.pos, to);
-    let flies = r.kind == Kind::Hauler;
+    let flies = r.flies();
     if way.length() <= 4.0 {
         r.moving = 0.0;
         r.away = false;
+        r.beside = 0.0;
         r.work = 0.001;
         if let Some(job) = r.job {
             let x = wrap.delta(r.pos, map.tile_at(job as usize)).x;
             if x.abs() > 4.0 {
                 r.face = x.signum();
             }
+        } else if r.mate.is_some() {
+            r.face = -r.side;
         }
         return;
     }
-    let mut speed = speeds[r.kind as usize] * pace;
+    let mut speed = base * pace;
     if flies {
         // with the wind: always east, unless the way is up and down or nearly there
         if r.order.wind && way.x < -40.0 {
-            way.x += W;
+            way.x += wrap.w;
         }
         speed *= 1.0 + wind * (way.x / way.length());
     }
@@ -422,14 +737,15 @@ fn go(world: &mut World, i: usize, blocks: &[(Vec2, Vec2)], to: Vec2, pace: f32)
         walk(wrap, blocks, r.pos, step)
     };
     r.moving = (r.moving + DT * 6.0).min(1.0);
-    let turns = match r.kind {
-        Kind::Planter => 1.6,
+    let turns = match (r.made, r.kind) {
+        (Some(make), _) => beat(make, speed, pace),
+        (None, Kind::Planter) => pace * 1.6,
         // its wheel rolls just as far as it goes
-        Kind::Picker => speeds[r.kind as usize] / (crate::robot_art::WHEEL * crate::view::SMALL),
-        _ => 15.0,
+        (None, Kind::Picker) => pace * base / (crate::robot_art::WHEEL * crate::view::SMALL),
+        _ => pace * 15.0,
     };
-    r.phase += pace * DT * turns;
-    r.stride = step / (pace * DT * turns);
+    r.phase += DT * turns;
+    r.stride = step / (DT * turns);
     if way.x.abs() > 8.0 {
         r.face = way.x.signum();
     }
@@ -438,11 +754,12 @@ fn go(world: &mut World, i: usize, blocks: &[(Vec2, Vec2)], to: Vec2, pace: f32)
 
 /// Two robots never stand in one place.
 fn apart(world: &mut World) {
-    let wrap = world.tuning.wrap;
+    let wrap = world.globe();
     for i in 0..world.robots.len() {
         for j in 0..i {
             let (a, b) = (&world.robots[i], &world.robots[j]);
-            if a.kind == Kind::Hauler || b.kind == Kind::Hauler || a.work > 0.0 && b.work > 0.0 {
+            // only what keeps to the same height is in each other's way
+            if !a.here() || !b.here() || a.flies() != b.flies() || a.work > 0.0 && b.work > 0.0 {
                 continue;
             }
             let e = wrap.delta(b.pos, a.pos);
@@ -464,16 +781,59 @@ fn apart(world: &mut World) {
     }
 }
 
+/// The empty tiles of its row either side of one, as many as it sows at once besides.
+fn sown_with(world: &World, i: usize, tile: usize) -> Vec<usize> {
+    let r = &world.robots[i];
+    let Some(make) = r.made else {
+        return Vec::new();
+    };
+    let ours = |t: usize| {
+        r.order.in_field(field_of(t))
+            || r.order
+                .next_place()
+                .is_some_and(|f| f as usize == field_of(t))
+    };
+    let taken = |t: usize| {
+        let after = |o: &Robot| o.kind == Kind::Planter && o.job == Some(t as u32);
+        world.robots.iter().any(after)
+    };
+    let more = world.tuning.body_room(make.body, r.kind).max(1) - 1;
+    beside_in_row(world.map(), tile)
+        .filter(|&t| world.tiles[t].tilled && world.tiles[t].crop.is_none())
+        .filter(|&t| ours(t) && !taken(t))
+        .take(more as usize)
+        .collect()
+}
+
+/// The tiles next to one in its row, first the one after it.
+fn beside_in_row(map: &Places, tile: usize) -> impl Iterator<Item = usize> {
+    let (after, before) = if field_of(tile) == 2 {
+        let [after, before] = map.along(tile - PLOT * 2);
+        (Some(after), Some(before))
+    } else {
+        let c = tile % COLS;
+        (
+            (c + 1 < COLS).then_some(tile + 1),
+            tile.checked_sub(1).filter(|_| c > 0),
+        )
+    };
+    after.into_iter().chain(before)
+}
+
 /// The middle of a chore: the crop leaves the ground.
 fn half_way(world: &mut World, i: usize, events: &mut Vec<Event>) {
     let r = &world.robots[i];
+    if r.kind == Kind::Oiler && r.can > 0 {
+        return oil(world, i, events);
+    }
     let Some(tile) = r.job.map(|job| job as usize) else {
         return;
     };
     match r.kind {
         Kind::Picker => {
-            if let Some(crop) = world.tiles[tile].pick(world.tuning.vine_picks) {
-                world.robots[i].load[crop.index()] += 1;
+            if let Some((crop, n, quirks)) = world.reap(tile) {
+                world.robots[i].load[crop.index()] += n;
+                world.robots[i].odds.add(crop.index(), quirks, n);
                 world.robots[i].job = None;
                 world.clods(world.map().tile_at(tile), 4, 0.0);
                 events.push(Event::Picked {
@@ -492,7 +852,12 @@ fn half_way(world: &mut World, i: usize, events: &mut Vec<Event>) {
                     row_of(tile)
                 };
                 let crop = r.order.plants(row, world.crops());
-                world.tiles[tile].plant(crop);
+                let quirks = if r.order.plants_quirky(row) {
+                    world.lab.mix(crop)
+                } else {
+                    crate::Quirks::NONE
+                };
+                world.tiles[tile].plant_quirky(crop, quirks);
                 world.clods(world.map().tile_at(tile) + vec2(0.0, 2.0), 3, 0.0);
                 events.push(Event::Planted {
                     crop,
@@ -500,6 +865,12 @@ fn half_way(world: &mut World, i: usize, events: &mut Vec<Event>) {
                     x: world.map().tile_at(tile).x,
                     y: world.map().tile_at(tile).y,
                 });
+                // a big one sows what is beside it in the same go
+                for beside in sown_with(world, i, tile) {
+                    world.tiles[beside].plant_quirky(crop, quirks);
+                    let at = world.map().tile_at(beside);
+                    world.clods(at + vec2(0.0, 2.0), 2, 0.0);
+                }
             }
             world.robots[i].job = None;
         }
@@ -507,8 +878,24 @@ fn half_way(world: &mut World, i: usize, events: &mut Vec<Event>) {
     }
 }
 
+/// The mate an oiler is at gets its oil, if it is still there.
+fn oil(world: &mut World, i: usize, events: &mut Vec<Event>) {
+    let id = world.robots[i].mate;
+    let Some(j) = world.robots.iter().position(|r| Some(r.id) == id) else {
+        return;
+    };
+    let mate = &mut world.robots[j];
+    mate.wear = 0.0;
+    mate.oiled = 0.0;
+    let (x, y) = (mate.pos.x, mate.pos.y);
+    world.stars(vec2(x, y - 30.0), 4, 0.0);
+    // whoever asked for it to be done gets it done
+    world.town.oiled += 1;
+    events.push(Event::Greased { x, y });
+}
+
 fn finish(world: &mut World, i: usize, events: &mut Vec<Event>) {
-    let wet = world.tuning.wet;
+    let wet = world.stays_wet();
     let r = &world.robots[i];
     let (pos, order) = (r.pos, r.order);
     match r.kind {
@@ -526,7 +913,9 @@ fn finish(world: &mut World, i: usize, events: &mut Vec<Event>) {
                     y: at.y,
                 });
             } else {
-                world.robots[i].can = world.tuning.robot_can;
+                let room = world.room_of(&world.robots[i]);
+                let spot = world.fills_at(order.pond);
+                world.robots[i].can = world.draw_from(spot, room);
                 events.push(Event::Filled {
                     by_hand: false,
                     x: pos.x,
@@ -537,15 +926,17 @@ fn finish(world: &mut World, i: usize, events: &mut Vec<Event>) {
         Kind::Picker => {
             // at the crate; a pick was done half way
             let c = order.crate_ as usize;
-            let near = world.tuning.wrap.distance(pos, world.map().crates[c]) < 60.0;
+            let near = world.globe().distance(pos, world.map().crates[c]) < 60.0;
             if near && r.job.is_none() && r.loaded() > 0 {
                 let mut room = world
-                    .tuning
-                    .crate_room
+                    .crate_room()
                     .saturating_sub(world.crates[c].iter().sum());
                 for crop in world.crops() {
-                    let n = world.robots[i].load[crop.index()].min(room);
+                    let had = world.robots[i].load[crop.index()];
+                    let n = had.min(room);
                     room -= n;
+                    let odds = world.robots[i].odds.shift(crop.index(), n, had);
+                    world.crate_odds[c].join(odds);
                     world.robots[i].load[crop.index()] -= n;
                     world.crates[c][crop.index()] += n;
                     if n > 0 {
@@ -563,14 +954,17 @@ fn finish(world: &mut World, i: usize, events: &mut Vec<Event>) {
                 world.deliver(load, false, pos + vec2(0.0, -20.0), events);
             } else {
                 let c = world.crate_at(pos);
-                let mut room = world.tuning.hauler_load;
+                let mut room = world.room_of(r);
                 // first what the rocket still lacks
                 let mut crops = world.crops();
                 crops.sort_by_key(|&crop| world.cargo[crop.index()] >= world.goal());
                 for crop in crops {
-                    if order.what.takes(crop) {
-                        let n = world.crates[c][crop.index()].min(room);
+                    let had = world.crates[c][crop.index()];
+                    let n = world.stock_for(order.what, c, crop).min(room);
+                    if n > 0 {
                         room -= n;
+                        let odds = world.crate_odds[c].shift(crop.index(), n, had);
+                        world.robots[i].odds.join(odds);
                         world.crates[c][crop.index()] -= n;
                         world.robots[i].load[crop.index()] += n;
                     }
@@ -580,6 +974,15 @@ fn finish(world: &mut World, i: usize, events: &mut Vec<Event>) {
                     events.push(Event::Lifted { x: pos.x, y: pos.y });
                 }
             }
+        }
+        Kind::Oiler => {
+            let full = world.room_of(r);
+            let r = &mut world.robots[i];
+            r.can = if r.mate.take().is_some() {
+                r.can.saturating_sub(1)
+            } else {
+                full
+            };
         }
         Kind::Planter => {}
     }
