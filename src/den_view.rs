@@ -303,6 +303,9 @@ fn written(w: &World, den: &Den, p: &mut Pen) {
     }
     crate::crew_page::chip(w, p);
     let words = match w.job() {
+        Job::Swing if w.wick_at_hand(den, den.pos).is_some() => {
+            Some("{a} Wind up this lamp".to_string())
+        }
         Job::Swing => Some("{a} Swing the wrench".to_string()),
         Job::Bolt(i) => {
             let left = BOLTS - w.mine.rigs(den.floor)[i as usize].bolts;

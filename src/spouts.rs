@@ -115,7 +115,7 @@ impl World {
                 if let Some(k) = m.who {
                     let h = &mut den.crew[k];
                     if h.kind == Kind::Waterer {
-                        h.charge = self.tuning.body_room(h.make.body, h.kind) as f32;
+                        h.charge = self.tuning.holds(&h.make, h.kind) as f32;
                     }
                 }
                 events.push(Event::Tossed { x, y });

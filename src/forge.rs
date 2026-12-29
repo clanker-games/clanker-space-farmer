@@ -3,6 +3,7 @@
 //! Nothing here draws from `World::rng` but the weld's sparks, and a farm that never opens the
 //! bench goes on as it did.
 
+use crate::irons::Smith;
 use crate::lab::toward;
 use crate::parts::{Body, COATS, Make, Mover, NAMED, PARTS, Part};
 use crate::planet::*;
@@ -39,6 +40,14 @@ pub struct Forge {
     /// Robots ever built.
     pub built: u32,
     pub draft: Draft,
+    /// How well the tractor's metal wheels and seed hopper fit, 0 for one it has not got.
+    pub tractor: [f32; 2],
+    /// The metal in all that was made of it.
+    pub metal: u32,
+    pub smith: Smith,
+    /// The tile the plow is over, and what a poor hopper has saved up toward the next seed.
+    pub over: u32,
+    pub spilt: f32,
 }
 
 /// What lies on the bench, and what its page last said.
@@ -81,12 +90,18 @@ pub enum Told {
     Apart,
     /// It is in the cave just now.
     Below,
+    /// So much metal short.
+    Metal(u32),
+    /// The piece it has is as good as any.
+    Fits,
 }
 
-/// The places on the page after the parts: to weld, to raise a windmill, and then each robot.
+/// The places on the page after the parts: to weld, to raise a windmill, the metal once there is
+/// any, and then each robot.
 pub const WELD: u32 = PARTS as u32;
 pub const MILL: u32 = WELD + 1;
-pub const CREW: u32 = MILL + 1;
+pub const SMITH: u32 = MILL + 1;
+pub const CREW: u32 = SMITH + 1;
 
 impl Draft {
     pub fn has(&self, part: Part) -> bool {
@@ -112,6 +127,7 @@ impl Draft {
             coat: self.coat,
             name: 0,
             clean: 1.0,
+            irons: [0.0; 3],
         }
     }
 
@@ -217,7 +233,12 @@ impl World {
             (pressed.down, vec2(0.0, 1.0)),
         ];
         if let Some((_, way)) = way.into_iter().find(|w| w.0) {
-            self.pick = toward(self.pick, way, places, crate::forge_art::place);
+            let (from, metal) = (self.pick, self.knows_metal());
+            self.pick = toward(from, way, places, |i| {
+                // nobody gets to what is not there
+                let gone = i == SMITH && !metal;
+                crate::forge_art::place(if gone { from } else { i })
+            });
         }
         let mut acts = pressed.a;
         let mut leaves = pressed.b || pressed.start;
@@ -225,7 +246,10 @@ impl World {
             && (input.pointer != self.prev.pointer || pressed.mouse_left)
         {
             let at = vec2(x as f32, y as f32);
-            if let Some(i) = (0..places).find(|&i| crate::forge_art::place(i).contains(at)) {
+            if let Some(i) = (0..places)
+                .filter(|&i| i != SMITH || self.knows_metal())
+                .find(|&i| crate::forge_art::place(i).contains(at))
+            {
                 self.pick = i;
                 acts |= pressed.mouse_left;
             } else if pressed.mouse_left && crate::forge_art::done_pill().contains(at) {
@@ -288,6 +312,8 @@ impl World {
             self.begin_robot(events);
         } else if self.pick == MILL {
             self.raise_mill(events);
+        } else if self.pick == SMITH {
+            self.open_smith(events);
         } else if let Some(id) = self.chosen_robot() {
             if self.robot(id).is_some_and(|r| r.trip.is_some()) {
                 self.say_forge(Some(Told::Below));
@@ -384,6 +410,7 @@ impl World {
         };
         let r = self.robots.remove(i);
         let Some(make) = r.made else { return };
+        self.forge.metal = self.forge.metal.saturating_sub(self.metal_in(&make));
         for part in [
             Part::Body(make.body),
             Part::Mover(make.mover),
@@ -415,9 +442,15 @@ impl World {
                 self.forge.mills
             ));
         }
+        if self.forge.metal > self.mine.ore[crate::Ore::Metal as usize] {
+            return Err(format!("{} metal spent of less", self.forge.metal));
+        }
         for r in self.everybody() {
             let odd = match r.made {
-                Some(make) => make.coat >= COATS || !(0.0..=1.0).contains(&make.clean),
+                Some(make) => {
+                    let whole = |of: &f32| (0.0..=1.0).contains(of);
+                    make.coat >= COATS || !whole(&make.clean) || !make.irons.iter().all(whole)
+                }
                 // nobody wakes with an oil can
                 None => r.kind == Kind::Oiler,
             };

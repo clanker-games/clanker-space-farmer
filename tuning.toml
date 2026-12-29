@@ -132,6 +132,14 @@ stall_crate = 7            # cogs for two of each crop
 stall_far = [4, 8]         # so many crops from another planet, and the cogs for them
 stall_quirky = [3, 6]      # so many crops with the quirk of the hour, and the cogs for them
 
+# Metal: pieces cut out of a sheet and welded on. A perfect one does all of this, a poor one half.
+iron_prices = [8, 16]      # metal for a piece of a robot's, and of the tractor's
+iron_room = 0.5            # how much more a robot with a metal belly holds
+iron_hearts = 2            # and blows more that it can take in a cave
+iron_pace = 0.3            # how much faster one with metal feet gets about
+iron_hands = 0.35          # how much quicker one with a metal grip is at its job
+iron_drive = 0.4           # how much faster the tractor drives on metal wheels
+
 # The cave, its small ones and its brute.
 hearts = 5                 # blows the farmer can take before he throws them out
 nipper_hits = 2            # hits a crab from the walls takes; on its back one is enough

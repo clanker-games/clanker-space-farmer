@@ -4,6 +4,7 @@
 //! chore where the chore is.
 
 use crate::fight_art::{self, Bout};
+use crate::irons_art;
 use crate::lab_art::soft;
 use crate::parts::{Body, Make, Mover};
 use crate::pen::{pal::*, *};
@@ -224,7 +225,7 @@ pub fn built(p: &mut Pen, make: &Make, kind: Kind, o: &Pose) {
     let seat = match make.mover {
         Mover::Legs => on_legs(p, make, &s, o, seat, hop),
         Mover::Wheel => on_a_wheel(p, make, &s, o, seat, hop),
-        Mover::Spring => on_a_spring(p, &s, o, seat, hop),
+        Mover::Spring => on_a_spring(p, make, &s, o, seat, hop),
         Mover::Balloon => on_a_balloon(p, make, &s, o, seat, hop, low, hat(kind)),
     };
     if o.brawl.sack > 0.0 {
@@ -232,15 +233,23 @@ pub fn built(p: &mut Pen, make: &Make, kind: Kind, o: &Pose) {
         fight_art::sack(p, seat.on(-s.w, -s.h * 0.5), o.brawl.sack, swing);
     }
     tool(p, make, kind, &s, o, seat, doing);
+    if make.irons[2] > 0.0 {
+        let turn = if doing == Doing::Nothing {
+            0.2
+        } else {
+            o.work * 9.0
+        };
+        irons_art::joint(p, seat.on(s.w - 1.0, -s.h * 0.44), turn);
+    }
     if o.brawl.dizzy {
         fight_art::stars(p, seat.on(0.0, -s.h - 12.0), s.w + 6.0, o.seed);
     }
 }
 
-fn shoe(p: &mut Pen, at: Vec2, turn: f32, k: f32) {
+fn shoe(p: &mut Pen, at: Vec2, turn: f32, k: f32, color: Color) {
     p.at(at.x, at.y, turn, k, k, |p| {
         p.sh(
-            BROWN,
+            color,
             1.6,
             &[ell(3.6, -3.4, 6.0, 3.9), rr(-5.4, -6.4, 9.0, 6.4, 2.6)],
         );
@@ -270,7 +279,7 @@ pub(crate) fn on_legs(p: &mut Pen, make: &Make, s: &Shape, o: &Pose, seat: Seat,
             5.4 * k,
             None,
         );
-        shoe(p, at, foot.roll * a - hop * 0.02, k);
+        shoe(p, at, foot.roll * a - hop * 0.02, k, irons_art::shoe(make));
     }
     let waddle = trig::sin(o.phase) * 0.09 * a + o.wear * 0.06;
     Seat {
@@ -302,13 +311,14 @@ pub(crate) fn on_a_wheel(
     let at = hub + vec2(sn, -c) * rise;
     let side = vec2(c, sn) * (r * 0.62 + 3.0);
     let give = 1.0 + (1.0 - seat.sy) * 0.3;
+    let [tire, lug] = irons_art::tire(make.irons[1] > 0.0);
     p.at(0.0, hop, 0.0, give, 1.0 / give, |p| {
-        p.sh1(TIRE, 2.0, ell(0.0, -r, r, r));
+        p.sh1(tire, 2.0, ell(0.0, -r, r, r));
         p.at(0.0, -r, o.phase, 1.0, 1.0, |p| {
             for i in 0..3 {
                 let (s, c) = trig::sin_cos(i as f32 * 1.05);
                 let q = r * 0.7;
-                p.line(&[(-q * c, -q * s), (q * c, q * s)], r * 0.16, LUG);
+                p.line(&[(-q * c, -q * s), (q * c, q * s)], r * 0.16, lug);
             }
         });
     });
@@ -324,7 +334,14 @@ pub(crate) fn on_a_wheel(
     }
 }
 
-pub(crate) fn on_a_spring(p: &mut Pen, s: &Shape, o: &Pose, seat: Seat, hop: f32) -> Seat {
+pub(crate) fn on_a_spring(
+    p: &mut Pen,
+    make: &Make,
+    s: &Shape,
+    o: &Pose,
+    seat: Seat,
+    hop: f32,
+) -> Seat {
     let u = o.phase.rem_euclid(1.0);
     // it lands with the hop it is in, however short its way
     let h = trig::sin(u * PI) * o.moving;
@@ -354,7 +371,8 @@ pub(crate) fn on_a_spring(p: &mut Pen, s: &Shape, o: &Pose, seat: Seat, hop: f32
     p.path(&coil, 2.0, STEEL);
     let foot = place(0.0, 0.0);
     p.at(foot.x, foot.y, lean, 1.0, 1.0, |p| {
-        p.sh1(TIRE, 1.8, soft(-s.w * 0.55, -5.0, s.w * 1.1, 5.0, 2.4));
+        let [sole, _] = irons_art::tire(make.irons[1] > 0.0);
+        p.sh1(sole, 1.8, soft(-s.w * 0.55, -5.0, s.w * 1.1, 5.0, 2.4));
     });
     Seat {
         at: place(0.0, -long + 1.0),
@@ -407,7 +425,10 @@ pub(crate) fn on_a_balloon(
         let foot = hip + vec2(-o.moving * 7.0 + kick, 9.0 - o.moving * 1.5);
         let foot = vec2(foot.x, foot.y.min(1.0));
         p.hose((hip.x, hip.y), (foot.x, foot.y - 3.0), 10.0, -f, 4.2, None);
-        shoe(p, foot, o.moving * 0.5 + kick * 0.05, 0.66);
+        shoe(p, foot, o.moving * 0.5 + kick * 0.05, 0.66, BROWN);
+    }
+    if make.irons[1] > 0.0 {
+        irons_art::propeller(p, seat.on(-s.w - 5.0, -s.h * 0.3), t);
     }
     // the bag, over it on three cords, leads the way
     let r = s.w * 0.9 + 10.0;
@@ -551,6 +572,9 @@ pub(crate) fn shell(p: &mut Pen, make: &Make, s: &Shape) {
                 p.path(&hoop, 2.6, STEEL);
             }
         }
+    }
+    if make.irons[0] > 0.0 {
+        irons_art::belly(p, w, h);
     }
     // the weld all round its foot: a neat one hardly shows, and a poor one is kept shut with a
     // plaster
@@ -1023,6 +1047,7 @@ pub fn part(p: &mut Pen, part: crate::parts::Part, coat: u8) {
         coat,
         name: 0,
         clean: 1.0,
+        irons: [0.0; 3],
     };
     match part {
         Part::Body(body) => {
@@ -1050,7 +1075,7 @@ pub fn part(p: &mut Pen, part: crate::parts::Part, coat: u8) {
                     p.sh1(STEEL, 2.0, rr(-12.0, seat.at.y - 7.0, 24.0, 8.0, 3.0));
                 }
                 Mover::Spring => {
-                    let seat = on_a_spring(p, &s, &o, seat, 0.0);
+                    let seat = on_a_spring(p, &made, &s, &o, seat, 0.0);
                     p.sh1(STEEL, 2.0, rr(-12.0, seat.at.y - 7.0, 24.0, 8.0, 3.0));
                 }
                 Mover::Balloon => {

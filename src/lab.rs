@@ -821,7 +821,7 @@ fn sings(tile: &Tile) -> bool {
 }
 
 /// The next place on the page in a direction, or the same if there is none.
-pub(crate) fn toward(from: u32, way: Vec2, places: u32, place: fn(u32) -> Rect) -> u32 {
+pub(crate) fn toward(from: u32, way: Vec2, places: u32, place: impl Fn(u32) -> Rect) -> u32 {
     let at = |i: u32| place(i).center();
     let cost = |i: u32| {
         let e = at(i) - at(from);

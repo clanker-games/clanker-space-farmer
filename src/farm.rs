@@ -1052,7 +1052,7 @@ impl World {
             self.tuning.road_speed
         } else {
             self.tuning.drive_speed
-        };
+        } * (1.0 + self.tuning.iron_drive * self.tractor_iron(crate::Iron::Wheels));
         let k = &mut self.tractor;
         k.moving = way != Vec2::ZERO;
         if input.axis_x() != 0.0 {
@@ -1070,7 +1070,9 @@ impl World {
             let i = PLOT * 2 + ((share.x / T) as usize).min(self.map().ring() - 1);
             if !self.tiles[i].tilled {
                 self.tiles[i].tilled = true;
-                self.tractor.strength = self.tractor.strength.saturating_sub(1);
+                if self.tractor_iron(crate::Iron::Wheels) <= 0.0 {
+                    self.tractor.strength = self.tractor.strength.saturating_sub(1);
+                }
                 let at = self.map().tile_at(i);
                 self.dust(at);
                 events.push(Event::Plowed { x: at.x, y: at.y });
@@ -1083,6 +1085,7 @@ impl World {
                     self.steam(self.tractor.pos + vec2(20.0, -50.0), 6, 0.0);
                 }
             }
+            self.sows(i, events);
         }
     }
 

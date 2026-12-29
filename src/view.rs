@@ -1376,7 +1376,9 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 nose: k.nose,
                 glad: k.glad,
                 down: k.down,
+                metal: w.tractor_iron(crate::Iron::Wheels) > 0.0,
             };
+            let sows = w.tractor_iron(crate::Iron::Hopper) > 0.0;
             p.tag("tractor", 0).at(
                 q.x,
                 q.y - w.hop(k.pos) * 0.5,
@@ -1386,7 +1388,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 |p| {
                     if k.welds > 0 {
                         p.at(-92.0, 0.0, 0.0, 1.0, 1.0, |p| {
-                            tractor_art::plow(p, k.down, k.roll, k.run)
+                            tractor_art::plow(p, k.down, k.roll, k.run, sows)
                         });
                     }
                     tractor_art::tractor(p, &pose, |p| {

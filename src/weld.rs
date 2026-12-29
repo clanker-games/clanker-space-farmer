@@ -1,6 +1,7 @@
 //! Welding the tractor, close up. Metal builds while the flame sits on a spot: too quick
 //! leaves a gap, too slow burns through.
 
+use crate::irons::Piece;
 use crate::parts::Make;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -13,6 +14,8 @@ pub const JOINT: usize = 40;
 /// Less metal than this is a gap, and more than the other burns through.
 pub const GAP: f32 = 0.55;
 pub const BURNT: f32 = 3.4;
+/// A cut so far off the chalk is a crooked one.
+pub const STRAYS: f32 = 16.0;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Spark {
@@ -40,6 +43,8 @@ pub struct Weld {
     pub pan: bool,
     /// Or a robot, body to feet.
     pub robot: Option<Make>,
+    /// Or a piece of metal: first cut out along its chalk line, and then welded on.
+    pub piece: Option<Piece>,
 }
 
 impl Weld {
@@ -68,7 +73,58 @@ impl Weld {
             done: 0,
             pan: false,
             robot: None,
+            piece: None,
         }
+    }
+
+    /// A sheet of metal with a chalk line on it.
+    pub fn iron(mut piece: Piece) -> Weld {
+        let points = piece.iron.outline(piece.make.map(|m| m.mover));
+        piece.edge = points.clone();
+        let from = points[0] + vec2(70.0, 40.0);
+        Weld {
+            metal: vec![0.0; points.len()],
+            points,
+            torch: from,
+            aim: from,
+            pointer: None,
+            on: false,
+            near: None,
+            sparks: Vec::new(),
+            steps: 0,
+            done: 0,
+            pan: false,
+            robot: None,
+            piece: Some(piece),
+        }
+    }
+
+    /// The flame goes through a sheet, and does not close a crack.
+    pub fn cutting(&self) -> bool {
+        self.piece.as_ref().is_some_and(|p| p.cut.is_none())
+    }
+
+    /// The piece is out of its sheet: it goes where it belongs, to be welded along its foot.
+    pub fn join(&mut self) {
+        let clean = self.clean();
+        let Some(piece) = &mut self.piece else { return };
+        piece.cut = Some(clean);
+        let mut seam = self.points[..=self.points.len() / 2].to_vec();
+        seam.reverse();
+        self.metal = vec![0.0; seam.len()];
+        self.points = seam;
+        self.torch = self.points[0] + vec2(-40.0, -30.0);
+        self.aim = self.torch;
+        (self.steps, self.done, self.near) = (0, 0, None);
+        self.sparks.clear();
+    }
+
+    /// Whether the flame went through on the chalk here, and not beside it.
+    pub fn on_the_line(&self, i: usize) -> bool {
+        let Some(piece) = &self.piece else {
+            return true;
+        };
+        !self.cutting() || piece.edge[i].distance(self.points[i]) < STRAYS
     }
 
     /// A robot's: shorter, and straighter, since the parts were made to fit.
@@ -97,8 +153,8 @@ impl Weld {
 
     /// The share that is neither a gap nor burnt.
     pub fn clean(&self) -> f32 {
-        self.metal.iter().filter(|&&m| m > GAP && m < BURNT).count() as f32
-            / self.metal.len() as f32
+        let good = |&(i, &m): &(usize, &f32)| m > GAP && m < BURNT && self.on_the_line(i);
+        self.metal.iter().enumerate().filter(good).count() as f32 / self.metal.len() as f32
     }
 
     pub fn step(&mut self, input: &Input, rng: &mut Rng, speed: f32) {
@@ -127,8 +183,17 @@ impl Weld {
         self.near = (near.0 < 46.0).then_some(near.1 as u32);
         if self.on {
             if self.near.is_some() {
+                let cutting = self.cutting();
                 for i in near.1.saturating_sub(1)..=(near.1 + 1).min(self.metal.len() - 1) {
+                    let was = self.metal[i];
                     self.metal[i] += DT * if i == near.1 { 7.5 } else { 4.2 };
+                    if cutting
+                        && (was..self.metal[i]).contains(&GAP)
+                        && let Some(piece) = &mut self.piece
+                    {
+                        // the edge is where the flame was, and not where it should have been
+                        piece.edge[i] = self.torch + (self.points[i] - self.points[near.1]);
+                    }
                 }
             }
             let a = -PI * rng.range_f32(0.1, 0.9);

@@ -194,7 +194,7 @@ impl World {
     pub fn room_of(&self, r: &Robot) -> u32 {
         let k = &self.tuning;
         match (r.made, r.kind) {
-            (Some(make), kind) => k.body_room(make.body, kind),
+            (Some(make), kind) => k.holds(&make, kind),
             (None, Kind::Waterer) => k.robot_can,
             (None, Kind::Picker) => k.picker_load,
             (None, Kind::Hauler) => k.hauler_load,
@@ -221,7 +221,8 @@ impl World {
             Mover::Spring => k.spring_pace,
             Mover::Balloon => k.balloon_pace,
         };
-        k.built_speed * k.body_pace[make.body as usize] * by_mover
+        let irons = 1.0 + k.iron_pace * make.iron(crate::Iron::Feet);
+        k.built_speed * k.body_pace[make.body as usize] * by_mover * irons
     }
 
     /// How many times as quick it is at a chore.
@@ -235,7 +236,8 @@ impl World {
             Mover::Balloon => self.tuning.balloon_chore,
             _ => 1.0,
         };
-        self.tuning.body_hands[make.body as usize] * by_mover
+        let irons = 1.0 + self.tuning.iron_hands * make.iron(crate::Iron::Grip);
+        self.tuning.body_hands[make.body as usize] * by_mover * irons
     }
 
     /// Seconds it walks from one oiling until it is worn out.
@@ -797,7 +799,7 @@ fn sown_with(world: &World, i: usize, tile: usize) -> Vec<usize> {
         let after = |o: &Robot| o.kind == Kind::Planter && o.job == Some(t as u32);
         world.robots.iter().any(after)
     };
-    let more = world.tuning.body_room(make.body, r.kind).max(1) - 1;
+    let more = world.tuning.holds(&make, r.kind).max(1) - 1;
     beside_in_row(world.map(), tile)
         .filter(|&t| world.tiles[t].tilled && world.tiles[t].crop.is_none())
         .filter(|&t| ours(t) && !taken(t))

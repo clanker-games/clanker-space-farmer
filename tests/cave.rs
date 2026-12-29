@@ -224,7 +224,7 @@ fn a_visit_from_the_farm_and_back() {
         let mut taken = Vec::new();
         let mut events = Vec::new();
         for _ in 0..240 * 60 {
-            if world.scene == Scene::Farm && world.mine.ore.iter().all(|&n| n > 0) {
+            if world.scene == Scene::Farm && world.mine.ore[..3].iter().all(|&n| n > 0) {
                 break;
             }
             let input = bot.input(&world);
@@ -239,7 +239,7 @@ fn a_visit_from_the_farm_and_back() {
         assert_eq!(world.scene, Scene::Farm, "{start}");
         assert!(world.mine.cleared && world.mine.works.iter().all(Work::runs));
         assert!(
-            world.mine.ore.iter().all(|&n| n > 0),
+            world.mine.ore[..3].iter().all(|&n| n > 0),
             "{:?}",
             world.mine.ore
         );

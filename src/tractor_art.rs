@@ -4,16 +4,27 @@ use crate::pen::{pal::*, *};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
 
-fn wheel(p: &mut Pen, x: f32, r: f32, lugs: u32, roll: f32) {
+fn wheel(p: &mut Pen, x: f32, r: f32, lugs: u32, roll: f32, metal: bool) {
+    let [tire, lug] = crate::irons_art::tire(metal);
     p.at(x, -r, roll * 30.0 / r, 1.0, 1.0, |p| {
-        p.sh1(TIRE, 2.4, ell(0.0, 0.0, r, r));
+        if metal {
+            // cleats all round it
+            for i in 0..lugs {
+                let (s, c) = trig::sin_cos((i as f32 + 0.5) * TAU / lugs as f32);
+                let a = vec2(c, s) * (r * 0.9);
+                let b = vec2(c, s) * (r * 1.09);
+                p.path(&[a, b], r * 0.3 + 4.4, INK);
+                p.path(&[a, b], r * 0.3, lug);
+            }
+        }
+        p.sh1(tire, 2.4, ell(0.0, 0.0, r, r));
         for i in 0..lugs {
             let a = i as f32 * TAU / lugs as f32;
             let ((s, c), (s2, c2)) = (trig::sin_cos(a), trig::sin_cos(a + 0.14));
             p.line(
                 &[(r * 0.74 * c, r * 0.74 * s), (r * 0.94 * c2, r * 0.94 * s2)],
                 r * 0.13,
-                LUG,
+                lug,
             );
         }
         p.sh1(GOLD, 2.0, ell(0.0, 0.0, r * 0.52, r * 0.52));
@@ -38,6 +49,8 @@ pub struct Pose {
     pub glad: f32,
     /// The plow is in the ground.
     pub down: bool,
+    /// Its wheels are of metal.
+    pub metal: bool,
 }
 
 /// `rider` draws whoever sits in it, about the seat.
@@ -80,7 +93,7 @@ pub fn tractor(p: &mut Pen, o: &Pose, rider: impl FnOnce(&mut Pen)) {
         0.0,
         1.0,
         1.0,
-        |p| wheel(p, -30.0, 30.0, 11, o.roll),
+        |p| wheel(p, -30.0, 30.0, 11, o.roll, o.metal),
     );
     // the body rocks about the back axle
     p.at(
@@ -101,7 +114,7 @@ pub fn tractor(p: &mut Pen, o: &Pose, rider: impl FnOnce(&mut Pen)) {
         0.0,
         1.0,
         1.0,
-        |p| wheel(p, 46.0, 17.0, 8, o.roll),
+        |p| wheel(p, 46.0, 17.0, 8, o.roll, o.metal),
     );
     exhaust(p, o, t, if coughs { cough } else { 1.0 }, leap);
 }
@@ -312,8 +325,8 @@ fn body(p: &mut Pen, o: &Pose, t: f32, cough: f32, gallop: f32, rider: impl FnOn
     }
 }
 
-/// Towed behind, its hitch to the right of the origin.
-pub fn plow(p: &mut Pen, down: bool, roll: f32, run: f32) {
+/// Towed behind, its hitch to the right of the origin. `sows`: it has a seed hopper on it.
+pub fn plow(p: &mut Pen, down: bool, roll: f32, run: f32, sows: bool) {
     p.shadow(-8.0, 0.0, 30.0, 6.0);
     let y = if down { 0.0 } else { -7.0 };
     let jolt = trig::sin(roll * 5.0) * run;
@@ -356,4 +369,38 @@ pub fn plow(p: &mut Pen, down: bool, roll: f32, run: f32) {
             ),
         );
     }
+    if sows {
+        hopper(p, down, roll, y * 0.6 + jolt);
+    }
+}
+
+/// A funnel of seed over the plow, with a spout behind the blades.
+fn hopper(p: &mut Pen, down: bool, roll: f32, y: f32) {
+    let steel = Color::hex(0xb7c1d6);
+    let shade = Color::hex(0x8c97b2);
+    p.at(-14.0, -22.0 + y, 0.0, 1.0, 1.0, |p| {
+        for i in 0..5 {
+            let jump = trig::sin(roll * 5.0 + i as f32 * 2.0).max(0.0) * 1.6;
+            let color = if i % 2 == 0 { SEED } else { SEED_S };
+            let at = vec2(-11.0 + i as f32 * 5.6, -28.0 - (i % 2) as f32 * 2.0 - jump);
+            p.sh1(color, 1.2, ell_r(at.x, at.y, 4.0, 3.0, i as f32));
+        }
+        p.path(&[vec2(-6.0, -6.0), vec2(-19.0, 9.0)], 9.0, INK);
+        p.path(&[vec2(-6.0, -6.0), vec2(-19.0, 9.0)], 4.8, shade);
+        let cone = p.sh1(
+            steel,
+            2.2,
+            poly(&[(-20.0, -28.0), (20.0, -28.0), (7.0, -4.0), (-7.0, -4.0)]),
+        );
+        p.shade(
+            shade,
+            &cone,
+            &poly(&[(6.0, -30.0), (24.0, -30.0), (12.0, 0.0), (3.0, 0.0)]),
+        );
+        p.sh1(GOLD, 1.8, rr(-22.0, -31.0, 44.0, 5.4, 2.4));
+        if down {
+            let q = (roll * 1.3).fract();
+            p.sh1(SEED, 1.1, ell(-20.0 - q * 3.0, 10.0 + q * 10.0, 2.6, 2.0));
+        }
+    });
 }

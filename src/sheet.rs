@@ -97,6 +97,7 @@ fn bouts(d: &mut DrawList, seed: usize) {
         coat: i as u8,
         name: 0,
         clean: 1.0,
+        irons: [0.0; 3],
     };
     let frame = |i: usize| {
         move |p: &mut Pen, u: f32| {
@@ -895,6 +896,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
                 nose: 0.0,
                 glad: 5.0,
                 down: false,
+                metal: false,
             };
             rows(
                 d,
@@ -917,7 +919,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
                     }),
                     ("Plows", 0.6, &|p, u| {
                         p.at(-92.0, 0.0, 0.0, 1.0, 1.0, |p| {
-                            tractor_art::plow(p, true, u * 2.8, 1.0)
+                            tractor_art::plow(p, true, u * 2.8, 1.0, false)
                         });
                         tractor_art::tractor(
                             p,
@@ -1152,10 +1154,11 @@ fn cast(world: &World, d: &mut DrawList) {
         nose: 0.0,
         glad: 5.0,
         down: true,
+        metal: false,
     };
     p.at(660.0, 660.0, 0.0, 1.05, 1.05, |p| {
         p.at(-92.0, 0.0, 0.0, 1.0, 1.0, |p| {
-            tractor_art::plow(p, true, t * 4.0, 1.0)
+            tractor_art::plow(p, true, t * 4.0, 1.0, false)
         });
         tractor_art::tractor(p, &base, |p| {
             farmer(

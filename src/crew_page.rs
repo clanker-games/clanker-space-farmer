@@ -413,7 +413,7 @@ impl World {
 
 /// What a body and a way to move are worth in the cave.
 fn about(make: &Make, k: &crate::Tuning) -> [String; 2] {
-    let hearts = k.body_hearts[make.body as usize];
+    let hearts = k.hearts_of(make);
     [
         match make.body {
             Body::Thimble => format!("Thimble: {hearts} hearts, and quick to get out of the way."),
@@ -599,9 +599,7 @@ fn seat(w: &World, p: &mut Pen, i: usize, top: f32, on: bool) {
     };
     let hand = w.hands().find(|h| h.robot == r.id);
     portrait(p, r, hand, x, y + 24.0, 1.0);
-    let most = r
-        .made
-        .map_or(0, |make| w.tuning.body_hearts[make.body as usize]);
+    let most = r.made.map_or(0, |make| w.tuning.hearts_of(&make));
     let hearts = hand.map_or(most, |h| h.hearts);
     if w.crew.plan.errand == Errand::Fetch {
         return;

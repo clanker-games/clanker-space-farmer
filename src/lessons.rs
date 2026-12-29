@@ -502,6 +502,34 @@ const DRY_CAVE: Lesson<World> = Lesson::new(
     .marker(|w| Some(Marker::Over(w.map().cave? + vec2(5.0, -126.0))))],
 );
 
+const DARK_CAVE: Lesson<World> = Lesson::new(
+    "dark_cave",
+    |w| w.wrench() && w.is_dark() && lit_crops(w) >= 4 && w.robots.iter().all(|r| r.ordered),
+    &[Step::new(
+        "dark_mouth",
+        "All the lamps here were made in the big rock once. Press {a} at its mouth",
+        leaves_it,
+    )
+    .marker(|w| Some(Marker::Over(w.map().cave? + vec2(5.0, -126.0))))],
+);
+
+/// Something was made of metal, or enough went by since the first of it.
+fn past_metal(w: &World) -> bool {
+    w.forge.metal > 0 || w.mine.ore[crate::Ore::Metal as usize] >= 60
+}
+
+const METAL: Lesson<World> = Lesson::new(
+    "metal",
+    |w| w.metal_left() >= w.tuning.iron_prices[0] && w.forge.open,
+    &[Step::new(
+        "metal_bench",
+        "That metal is good for something. Press {a} at the robot bench, and pick Metal work",
+        // who wants none of it is not asked for ever
+        |w| w.scene == Scene::Smith || past_metal(w),
+    )
+    .marker(|w| Some(Marker::Over(w.forge_at() + vec2(0.0, -136.0))))],
+);
+
 const QUIRKS: Lesson<World> = Lesson::new(
     "quirks",
     |w| w.lab.open && w.robots.iter().all(|r| r.ordered) && !w.full(),
@@ -703,11 +731,56 @@ const WET_CAVE: Lesson<World> = Lesson::new(
     ],
 );
 
+/// The lamp works: lamps to wind up, and who can't leave them alone.
+const LAMP_WORKS: Lesson<World> = Lesson::new(
+    "lamp_works",
+    |w| fights(w, Boss::Moth),
+    &[
+        Step::new(
+            "wick_wind",
+            "The old lamps still go! Swing the wrench by one with {a} to wind it up",
+            |w| {
+                let lit = |d: &crate::Den| d.wicks.iter().any(crate::Wick::lit);
+                w.quiet() || swatted(w) > 3 || w.den.as_ref().is_some_and(lit)
+            },
+        ),
+        Step::new(
+            "wick_moth",
+            "Moths fly at a lit lamp until they drop. Hit them then!",
+            |w| {
+                let gone = |t: &(crate::Vermin, bool)| t.0 == crate::Vermin::Moth && t.1;
+                w.quiet() || w.den.as_ref().is_some_and(|d| w.tally(d).iter().any(gone))
+            },
+        ),
+        Step::new(
+            "wick_dust",
+            "Dust comes together again after a blow, but not where a lamp shines",
+            crate::World::quiet,
+        ),
+        Step::new(
+            "wick_breath",
+            "All quiet. Somebody sleeps by the cold furnace",
+            |w| w.mine.cleared || foe(w).is_some_and(crate::Foe::awake),
+        ),
+        Step::new(
+            "wick_dive",
+            "She comes down where you stand. Step aside, and hit her while she lies there",
+            |w| w.mine.cleared || hits(w) >= 5,
+        ),
+        Step::new(
+            "wick_glass",
+            "She's a moth, too. Light a lamp near her, and she flies right into it",
+            |w| w.mine.cleared,
+        ),
+    ],
+);
+
 /// What is told in the cave, and nowhere else.
 pub(crate) const CAVE: &[Lesson<World>] = &[
     OLD_MINE,
     MINE_WORKS,
     WET_CAVE,
+    LAMP_WORKS,
     Lesson::new(
         "cave_fight",
         |w| fights(w, Boss::Brute),
@@ -830,8 +903,10 @@ pub const LESSONS: &[Lesson<World>] = &[
     MINES,
     MAIN_MINE,
     DRY_CAVE,
+    DARK_CAVE,
     QUIRKS,
     BUILD,
+    METAL,
     RING,
     PUPS,
 ];

@@ -152,7 +152,7 @@ pub(crate) fn fights(p: &mut Pen, make: &Make, kind: Kind, s: &Shape, o: &Pose) 
         Mover::Legs if down => sits(p, make, s, seat),
         Mover::Legs => build::on_legs(p, make, s, &o, seat, hop),
         Mover::Wheel => build::on_a_wheel(p, make, s, &o, seat, hop),
-        Mover::Spring => build::on_a_spring(p, s, &o, seat, hop),
+        Mover::Spring => build::on_a_spring(p, make, s, &o, seat, hop),
         Mover::Balloon => build::on_a_balloon(p, make, s, &o, seat, hop, low, build::hat(kind)),
     };
     // the feet stay, and the rest goes with it
@@ -174,6 +174,9 @@ pub(crate) fn fights(p: &mut Pen, make: &Make, kind: Kind, s: &Shape, o: &Pose) 
         jet(p, seat.on(s.w + 15.0, -s.h * 0.8), &b);
     }
     arms(p, kind, s, seat, &b, false);
+    if make.irons[2] > 0.0 {
+        crate::irons_art::joint(p, seat.on(s.w - 1.0, -s.h * 0.44), b.u * 9.0);
+    }
     if b.dizzy {
         stars(p, seat.on(0.0, -s.h - 12.0), s.w + 6.0, o.seed);
     }
@@ -196,13 +199,12 @@ fn sits(p: &mut Pen, make: &Make, s: &Shape, seat: Seat) -> Seat {
         );
         p.at(at.x, at.y, -1.0 + wag * 0.08, k, k, |p| {
             p.sh(
-                BROWN,
+                crate::irons_art::shoe(make),
                 1.6,
                 &[ell(3.6, -3.4, 6.0, 3.9), rr(-5.4, -6.4, 9.0, 6.4, 2.6)],
             );
         });
     }
-    let _ = make;
     Seat {
         at: vec2(0.0, -1.0),
         ..seat

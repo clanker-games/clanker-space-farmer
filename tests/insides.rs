@@ -628,7 +628,7 @@ fn the_town_goes_into_the_cave_and_back() {
     bot.waits = true;
     let (mut events, mut there) = (Vec::new(), Vec::new());
     for _ in 0..240 * 60 {
-        if world.scene == Scene::Farm && world.mine.ore.iter().all(|&n| n > 0) {
+        if world.scene == Scene::Farm && world.mine.ore[..3].iter().all(|&n| n > 0) {
             break;
         }
         let input = bot.input(&world);

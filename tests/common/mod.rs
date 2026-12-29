@@ -167,6 +167,7 @@ impl Bot {
             | Scene::Board
             | Scene::Trunk
             | Scene::Crew
+            | Scene::Smith
             | Scene::Routes
             | Scene::Decorate => Input {
                 b: tap,
@@ -930,7 +931,7 @@ impl Bot {
             };
         }
         let Some(i) = next else {
-            return if self.leaves && !(self.waits && w.mine.ore.contains(&0)) {
+            return if self.leaves && !(self.waits && w.mine.ore[..3].contains(&0)) {
                 self.out(w)
             } else {
                 Input::NONE

@@ -43,6 +43,9 @@ pub struct Make {
     pub name: u8,
     /// How clean its weld is, 0 to 1: a clean one lasts longer.
     pub clean: f32,
+    /// How well its metal belly, feet and grip fit, 0 for one it has not got: `irons.rs`.
+    #[serde(default)]
+    pub irons: [f32; 3],
 }
 
 const NAMES: [&str; 24] = [

@@ -244,7 +244,7 @@ enum Next {
 
 impl Hand {
     pub fn new(robot: &crate::Robot, make: Make, k: &crate::Tuning, at: Vec2) -> Hand {
-        let hearts = k.body_hearts[make.body as usize];
+        let hearts = k.hearts_of(&make);
         let mut hand = Hand {
             robot: robot.id,
             kind: robot.kind,
@@ -344,7 +344,7 @@ impl Hand {
     /// Squirts or drops of oil there is room for.
     fn holds(&self, k: &crate::Tuning) -> f32 {
         match self.kind {
-            Kind::Waterer | Kind::Oiler => k.body_room(self.make.body, self.kind) as f32,
+            Kind::Waterer | Kind::Oiler => k.holds(&self.make, self.kind) as f32,
             _ => 1.0,
         }
     }
@@ -352,7 +352,7 @@ impl Hand {
     /// Ore it can carry.
     pub fn room(&self, k: &crate::Tuning) -> u32 {
         match self.kind {
-            Kind::Hauler => k.body_carries[self.make.body as usize],
+            Kind::Hauler => k.holds(&self.make, Kind::Hauler),
             _ => k.pockets,
         }
     }

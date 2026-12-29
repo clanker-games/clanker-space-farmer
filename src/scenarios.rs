@@ -765,6 +765,67 @@ pub fn build(world: &mut World, name: &str) {
                 _ => {}
             }
         }
+        // metal at work: robots with bellies, shoes and grips of it, and a tractor on metal wheels
+        // that plows and sows at once; its page at the bench; a piece half cut, and one to weld on
+        "metal_work" | "metal_bench" | "metal_cut" | "metal_weld" => {
+            use crate::Iron;
+            build(world, "moss_crew");
+            for told in ["build", "ring", "then"] {
+                world.lessons.skip(told);
+            }
+            world.flown = 0b11111;
+            world.mine.ore[crate::Ore::Metal as usize] = 130;
+            if name == "metal_work" {
+                for (i, r) in world.robots.iter_mut().enumerate() {
+                    if let Some(make) = &mut r.made {
+                        make.irons = [[0.94, 0.9, 0.0], [0.88, 0.7, 0.95]][i % 2];
+                    }
+                }
+                world.forge.tractor = [0.95, 0.92];
+                let on = world.crew().filter_map(|r| r.made);
+                let spent: u32 = on.map(|make| world.metal_in(&make)).sum();
+                world.forge.metal = spent + 32;
+                world.mine.ore[crate::Ore::Metal as usize] = spent + 32 + 45;
+                let at = vec2(15.0 * T, RING_Y + 14.0);
+                for i in 11..34 {
+                    let tile = &mut world.tiles[PLOT * 2 + i];
+                    tile.clear();
+                    tile.tilled = false;
+                }
+                world.tractor.pos = at;
+                (world.tractor.strength, world.tractor.welds) = (20, 1);
+                world.farmer.driving = true;
+                world.farmer.pos = at;
+                world.cam = at + vec2(0.0, -60.0);
+            } else {
+                world.open_smith(&mut Vec::new());
+                world.pick = 0;
+                let robot = world.crew().nth(1).map(|r| (r.id, r.made));
+                world.forge.smith.on = robot.map(|r| r.0);
+                if name == "metal_bench" {
+                    if let Some(make) = world.robots.iter_mut().find_map(|r| r.made.as_mut()) {
+                        make.irons = [0.93, 0.88, 0.0];
+                    }
+                    world.forge.metal = 16;
+                    return;
+                }
+                let piece = crate::irons::Piece {
+                    iron: Iron::Belly,
+                    on: robot.map(|r| r.0),
+                    make: robot.and_then(|r| r.1),
+                    cut: None,
+                    edge: Vec::new(),
+                };
+                let mut weld = Weld::iron(piece);
+                if name == "metal_weld" {
+                    weld.metal.fill(1.0);
+                    weld.join();
+                }
+                world.weld = Some(weld);
+                world.scene = Scene::Weld;
+                return;
+            }
+        }
         // the crew: at the bell with four robots ready, before the cave is cleared and after; its
         // page; and in a floor with them
         "bell" | "bell_deep" | "bell_bed" | "bell_page" | "moss_bell" | "moss_deep"
@@ -1250,6 +1311,7 @@ fn crew(world: &mut World) {
             coat: (i % 6) as u8,
             name: i as u8,
             clean: [0.96, 0.9, 0.62, 1.0, 0.88, 0.93, 0.97, 0.7][i],
+            irons: [0.0; 3],
         };
         let id = world.ids.next_id();
         let mut r = crate::Robot::built(id, kind, make, world.globe().norm(at));

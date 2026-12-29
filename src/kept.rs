@@ -222,6 +222,8 @@ struct KeptForge {
     drawers: Vec<(Part, u32)>,
     mills: u32,
     built: u32,
+    tractor: [f32; 2],
+    metal: u32,
 }
 
 /// A crop on its way to a crate: where, how many it is, and which crate.
@@ -554,6 +556,8 @@ impl World {
                     .collect(),
                 mills: self.forge.mills,
                 built: self.forge.built,
+                tractor: self.forge.tractor,
+                metal: self.forge.metal,
             },
             mine: {
                 let mut mine = self.mine.clone();
@@ -663,6 +667,8 @@ impl World {
         }
         w.forge.mills = kept.forge.mills;
         w.forge.built = kept.forge.built;
+        w.forge.tractor = kept.forge.tractor;
+        w.forge.metal = kept.forge.metal;
         if w.planet > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.bench_at {
             w.open_forge();
         }

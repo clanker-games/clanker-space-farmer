@@ -31,15 +31,6 @@ fn perches(map: &'static Places) -> Vec<Vec2> {
 }
 
 impl World {
-    /// Metal has been carried out of a cave at least once.
-    pub fn knows_metal(&self) -> bool {
-        self.mine.ore[crate::Ore::Metal as usize] > 0
-    }
-
-    pub fn metal_left(&self) -> u32 {
-        self.mine.ore[crate::Ore::Metal as usize]
-    }
-
     /// They come up out of the cave, as many as there are.
     pub(crate) fn moths_move_up(&mut self) {
         if !self.is_dark() || !self.night.works.moths.is_empty() {

@@ -2,7 +2,7 @@
 
 use crate::build_art::{self, COATS, built};
 use crate::folk_art::cog;
-use crate::forge::{CREW, MILL, Told, WELD};
+use crate::forge::{CREW, MILL, SMITH, Told, WELD};
 use crate::letters::{self, Face as Type};
 use crate::parts::{Body, Make, Mover, PARTS, Part};
 use crate::pen::{pal::*, *};
@@ -33,6 +33,7 @@ pub fn place(i: u32) -> Rect {
         7..WELD => tile(2, i - 7),
         WELD => Rect::new(LEFT, 540.0, 398.0, 54.0),
         MILL => Rect::new(900.0, 176.0, 316.0, 46.0),
+        SMITH => Rect::new(1060.0, 252.0, 156.0, 102.0),
         _ => Rect::new(LEFT + (i - CREW) as f32 * 53.0, 612.0, 50.0, 70.0),
     }
 }
@@ -68,6 +69,7 @@ fn told(w: &World) -> String {
             Told::Below => {
                 "It's off to the cave with the crew. Ring the bell to call it home.".into()
             }
+            Told::Metal(_) | Told::Fits => String::new(),
         };
     }
     if (w.pick as usize) < PARTS {
@@ -75,6 +77,7 @@ fn told(w: &World) -> String {
     }
     match w.pick {
         WELD => "A clean weld goes longer between oilings.".into(),
+        SMITH => "Cut pieces of metal and weld them on robots or the tractor.".into(),
         MILL => "Each windmill gives light for one more robot.".into(),
         _ => robot_chosen(w).map_or_else(String::new, |r| {
             let tool = Part::Tool(r.kind).name().to_lowercase();
@@ -169,6 +172,9 @@ pub fn draw(w: &World, d: &mut DrawList) {
         drawer(w, &mut p, part);
     }
     power(w, &mut p);
+    if w.knows_metal() {
+        crate::irons_art::way_in(w, &mut p, place(SMITH), w.pick == SMITH);
+    }
     p.tag("told", 0);
     letters::text(p.d, Type::Plain, LEFT + 4.0, 520.0, 22.0, INK, &told(w));
     // the weld, and what it costs
@@ -308,8 +314,9 @@ fn stage(w: &World, p: &mut Pen, make: &Make, kind: Kind) {
 /// How much it holds, how fast it goes and how quick it works, against the most there is.
 fn gauges(w: &World, p: &mut Pen, make: &Make, kind: Kind) {
     let k = &w.tuning;
-    let room = k.body_room(make.body, kind) as f32;
-    let most = k.body_room(Body::Barrel, kind).max(1) as f32;
+    let room = k.holds(make, kind) as f32;
+    // with a belly of metal the longest bar is longer
+    let most = (k.body_room(Body::Barrel, kind).max(1) as f32).max(room);
     let fast = |make: &Make, beds| w.speed_on(make, beds) / (k.built_speed * 2.0);
     let rows = [
         ("Holds", room / most, room / most),
@@ -786,6 +793,7 @@ pub fn sheet(d: &mut DrawList, clock: u32, works: bool) {
                 coat: ((row + col) % COATS.len()) as u8,
                 name: 0,
                 clean: if col == 2 { 0.5 } else { 1.0 },
+                irons: [0.0; 3],
             };
             let speed = k.built_speed * k.body_pace[body as usize] / crate::view::SMALL;
             let rate = crate::robots::beat(make, speed * crate::view::SMALL, 1.0);
@@ -834,6 +842,7 @@ pub fn frames(d: &mut DrawList, seed: u32) {
             coat: row as u8,
             name: 0,
             clean: 1.0,
+            irons: [0.0; 3],
         };
         let speed = k.built_speed * k.body_pace[make.body as usize] / crate::view::SMALL;
         let rate = crate::robots::beat(make, speed * crate::view::SMALL, 1.0);

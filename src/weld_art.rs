@@ -1,5 +1,6 @@
 //! The weld, close up, with the tractor looking on.
 
+use crate::irons_art;
 use crate::letters::{self, Face};
 use crate::pen::{pal::*, *};
 use crate::town_art::{COPPER, COPPER_L, COPPER_S};
@@ -15,7 +16,13 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let t = (world.clock / 5) as f32 / 12.0;
     let mut p = Pen::new(d, t);
     p.tag("weld", 0);
-    if let Some(make) = &k.robot {
+    if let Some(piece) = &k.piece {
+        if k.cutting() {
+            irons_art::sheet(&mut p, k, piece);
+        } else {
+            irons_art::on_it(&mut p, k, piece);
+        }
+    } else if let Some(make) = &k.robot {
         crate::forge_art::close_up(&mut p, k, make);
     } else if k.pan {
         frying_pan(&mut p, t);
@@ -23,7 +30,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
         hood(&mut p);
     }
     watches(&mut p, k, t);
-    seam(&mut p, k);
+    if !k.cutting() {
+        seam(&mut p, k);
+    }
     steam(&mut p, k, t);
     for pass in 0..2 {
         for s in &k.sparks {
@@ -172,6 +181,7 @@ fn watches(p: &mut Pen, k: &Weld, t: f32) {
                 &clipped(&ell(x, 74.0, 88.0, 99.0), &ell(x, -40.0, 130.0, 90.0)),
             );
             let color = match &k.robot {
+                _ if k.piece.is_some() => k.piece.as_ref().map_or(STEEL_S, irons_art::lid),
                 Some(make) => crate::build_art::COATS[make.coat as usize][1],
                 None if k.pan => COPPER_S,
                 None => RED_S,
@@ -222,7 +232,7 @@ fn seam(p: &mut Pen, k: &Weld) {
     p.path(&rim, 10.0, INK);
     p.fill(DEEP, &crack);
     let shine: Vec<Vec2> = up.iter().map(|&q| q - vec2(0.0, 9.0)).collect();
-    let lit = if k.pan || k.robot.is_some() {
+    let lit = if k.pan || k.robot.is_some() || k.piece.is_some() {
         GLOVE
     } else {
         Color::hex(0xf0927b)
@@ -399,7 +409,12 @@ fn gauge(world: &World, p: &mut Pen, k: &Weld) {
     let (x, y, w) = (48.0, 622.0, 290.0);
     p.tag("gauge", 0)
         .sh1(CREAM, 4.0, rr(28.0, y, 330.0, 78.0, 16.0));
-    for (words, u) in [("Gap", 0.08), ("Good", 0.47), ("Burnt", 0.89)] {
+    let marks = if k.cutting() {
+        [("Cold", 0.09), ("Good", 0.47), ("Ragged", 0.88)]
+    } else {
+        [("Gap", 0.08), ("Good", 0.47), ("Burnt", 0.89)]
+    };
+    for (words, u) in marks {
         letters::centered(p.d, Face::Loud, x + w * u, y + 28.0, 16.0, INK, words);
     }
     let (gap, good) = (GAP / 4.3, BURNT / 4.3);
@@ -428,7 +443,11 @@ fn gauge(world: &World, p: &mut Pen, k: &Weld) {
             58.0,
             CREAM,
             8.0,
-            &format!("Welded! {:.0}% clean", k.clean() * 100.0),
+            &format!(
+                "{} {:.0}% clean",
+                if k.cutting() { "Cut out!" } else { "Welded!" },
+                k.clean() * 100.0
+            ),
         );
         let tiles = world.tractor.strength;
         letters::inked(
@@ -439,7 +458,16 @@ fn gauge(world: &World, p: &mut Pen, k: &Weld) {
             30.0,
             CREAM,
             5.0,
-            &if k.robot.is_some() {
+            &if let Some(piece) = &k.piece {
+                match piece.cut {
+                    None => "Now it wants welding on.".into(),
+                    Some(cut) => {
+                        let fit = crate::irons::fits(cut, k.clean()) * 100.0;
+                        let name = piece.iron.name(piece.make.map(|m| m.mover));
+                        format!("{name}: it fits {fit:.0}%.")
+                    }
+                }
+            } else if k.robot.is_some() {
                 let new = world.robots.last();
                 let name = new.and_then(|r| r.made).map_or("It", |make| make.name());
                 let life = new.map_or(0.0, |r| world.lasts(r)) / 60.0;
@@ -460,7 +488,11 @@ fn gauge(world: &World, p: &mut Pen, k: &Weld) {
         );
         return;
     }
-    let words = "Hold {a} and follow the crack with the arrows, or hold the mouse button";
+    let words = if k.cutting() {
+        "Hold {a} and follow the chalk all the way round, with the arrows or the mouse"
+    } else {
+        "Hold {a} and follow the crack with the arrows, or hold the mouse button"
+    };
     let width = letters::width(Face::Plain, words, 23.0) + 40.0;
     p.sh1(CREAM, 3.0, rr(1252.0 - width, 652.0, width, 48.0, 16.0));
     letters::text(p.d, Face::Plain, 1272.0 - width, 684.0, 23.0, INK, words);

@@ -35,6 +35,8 @@ mod ground;
 mod hands;
 mod home;
 mod hud;
+mod irons;
+mod irons_art;
 mod kept;
 mod lab;
 mod lab_art;
@@ -109,10 +111,13 @@ pub use den::{BOLTS, Den, Floor, Foe, Job, Mine, ORES, Way, Work, ores, plan};
 pub use farm::{Chore, Facing, Farmer, Stuck, Tile, Tractor};
 pub use flight::{CROSSING, LANDING, Stars};
 pub use folk_art::Who;
-pub use forge::{CREW, Draft, Forge, MILL, MOST as MOST_BUILT, Told as BenchSays, WELD as WELD_IT};
+pub use forge::{
+    CREW, Draft, Forge, MILL, MOST as MOST_BUILT, SMITH, Told as BenchSays, WELD as WELD_IT,
+};
 pub use forge_art::place as forge_place;
 pub use hands::{Doing, Hand, Pick, Stand, Ways};
 pub use home::{Home, INDOORS};
+pub use irons::{Iron, Smith, WHOSE, fits, worth};
 pub use lab::{
     Bench, EARSHOT, FINDS, JARS, Lab, Odd, Odds, PLACES, Quirk, Quirks, Said, Stroller, germ_in,
 };
@@ -259,6 +264,12 @@ pub struct Tuning {
     pub moths: u32,
     pub moth_light: [f32; 2],
     pub moth_flies: f32,
+    pub iron_prices: [u32; 2],
+    pub iron_room: f32,
+    pub iron_hearts: u32,
+    pub iron_pace: f32,
+    pub iron_hands: f32,
+    pub iron_drive: f32,
     pub brute_speed: f32,
     pub brute_hears: f32,
     pub pull: f32,
@@ -687,6 +698,13 @@ pub enum Event {
     },
     /// The first metal is out of the cave.
     FirstMetal,
+    /// A piece is cut out of the sheet, and then it holds on what it was made for.
+    CutOut {
+        clean: f32,
+    },
+    IronOn {
+        iron: Iron,
+    },
     /// The lake on Biscuit is as full as it ever was.
     LakeFull,
     Cleared,
@@ -1065,6 +1083,8 @@ pub enum Scene {
     Lens,
     /// The robot bench's page.
     Forge,
+    /// Its page of what is made of metal.
+    Smith,
     /// The page a crew is sent from.
     Crew,
     /// The star map: where to fly, and what with.
@@ -1664,8 +1684,27 @@ impl World {
         let was = weld.done;
         weld.step(input, &mut self.rng, self.tuning.torch_speed);
         let clean = weld.clean();
-        let (pan, robot) = (weld.pan, weld.robot.is_some());
-        if was == 0 && weld.done > 0 && robot {
+        let (pan, robot, piece) = (weld.pan, weld.robot.is_some(), weld.piece.clone());
+        if weld.cutting() {
+            if was == 0 && weld.done > 0 {
+                events.push(Event::CutOut { clean });
+            }
+            let goes = weld.done > 25 && (pressed.a || pressed.mouse_left);
+            if weld.done > 80 || goes {
+                weld.join();
+                events.push(Event::WeldBegan);
+            } else if weld.done == 0 && pressed.b {
+                self.weld = None;
+                self.go(Scene::Smith);
+            }
+            return;
+        }
+        if was == 0
+            && weld.done > 0
+            && let Some(piece) = &piece
+        {
+            self.finish_iron(piece, clean, events);
+        } else if was == 0 && weld.done > 0 && robot {
             events.push(Event::Welded { clean });
             self.finish_robot(clean, events);
         } else if was == 0 && weld.done > 0 && pan {
@@ -1690,6 +1729,11 @@ impl World {
         };
         if leave {
             self.weld = None;
+            if piece.is_some() {
+                // the sheet still lies there, and nothing is paid
+                self.go(Scene::Smith);
+                return;
+            }
             if robot && done == 0 {
                 // the parts still lie there
                 self.go(Scene::Forge);
@@ -1796,6 +1840,7 @@ impl Game for World {
             Scene::Lab => self.step_bench(input, events),
             Scene::Lens => self.step_lens(input, events),
             Scene::Forge => self.step_forge(input, events),
+            Scene::Smith => self.step_smith(input, events),
             Scene::Crew => self.step_crew_page(input, events),
             Scene::Sheet => {}
             Scene::Stars => self.step_stars(input, events),
@@ -1926,6 +1971,10 @@ impl Game for World {
                 view::dim_farm(self, d);
                 forge_art::draw(self, d);
             }
+            Scene::Smith => {
+                view::dim_farm(self, d);
+                irons_art::draw(self, d);
+            }
             Scene::Crew => {
                 view::dim_farm(self, d);
                 crew_page::draw(self, d);
@@ -1959,6 +2008,7 @@ impl Game for World {
             Event::Delivered { .. }
                 | Event::PanelClosed { .. }
                 | Event::Welded { .. }
+                | Event::IronOn { .. }
                 | Event::Round
                 | Event::Landed
                 | Event::FirstBox
@@ -2164,6 +2214,8 @@ impl Game for World {
             Event::Gusted { .. } => "gust",
             Event::Puffed { .. } => "puffed",
             Event::FirstMetal => "news",
+            Event::CutOut { .. } => "clang",
+            Event::IronOn { .. } => "welded",
             Event::Crept { .. } => "skitter",
             Event::Bristled { .. } => "snap",
             Event::Dashed { .. } => "dart",

@@ -47,6 +47,7 @@ fn make(body: RobotBody, mover: Mover) -> Make {
         coat: 0,
         name: 0,
         clean: 1.0,
+        irons: [0.0; 3],
     }
 }
 
@@ -536,7 +537,11 @@ fn the_page_is_walked_with_the_arrows() {
             next.push(from.pick);
         }
     }
-    let lost: Vec<usize> = (0..places).filter(|&i| !seen[i]).collect();
+    // the way to what is made of metal is there once there is some
+    assert_eq!(seen[SMITH as usize], world.knows_metal());
+    let lost: Vec<usize> = (0..places)
+        .filter(|&i| !seen[i] && i != SMITH as usize)
+        .collect();
     assert!(lost.is_empty(), "no way leads to {lost:?}");
 }
 
@@ -608,7 +613,7 @@ fn taking_one_apart_loses_nothing() {
     let made = r.made.unwrap();
     let there = |w: &World| w.crates.iter().flatten().sum::<u32>();
     let (crops, drawers) = (there(&world), world.forge.drawers);
-    let place = WELD_IT + 2 + nth;
+    let place = CREW + nth;
     click(&mut world, place);
     assert!(world.robots.iter().any(|o| o.id == r.id), "it asks first");
     let events = click(&mut world, place);
