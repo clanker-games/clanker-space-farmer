@@ -369,8 +369,11 @@ fn the_box_opens_with_enough_in_the_rocket() {
     assert!(!world.forge.open, "the start holds less");
     world.farmer.pos = world.forge_at() + vec2(0.0, 40.0);
     hold(&mut world, Input::NONE, 2);
-    let n = world.tuning.bench_at;
-    assert_eq!(world.chore(), Err(Some(Stuck::Nailed(n))));
+    let [farm, n] = world.tuning.bench_at;
+    assert_eq!(world.chore(), Err(Some(Stuck::Nailed([farm, n]))));
+    assert!(farm == 2 && world.farms() == 1, "not on the first planet");
+    // back from another
+    world.flown = 0b10;
     world.cargo = Crops::pair(world.planet, [n / 2, n - n / 2 - 1]);
     [world.by_hand, world.by_robots] = [n - 1, 0];
     let mut events = hold(&mut world, Input::NONE, 60 * 60);
@@ -674,7 +677,7 @@ fn a_save_keeps_the_bench_and_its_robots() {
 /// as they were, and the box is open if the rocket holds enough.
 #[test]
 fn a_save_from_before_the_bench_loads() {
-    for (start, open) in [("robots", false), ("farm", false), ("meadow", true)] {
+    for start in ["robots", "farm", "meadow"] {
         let mut world = at(start);
         hold(&mut world, Input::NONE, 60 * 5);
         let mut old: Fields = world.save().unwrap().read().unwrap();
@@ -688,7 +691,7 @@ fn a_save_from_before_the_bench_loads() {
         }
         old.insert("robots".into(), Save::of(&robots));
         let mut back = World::load(1, Tuning::default(), &Save::of(&old)).unwrap();
-        assert_eq!(back.forge.open, open, "{start}");
+        assert!(!back.forge.open, "{start}");
         assert_eq!(back.robots.len(), world.robots.len());
         for (a, b) in back.robots.iter().zip(&world.robots) {
             assert_eq!((a.kind, a.order, a.ordered), (b.kind, b.order, b.ordered));

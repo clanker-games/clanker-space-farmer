@@ -129,12 +129,19 @@ impl World {
             out[crop as usize] = n;
             room -= n;
         }
-        // as much of one as of another, and then of whatever there is more of
+        // as much of one as of another, and then of whatever there is more of, but nothing that
+        // the skybean here still wants
         let crops = self.crops();
+        let bean = if self.planet == MAIN {
+            self.bean_lacks()
+        } else {
+            [0; CROPS]
+        };
         let even = room / crops.len() as u32;
         let first = crops[..crops.len() - 1].iter().map(|&crop| (crop, even));
         for (crop, share) in first.chain(crops.iter().rev().map(|&crop| (crop, room))) {
-            let rest = self.stored(crop) - out[crop as usize];
+            let kept = out[crop as usize] + bean[crop as usize];
+            let rest = self.stored(crop).saturating_sub(kept);
             let used: u32 = out.iter().sum();
             let n = rest.min(share).min(self.hold() - used);
             out[crop as usize] += n;
@@ -142,13 +149,19 @@ impl World {
         out
     }
 
-    /// Where one would most likely want to go next: to town, or home from there.
+    /// Where one would most likely want to go next: once the rocket here was filled on to the next
+    /// planet nobody has been on, and else to town, or home from there.
     fn first_choice(&self) -> u32 {
         let main = MAIN;
         if self.quilt.open && !self.been(YOURS) {
             return YOURS;
         }
         let mut open = self.open_planets();
+        if (self.full() || self.has_flown())
+            && let Some(new) = self.open_planets().find(|&p| !self.been(p))
+        {
+            return new;
+        }
         if self.planet != main {
             return main;
         }
@@ -520,10 +533,13 @@ impl World {
         self.sewn = was.sewn;
         // the table comes along, with all that is in its jars
         self.lab = was.lab;
-        self.open_lab();
         // and so does the bench, windmills and all
         self.forge = was.forge;
-        self.open_forge();
+        if self.on_own() {
+            // no rocket is filled here, so nothing is left to wait for
+            self.open_lab();
+            self.open_forge();
+        }
         self.farmer.big_basket = was.farmer.big_basket;
         // the robots come out to the left
         self.farmer.pos = DOOR + vec2(74.0, 40.0);

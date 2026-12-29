@@ -91,6 +91,12 @@ fn farm_events(events: &[Event]) -> Vec<Event> {
 #[test]
 fn the_first_box_comes_and_the_hand_sets_a_piece_down() {
     let mut w = at("robots");
+    let short = w.tuning.box_at - 1;
+    w.cargo = Crops::pair(0, [short, 0]);
+    [w.by_hand, w.by_robots] = [short, 0];
+    assert!(!hold(&mut w, Input::NONE, 2).contains(&Event::FirstBox));
+    w.cargo = Crops::pair(0, [short, 1]);
+    w.by_hand += 1;
     let events = hold(&mut w, Input::NONE, 2);
     assert!(events.contains(&Event::FirstBox));
     press(&mut w, act("decorate"));

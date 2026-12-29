@@ -632,7 +632,7 @@ fn the_rocket_leaves_nobody_behind() {
                 break;
             }
         }
-        assert_eq!(world.planet, 2, "it never left: {:?}", world.scene);
+        assert_eq!(world.planet, 1, "it never left: {:?}", world.scene);
         assert_eq!((world.crew().count(), world.hands().count()), (n, 0));
         assert!(world.crew.out.is_none());
     }

@@ -116,14 +116,14 @@ fn cargo(w: &World, p: &mut Pen) {
             "{left} more wake the {}",
             Kind::WOKEN[w.woken()].name().to_lowercase()
         )
-    } else if w.planet > 0 && !w.farmer.big_basket {
-        let left = w.tuning.big_basket_at.saturating_sub(w.cargo.sum());
+    } else if !w.farmer.big_basket && w.farms() >= w.tuning.big_basket_at[0] {
+        let left = w.tuning.big_basket_at[1].saturating_sub(w.cargo.sum());
         format!("{left} more earn a big basket")
-    } else if !w.farmer.big_can {
-        let left = w.tuning.big_can_at.saturating_sub(w.cargo.sum());
+    } else if !w.farmer.big_can && w.farms() >= w.tuning.big_can_at[0] {
+        let left = w.tuning.big_can_at[1].saturating_sub(w.cargo.sum());
         format!("{left} more earn a big can")
-    } else if !w.knows_then {
-        let left = w.tuning.then_at.saturating_sub(w.cargo.sum());
+    } else if !w.knows_then && w.farms() >= w.tuning.then_at[0] {
+        let left = w.tuning.then_at[1].saturating_sub(w.cargo.sum());
         format!("{left} more teach robots a word")
     } else {
         "Fill the rocket".to_string()
@@ -294,6 +294,17 @@ fn tools(w: &World, p: &mut Pen) {
     );
 }
 
+/// When a box the rocket opens does open.
+fn opens(w: &World, [farm, crops]: [u32; 2]) -> String {
+    let nth = ["first", "second", "third", "fourth", "fifth"];
+    if w.farms() >= farm {
+        format!("at {crops} crops in the rocket")
+    } else {
+        let nth = nth.get(farm as usize - 1).unwrap_or(&"next");
+        format!("on the {nth} planet you farm")
+    }
+}
+
 /// What the buttons do, here and now.
 fn does(w: &World, p: &mut Pen) {
     let crate_name = |c: u32| if c == 0 { "red" } else { "blue" };
@@ -306,8 +317,8 @@ fn does(w: &World, p: &mut Pen) {
             Ok(Chore::Pick(_)) => "{a} Pick".into(),
             Ok(Chore::Plant(_)) => format!("{{a}} Plant {}", w.in_hand().name(w.farmer.seed)),
             Ok(Chore::Lab) => "{a} Use the biology table".into(),
-            Err(Some(Stuck::Shut(n))) => {
-                format!("Something in there blinks. It opens at {n} crops in the rocket")
+            Err(Some(Stuck::Shut(at))) => {
+                format!("Something in there blinks. It opens {}", opens(w, at))
             }
             Ok(Chore::Forge) => "{a} Build a robot".into(),
             Ok(Chore::Sew) => "{a} Lay the patches as you like".into(),
@@ -321,8 +332,8 @@ fn does(w: &World, p: &mut Pen) {
             Err(Some(Stuck::NoCrew)) => {
                 "A bell to call a cave crew with. Build a robot first".into()
             }
-            Err(Some(Stuck::Nailed(n))) => {
-                format!("Something in there clanks. It opens at {n} crops in the rocket")
+            Err(Some(Stuck::Nailed(at))) => {
+                format!("Something in there clanks. It opens {}", opens(w, at))
             }
             Ok(Chore::Water(_)) => "{a} Water".into(),
             Ok(Chore::Fill(_)) => "{a} Fill your can".into(),

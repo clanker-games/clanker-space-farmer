@@ -8,8 +8,8 @@ One tiny planet, about fifteen minutes, one question: is it fun to watch the rob
 - Two crops, after two old pixel crops of the owner's own: gold melons and droopberries.
 - One button does the chore at hand: plant, water, pick, fill the can, tip the basket. The other swaps the seed.
 - A waterer, a picker, a planter and a hauler wake as the rocket fills. Each has one order.
-- The word "then", once 150 crops are in the rocket: one more blank in each order, for where a robot goes on when its first place wants nothing.
-- A big can, once a hundred crops are in the rocket: it waters twelve tiles, not six. The owner, playing, wanted one by the end.
+- The word "then", on the second planet: one more blank in each order, for where a robot goes on when its first place wants nothing.
+- A big can, once 140 crops are in the rocket: it waters twelve tiles, not six. The owner, playing, wanted one by the end.
 - The weld: a clean one plows more tiles before the tractor cracks again.
 - The rocket takes 120 of each crop. Launching it opens the way to the other planets (see "Five planets").
 
@@ -41,7 +41,7 @@ A waterer told "then" waters its two fields in turns, a canful each: one robot n
 
 The end card never begins a new game, since that would save over the farm: it flies on or goes back to the farm, and the menu's New game takes a slot of its own.
 
-It takes 160 of each, and a big basket comes at 80 crops.
+It takes 160 of each. The robot bench opens here at 40 crops, and at 200 the robots learn the word "then".
 
 ## Five planets
 
@@ -313,13 +313,13 @@ Played by the bot: a careful farmer alone clears the works in about a minute wit
 
 The game's one big project, for whoever has been on all five planets. There was nothing after the fifth but more of the same, so this asks for all that the farmer has by then at once: crops of all five farms, robots, pups on their routes, a torch and the neighbors. Nothing else in the game waits for it, and a farm that never starts it plays as it did, to the step.
 
-- Dash leaves a parcel with one bean, as big as a melon, on a plot on Roundabout. Planted, it grows five times. Each growth wants both crops of every farm: 100, 230, 340, 440 and 600 of them, 1710 in all. That is one table, `bean` in tuning.toml, and the numbers are to be raised once farms are larger.
+- Dash leaves a parcel with one bean, as big as a melon, on a plot on Roundabout. Planted, it grows five times. Each growth wants both crops of every farm: 200, 430, 480, 530 and 550 of them, 2190 in all. That is one table, `bean` in tuning.toml. It was 1710 until the farms grew, and a growth somebody had begun by then keeps its old numbers (`Bean::asks`).
 - The farmer gives it all there is with one press. Robots with nothing to do carry armfuls from the store on their heads, also while the farmer is on another planet. A pup told to carry "whatever is asked for" brings Roundabout what the bean lacks. What a neighbor there wants for a favor is left in the store.
 - Full, it needs an iron hoop to grow in, welded by the farmer or by a repair robot. A poor weld holds as well, with a plaster on it. Then it shoots up.
 - Each growth has one of the neighbors to look after it, who stands by it, talks about it and has a present: Dash a fourth rocket pup, Gasket two lanterns that are light for two more robots, Burr pods so that every pup carries ten more, Blip two lanterns more, and Crumb the last one before it flowers.
 - At the end it flowers up in space with everybody on its leaves, and every crop on every farm grows a quarter faster in its light. One seed flies off among the stars. It comes to rest, and swells up into the last planet, the next section.
 
-How long it takes: a farm with four robots brings in about twenty crops a minute, so the 320 to 360 crops asked of each farm are sixteen to eighteen minutes of farming if every farm has a crew of its own, and longer with twelve robots shared by all five. No person has played it.
+How long it takes: about nine minutes for a player with large farms and many robots, nineteen for one who does only what is asked, and half an hour for a slow one with five robots, all of them code (see "The pace of it"). No person has played it.
 
 ## The last planet
 
@@ -347,7 +347,7 @@ Between 240 and 480 plants it is the same to a millisecond or two, since no more
 
 The owner asked for a "biology" table to modify crops, and that some quests could have it as an option. Everything else here is a proposal; the numbers are at the end of `tuning.toml`.
 
-- A box stands by the rocket and opens once 60 crops are in it: by then the player knows what a plain crop does. The table comes along to the second planet.
+- A box stands by the rocket and opens on the third planet you farm, at 120 crops: by then the player knows what a plain crop does. The table comes along on every flight.
 - A crop can have two quirks at a time out of six. Changing them is free, nothing planted is lost by it, and no crop is ever worse off. What grows keeps the quirks it was planted with, and so does what it seeds.
 
 | Quirk | What it does in the field | What it does in a pie | Where it comes from |
@@ -370,7 +370,7 @@ Four robots alone, in eight minutes: 117 plain melons, 168 big ones, 171 hasty, 
 
 The owner chose "robots from parts": pick a body, a way to move and a tool, and weld them together. Everything else here is a proposal; the numbers are under "Robots built from parts" in `tuning.toml`.
 
-- A box stands past the tractor and opens once 90 crops are in the rocket. In it are parts for three robots. After that a part costs 2 to 5 cogs, so cogs from favors, the stall and the board turn into robots.
+- A box stands past the tractor and opens on the second planet you farm, at 40 crops. In it are parts for three robots. After that a part costs 2 to 5 cogs, so cogs from favors, the stall and the board turn into robots.
 - A robot is three parts, and each is good for something else:
 
 | Part | What it changes |
@@ -418,7 +418,7 @@ The owner liked how Slime Rancher's drones are told what to do, asked for some c
 - A chip goes into one robot. It is fitted on the page with the orders, in one of two sockets beside the robot's picture, in one press.
   - **A maybe chip** adds "only when" to its sentence.
   - **An also chip** adds a second sentence, "Otherwise, ...", for when the first wants nothing. A waterer is never done with a growing field, so its second begins "With the next can, ..." and it takes the two in turns.
-- The box comes with 40 crops in the rocket on any farm, once the rocket has flown somewhere. Two maybe chips and one also chip lie in it. After that they cost 3 and 6 cogs. A robot taken apart gives its chips back, and they fly along with whoever has them.
+- The box comes on the fourth planet you farm, with 140 crops in its rocket. Two maybe chips and one also chip lie in it. After that they cost 3 and 6 cogs. A robot taken apart gives its chips back, and they fly along with whoever has them.
 - What a robot can be told to wait for:
 
 | "Only when" | Who | What for |
@@ -467,7 +467,7 @@ The owner asked for decorations. What they are, how they are earned and what the
 - E, or the right shoulder of a gamepad, opens a tray of six sets and gives you a glove to place with, by keys or by mouse. Pieces can be turned, painted in one of five colors, moved and put away, and nothing placed is ever lost. Fences and paths join up, and are laid in a run with the button held. Flags are strung between two poles that stand near.
 - The farm goes on while you decorate. No piece is solid: the farmer and the robots hop over low ones and tall ones lean out of the way, so nobody can be walled in, and the farm brings in the same with or without them.
 - A piece can stand anywhere but in a bed or a pond, before a door, the rocket's hopper, a crate or the cave, or where the tractor waits.
-- A first box comes free after 34 crops: six pickets, six pieces of paving, two flower boxes, a bench and a lantern.
+- A first box comes free after 80 crops: six pickets, six pieces of paving, two flower boxes, a bench and a lantern.
 
 | Set | Pieces | Paid with |
 |---|---|---|
@@ -485,6 +485,46 @@ One planet holds 300 pieces, and one screen as many as can be drawn in good time
 ## How long it takes
 
 A bot that never hesitates fills the rocket in about ten minutes, one that rests a quarter of the time in about eleven, and by hand alone, without robots or tractor, in about fifteen. Once all four robots are awake they can fill it alone. No person's time is known yet.
+
+## The pace of it
+
+What good looks like, written down before anything was changed. It is a proposal, and the owner's to change:
+
+- An hour and a quarter to two hours from the first field to the last planet, for whoever does what the game asks next.
+- Each planet is a chapter of ten to fifteen minutes, and brings something that was not there before.
+- The first planet teaches the farm, the four robots, the tractor and the cave, and leaves the rest for later. Never more than two or three new things to learn at a time.
+- No ten minutes on a planet without anything new.
+- Each growth of the skybean takes longer than the one before, and all of it a quarter to half an hour.
+
+Four players made of code go through the whole game by its buttons (`tests/common/whole.rs`), and `tests/pacing.rs` times them. None of them is a person. They know where everything is, take no wrong turn, plan their orders well and never get bored. What is slow about people is put in by hand: how much of the time their hands rest, how long they read a page the first time, how soon they look at their orders again. So the minutes are good for telling one stage from another and before from after, and a person will take longer.
+
+| Player | What they do | Before | After |
+|---|---|---|---|
+| straight | what the game asks for next, half of the ground plowed, three robots built | 61 min | 71 min |
+| curious | everything: favors, caves, the table, all the ground, robots as there is light | 89 min | 83 min |
+| slow | hands that rest half of the time, orders looked at every four minutes, one robot built | 92 min | 106 min |
+| hopper | flies on as soon as it can, and fills only the first rocket before the bean | 54 min | 65 min |
+
+The middle of five games each. By stage, before and after, in minutes:
+
+| | Pebble | Cushion | Roundabout | Biscuit | Nightcap | the skybean |
+|---|---|---|---|---|---|---|
+| straight | 9.3, 10.8 | 6.8, 8.2 | 10.0, 10.0 | 10.2, 10.7 | 12.1, 12.6 | 11.9, 19.3 |
+| curious | 25.5, 21.6 | 14.1, 14.0 | 17.6, 13.5 | 10.5, 9.7 | 13.8, 12.7 | 6.6, 8.5 |
+| slow | 15.0, 16.8 | 8.8, 11.4 | 14.8, 16.3 | 13.3, 15.2 | 18.2, 18.5 | 19.7, 26.1 |
+
+What stood out, and what was done:
+
+- **Pebble taught nearly everything.** Thirteen to sixteen new things came there, up to nine of them within three minutes; now it is nine or ten, and at most five. The robot bench and the word "then" now wait for the second planet, the biology table for the third, the chips for the fourth and the big basket for the fifth, and the four robots wake a little farther apart. What comes when is a pair of numbers in tuning.toml: on which planet of the farmer's, in the order they are found, and at how many crops in its rocket.
+- **After that came long stretches with nothing new.** The longest was 12 minutes for the straight player, 13 for the curious one and 17 for the slow one; now it is 9, 8 and 12. The same change fills most of them, and the star map now points at the next planet nobody has been on, Cushion before Roundabout, so the largest farm, the town and fields of one's own no longer come at once.
+- **The skybean was over before it had begun.** Its first three growths together took two to six minutes, since the stores of five filled rockets held nearly all of it. It asks for 2190 crops, not 1710, and more evenly. A busy farm is still done with it in under nine minutes, less than what good looks like. Raising it further hardly changed that, and made it a drag for the slow player, whose last growth went past twenty minutes.
+
+What did not stand out: farms of 200 plants do not fill a rocket twice as fast for these players. With four to seven robots it is hands that are short, not ground, so the goals are as they were.
+
+Left as they are, for the owner to choose:
+
+- One full rocket opens all five planets, and the skybean only asks that you have been on each. So whoever flies straight on has it after a quarter of an hour, and never has to fill another rocket. Opening the planets one by one would change that, and the going back and forth.
+- A slow player still has stretches of about ten minutes with nothing new on Biscuit and Nightcap, and one of about twelve while the skybean grows for the last time.
 
 ## For later
 

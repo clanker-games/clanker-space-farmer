@@ -50,7 +50,19 @@ pub struct Bean {
     pub carried: u32,
     /// The farmer has seen it open.
     pub seen: bool,
+    /// What the growth under way wants from each planet, where that is not what the tuning says:
+    /// it keeps the numbers it began with when they change between two releases.
+    pub asks: Option<[u32; WILD]>,
 }
+
+/// What the growths wanted before a save told it.
+const ONCE: [[u32; WILD]; GROWTHS] = [
+    [10; WILD],
+    [20, 35, 20, 20, 20],
+    [30, 30, 30, 50, 30],
+    [40, 40, 40, 40, 60],
+    [60; WILD],
+];
 
 impl Default for Bean {
     fn default() -> Bean {
@@ -63,6 +75,7 @@ impl Default for Bean {
             helped: true,
             carried: 0,
             seen: false,
+            asks: None,
         }
     }
 }
@@ -98,13 +111,34 @@ impl World {
         let bean = &self.bean;
         let mut out = [0; CROPS];
         if bean.planted
-            && let Some(row) = self.tuning.bean.get(bean.grown as usize)
+            && let Some(row) = (bean.asks.as_ref()).or(self.tuning.bean.get(bean.grown as usize))
         {
             for crop in Crop::ALL {
                 out[crop as usize] = row[crop.planet()];
             }
         }
         out
+    }
+
+    /// The bean for a save, with what the growth under way wants.
+    pub(crate) fn bean_kept(&self) -> Bean {
+        let row = self.tuning.bean.get(self.bean.grown as usize);
+        Bean {
+            asks: (self.bean.asks).or(row.filter(|_| self.bean.planted).copied()),
+            ..self.bean
+        }
+    }
+
+    /// The bean out of a save. A growth somebody has begun to feed goes on as it began.
+    pub(crate) fn take_bean(&mut self, bean: Bean) {
+        let n = bean.grown as usize;
+        let began = bean.planted && n < GROWTHS;
+        let asks = (bean.asks).or(ONCE.get(n).copied()).filter(|_| began);
+        let now = self.tuning.bean.get(n).copied();
+        self.bean = Bean {
+            asks: asks.filter(|_| asks != now),
+            ..bean
+        };
     }
 
     /// And how many of each it still lacks.
@@ -364,6 +398,7 @@ impl World {
         bean.hoops[bean.grown as usize] = clean.clamp(0.01, 1.0);
         bean.grown += 1;
         bean.given = [0; CROPS];
+        bean.asks = None;
         self.bean_since = 0.0;
         let n = bean.grown;
         if let Some(at) = self.bean_at() {

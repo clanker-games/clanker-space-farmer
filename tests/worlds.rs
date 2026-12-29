@@ -289,7 +289,6 @@ fn a_load_goes_from_store_to_store() {
     world.store = [90, 33, 0, 0, 0, 0, 0, 0, 0, 0];
     map_open(&mut world);
     let load = world.stars.as_ref().unwrap().load;
-    let had = [Crop::Melon, Crop::Berry].map(|c| world.left(2).unwrap().stored(c));
     assert_eq!(load.iter().sum::<u32>(), world.hold());
     // fewer melons, then more berries, and no more than there is room for
     press(&mut world, DOWN);
@@ -301,6 +300,7 @@ fn a_load_goes_from_store_to_store() {
         press(&mut world, RIGHT);
     }
     let s = world.stars.clone().unwrap();
+    let had = [Crop::Melon, Crop::Berry].map(|c| world.left(s.to).map_or(0, |l| l.stored(c)));
     assert_eq!(s.load[0], load[0] - 15);
     assert!(s.load.iter().sum::<u32>() <= world.hold());
     assert!(s.load[1] > load[1]);

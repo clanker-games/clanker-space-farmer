@@ -12,11 +12,13 @@ v0.3, dated today, and commits nothing. -->
 ## Gameplay
 
 - The first farm: plant, water and pick two crops on a planet you can walk all the way round.
+- New things come one planet at a time. The first is for your robots, the tractor and the cave, and each planet after it has something new for you while you fill its rocket.
+- With a rocket full, the star map points at the next planet you have not seen: first little Cushion, then Roundabout with the town.
 - Four robots wake as the rocket fills, and each takes an order you write by filling in a sentence.
-- Later still the robots learn the word "then": tell each one where to go on once its first job is done.
-- Robots take chips now. A maybe chip adds "only when" to an order: only when a crate is half full, when the rocket is short of a crop, when it is dark, or when you are away. An also chip adds a whole second order for when the first is done. Three chips come in a box once your rocket has flown somewhere, and more cost a few cogs each.
+- On your second planet the robots learn the word "then": tell each one where to go on once its first job is done.
+- Robots take chips now. A maybe chip adds "only when" to an order: only when a crate is half full, when the rocket is short of a crop, when it is dark, or when you are away. An also chip adds a whole second order for when the first is done. Three chips come in a box on the fourth planet you farm, and more cost a few cogs each.
 - With both, one planter keeps your two crops level by itself: "Plant pinkroots, only when the rocket is short of pinkroots. Otherwise, plant bellvines."
-- Late in the game the rocket gives you a big gold watering can, which waters twice as many tiles before it runs dry.
+- Before you leave the first planet the rocket gives you a big gold watering can, which waters twice as many tiles before it runs dry.
 - Busy fields are easy to read. A ripe crop shines out from the ones still growing, robots pass behind it, and crops lean out to look past whoever stands before them.
 - Lamps by a row hang their heads low, and nothing tall stands before a crop. The windmill on Roundabout is behind the long row now.
 - Weld the cracked tractor, and plow a furrow that meets its own start.
@@ -44,7 +46,7 @@ v0.3, dated today, and commits nothing. -->
 - A home of your own on each planet, under a big hat. Decorate each its own way, and pick the paper and the floor.
 - Things to find on the way: a windmill, a robot fast asleep, a lake with ducks, a giant kettle, singing stones, a stone arch, a boat on a dry lake, a hill asleep in a nightcap and more.
 - Cushion is laid out its own way. Bellvines there grow back after a picking, pinkroots never need water, and your robots want new orders for both.
-- A big basket is waiting on whichever planet you fill next.
+- A big basket is waiting on the fifth planet you farm.
 - There is a town on the largest planet, and neighbors on every one: Auntie Crumb bakes, Burr mends and sells, Dash brings the mail, Gasket is retired, and Blip lives in a melon.
 - They ask for favors, thirty four in all on five planets, and pay in cogs. Burr's shelf has springy boots, good grease, strong rods, crate boards and a blue ribbon.
 - The town has days now, a little over three minutes each, and they stand still while you're away. Everybody has rounds of their own: they open shop, call on each other, sit in the sun, and drop by your farm once they know you.
@@ -79,11 +81,11 @@ v0.3, dated today, and commits nothing. -->
 - There is a hole where the brute slept. Two more floors lie under each cave, with new shells that roll at you, ten more extractors to set up, and his bed.
 - Robots that have had enough see stars, walk home and want some oil. Nothing is ever lost, and what they cleared stays clear.
 - A crew fetches the ore, too, again and again if you like. A great deal of it does more for the robots than the first dozen did.
-- A biology table for your crops. Its box opens once 60 crops are in the rocket. Look at a drop under the microscope, catch three of the right germs, and that kind of crop has a new quirk for good.
+- A biology table for your crops. Its box opens on the third planet you farm. Look at a drop under the microscope, catch three of the right germs, and that kind of crop has a new quirk for good.
 - Six quirks, two at a time: big crops count for two, hasty ones shoot up, thrifty ones hardly drink, glowing ones light up the night, singing ones hurry your robots along, and strolling ones walk to the crate by themselves. Four of the six are hidden in the odd things in your pocket.
 - Quirky seed goes in your hand, or in a robot's orders. Pies take after their filling, the market stall pays for the quirk everybody talks about, and a row of singing crops plays whatever tune you plant.
 - Seven favors can be done another way with a quirky crop, and Blip has a new one to ask: something weird.
-- Build robots of your own. The box past the tractor opens once 90 crops are in the rocket: pick one of three bodies, one of four ways to move and one of six tools, and weld them together.
+- Build robots of your own. The box past the tractor opens on the second planet you farm: pick one of three bodies, one of four ways to move and one of six tools, and weld them together.
 - No mix is best at everything. Barrels carry the most, thimbles are quick, a wheel is fast on open ground, a spring is quick at its job, and a balloon goes straight over everything.
 - A new job for a robot: with the oil can it keeps the others oiled, so you don't have to.
 - And a sixth tool, the torch: a repair robot. It takes over each kind of weld that you have done well once, and welds as cleanly as your best. It closes the crack in the tractor, goes over your poorer welds on other robots, and builds what you leave to it at the bench.

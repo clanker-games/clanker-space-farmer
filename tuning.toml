@@ -18,11 +18,11 @@ pup_until = [40, 80, 160]  # how many of a crop one can be told to stop at
 # The skybean, for whoever has been on all five planets. It grows five times, and a row is what it
 # wants for each: so many of either crop from Pebble, Cushion, Roundabout, Biscuit and Nightcap.
 bean = [
-  [10, 10, 10, 10, 10],
-  [20, 35, 20, 20, 20],
-  [30, 30, 30, 50, 30],
-  [40, 40, 40, 40, 60],
-  [60, 60, 60, 60, 60],
+  [20, 20, 20, 20, 20],
+  [40, 55, 40, 40, 40],
+  [45, 45, 45, 60, 45],
+  [50, 50, 50, 50, 65],
+  [55, 55, 55, 55, 55],
 ]
 bean_lights = [2, 2]       # lights for robots of parts it brings with its second growth and its fourth
 bean_pods = 10             # how many crops more a pup carries from its third growth on
@@ -31,20 +31,21 @@ flower = 1.25              # how many times as fast every crop grows once it is 
 patch_picks = 10           # so many more of one planet's crops than of others give a patch that planet's ground
 own_ground = 1.15          # how many times as fast a crop grows there on the ground it comes from
 # How many crops in the rocket wake the waterer, the picker, the planter and the hauler.
-wakes = [8, 24, 45, 70]
+wakes = [8, 30, 60, 100]
 
-# How many crops in the rocket teach the robots the word "then": a second place to work.
-then_at = 150
+# On which planet of yours, and with how many crops in the rocket, the robots learn the word
+# "then": a second place to work.
+then_at = [2, 200]
 
 # The farmer.
 walk_speed = 185.0         # pixels a second; a tile is 48
 chore = 0.32               # seconds a chore by hand takes
 can = 6                    # tiles a can waters
 big_can = 12               # tiles the big can waters
-big_can_at = 100           # how many crops in the rocket earn the big can; the last robot wakes at 70
+big_can_at = [1, 140]      # on which planet of yours, and with how many crops in the rocket, you earn it
 basket = 8                 # crops the farmer carries
 big_basket = 16            # crops the big basket carries
-big_basket_at = 80         # how many crops in the rocket earn it, on any planet but the first
+big_basket_at = [5, 150]   # on which planet of yours, and with how many crops in the rocket, you earn it
 
 # Crops.
 stage = 9.0                # seconds a crop needs, wet, for each of its four stages
@@ -88,7 +89,7 @@ robot_life = 260.0         # seconds of walking until a robot is worn out
 wear_slows = 0.45          # how much slower a worn out robot is; it never stops
 
 # Robots built from parts, at the bench. Three numbers are for the thimble, the tin and the barrel.
-bench_at = 90              # how many crops in the rocket open its box
+bench_at = [2, 40]         # on which planet of yours, and with how many crops in the rocket, its box opens
 power = [3, 3, 5, 4, 4, 5] # robots of parts each planet has light for
 mill_lights = [1, 1, 3, 2, 2, 3] # and how many more each windmill gives light for
 mills = [10, 14, 18, 24, 30] # cogs for each windmill, which comes along from planet to planet
@@ -121,12 +122,12 @@ post_pay = 2               # cogs for one mended without a gap or a burn
 pan_jar = 30               # cogs that wait for the farmer on a farm they left
 
 # Chips for a robot's orders: the first adds "only when", the second a whole second order.
-chips_at = 40              # how many crops in the rocket bring the box, once it has flown somewhere
+chips_at = [4, 140]        # on which planet of yours, and with how many crops in the rocket, the box comes
 chips = [2, 1]             # how many of each lie in it
 chip_prices = [3, 6]       # cogs for each more
 
 # Decorations.
-box_at = 34                # how many crops in the rocket bring the first box of them
+box_at = 80                # how many crops in the rocket bring the first box of them
 
 # The tractor.
 own = [0, 0, 184, 100, 108, 480]  # tiles it plows for fields of your own on each planet, beside the beds and the long row
@@ -231,7 +232,7 @@ hook_holds = 0.9           # seconds a crate hook keeps his claws in the ground
 pockets = 3                # ore a robot without crate hooks carries; with them as much as crops
 
 # The biology table, and the quirks it gives crops.
-lab_at = 60                # how many crops in the rocket open its box
+lab_at = [3, 120]          # on which planet of yours, and with how many crops in the rocket, its box opens
 dropper_speed = 330.0      # how fast the arrow keys move the dropper under the lens
 big_slow = 1.4             # how much longer a big crop needs for each stage; it counts for two
 hasty = 1.7                # how many times as fast a hasty one grows

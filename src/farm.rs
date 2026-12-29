@@ -328,9 +328,9 @@ pub enum Stuck {
     /// Nobody goes into the cave with empty hands.
     NoWrench,
     /// The table's box is shut until the rocket holds this many crops.
-    Shut(u32),
+    Shut([u32; 2]),
     /// The robot bench, before so many crops.
-    Nailed(u32),
+    Nailed([u32; 2]),
     /// Nobody was built yet who would come at the bell.
     NoCrew,
     /// There is nothing yet to put about the room.
@@ -698,6 +698,18 @@ impl World {
         self.farmer.can = self.can_room();
     }
 
+    /// Planets the farmer has been on, this one too.
+    pub fn farms(&self) -> u32 {
+        let filled = (self.flown & !(1 << self.planet)).count_ones();
+        filled.max(self.away.len() as u32) + 1
+    }
+
+    /// Whether something the rocket brings is due: on which planet of the farmer's, counted as
+    /// they were found, and with how many crops in the rocket.
+    pub(crate) fn due(&self, [farm, crops]: [u32; 2]) -> bool {
+        self.farms() >= farm && self.cargo.sum() >= crops
+    }
+
     /// Crops into the rocket.
     pub fn deliver(&mut self, load: Crops, by_hand: bool, from: Vec2, events: &mut Vec<Event>) {
         if self.afar {
@@ -727,11 +739,11 @@ impl World {
             self.wake(kind);
             events.push(Event::Woke { kind });
         }
-        if !self.lab.open && self.cargo.sum() >= self.tuning.lab_at {
+        if !self.lab.open && self.due(self.tuning.lab_at) {
             self.open_lab();
             events.push(Event::LabOpened);
         }
-        if !self.forge.open && self.cargo.sum() >= self.tuning.bench_at {
+        if !self.forge.open && self.due(self.tuning.bench_at) {
             self.open_forge();
             events.push(Event::ForgeOpened);
         }
@@ -739,20 +751,17 @@ impl World {
             self.open_chips();
             events.push(Event::ChipsCame);
         }
-        if !self.farmer.big_can && self.cargo.sum() >= self.tuning.big_can_at {
+        if !self.farmer.big_can && self.due(self.tuning.big_can_at) {
             self.give_big_can();
             self.stars(self.farmer.pos + vec2(0.0, -44.0), 7, 0.0);
             events.push(Event::BigCan);
         }
-        if self.planet > 0
-            && !self.farmer.big_basket
-            && self.cargo.sum() >= self.tuning.big_basket_at
-        {
+        if !self.farmer.big_basket && self.due(self.tuning.big_basket_at) {
             self.farmer.big_basket = true;
             self.stars(self.farmer.pos + vec2(0.0, -44.0), 7, 0.0);
             events.push(Event::BigBasket);
         }
-        if !self.knows_then && self.cargo.sum() >= self.tuning.then_at {
+        if !self.knows_then && self.due(self.tuning.then_at) {
             self.learn_then();
             for r in &mut self.robots {
                 r.glad = 0.0;

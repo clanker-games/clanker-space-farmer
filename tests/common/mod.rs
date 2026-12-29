@@ -4,6 +4,8 @@
 use engine::prelude::*;
 use space_farmer::*;
 
+pub mod whole;
+
 /// What it wants each robot told, in the order they wake.
 pub struct Bot {
     pub orders: [Order; 4],
@@ -32,6 +34,8 @@ pub struct Bot {
     pub waits: bool,
     /// It goes on down the holes, as deep as there is.
     pub deep: bool,
+    /// It has seen enough of the cave, and goes up and out.
+    pub homeward: bool,
     /// The robots it builds, one after another, and what each is told.
     pub builds: Vec<(RobotBody, Mover, Kind, Order)>,
     beat: u64,
@@ -77,6 +81,7 @@ impl Bot {
             leaves: false,
             waits: false,
             deep: false,
+            homeward: false,
             builds: Vec::new(),
             beat: 0,
             was: Vec2::ZERO,
@@ -197,38 +202,43 @@ impl Bot {
             Scene::Cave => self.cave(w, tap),
             Scene::Farm => {
                 let input = self.farm(w, tap);
-                // up against something: a few steps down and it goes round
-                if self.beat.is_multiple_of(40) {
-                    let walks = input.axis_x() != 0.0 || input.axis_y() != 0.0;
-                    if walks && self.was.distance(w.farmer.pos) < 12.0 {
-                        self.round_it = 45;
-                        // the way back up to here is no standing still
-                        self.was = vec2(-1000.0, 0.0);
-                    } else {
-                        self.was = w.farmer.pos;
-                    }
-                }
-                // a door holds whoever walks up to it: a step to the side leads round the house
-                if matches!(w.chore(), Ok(Chore::GoIn(_))) && input.up && !input.a {
-                    self.sidle = if w.planet == 2 { 48 } else { 30 };
-                }
-                if self.sidle > 0 {
-                    self.sidle -= 1;
-                    return Input {
-                        right: true,
-                        ..Input::NONE
-                    };
-                }
-                if self.round_it > 0 {
-                    self.round_it -= 1;
-                    return Input {
-                        down: true,
-                        ..Input::NONE
-                    };
-                }
-                input
+                self.round_things(w, input)
             }
         }
+    }
+
+    /// The same way, but round whatever holds it up.
+    fn round_things(&mut self, w: &World, input: Input) -> Input {
+        // up against something: a few steps down and it goes round
+        if self.beat.is_multiple_of(40) {
+            let walks = input.axis_x() != 0.0 || input.axis_y() != 0.0;
+            if walks && self.was.distance(w.farmer.pos) < 12.0 {
+                self.round_it = 45;
+                // the way back up to here is no standing still
+                self.was = vec2(-1000.0, 0.0);
+            } else {
+                self.was = w.farmer.pos;
+            }
+        }
+        // a door holds whoever walks up to it: a step to the side leads round the house
+        if matches!(w.chore(), Ok(Chore::GoIn(_))) && input.up && !input.a {
+            self.sidle = if w.planet == 2 { 48 } else { 30 };
+        }
+        if self.sidle > 0 {
+            self.sidle -= 1;
+            return Input {
+                right: true,
+                ..Input::NONE
+            };
+        }
+        if self.round_it > 0 {
+            self.round_it -= 1;
+            return Input {
+                down: true,
+                ..Input::NONE
+            };
+        }
+        input
     }
 
     fn fill_in(&self, w: &World, tap: bool) -> Input {
@@ -566,8 +576,17 @@ impl Bot {
                         .iter()
                         .any(|r| r.kind == kind && r.ordered && r.order.in_field(field_of(i)))
             };
+            // a neighbor waits for something odd, and a robot would take it to the rocket
+            let odd = self.neighbor
+                && !tile.quirks.is_none()
+                && w.town.told(Ask::Weird).stage == Stage::Taken
+                && w.farmer.odds.all() == 0;
             let cost = if tile.ripe().is_some() {
-                if cared(Kind::Picker) { 400.0 } else { 0.0 }
+                if cared(Kind::Picker) && !odd {
+                    400.0
+                } else {
+                    0.0
+                }
             } else if tile.crop.is_none() {
                 if asked.is_none() && cared(Kind::Planter) {
                     400.0
@@ -936,6 +955,9 @@ impl Bot {
         }
         if !w.mine.clear(den.floor) || den.foe.is_some() {
             return Input::NONE;
+        }
+        if self.homeward {
+            return self.out(w);
         }
         // the nearest ore with something to do
         let spots = ores(plan);

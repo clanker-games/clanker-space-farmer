@@ -46,11 +46,9 @@ impl crate::Robot {
 }
 
 impl World {
-    /// Whether the box is due: the rocket has been somewhere, and enough lies in this one.
+    /// Whether the box is due: enough planets were found, and enough lies in this rocket.
     pub(crate) fn chips_due(&self) -> bool {
-        !self.forge.chips.open
-            && (self.planet > 0 || self.has_flown())
-            && self.cargo.sum() >= self.tuning.chips_at
+        !self.forge.chips.open && self.due(self.tuning.chips_at)
     }
 
     pub(crate) fn open_chips(&mut self) {

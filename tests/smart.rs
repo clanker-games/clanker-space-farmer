@@ -438,6 +438,12 @@ fn the_box_comes_once_the_rocket_has_flown() {
         },
     );
     assert!(!world.forge.chips.open);
+    // back from two more, with enough in this rocket but for the next few crops
+    let [farm, n] = world.tuning.chips_at;
+    world.flown = 0b1101;
+    assert_eq!(world.farms(), farm);
+    world.cargo = Crops::pair(world.planet, [n / 2, n - n / 2 - 1]);
+    (world.by_hand, world.by_robots) = (0, n - 1);
     events.clear();
     for _ in 0..60 * 20 {
         world.step(&Input::NONE, &mut events);
@@ -665,6 +671,11 @@ fn a_save_from_before_chips_opens_as_it_was() {
     assert!(n >= 8 && n == world.everybody().count(), "{n}");
     assert_eq!(world.forge.chips, Chips::default());
     world.farmer.pos = DOOR + vec2(74.0, 40.0);
+    let n = world.tuning.chips_at[1];
+    let more = n.saturating_sub(world.cargo.sum());
+    let has = world.cargo.of(world.planet);
+    world.cargo = Crops::pair(world.planet, [has[0] + more, has[1]]);
+    world.by_hand += more;
     run(&mut world, 60);
     assert_eq!(world.forge.chips.spare, world.tuning.chips);
     assert!(

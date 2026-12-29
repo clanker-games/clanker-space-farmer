@@ -138,14 +138,17 @@ fn the_box_opens_once_the_rocket_holds_enough() {
     let mut world = at("farm");
     world.robots.clear();
     world.lab = Lab::default();
-    world.cargo = Crops::pair(world.planet, [world.tuning.lab_at - 1, 0]);
+    // back on Pebble from two others: the third planet of the farmer's opens it
+    world.flown = 0b110;
+    assert_eq!(world.farms(), world.tuning.lab_at[0]);
+    world.cargo = Crops::pair(world.planet, [world.tuning.lab_at[1] - 1, 0]);
     world.by_robots = world.cargo.of(world.planet)[0];
     world.farmer.pos = world.table().unwrap() + vec2(0.0, 30.0);
     world.farmer.facing = Facing::Up;
     hold(&mut world, Input::NONE, 1);
     let shut = world.tuning.lab_at;
     assert_eq!(world.chore(), Err(Some(Stuck::Shut(shut))));
-    assert_eq!(world.deals().len(), 5);
+    assert_eq!(world.deals().len(), 6);
     world.farmer.basket = Crops::pair(world.planet, [1, 0]);
     world.farmer.pos = HOPPER + vec2(0.0, 30.0);
     hold(&mut world, Input::NONE, 1);
@@ -153,7 +156,7 @@ fn the_box_opens_once_the_rocket_holds_enough() {
     let events = hold(&mut world, A, 60);
     assert!(events.contains(&Event::LabOpened), "{events:?}");
     assert_eq!(world.lab.known, Quirks::of(&[Quirk::Big, Quirk::Hasty]));
-    assert_eq!(world.deals().len(), 6);
+    assert_eq!(world.deals().len(), 7);
 }
 
 /// From a jar on the shelf to seed in the hand, all by the buttons.
@@ -708,10 +711,10 @@ fn a_save_keeps_every_quirk() {
 }
 
 /// A save as the game wrote it before there was a table: nothing it knew is lost, and the box
-/// is open if the rocket holds enough.
+/// opens with the next crops once it is due.
 #[test]
 fn a_save_from_before_the_table_loads() {
-    for (start, open) in [("robots", true), ("farm", false), ("meadow", true)] {
+    for start in ["robots", "farm", "meadow"] {
         let world = at(start);
         let mut old: Fields = world.save().unwrap().read().unwrap();
         for new in ["lab", "crate_odds", "strollers"] {
@@ -729,7 +732,7 @@ fn a_save_from_before_the_table_loads() {
         }
         old.insert("farmer".into(), Save::of(&farmer));
         let mut back = World::load(1, Tuning::default(), &Save::of(&old)).unwrap();
-        assert_eq!(back.lab.open, open, "{start}");
+        assert!(!back.lab.open, "{start}");
         assert_eq!(back.cargo, world.cargo);
         assert_eq!(back.farmer.basket, world.farmer.basket);
         assert_eq!(back.town.told[..16], world.town.told[..16]);

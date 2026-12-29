@@ -663,7 +663,7 @@ impl World {
             lights: self.night.works.clone(),
             home: self.kept_home(),
             pans: self.pans,
-            bean: self.bean,
+            bean: self.bean_kept(),
             quilt: self.quilt.clone(),
         }
     }
@@ -742,15 +742,12 @@ impl World {
             w.take_placed(placed, indoors);
         }
         w.pups = kept.pups;
-        w.bean = kept.bean;
+        w.take_bean(kept.bean);
         w.quilt = kept.quilt;
         w.take_works(kept.water);
         w.take_lights(kept.lights);
         w.mine = kept.mine.fitted(w.planet);
         w.lab = kept.lab;
-        if w.planet > 0 || w.cargo.sum() >= w.tuning.lab_at {
-            w.open_lab();
-        }
         w.forge.open = kept.forge.open;
         for (part, n) in kept.forge.drawers {
             w.forge.drawers[part.index()] += n;
@@ -765,9 +762,6 @@ impl World {
         w.forge.wanted = kept.forge.wanted;
         w.pans = kept.pans;
         w.forge.best = kept.forge.best.unwrap_or_else(|| w.guess_best());
-        if w.planet > 0 || w.cargo.sum() >= w.tuning.bench_at {
-            w.open_forge();
-        }
         let mut c = 0..2;
         w.crate_odds = (kept.crate_odds)
             .map(|odds| odds_of(odds, &kept.crates[c.next().unwrap_or(0)], w.planet));
@@ -788,6 +782,12 @@ impl World {
                     w.store[crop as usize] = w.cargo[crop];
                 }
             }
+        }
+        // an older save that never heard of them gets them with the next crops in its rocket, but
+        // on the farmer's own planet none is filled
+        if w.on_own() {
+            w.open_lab();
+            w.open_forge();
         }
         w.take_up_crew(kept.crew);
         w.town.life.check()?;

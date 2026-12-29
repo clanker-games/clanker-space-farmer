@@ -178,7 +178,7 @@ fn the_first_lessons_come_one_at_a_time() {
 fn a_hundred_crops_earn_the_big_can() {
     let mut world = at("robots");
     world.robots.clear();
-    let earns = world.tuning.big_can_at;
+    let earns = world.tuning.big_can_at[1];
     let tip = |world: &mut World, short: u32| {
         world.cargo = Crops::pair(world.planet, [earns - 1 - short, 0]);
         (world.by_hand, world.by_robots) = (earns - 1 - short, 0);
@@ -614,7 +614,9 @@ fn a_hauler_told_to_empties_both_crates() {
 fn the_robots_learn_the_word_once() {
     let mut world = at("robots");
     assert!(world.robots.iter().all(|r| r.order.then.is_none()));
-    world.cargo = Crops::pair(world.planet, [world.tuning.then_at - 1, 0]);
+    // back from another planet
+    world.flown = 0b10;
+    world.cargo = Crops::pair(world.planet, [world.tuning.then_at[1] - 1, 0]);
     (world.by_hand, world.by_robots) = (world.cargo.of(world.planet)[0], 0);
     world.farmer.pos = HOPPER + vec2(20.0, 24.0);
     world.farmer.basket = Crops::pair(world.planet, [1, 0]);

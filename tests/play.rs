@@ -103,7 +103,7 @@ fn the_next_planet_can_be_filled_too() {
     bot.idle = 25;
     let mut world = World::new(1, Tuning::default());
     let mut events = Vec::new();
-    let (mut landed, mut basket) = (0, 0);
+    let (mut landed, mut bench, mut then) = (0, 0, 0);
     for step in 0..60 * 60 * 40 {
         if world.planet == 1 && landed == 0 {
             landed = step;
@@ -120,22 +120,28 @@ fn the_next_planet_can_be_filled_too() {
         if step % 30 == 0 {
             world.check_invariants().unwrap();
         }
-        if events.contains(&Event::BigBasket) {
-            basket = world.steps / 60;
+        if events.contains(&Event::ForgeOpened) {
+            bench = world.steps / 60;
+        }
+        if events.contains(&Event::Learned) {
+            then = world.steps / 60;
         }
         if world.planet == 1 && world.scene == Scene::End {
             break;
         }
     }
     println!(
-        "next planet: basket {basket}  round {}  full {}  by hand {}  by robots {}",
+        "next planet: bench {bench}  then {then}  round {}  full {}  by hand {}  by robots {}",
         world.round / 60,
         world.steps / 60,
         world.by_hand,
         world.by_robots
     );
     assert_eq!((world.planet, world.scene), (1, Scene::End));
-    assert!(basket > 0 && world.basket_room() == world.tuning.big_basket);
+    assert!(
+        0 < bench && bench < then,
+        "the bench first, and the word later"
+    );
     assert!(
         (5 * 60..16 * 60).contains(&(world.steps / 60)),
         "{} seconds",
