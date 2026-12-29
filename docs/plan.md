@@ -241,6 +241,21 @@ The owner chose more caves as a next piece. What is in them was not said: everyt
 
 Played by the bot: a careful farmer alone clears the mine in 58 seconds and the wet cave in 63 without being thrown out, a mixed crew of four alone in about 45. Of 180 crews dealt at random 97 in a hundred clear either. One who only stands and swings clears neither alone.
 
+## The lamp works and metal
+
+The owner said yes to a cave on Nightcap, "the last planet without one, with metal as a new ore for building robots and welding". What is in it and what metal does was not said: everything here is a proposal, names and numbers too.
+
+- **The old lamp works**, one large floor. The lamps on every farm up there were made in it, until the furnace went out. Seven clockwork lamps still stand about. A swing of the wrench winds one up, robots do it too, and it burns for nine seconds.
+- Young moths in pajamas swoop at you, but a lit lamp is more to them than anybody: they fly into the glass and lie there. Dust bunnies are blown apart by a wrench and come together again, unless lamplight falls on them or they missed you and lie flat.
+- Mothilda, their aunt, sleeps by the cold furnace in her sleep mask and slippers, with her patchwork wings for a blanket. She comes down where you stand and lies open there for a moment. Every third time she beats her wings, which hurts nobody and blows the lamps out. A lamp lit near her draws her as well: that is eight hits at once.
+- Cleared, the furnace burns and every lamp is lit. Three young moths move up to the farm with lights of their own and see to whichever crops one more light would help. On a farm with a crew at work that is about a third more in the store.
+- **Metal**, five veins of it there and none elsewhere. It is not for the rocket and no favor asks for it, so nobody has to have it. The extractors go on digging, so there is always more.
+- **Metal work**, at the robot bench. The second welding game is from the farmerViking notes, "cutting metal and joining it back": follow a chalk line all the way round with the flame, then weld the piece on along its foot. Beside the chalk or too slow counts against it. How clean both were is how well it fits, and a poor piece still does half.
+- Robots take a belly (up to half as much again in it, and two more hearts in a cave), feet for their way to move (up to 30% faster) and a grip (up to 35% quicker at the job), eight metal each. Eight robots with all of it bring in a quarter more.
+- The tractor takes wheels (up to 40% faster, and plowing never cracks it) and a seed hopper (the plow sows the seed in your hand along the long row), sixteen metal each.
+
+Played by the bot: a careful farmer alone clears the works in about a minute without being thrown out, a mixed crew of four in under two. All of 180 crews dealt at random clear it, against 97 in a hundred for the caves of Roundabout and Biscuit. One who only stands and swings does not clear it alone.
+
 ## The biology table
 
 The owner asked for a "biology" table to modify crops, and that some quests could have it as an option. Everything else here is a proposal; the numbers are at the end of `tuning.toml`.

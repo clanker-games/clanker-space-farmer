@@ -93,18 +93,24 @@ impl World {
             .collect();
         let rest = own.iter().enumerate().filter(|(k, m)| *k != i && m.shines);
         others.extend(rest.map(|(_, m)| Pool { at: m.to, reach }));
-        let wants: Vec<Vec2> = (0..self.tiles.len())
+        let wants: Vec<(Vec2, f32)> = (0..self.tiles.len())
             .filter(|&t| {
                 let tile = &self.tiles[t];
                 tile.crop.is_some() && tile.stage < RIPE
             })
-            .map(|t| map.tile_at(t))
-            .filter(|&at| !others.iter().any(|p| p.covers(globe, at)))
+            .map(|t| {
+                // light does nothing for who is dry, and may never be watered
+                let tile = &self.tiles[t];
+                let dry = tile.thirsty() && tile.wet <= 0.0;
+                (map.tile_at(t), if dry { 0.2 } else { 1.0 })
+            })
+            .filter(|&(at, _)| !others.iter().any(|p| p.covers(globe, at)))
             .collect();
         let was = own[i];
         let worth = |at: Vec2| {
             let pool = Pool { at, reach };
-            wants.iter().filter(|&&q| pool.covers(globe, q)).count() as f32
+            let there = wants.iter().filter(|q| pool.covers(globe, q.0));
+            there.map(|q| q.1).sum::<f32>()
         };
         // a little is not worth leaving for
         let best = perches(map)

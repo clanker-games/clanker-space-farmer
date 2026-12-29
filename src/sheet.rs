@@ -18,7 +18,7 @@ use crate::{RIPE, World};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
 
-pub const SHEETS: [&str; 54] = [
+pub const SHEETS: [&str; 55] = [
     "diggers",
     "hoppers",
     "mole",
@@ -73,6 +73,7 @@ pub const SHEETS: [&str; 54] = [
     "fluffs",
     "aunt",
     "lampworks",
+    "irons",
 ];
 
 /// Every tool at somebody, what a blow does and who has had enough, on bodies and movers that
@@ -457,6 +458,69 @@ pub fn draw(world: &World, d: &mut DrawList) {
                     ("Wings", 1.35, &one(Brutal::Swipe, true)),
                     ("Reel", 0.5, &one(Brutal::Reel, false)),
                     ("Beaten", 2.0, &one(Brutal::Beaten, false)),
+                ],
+            )
+        }
+        "irons" => {
+            use crate::parts::{Body, Make, Mover};
+            let one = |body: Body, mover: Mover, kind: Kind, work: bool| {
+                move |p: &mut Pen, u: f32| {
+                    let make = Make {
+                        body,
+                        mover,
+                        coat: mover as u8 + 1,
+                        name: 0,
+                        clean: 1.0,
+                        irons: [1.0; 3],
+                    };
+                    let speed = world.speed_on(&make, false) / crate::view::SMALL;
+                    let rate = crate::robots::beat(make, speed * crate::view::SMALL, 1.0);
+                    // once through its steps, and a pebble that goes by as fast as the ground
+                    let turn = if mover == Mover::Spring { 1.0 } else { TAU };
+                    let pose = Pose {
+                        phase: u * turn,
+                        moving: if work { 0.0 } else { 1.0 },
+                        stride: vec2(speed / rate, 0.0),
+                        work: if work { u.max(0.01) } else { 0.0 },
+                        ..Pose::STILL
+                    };
+                    if !work {
+                        let gone = u * turn / rate * speed;
+                        p.sh1(RED, 1.4, ell(26.0 - gone, 5.0, 3.0, 2.0));
+                    }
+                    crate::build_art::built(p, &make, kind, &pose);
+                }
+            };
+            rows(
+                d,
+                1.5,
+                9,
+                &[
+                    (
+                        "Shoes",
+                        0.5,
+                        &one(Body::Tin, Mover::Legs, Kind::Waterer, false),
+                    ),
+                    (
+                        "Barrel",
+                        0.5,
+                        &one(Body::Barrel, Mover::Legs, Kind::Hauler, false),
+                    ),
+                    (
+                        "Rim",
+                        0.5,
+                        &one(Body::Thimble, Mover::Wheel, Kind::Oiler, false),
+                    ),
+                    (
+                        "Foot",
+                        0.5,
+                        &one(Body::Tin, Mover::Spring, Kind::Picker, false),
+                    ),
+                    (
+                        "Work",
+                        0.6,
+                        &one(Body::Barrel, Mover::Legs, Kind::Planter, true),
+                    ),
                 ],
             )
         }

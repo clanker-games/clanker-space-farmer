@@ -54,6 +54,12 @@ v0.3, dated today, and commits nothing. -->
 - Get the mole to come up on the rails, and the cart does more to him than any wrench. Once the mine is yours the cart calms down, collects what the extractors dig up and tips it into a bin by the rock, also while you are on another planet.
 - Biscuit has one as well, and it is wet. Spouts in its floor bubble and then blow: they toss you and your robots about, and lay whoever lives there on their backs. Young toads jump at you, and Madam sits on the spring in her bath cap.
 - With her off the spring, Biscuit's tower fills faster by itself, and the lake comes back: the boat floats again, and you can fill your can there.
+- And there is one under Nightcap, an old lamp works. Its clockwork lamps still go: swing your wrench by one to wind it up. Moths in pajamas can't leave a lit lamp alone and fly at it until they drop, and dust bunnies come together again after every blow, unless a lamp shines on them.
+- Mothilda sleeps there under her own wings, a patchwork quilt. She comes down where you stand and blows the lamps out, but she is a moth, too: light one near her, and she flies right into it.
+- With her gone, three young moths move up to your farm on Nightcap. Each brings a small light of its own and flies wherever it wakes the most crops, also while you are on another planet.
+- Metal! It is dug up under Nightcap, and your robot bench has a use for it: cut a piece out of the sheet along the chalk line, and weld it on. The cleaner you are, the more it does.
+- A robot you built takes three pieces: a belly to hold more and take more blows, metal shoes, a rim, a foot or a propeller to be faster, and a grip to be quicker at its job. Take the robot apart, and you get the metal back.
+- The tractor takes metal wheels, which are faster and never let it crack, and a seed hopper, which sows as you plow.
 - Send robots into the cave. Ring the bell by the sleeping rock, pick up to four you have built, and tell each where to stand and whom to go for. Go in with them, or farm on while they do it.
 - Every part counts down there: barrels take the most blows, balloons float over crabs, drills go through shells, hooks turn anybody on their back, and an oil can mends the others and you.
 - There is a hole where the brute slept. Two more floors lie under each cave, with new shells that roll at you, ten more extractors to set up, and his bed.

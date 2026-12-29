@@ -239,7 +239,7 @@ pub fn built(p: &mut Pen, make: &Make, kind: Kind, o: &Pose) {
         } else {
             o.work * 9.0
         };
-        irons_art::joint(p, seat.on(s.w - 1.0, -s.h * 0.44), turn);
+        irons_art::joint(p, seat.on(s.w + 1.0, -s.h * 0.4), turn);
     }
     if o.brawl.dizzy {
         fight_art::stars(p, seat.on(0.0, -s.h - 12.0), s.w + 6.0, o.seed);

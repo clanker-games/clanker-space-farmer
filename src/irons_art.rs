@@ -528,9 +528,9 @@ pub fn belly(p: &mut Pen, w: f32, h: f32) {
         1.9,
         blob(
             &[
-                (-w * 0.98, -h * 0.35),
-                (0.0, -h * 0.29),
-                (w * 0.98, -h * 0.35),
+                (-w * 0.98, -h * 0.29),
+                (0.0, -h * 0.17),
+                (w * 0.98, -h * 0.29),
                 (w * 0.94, -2.0),
                 (0.0, 1.4),
                 (-w * 0.94, -2.0),
@@ -539,15 +539,15 @@ pub fn belly(p: &mut Pen, w: f32, h: f32) {
         ),
     );
     p.shade(SHEET_S, &out, &rr(w * 0.5, -h, w, h * 1.2, 0.0));
-    p.fill(SHEET_L, &ell(-w * 0.5, -h * 0.2, w * 0.2, 1.3));
+    p.fill(SHEET_L, &ell(-w * 0.62, -h * 0.17, w * 0.16, 1.2));
     for x in [-0.74, -0.1, 0.56] {
-        p.fill(INK, &ell(x * w, -h * 0.09, 1.3, 1.3));
+        p.fill(INK, &ell(x * w, -h * 0.07, 1.2, 1.2));
     }
 }
 
 /// The joint of a metal grip, where the arm begins.
 pub fn joint(p: &mut Pen, at: Vec2, turn: f32) {
-    p.at(at.x, at.y, turn, 1.0, 1.0, |p| {
+    p.at(at.x, at.y, turn, 0.72, 0.72, |p| {
         let n = 6;
         let cog: Vec<Vec2> = (0..n * 4)
             .map(|i| {

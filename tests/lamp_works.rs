@@ -344,6 +344,32 @@ fn the_young_moths_light_the_farm() {
     assert_eq!(world.night.works.moths.len(), n);
 }
 
+/// By their light a farm with a crew at work brings in a good deal more, seen or not.
+#[test]
+fn a_farm_with_moths_brings_in_more() {
+    let brings = |moths: bool| {
+        let mut world = at("metal_bell");
+        let door = world.map().cave.unwrap();
+        for i in 0..world.tuning.moths * u32::from(moths) {
+            let at = door + vec2(i as f32 * 26.0, 20.0);
+            world.night.works.moths.push(Moth {
+                at,
+                to: at,
+                shines: false,
+            });
+        }
+        let has = |w: &World| (w.cargo.iter().chain(&w.store)).sum::<u32>();
+        let had = has(&world);
+        hold(&mut world, Input::NONE, 60 * 180);
+        has(&world) - had
+    };
+    let (with, without) = (brings(true), brings(false));
+    assert!(
+        with * 10 > without * 12,
+        "{with} with them, {without} without"
+    );
+}
+
 /// With nothing to light they go round a lamp, and leave it for the first crop.
 #[test]
 fn a_moth_goes_where_there_is_something_to_light() {
