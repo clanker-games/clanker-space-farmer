@@ -301,12 +301,7 @@ fn habits(who: Who, planet: u32) -> &'static [(Spot, Act)] {
     if planet == YOURS {
         // guests, who look at how it's coming along
         return match who {
-            Who::Dash => &[
-                (Door, Own),
-                (Field(0), Look),
-                (Bench, Own),
-                (Pond(1), Look),
-            ],
+            Who::Dash => &[(Door, Own), (Field(0), Look), (Bench, Own), (Pond(1), Look)],
             Who::Crumb => &[
                 (Field(0), Look),
                 (By(Who::Dash), Eat),

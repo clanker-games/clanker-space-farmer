@@ -280,8 +280,7 @@ const STUFFING: &[(Spot, f32, f32)] = &[
 ];
 
 /// What stands out from each planet.
-const LUMPS: [&[(Spot, f32, f32)]; PLANETS] =
-    [KNOLLS, PUFFS, HILLS, TABLES, HUMPS, STUFFING];
+const LUMPS: [&[(Spot, f32, f32)]; PLANETS] = [KNOLLS, PUFFS, HILLS, TABLES, HUMPS, STUFFING];
 
 /// The town, and the lamps by the ring road and on the farms along it.
 const TOWN: Spot = (0.02, 0.78);

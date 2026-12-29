@@ -483,7 +483,14 @@ pub fn map(planet: u32) -> &'static Places {
 
 /// What a planet is called. The last has the name the farmer gives it: `World::name_of`.
 pub fn planet_name(planet: u32) -> &'static str {
-    ["Pebble", "Cushion", "Roundabout", "Biscuit", "Nightcap", "Quilt"][nth(planet)]
+    [
+        "Pebble",
+        "Cushion",
+        "Roundabout",
+        "Biscuit",
+        "Nightcap",
+        "Quilt",
+    ][nth(planet)]
 }
 
 impl Places {

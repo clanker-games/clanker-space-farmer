@@ -467,6 +467,9 @@ impl Order {
             Blank::Pond if crops[0].planet() == crate::planet::DARK as usize => {
                 ["the moon pond", "the little pond"][self.pond as usize % 2]
             }
+            Blank::Pond if crops.len() > 2 => {
+                ["the nearest pond", "the pond by home"][self.pond as usize % 2]
+            }
             Blank::Pond => ["the star pond", "the little pond"][self.pond as usize % 2],
             Blank::Crate => CRATES[self.crate_ as usize % 2],
             Blank::Then => match self.then {

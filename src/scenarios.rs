@@ -2180,7 +2180,10 @@ pub(crate) fn own_garden(world: &mut World) {
         (GardenBot, 17.25, 17.0, 0, 0),
     ];
     for k in 0..7 {
-        plan.push((Pavers, 21.5, 15.5 + k as f32, 0, 0));
+        // the signpost stands in the middle of the path
+        if !(2..4).contains(&k) {
+            plan.push((Pavers, 21.5, 15.5 + k as f32, 0, 0));
+        }
         plan.push((Picket, 23.5 + k as f32, 17.75, 0, 0));
     }
     set_out(world, plan);

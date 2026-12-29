@@ -556,10 +556,7 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
         _ => String::new(),
     };
     let (big, small) = match news {
-        News::Back { planet, .. } => (
-            format!("Home on {}", w.name_of(planet)),
-            back.as_str(),
-        ),
+        News::Back { planet, .. } => (format!("Home on {}", w.name_of(planet)), back.as_str()),
         News::FullAfar(planet) => (
             format!("{}'s rocket is full!", w.name_of(planet)),
             "The robots there filled it by themselves. Go and fly it.",
@@ -1075,12 +1072,8 @@ pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
     );
     if w.on_own() {
         // every patch in its own color, those over the edge drawn up to it
-        for (out, color) in crate::quilt_art::on_the_map(w) {
-            let ways = || out.iter().map(|&at| wrap.delta(from, at));
-            if ways().all(|e| e.length() > reach) || ways().any(|e| e.length() > reach * 1.6) {
-                continue;
-            }
-            let out: Vec<Vec2> = ways()
+        for (out, color) in crate::quilt_art::on_the_map(w, from) {
+            let out: Vec<Vec2> = (out.into_iter())
                 .map(|e| {
                     let d = (e.length() / reach).clamp(0.001, 1.0);
                     c + e.normalized() * (trig::sin(d * PI / 2.0) * r)

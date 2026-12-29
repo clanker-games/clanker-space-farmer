@@ -2082,7 +2082,9 @@ impl Game for World {
                 Event::Hauled { n } => News::Hauled { n },
                 Event::Wheeled { n } => News::Wheeled(n),
                 Event::Lensed { n } => News::Lensed(n),
-                Event::Sewn { ground, new: true, .. } => News::NewGround(ground),
+                Event::Sewn {
+                    ground, new: true, ..
+                } => News::NewGround(ground),
                 Event::QuiltWhole => News::QuiltWhole,
                 Event::AllAwake => News::AllAwake,
                 Event::BigBasket => News::BigBasket,

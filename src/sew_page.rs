@@ -45,12 +45,7 @@ fn row_at(i: u8) -> Rect {
     if i == 0 {
         return Rect::new(RIGHT, CARD.y + 24.0, 456.0, 52.0);
     }
-    Rect::new(
-        RIGHT,
-        CARD.y + 92.0 + f32::from(i - 1) * 46.0,
-        456.0,
-        42.0,
-    )
+    Rect::new(RIGHT, CARD.y + 92.0 + f32::from(i - 1) * 46.0, 456.0, 42.0)
 }
 
 impl World {
@@ -347,7 +342,13 @@ pub fn draw(w: &World, d: &mut DrawList) {
             }),
             STAYS => small_pin(p, q + vec2(-3.0, 10.0), RED),
             PLAIN => {
-                for (x, y) in [(-8.0, -6.0), (0.0, 0.0), (8.0, 6.0), (8.0, -6.0), (-8.0, 6.0)] {
+                for (x, y) in [
+                    (-8.0, -6.0),
+                    (0.0, 0.0),
+                    (8.0, 6.0),
+                    (8.0, -6.0),
+                    (-8.0, 6.0),
+                ] {
                     p.fill(Color::hex(0xe0d1b8), &ell(q.x + x, q.y + y, 2.6, 2.2));
                 }
             }
@@ -362,15 +363,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
             _ => letters::centered(p.d, Face::Loud, q.x, q.y + 8.0, 20.0, BROWN, "?"),
         }
         let ink = if has { INK } else { BROWN };
-        letters::text(
-            p.d,
-            Face::Plain,
-            at.x + 64.0,
-            q.y + 8.0,
-            23.0,
-            ink,
-            &words,
-        );
+        letters::text(p.d, Face::Plain, at.x + 64.0, q.y + 8.0, 23.0, ink, &words);
         if s.brush == brush {
             crate::talk::tick(p, at.right() - 26.0, q.y);
         }

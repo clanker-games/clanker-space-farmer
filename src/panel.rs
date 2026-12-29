@@ -660,8 +660,7 @@ mod tests {
 
     /// A farm with quirky seed of both crops and as many fields as there are flags.
     fn all_there_is(crops: &'static [Crop]) -> Here<'static> {
-        const FIELDS: [u8; crate::FLAGS] =
-            [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+        const FIELDS: [u8; crate::FLAGS] = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
         Here {
             crops,
             quirky: [true; crate::CROPS],

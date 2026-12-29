@@ -75,7 +75,7 @@ struct Cut {
     tufts: Vec<(Vec2, f32)>,
     /// The stitches along its upper side and its left one, and those two sides.
     seams: [Vec<Vec2>; 2],
-    stitches: Vec<[Vec2; 2]>,
+    stitches: Vec<[Vec2; 4]>,
 }
 
 /// Whether a place lies in an outline.
@@ -174,7 +174,13 @@ fn cut(k: usize) -> Cut {
             (i % 2) as f32 * 150.0 - 75.0 + (hash(id, 1) - 0.5) * 60.0,
             (i / 2) as f32 * 150.0 - 75.0 + (hash(id, 2) - 0.5) * 60.0,
         );
-        (id, at, 34.0 + hash(id, 3) * 34.0)
+        // back from the seams until none of it hangs over one
+        let (mut at, mut size) = (at, 34.0 + hash(id, 3) * 34.0);
+        let over = |at: Vec2, size: f32| lump(id, size).iter().any(|&q| !within(&tight, at + q));
+        while size > 20.0 && over(at, size) {
+            (at, size) = (at * 0.94, size * 0.97);
+        }
+        (id, at, size)
     });
     let tufts = (0..14).map(|i| {
         let id = 8200 + seed * 14 + i;
@@ -197,10 +203,14 @@ fn cut(k: usize) -> Cut {
                 let across = vec2(-along.y, along.x);
                 // there and back again, as a needle goes
                 let lean = if i.is_multiple_of(2) { 4.5 } else { -4.5 };
-                stitches.push([
+                let (a, b) = (
                     at - across * 8.0 - along * lean,
                     at + across * 8.0 + along * lean,
-                ]);
+                );
+                // four corners and no round ends, which costs a third as much to draw
+                let e = (b - a).normalized() * 1.7;
+                let side = vec2(-e.y, e.x);
+                stitches.push([a + side, b + side, b - side, a - side]);
                 next += long / n;
                 i += 1;
             }
@@ -211,7 +221,7 @@ fn cut(k: usize) -> Cut {
         cloth: cloths()[k],
         dots,
         lines,
-        lumps: lumps.filter(|l| within(&tight, l.1 * 1.35)).collect(),
+        lumps: lumps.collect(),
         tufts: tufts.filter(|t| within(&tight, t.0)).collect(),
         seams,
         stitches,
@@ -302,7 +312,7 @@ pub(crate) fn ground(look: &Look, p: &mut Pen) {
         let bright = w.sewn[k] < 1.4 && (w.sewn[k] * 9.0) as u32 % 2 == 0;
         let color = if bright { GOLD_L } else { THREAD };
         for stitch in &cuts()[k].stitches {
-            p.path(&stitch.map(|e| q + e), 3.4, color);
+            p.fill(color, &stitch.map(|e| q + e));
         }
     }
     ways(look, p);
@@ -392,10 +402,7 @@ fn pond(p: &mut Pen, r: Vec2, [color, light]: [Color; 2]) {
     );
     // its four holes, deep down
     for (a, b) in [(-0.26, -0.3), (0.26, -0.3), (-0.26, 0.34), (0.26, 0.34)] {
-        p.fill(
-            Color::hex(0x2c5f7a),
-            &ell(a * x, b * y, x * 0.12, y * 0.15),
-        );
+        p.fill(Color::hex(0x2c5f7a), &ell(a * x, b * y, x * 0.12, y * 0.15));
     }
     let w = trig::sin(p.t * 1.4) * 5.0;
     p.line(
@@ -750,11 +757,7 @@ fn spool(p: &mut Pen, at: Vec2, s: f32, color: Color, turn: f32) {
             mix(color, GLOVE, 0.5),
         );
         let top = p.sh1(WOOD, ink, ell(0.0, -92.0, 42.0, 13.0));
-        p.shade(
-            Color::hex(0xdcb07a),
-            &top,
-            &ell(-6.0, -96.0, 34.0, 8.0),
-        );
+        p.shade(Color::hex(0xdcb07a), &top, &ell(-6.0, -96.0, 34.0, 8.0));
         p.fill(INK, &ell(0.0, -93.0, 8.0, 3.4));
     });
 }
@@ -1084,7 +1087,10 @@ pub(crate) fn flat(w: &World, p: &mut Pen, corner: Vec2, k: f32) {
         } else {
             for &(_, e, size) in &c.lumps {
                 let q = at(e);
-                p.fill(print, &ell_n(q.x, q.y, size * k * 1.3, size * k * 0.8, 0.0, 14));
+                p.fill(
+                    print,
+                    &ell_n(q.x, q.y, size * k * 1.3, size * k * 0.8, 0.0, 14),
+                );
             }
         }
     }
@@ -1114,10 +1120,29 @@ pub(crate) fn flat(w: &World, p: &mut Pen, corner: Vec2, k: f32) {
     });
 }
 
-/// Each patch where it lies, and its color: for the ball in the corner of the screen.
-pub(crate) fn on_the_map(w: &World) -> impl Iterator<Item = (Vec<Vec2>, Color)> {
-    shapes().iter().enumerate().map(|(k, s)| {
-        let out = s.out.iter().map(|&q| s.middle + q * 1.01).collect();
-        (out, colors(w, k)[0])
-    })
+/// Each patch as it lies from a place, and its color: for the ball in the corner of the screen.
+/// One on the far side comes from both ways round.
+pub(crate) fn on_the_map(w: &World, from: Vec2) -> Vec<(Vec<Vec2>, Color)> {
+    let wrap = w.globe();
+    let mut all = Vec::new();
+    for (k, s) in shapes().iter().enumerate() {
+        let at = wrap.delta(from, s.middle);
+        let (x, y) = (wrap.w, wrap.h);
+        let round = [
+            Vec2::ZERO,
+            vec2(x, 0.0),
+            vec2(-x, 0.0),
+            vec2(x * 0.5, y),
+            vec2(-x * 0.5, y),
+            vec2(x * 0.5, -y),
+            vec2(-x * 0.5, -y),
+        ];
+        for at in round.map(|e| at + e) {
+            if at.length() < x * 0.5 + SIDE * 0.7 {
+                let out = s.out.iter().map(|&q| at + q * 1.01).collect();
+                all.push((out, colors(w, k)[0]));
+            }
+        }
+    }
+    all
 }

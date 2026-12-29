@@ -353,8 +353,15 @@ impl World {
     }
 
     /// Where a robot told to go to one of the two gets its water: at the well while the tower
-    /// is dry.
-    pub(crate) fn fills_at(&self, spot: u8) -> usize {
+    /// is dry. On the farmer's own planet the soil may be anywhere, so the first of the two is
+    /// whichever pond is nearest to it.
+    pub(crate) fn fills_at(&self, spot: u8, from: Vec2) -> usize {
+        if self.planet == crate::planet::YOURS {
+            let ponds = self.map().ponds;
+            let far = |&i: &usize| self.globe().distance(from, ponds[i].0);
+            let nearest = (0..ponds.len()).min_by(|a, b| far(a).total_cmp(&far(b)));
+            return if spot == 0 { nearest.unwrap_or(0) } else { 0 };
+        }
         if self.map().well.is_some() && self.water.works.level < 1.0 {
             0
         } else {

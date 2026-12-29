@@ -167,7 +167,9 @@ pub fn draw(w: &World, d: &mut DrawList) {
         }
     }
     let n = rows.len();
-    let Some((crop, quirky)) = rows.get(w.pick as usize / WILD).and_then(|row| row[w.pick as usize % WILD])
+    let Some((crop, quirky)) = rows
+        .get(w.pick as usize / WILD)
+        .and_then(|row| row[w.pick as usize % WILD])
     else {
         return;
     };

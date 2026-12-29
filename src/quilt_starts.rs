@@ -26,7 +26,7 @@ const BEDS: &[Bed] = &[
     ([36, 7, 44, 8], &[Crop::Tip]),
     ([36, 12, 45, 13], &[Crop::Leek, Crop::Blue]),
     ([24, 5, 31, 5], &[Crop::Cloud]),
-    ([49, 17, 57, 19], &[Crop::Stalk, Crop::Berry, Crop::Tip]),
+    ([49, 16, 57, 18], &[Crop::Stalk, Crop::Berry, Crop::Tip]),
     ([28, 24, 37, 25], &[Crop::Melon, Crop::Vine]),
 ];
 

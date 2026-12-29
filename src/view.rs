@@ -1154,11 +1154,7 @@ const RISES: f32 = 5.0;
 /// Which planet's trees and rocks stand here: on the farmer's own that goes by the patch, and
 /// None is for its own.
 fn land_there(w: &World, of: fn(&World, usize) -> Option<u32>, i: usize) -> Option<u32> {
-    if w.on_own() {
-        of(w, i)
-    } else {
-        Some(w.planet)
-    }
+    if w.on_own() { of(w, i) } else { Some(w.planet) }
 }
 
 fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
@@ -1381,13 +1377,14 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
         }
         Thing::Rock(i) => {
             let s = w.map().rocks[i].1;
-            p.tag("rock", i as u32)
-                .at(q.x, q.y, 0.0, 1.0, 1.0, |p| match land_there(w, quilt_art::rock, i) {
+            p.tag("rock", i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
+                match land_there(w, quilt_art::rock, i) {
                     Some(DRY) => crate::lands_art::mesa(p, i as u32, s),
                     Some(DARK) => crate::lands_art::crystal(p, i as u32, s),
                     Some(_) => place::rock(p, i as u32, s),
                     None => quilt_art::buttons(p, i as u32, s),
-                });
+                }
+            });
         }
         Thing::Tree(i) => {
             let wind = gust(p.t, w.map().tree(i).x);
@@ -1399,13 +1396,12 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 1.0
             };
             let k = room.map_or(1.0, |high| (high / (122.0 * size)).min(1.0));
-            p.tag("tree", i as u32)
-                .at(q.x, q.y, 0.0, k, k, |p| {
-                    match land_there(w, quilt_art::tree, i) {
-                        Some(planet) => quilt_art::tall_tree(p, planet, i as u32, size, wind),
-                        None => quilt_art::pin(p, i as u32, wind),
-                    }
-                });
+            p.tag("tree", i as u32).at(q.x, q.y, 0.0, k, k, |p| {
+                match land_there(w, quilt_art::tree, i) {
+                    Some(planet) => quilt_art::tall_tree(p, planet, i as u32, size, wind),
+                    None => quilt_art::pin(p, i as u32, wind),
+                }
+            });
         }
         Thing::Flower(i) => {
             p.tag("flower", i).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {

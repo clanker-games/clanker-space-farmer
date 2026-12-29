@@ -694,7 +694,7 @@ fn plan_by(world: &mut World, i: usize, by: By) -> Do {
             }
             if r.can == 0 {
                 world.robots[i].job = None;
-                return Do::Go(bank(world, world.fills_at(order.pond), pos));
+                return Do::Go(bank(world, world.fills_at(order.pond, pos), pos));
             }
             // told to wait until the ground is bone dry, it leaves what is only drying
             let low = match order.rule {
@@ -1274,7 +1274,7 @@ fn finish(world: &mut World, i: usize, events: &mut Vec<Event>) {
                 });
             } else {
                 let room = world.room_of(&world.robots[i]);
-                let spot = world.fills_at(order.pond);
+                let spot = world.fills_at(order.pond, pos);
                 world.robots[i].can = world.draw_from(spot, room);
                 events.push(Event::Filled {
                     by_hand: false,

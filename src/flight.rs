@@ -41,7 +41,8 @@ impl World {
     /// The planets there are to fly to: all of them, once any rocket has been filled, and the
     /// farmer's own once the skybean's seed has come to rest.
     pub fn open_planets(&self) -> impl Iterator<Item = u32> + '_ {
-        self.there_are().filter(|&p| p != self.planet && self.flown != 0)
+        self.there_are()
+            .filter(|&p| p != self.planet && self.flown != 0)
     }
 
     /// Whether the farmer ever was on a planet.
