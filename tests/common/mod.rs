@@ -455,7 +455,11 @@ impl Bot {
         let wrap = w.globe();
         if w.farmer.driving {
             if w.round > 0 {
-                return press;
+                // where the plow has A, only B climbs off
+                return Input {
+                    b: press.a,
+                    ..Input::NONE
+                };
             }
             let row = vec2(w.tractor.pos.x, RING_Y + 14.0);
             return if (wrap.delta(w.tractor.pos, row).y).abs() > 14.0 {

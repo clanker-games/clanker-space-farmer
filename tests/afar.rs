@@ -501,9 +501,9 @@ fn robots_elsewhere_count_too() {
     assert_eq!(world.scene, Scene::Forge);
     hold(&mut world, Input::NONE, 10);
     world.pick = WELD_IT;
-    let events = press(&mut world, A);
-    assert!(events.iter().any(|e| matches!(e, Event::Refused)));
-    assert_eq!(world.scene, Scene::Forge);
+    // but a light is a farm's own: here they are all free
+    press(&mut world, A);
+    assert_eq!(world.scene, Scene::Weld);
 }
 
 /// A rocket fills with nobody there, and says so once. It is still the farmer who flies it.

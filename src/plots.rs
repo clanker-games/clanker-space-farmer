@@ -34,8 +34,20 @@ const RING_ROW: usize = 13;
 const SHADED: [&[(u8, u8, u8)]; PLANETS] = [
     &[],
     &[],
-    &[(5, 23, 23), (7, 8, 10), (10, 6, 10), (10, 34, 38), (17, 22, 25)],
-    &[(6, 37, 38), (8, 25, 27), (14, 23, 23), (15, 14, 15), (15, 20, 24)],
+    &[
+        (5, 23, 23),
+        (7, 8, 10),
+        (10, 6, 10),
+        (10, 34, 38),
+        (17, 22, 25),
+    ],
+    &[
+        (6, 37, 38),
+        (8, 25, 27),
+        (14, 23, 23),
+        (15, 14, 15),
+        (15, 20, 24),
+    ],
     &[
         (3, 26, 26),
         (4, 26, 26),
@@ -102,8 +114,9 @@ impl Places {
                 .map(|cell| self.look_at(cell))
                 .collect()
         });
-        (all.get(usize::from(cell.1) * self.size.0 + usize::from(cell.0)).copied())
-            .unwrap_or(Err(Bar::Outside))
+        (all.get(usize::from(cell.1) * self.size.0 + usize::from(cell.0))
+            .copied())
+        .unwrap_or(Err(Bar::Outside))
     }
 
     /// Every tile of the net that nothing of the planet's own is in the way of.
@@ -136,7 +149,9 @@ impl Places {
         let half = vec2(T / 2.0, 26.0);
         let blocked = (self.blocks().iter())
             .chain(self.kept_clear().iter())
-            .any(|&(middle, r)| crate::decor::meets(wrap.delta(at, middle), half, r + vec2(6.0, 6.0)));
+            .any(|&(middle, r)| {
+                crate::decor::meets(wrap.delta(at, middle), half, r + vec2(6.0, 6.0))
+            });
         let road = crate::ground::grounds(self.planet).near_road(wrap, at, 34.0);
         if blocked || road {
             return Err(Bar::Taken);
@@ -155,11 +170,20 @@ impl Places {
             (self.forge + vec2(0.0, 26.0), vec2(70.0, 34.0)),
         ];
         out.extend(self.crates.map(|at| (at, vec2(66.0, 34.0))));
-        out.extend(self.cave.map(|at| (at + vec2(0.0, 40.0), vec2(120.0, 50.0))));
+        out.extend(
+            self.cave
+                .map(|at| (at + vec2(0.0, 40.0), vec2(120.0, 50.0))),
+        );
         out.extend(self.bell.map(|at| (at + vec2(0.0, 20.0), vec2(50.0, 40.0))));
-        out.extend(self.hatch.map(|at| (at + vec2(0.0, 30.0), vec2(60.0, 40.0))));
+        out.extend(
+            self.hatch
+                .map(|at| (at + vec2(0.0, 30.0), vec2(60.0, 40.0))),
+        );
         out.extend((self.houses.iter()).map(|&(_, at)| (at + vec2(0.0, 40.0), vec2(70.0, 40.0))));
-        out.extend((self.props.iter()).map(|&(what, at)| (at + vec2(0.0, 12.0), what.foot() + vec2(24.0, 30.0))));
+        out.extend(
+            (self.props.iter())
+                .map(|&(what, at)| (at + vec2(0.0, 12.0), what.foot() + vec2(24.0, 30.0))),
+        );
         for tap in crate::water::taps(map(self.planet)) {
             out.push((tap.at, vec2(30.0, 26.0)));
         }
@@ -192,7 +216,8 @@ impl World {
     /// The field a tile is in, as an order names it: 0 north, 1 south, 2 the long row, and from
     /// `OWN` on the farmer's own.
     pub fn field_of(&self, tile: usize) -> usize {
-        self.plot(tile).map_or_else(|| field_of(tile), |plot| plot.field.into())
+        self.plot(tile)
+            .map_or_else(|| field_of(tile), |plot| plot.field.into())
     }
 
     /// The tile of the farmer's own that is plowed at a place of the net.
@@ -240,7 +265,10 @@ impl World {
 
     /// How many tiles the farmer has plowed of their own, and how many there can be.
     pub fn own_tiles(&self) -> (usize, usize) {
-        let n = self.tiles[self.first_own()..].iter().filter(|t| t.tilled).count();
+        let n = self.tiles[self.first_own()..]
+            .iter()
+            .filter(|t| t.tilled)
+            .count();
         (n, self.tuning.own[nth(self.planet)])
     }
 
@@ -252,17 +280,22 @@ impl World {
                 there[usize::from(plot.field - OWN)] = true;
             }
         }
-        (OWN..OWN + FLAGS as u8).filter(|&f| there[usize::from(f - OWN)]).collect()
+        (OWN..OWN + FLAGS as u8)
+            .filter(|&f| there[usize::from(f - OWN)])
+            .collect()
     }
 
     /// Whether a place is on soil the farmer plowed for a field of their own, or so near it, to
     /// the sides and up and down from the middle of a tile.
     pub(crate) fn on_own_soil(&self, at: Vec2, near: Vec2) -> bool {
         let (map, wrap, first) = (self.map(), self.globe(), self.first_own());
-        self.plots.iter().zip(&self.tiles[first..]).any(|(plot, tile)| {
-            let e = wrap.delta(map.cell_at(plot.cell), at);
-            tile.tilled && e.x.abs() < near.x && e.y.abs() < near.y
-        })
+        self.plots
+            .iter()
+            .zip(&self.tiles[first..])
+            .any(|(plot, tile)| {
+                let e = wrap.delta(map.cell_at(plot.cell), at);
+                tile.tilled && e.x.abs() < near.x && e.y.abs() < near.y
+            })
     }
 
     /// The tiles of one of the farmer's own fields.
@@ -330,7 +363,10 @@ impl World {
             r.checked_sub(1).map(|r| (c, r)),
             Some((c, r + 1)),
         ];
-        let touches = around.into_iter().flatten().find_map(|cell| self.plowed_at(cell));
+        let touches = around
+            .into_iter()
+            .flatten()
+            .find_map(|cell| self.plowed_at(cell));
         if let Some(plot) = touches.and_then(|tile| self.plot(tile)) {
             return Some(plot.field);
         }
@@ -365,7 +401,8 @@ impl World {
 
     /// Lets an empty tile of the farmer's own go to grass again.
     pub(crate) fn let_go(&mut self, tile: usize) -> bool {
-        let goes = self.plot(tile).is_some() && self.tiles[tile].tilled && self.tiles[tile].crop.is_none();
+        let goes =
+            self.plot(tile).is_some() && self.tiles[tile].tilled && self.tiles[tile].crop.is_none();
         if goes {
             self.tiles[tile] = Tile::bare();
         }
@@ -406,14 +443,14 @@ impl World {
         for row in net.chunks(wide) {
             let there = |c: usize| row[c % wide] != usize::MAX;
             let round = (0..wide).all(there);
-            for c in 0..wide {
+            for (c, &tile) in row.iter().enumerate() {
                 if !there(c) || !round && there(c + wide - 1) || round && c > 0 {
                     continue;
                 }
                 let n = (0..wide).take_while(|k| there(c + k)).count();
-                let at = self.tile_at(row[c]);
+                let at = self.tile_at(tile);
                 out.push(Stretch {
-                    first: row[c],
+                    first: tile,
                     middle: self.globe().norm(at + vec2((n - 1) as f32 * T / 2.0, 0.0)),
                     n,
                     round,
@@ -436,7 +473,8 @@ pub(crate) fn check(plots: &[Plot], tiles: &[Tile], planet: u32) -> Result<(), S
         ));
     }
     for (k, plot) in plots.iter().enumerate() {
-        let there = usize::from(plot.cell.0) < map.size.0 && usize::from(plot.cell.1) < map.net_rows();
+        let there =
+            usize::from(plot.cell.0) < map.size.0 && usize::from(plot.cell.1) < map.net_rows();
         let named = (OWN..OWN + FLAGS as u8).contains(&plot.field);
         let twice = tiles[first + k].tilled
             && (0..k).any(|j| tiles[first + j].tilled && plots[j].cell == plot.cell);

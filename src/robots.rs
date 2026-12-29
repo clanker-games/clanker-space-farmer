@@ -4,10 +4,10 @@ use crate::crop_art::Crop;
 use crate::lab::Odds;
 use crate::looks::LONG;
 use crate::mender::{Fix, Knack};
-use crate::plots::OWN;
 use crate::orders::{EVERY, Order, Rule, Trade, What, When};
 use crate::parts::{Body, Make, Mover};
 use crate::planet::*;
+use crate::plots::OWN;
 use crate::robot_art::Kind;
 use crate::{Event, Fly, World};
 use engine::prelude::*;
@@ -314,8 +314,10 @@ impl World {
     pub fn speed_of(&self, r: &Robot) -> f32 {
         let k = &self.tuning;
         match &r.made {
-            Some(make) => self.speed_on(make, self.map().in_beds(r.pos)
-                    || self.on_own_soil(r.pos, vec2(T / 2.0 + 2.0, 30.0))),
+            Some(make) => self.speed_on(
+                make,
+                self.map().in_beds(r.pos) || self.on_own_soil(r.pos, vec2(T / 2.0 + 2.0, 30.0)),
+            ),
             None => k.robot_speed[r.kind as usize % k.robot_speed.len()],
         }
     }
@@ -462,7 +464,9 @@ fn find(
 ) -> Option<u32> {
     let r = &world.robots[robot];
     let (first, next) = (by.order.field, by.order.next_place());
-    let ours = |tile: usize| by.order.sees_to(world.field_of(tile)) || is_short(world, r, world.field_of(tile));
+    let ours = |tile: usize| {
+        by.order.sees_to(world.field_of(tile)) || is_short(world, r, world.field_of(tile))
+    };
     let look = |field: u8| least(world, robot, field, &pass, &cost);
     // a job begun is a job done, wherever it is
     let job = r.job.filter(|&t| ours(t as usize) && pass(t as usize));
@@ -709,7 +713,11 @@ fn plan_by(world: &mut World, i: usize, by: By) -> Do {
                 }
             });
             let aside = world.robots[i].reach();
-            take(world, i, job, aside, -15.0).unwrap_or(Do::Nap(rests(world, order, Nap::NothingDry)))
+            take(world, i, job, aside, -15.0).unwrap_or(Do::Nap(rests(
+                world,
+                order,
+                Nap::NothingDry,
+            )))
         }
         Kind::Planter => {
             let empty = |t: usize| world.tiles[t].tilled && world.tiles[t].crop.is_none();
@@ -749,7 +757,11 @@ fn plan_by(world: &mut World, i: usize, by: By) -> Do {
                 };
             }
             let aside = world.robots[i].reach();
-            take(world, i, job, aside, -13.0).unwrap_or(Do::Nap(rests(world, order, Nap::NothingRipe)))
+            take(world, i, job, aside, -13.0).unwrap_or(Do::Nap(rests(
+                world,
+                order,
+                Nap::NothingRipe,
+            )))
         }
         Kind::Hauler => {
             if r.loaded() > 0 {

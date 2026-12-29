@@ -876,7 +876,12 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
     }
     for field in w.own_fields() {
         if let Some(head) = w.head_of(field) {
-            add(w.globe().norm(head + vec2(-T * 0.5 - 7.0, -12.0)), 60.0, 0.0, &|| Thing::Flag(field));
+            add(
+                w.globe().norm(head + vec2(-T * 0.5 - 7.0, -12.0)),
+                60.0,
+                0.0,
+                &|| Thing::Flag(field),
+            );
         }
     }
     for (i, lamp) in w.night.works.lamps.iter().enumerate() {
@@ -1183,14 +1188,18 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 _ => Tapped::Dry,
             };
             p.tag("tap", i as u32).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
-                let face = crate::water::taps(w.map()).get(i).map_or(1.0, |tap| tap.face);
+                let face = crate::water::taps(w.map())
+                    .get(i)
+                    .map_or(1.0, |tap| tap.face);
                 crate::lands_art::tap(p, i as u32, face, does)
             });
         }
         Thing::Flag(field) => {
             let wind = gust(p.t, q.x + look.cam.x);
             p.tag("flag", field.into())
-                .at(q.x, q.y, 0.0, 1.0, 1.0, |p| crate::fields_art::flag(p, field, wind));
+                .at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
+                    crate::fields_art::flag(p, field, wind)
+                });
         }
         Thing::Weed(i) => {
             let (gone, _) = weed(w, i);

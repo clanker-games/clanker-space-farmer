@@ -1111,7 +1111,10 @@ impl World {
                 let at = self.tile_at(i);
                 self.dust(at);
                 events.push(Event::Plowed { x: at.x, y: at.y });
-                if self.tiles[PLOT * 2..self.first_own()].iter().all(|t| t.tilled) {
+                if self.tiles[PLOT * 2..self.first_own()]
+                    .iter()
+                    .all(|t| t.tilled)
+                {
                     events.push(Event::Round);
                     self.round = 1;
                 } else if self.tractor.strength == 0 {
@@ -1156,7 +1159,9 @@ impl World {
             return;
         };
         if self.tractor.tool == Tool::Rake {
-            let Some(tile) = self.plowed_at(cell) else { return };
+            let Some(tile) = self.plowed_at(cell) else {
+                return;
+            };
             if self.let_go(tile) {
                 let at = self.map().cell_at(cell);
                 self.dust(at);

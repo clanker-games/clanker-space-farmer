@@ -174,7 +174,10 @@ impl World {
     pub(crate) fn pipes_follow(&mut self) {
         let there = self.tap_ids();
         let laid = &mut self.water.works.laid;
-        if !laid.iter().any(|p| usize::from(p.tap) >= taps(map(self.planet)).len()) {
+        if !laid
+            .iter()
+            .any(|p| usize::from(p.tap) >= taps(map(self.planet)).len())
+        {
             return;
         }
         while let Some(i) = laid.iter().position(|p| !there.contains(&p.tap)) {
@@ -205,13 +208,20 @@ impl World {
     /// Whether a tile is on a pipe that has water, so nobody else needs to bring it any.
     pub fn is_piped(&self, tile: usize) -> bool {
         self.water.works.level >= 1.0
-            && self.water.works.laid.iter().any(|p| self.hangs_on(tile, p.tap))
+            && self
+                .water
+                .works
+                .laid
+                .iter()
+                .any(|p| self.hangs_on(tile, p.tap))
     }
 
     fn hangs_on(&self, tile: usize, tap: u8) -> bool {
         match self.own_of(tap) {
             Some(field) => self.plot(tile).is_some_and(|plot| plot.field == field),
-            None => taps(self.map()).get(usize::from(tap)).is_some_and(|t| t.tiles.contains(&tile)),
+            None => taps(self.map())
+                .get(usize::from(tap))
+                .is_some_and(|t| t.tiles.contains(&tile)),
         }
     }
 

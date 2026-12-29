@@ -29,7 +29,11 @@ fn rows(w: &World, at: Vec2, margin: f32) -> impl Iterator<Item = f32> {
         let e = wrap.delta(w.map().cell_at(plot.cell), at);
         (tile.tilled && e.x.abs() < T / 2.0 + margin).then_some(e.y)
     };
-    let own = w.plots.iter().zip(&w.tiles[w.first_own()..]).filter_map(near);
+    let own = w
+        .plots
+        .iter()
+        .zip(&w.tiles[w.first_own()..])
+        .filter_map(near);
     fields.chain(std::iter::once(long)).chain(own)
 }
 

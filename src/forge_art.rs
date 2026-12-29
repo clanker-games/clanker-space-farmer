@@ -561,7 +561,10 @@ fn power(w: &World, p: &mut Pen) {
             continue;
         }
         // smaller, in two rows
-        let (x, y) = (914.0 + (i % 10) as f32 * 30.0, 136.0 + (i / 10) as f32 * 25.0);
+        let (x, y) = (
+            914.0 + (i % 10) as f32 * 30.0,
+            136.0 + (i / 10) as f32 * 25.0,
+        );
         p.at(x, y, 0.0, 0.72, 0.72, |p| bulb(p, 0.0, 0.0, i < used));
     }
     let at = place(MILL);
@@ -650,7 +653,13 @@ fn crew(w: &World, p: &mut Pen) {
                 GLOVE_S
             },
             1.8,
-            rr(at.x + 4.0, at.y + 4.0, at.w - 8.0, at.h - 8.0, (at.w * 0.5 - 6.0).min(12.0)),
+            rr(
+                at.x + 4.0,
+                at.y + 4.0,
+                at.w - 8.0,
+                at.h - 8.0,
+                (at.w * 0.5 - 6.0).min(12.0),
+            ),
         );
         let Some((r, make)) = robot.and_then(|r| Some((r, r.made?))) else {
             continue;

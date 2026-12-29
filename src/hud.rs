@@ -752,7 +752,7 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
         }
         News::Round => (
             "All the way round!".into(),
-            "The furrow meets itself: 32 new tiles.",
+            "The furrow meets itself, and all of it is yours to plant.",
         ),
         News::Cracked => (
             "The weld cracked".into(),

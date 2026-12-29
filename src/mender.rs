@@ -495,10 +495,7 @@ impl World {
             return Err(format!("the best welds are {best:?}"));
         }
         if self.forge.trays.len() > TRAYS {
-            return Err(format!(
-                "{} robots to weld",
-                self.forge.trays.len()
-            ));
+            return Err(format!("{} robots to weld", self.forge.trays.len()));
         }
         let coats = |tray: &Tray| tray.coat < crate::parts::COATS;
         if !self.forge.trays.iter().all(coats) {

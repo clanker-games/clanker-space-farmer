@@ -143,6 +143,33 @@ const TRACTOR_DAY: Lesson<World> = Lesson::new(
     ],
 );
 
+/// Enough went by on ground that can be plowed, and nobody plowed it.
+fn past_plowing(w: &World) -> bool {
+    w.cargo[0] + w.cargo[1] >= 160
+}
+
+const OWN_FIELD: Lesson<World> = Lesson::new(
+    "own_field",
+    |w| w.has_yard() && !w.tractor.broken() && w.round > 0 && !w.full(),
+    &[
+        Step::new(
+            "own_plow",
+            "All the ground between the stakes is yours. Hold {a} on the tractor to plow a field",
+            // who wants none of it is not asked for ever
+            |w| w.own_tiles().0 >= 6 || past_plowing(w),
+        )
+        .marker(|w| (!w.farmer.driving).then(|| Marker::Over(w.tractor.pos + vec2(0.0, -150.0)))),
+        Step::new(
+            "own_order",
+            "Robots know a field by its flag. Press {start} and send one there",
+            |w| {
+                let own = |o: &crate::Order| o.field >= crate::OWN;
+                w.robots.iter().any(|r| r.orders().any(own)) || past_plowing(w)
+            },
+        ),
+    ],
+);
+
 /// Past the point where the mail is news: who would rather farm is not asked for ever.
 fn past_mail(w: &World) -> bool {
     w.robots.len() >= 4 || w.planet > 0
@@ -927,6 +954,7 @@ pub const LESSONS: &[Lesson<World>] = &[
     THEN,
     CHIPS,
     TRACTOR_DAY,
+    OWN_FIELD,
     MAIL,
     MINES,
     MAIN_MINE,

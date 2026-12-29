@@ -20,6 +20,11 @@ v0.3, dated today, and commits nothing. -->
 - Busy fields are easy to read. A ripe crop shines out from the ones still growing, robots pass behind it, and crops lean out to look past whoever stands before them.
 - Lamps by a row hang their heads low, and nothing tall stands before a crop. The windmill on Roundabout is behind the long row now.
 - Weld the cracked tractor, and plow a furrow that meets its own start.
+- Plow fields of your own! On Roundabout, Biscuit and Nightcap your ground is staked out with string. Drive between the stakes and turn over whatever you like, in any shape. Soil you no longer want goes back to grass.
+- Farms can be much larger: 200 plants on Biscuit and on Nightcap, 300 on Roundabout. Pebble and Cushion stay small.
+- Every field of your own gets a flag of its own color, and robots go by it: "Water the red field, driest first".
+- On Biscuit each field you plow has a tap to lay a pipe to, and on Nightcap there are more lamps to buy for the ground you add.
+- Each farm has room for robots of its own now, however many work elsewhere: 12 on Pebble and on Cushion, 18 on Biscuit and on Nightcap, and 24 on Roundabout, where a windmill gives light for three robots at once.
 - Fill the rocket with both crops and lift off.
 - Five planets: tiny Pebble, mossy Cushion, dry Biscuit, dark Nightcap, and Roundabout, the largest, where the town is a real walk down the road. Take the tractor.
 - Biscuit has no pond. A pump fills a water tower there, and you walk a hose from it to the head of a row: from then on that row waters itself. Go on from tap to tap until the whole farm does, and buy the pump a larger wheel when the tower runs low.
@@ -79,7 +84,7 @@ v0.3, dated today, and commits nothing. -->
 - A new job for a robot: with the oil can it keeps the others oiled, so you don't have to.
 - And a sixth tool, the torch: a repair robot. It takes over each kind of weld that you have done well once, and welds as cleanly as your best. It closes the crack in the tractor, goes over your poorer welds on other robots, and builds what you leave to it at the bench.
 - With nothing else to weld, it mends cracked pans that Burr sends by post, for cogs. It does all of it on farms that you left, too.
-- Windmills on the bench give power for more robots, up to eight. Take one apart and you have its parts back.
+- Windmills on the bench give power for more robots, and each farm has light for its own. Take one apart and you have its parts back.
 - Decorate your farm: press E and set down fences, paths, lamps, seats, a fountain, a carousel and more, 46 kinds in six sets, turned and painted as you like. A first box comes once your farm gets going, more can be had for cogs or for ore from the caves, and six keepsakes come only for things you have done.
 - Neighbors come to look at what you set down. They try it, sit on it and have something to say about it, and two of them ask for something of their own.
 - Touch what you set down: ring the gong, play a tune, light the lamps, or sit down and swing your legs.

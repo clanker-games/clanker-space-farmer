@@ -626,8 +626,9 @@ impl Order {
                     (places(own).collect(), self.field)
                 };
                 let others = all.into_iter().filter(|&place| place != first);
-                let places: Vec<Then> =
-                    std::iter::once(Then::Rest).chain(others.map(Then::Go)).collect();
+                let places: Vec<Then> = std::iter::once(Then::Rest)
+                    .chain(others.map(Then::Go))
+                    .collect();
                 let now = places.iter().position(|&p| Some(p) == self.then);
                 let now = now.unwrap_or(0) as u8;
                 self.then = Some(places[next(now, places.len() as i32) as usize]);

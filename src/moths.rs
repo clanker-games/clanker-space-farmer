@@ -31,7 +31,8 @@ fn perches(w: &World) -> Vec<Vec2> {
     // and every third of the farmer's own, rows apart in turns
     let own = (map.tiles()..w.tiles.len()).filter(|&i| {
         w.tiles[i].tilled
-            && w.plot(i).is_some_and(|p| (p.cell.0 + p.cell.1 % 3).is_multiple_of(3))
+            && w.plot(i)
+                .is_some_and(|p| (p.cell.0 + p.cell.1 % 3).is_multiple_of(3))
     });
     short.chain(long).chain(own).map(|i| w.tile_at(i)).collect()
 }

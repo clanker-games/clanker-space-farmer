@@ -93,13 +93,32 @@ The owner said that some plants should grow only on some planets, had the dark p
 - Six favors: a first lamp by a row, five bulbs that rolled off in the dark, a lamp sent for a stroll, cloudberries to light Dash's bag, moonleeks for a soup that puts Burr to sleep, and a mustache of bluetips for Blip.
 - It draws in 31 ms at its fullest at 1920x1080 on a machine where Biscuit takes 26, and in 25 elsewhere on it. Drawn ahead, with less on it, it took 32 to 37. What costs is the height of each shape, so each light has two rings and not three, a leek two leaves to a stalk, and nothing has a rim of light.
 
+### Fields of your own
+
+The owner asked for larger farms on some planets, "like 200+ plants", with more robots, and for a tractor that is not held to one row. He agreed to the sizes, to a limit of robots for each farm and to plowing anywhere on the farm's own ground. The rest is a proposal: where the ground is, how it is marked, the flags, the prices and every number.
+
+| | Pebble | Cushion | Biscuit | Nightcap | Roundabout |
+|---|---|---|---|---|---|
+| Plants before | 68 | 84 | 100 | 92 | 116 |
+| Plants at most now | 68 | 84 | 200 | 200 | 300 |
+| Robots at most | 12 | 12 | 18 | 18 | 24 |
+
+- The ground that is yours is staked out with string round the two beds. Drive on it and hold A, and the plow turns over whatever grass you cross. A ghost of the tile shows what would be turned, or a cross with the reason: a path, a pond, a lamp, a piece you set down.
+- Tiles lie in rows, a little apart, so that a farmer and robots can walk between them and no crop hides another. Whatever touches is one field. A field that touches nothing gets a flag of its own, in one of six colors, and robots know it by that.
+- Soil that is empty can be raked back to grass, so nothing is laid out for good.
+- Turning over all 184 tiles that Roundabout adds takes about 42 seconds of driving and five welds, or none with metal wheels.
+- Robots count for the farm they work on. Before this twelve were shared by all five. The larger farms get more light out of each windmill, so nobody has to fly robots about to fill a field.
+- On Biscuit a field has a tap at its head and is watered by one pipe. On Nightcap the rack sells up to 14 lamps, 18 in all.
+- With every tile planted and all the robots told, and the farmer idle, ten minutes bring in 96 crops a minute on Roundabout where it was 51, 59 on Biscuit where it was 32, and 77 on Nightcap where it was 28. Goals and prices are as they were, so a full farm fills its rocket in half the time. Whether that is too fast is for somebody to play.
+- A farm that plows nothing plays as it did, to the step, and older saves open as they were.
+
 ### Farms that keep running
 
 The owner picked this as the next piece, so that rocket routes always have something to carry: robots and pipes keep working on a farm you flew away from. Everything else here is a proposal.
 
 - Every farm takes the same steps, near or far. A farm whose robots look after all of it brings in exactly as much with you gone as with you standing idle on it, to the crop, which a test holds on all five planets.
 - Before the first flight from a farm a page asks who stays: up to come along, down to stay, or everybody at once in one press. It says which of the four jobs nobody sees to and what comes of that. After that the choice holds, and is changed from the star map.
-- There are no new robots: the four that wake with a rocket and up to eight built ones are shared out among the farms, and each built one takes a light wherever it works. That is the choice to make. Biscuit with its pipes needs the fewest.
+- There are no new robots: the four that wake with a rocket and the built ones are shared out among the farms, and each built one takes a light of the farm it works on. Biscuit with its pipes needs the fewest.
 - A robot who stays belongs to its farm. It is there when you come back, and stays again until you take it along.
 - With nobody there to change orders, a robot sees to fields that nobody of its trade was told to, once its own want nothing. Otherwise four robots with a field each would stop within two minutes.
 - They wear out while you are gone, so an oil can pays off, but they have oiled each other by the time you land. Nothing else waits for you but ripe crops, if nobody picks.
@@ -333,7 +352,7 @@ The owner chose "robots from parts": pick a body, a way to move and a tool, and 
 | Torch | the repair robot, below |
 
 - No mix is the best everywhere. A barrel on a wheel hauls the most from the near crate, one on a balloon does as well from the far one, a thimble on a spring plants every field fastest, and a tin on legs waters best where the pond is a walk away. `tests/parts.rs` holds that, over fifteen places to work; `write_the_table` prints it.
-- What keeps the farm from filling up with robots is power: each needs one light. A planet has three, and up to five windmills on the bench's roof give one more each, for 10 cogs and up. The four robots that wake with the rocket need none and are as they were.
+- What keeps the farm from filling up with robots is power: each needs one light. A small planet has three, and up to five windmills on the bench's roof give one more each, for 10 cogs and up; the larger ones have more, see "Fields of your own". The four robots that wake with the rocket need none and are as they were.
 - The weld is the tractor's, half as long. Nothing is paid before it holds, and whoever walks away has lost nothing. How clean it is says how long the robot goes between two oilings: half of what the first four do, or up to 1.6 times it. A poor weld wears a plaster.
 - Taken apart, a robot's parts lie in the drawers again and its load goes to a crate. Color and name are for the eye alone.
 - Its order is a sentence like everybody's. The page now shows four robots at a time. The oil can's reads "Oil whoever squeaks, the most worn first".

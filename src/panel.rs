@@ -304,7 +304,16 @@ impl World {
                         Some(also) if second => also,
                         _ => &mut r.order,
                     };
-                    order.turn_among(r.kind, blank, turn, &Here { crops, quirky, own: &own });
+                    order.turn_among(
+                        r.kind,
+                        blank,
+                        turn,
+                        &Here {
+                            crops,
+                            quirky,
+                            own: &own,
+                        },
+                    );
                     r.start_over();
                     events.push(Event::Turned);
                 }

@@ -143,7 +143,12 @@ pub fn flag(p: &mut Pen, field: u8, wind: f32) {
         ],
     };
     let cloth = p.sh1(color, 2.4, cut);
-    let shade = [low(0.0), low(long), mid(long) + vec2(0.0, 4.0), mid(0.0) + vec2(0.0, 5.0)];
+    let shade = [
+        low(0.0),
+        low(long),
+        mid(long) + vec2(0.0, 4.0),
+        mid(0.0) + vec2(0.0, 5.0),
+    ];
     p.shade(mix(color, INK, 0.18), &cloth, &shade);
     p.sh1(GOLD, 1.8, ell(0.0, up - 2.0, 4.0, 4.0));
 }
@@ -212,10 +217,18 @@ pub fn count(w: &World, p: &mut Pen) {
     let words = format!("{n} of {most}");
     let wide = letters::width(Face::Loud, &words, 20.0) + 62.0;
     let (x, y) = (640.0 - wide / 2.0, 606.0);
-    p.tag("count", 0).sh1(CREAM, 3.0, rr(x, y, wide, 38.0, 14.0));
+    p.tag("count", 0)
+        .sh1(CREAM, 3.0, rr(x, y, wide, 38.0, 14.0));
     p.sh1(SOIL, 2.0, rr(x + 12.0, y + 10.0, 28.0, 18.0, 5.0));
-    p.path(&[vec2(x + 18.0, y + 17.0), vec2(x + 33.0, y + 16.0)], 2.2, SOIL_HI);
-    p.path(&[vec2(x + 19.0, y + 23.0), vec2(x + 34.0, y + 22.0)], 2.2, SOIL_HI);
+    p.path(
+        &[vec2(x + 18.0, y + 17.0), vec2(x + 33.0, y + 16.0)],
+        2.2,
+        SOIL_HI,
+    );
+    p.path(
+        &[vec2(x + 19.0, y + 23.0), vec2(x + 34.0, y + 22.0)],
+        2.2,
+        SOIL_HI,
+    );
     letters::text(p.d, Face::Loud, x + 50.0, y + 27.0, 20.0, INK, &words);
 }
-

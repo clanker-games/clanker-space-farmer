@@ -1320,7 +1320,9 @@ fn all_lamps(world: &mut World) {
             vec2(e.x / reach.x, e.y / reach.y).length() < 1.0
         };
         // over each of them, and under it
-        let places = asleep.iter().flat_map(|&t| [t + vec2(0.0, -36.0), t + vec2(0.0, 36.0)]);
+        let places = asleep
+            .iter()
+            .flat_map(|&t| [t + vec2(0.0, -36.0), t + vec2(0.0, 36.0)]);
         let best = places
             .map(|at| wrap.norm(at))
             .filter(|&at| world.lamp_fits(at))
@@ -1598,7 +1600,12 @@ fn large(world: &mut World) {
     use crate::parts::{Body::*, Make, Mover::*};
     // from column to column and from row to row of the net
     let fields: &[[u8; 4]] = match world.planet {
-        MAIN => &[[1, 14, 18, 16], [1, 18, 18, 20], [25, 14, 44, 16], [35, 10, 45, 13]],
+        MAIN => &[
+            [1, 14, 18, 16],
+            [1, 18, 18, 20],
+            [25, 14, 44, 16],
+            [35, 10, 45, 13],
+        ],
         DRY => &[[9, 14, 24, 16], [26, 14, 42, 17], [2, 11, 10, 11]],
         _ => &[[1, 14, 20, 15], [25, 14, 42, 15], [30, 8, 42, 11]],
     };
@@ -1623,7 +1630,10 @@ fn large(world: &mut World) {
         let beside = |&(c, r): &(u8, u8)| {
             let at = |cell| world.plowed_at(cell).is_some();
             world.may_plow((c, r)).is_ok()
-                && (at((c + 1, r)) || c > 0 && at((c - 1, r)) || at((c, r + 1)) || r > 0 && at((c, r - 1)))
+                && (at((c + 1, r))
+                    || c > 0 && at((c - 1, r))
+                    || at((c, r + 1))
+                    || r > 0 && at((c, r - 1)))
         };
         let more: Vec<(u8, u8)> = open.iter().copied().filter(beside).collect();
         if more.is_empty() {
