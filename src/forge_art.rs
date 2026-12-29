@@ -49,7 +49,7 @@ fn crew_place(i: u32, n: u32) -> Rect {
 
 /// How wide the row of robots is, and how many fit.
 const WIDE: f32 = 668.0;
-const FIT: u32 = 20;
+const FIT: u32 = 24;
 
 /// How many places the row of robots has: the lights there are, or more if there are more robots.
 fn crew_places(w: &World) -> u32 {
@@ -560,10 +560,11 @@ fn power(w: &World, p: &mut Pen) {
             bulb(p, 918.0 + i as f32 * 36.0, 146.0, i < used);
             continue;
         }
-        // smaller, in two rows
+        // smaller, in two rows, and closer together with the skybean's
+        let row = if all <= 20 { 10 } else { 12 };
         let (x, y) = (
-            914.0 + (i % 10) as f32 * 30.0,
-            136.0 + (i / 10) as f32 * 25.0,
+            914.0 + (i % row) as f32 * (300.0 / row as f32),
+            136.0 + (i / row) as f32 * 25.0,
         );
         p.at(x, y, 0.0, 0.72, 0.72, |p| bulb(p, 0.0, 0.0, i < used));
     }

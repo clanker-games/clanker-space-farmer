@@ -43,6 +43,9 @@ pub struct Weld {
     pub pan: bool,
     /// Or a robot, body to feet.
     pub robot: Option<Make>,
+    /// Or the skybean's next hoop.
+    #[serde(default)]
+    pub hoop: bool,
     /// Or a piece of metal: first cut out along its chalk line, and then welded on.
     pub piece: Option<Piece>,
 }
@@ -72,6 +75,7 @@ impl Weld {
             steps: 0,
             done: 0,
             pan: false,
+            hoop: false,
             robot: None,
             piece: None,
         }
@@ -94,6 +98,7 @@ impl Weld {
             steps: 0,
             done: 0,
             pan: false,
+            hoop: false,
             robot: None,
             piece: Some(piece),
         }
@@ -143,6 +148,25 @@ impl Weld {
         weld.torch = vec2(400.0, 360.0);
         weld.aim = weld.torch;
         weld.robot = Some(make);
+        weld
+    }
+
+    /// The skybean's hoop, whose two ends meet before the stalk: up and down, and a little bent.
+    pub fn hoop(rng: &mut Rng) -> Weld {
+        let mut weld = Weld::new(rng);
+        let points = (0..=JOINT).map(|i| {
+            let u = i as f32 / JOINT as f32;
+            let jag = weld.points[i].y - weld.points[i + 1].y;
+            vec2(
+                640.0 + trig::sin(u * PI * 1.5) * 22.0 + jag * 0.4,
+                246.0 + u * 330.0,
+            )
+        });
+        weld.points = points.collect();
+        weld.metal = vec![0.0; JOINT + 1];
+        weld.torch = vec2(600.0, 226.0);
+        weld.aim = weld.torch;
+        weld.hoop = true;
         weld
     }
 

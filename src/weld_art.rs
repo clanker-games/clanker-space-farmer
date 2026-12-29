@@ -24,6 +24,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
         }
     } else if let Some(make) = &k.robot {
         crate::forge_art::close_up(&mut p, k, make);
+    } else if k.hoop {
+        crate::bean_art::close_up(&mut p, t);
     } else if k.pan {
         frying_pan(&mut p, t);
     } else {
@@ -184,6 +186,7 @@ fn watches(p: &mut Pen, k: &Weld, t: f32) {
                 _ if k.piece.is_some() => k.piece.as_ref().map_or(STEEL_S, irons_art::lid),
                 Some(make) => crate::build_art::COATS[make.coat as usize][1],
                 None if k.pan => COPPER_S,
+                None if k.hoop => crate::bean_art::SKIN_S,
                 None => RED_S,
             };
             p.fill(color, &lid);
@@ -213,26 +216,33 @@ fn seam(p: &mut Pen, k: &Weld) {
     p.tag("seam", 0);
     let last = k.points.len() as f32 - 1.0;
     let open = |i: usize| 14.0 * trig::sin(i as f32 / last * PI).abs().sqrt();
+    // the ends of a hoop lie side by side, and all else one over the other
+    let gap = |i: usize| {
+        if k.hoop {
+            vec2(open(i), 0.0)
+        } else {
+            vec2(0.0, open(i))
+        }
+    };
     let up: Vec<Vec2> = k
         .points
         .iter()
         .enumerate()
-        .map(|(i, &q)| q - vec2(0.0, open(i)))
+        .map(|(i, &q)| q - gap(i))
         .collect();
     let mut crack = up.clone();
-    crack.extend(
-        k.points
-            .iter()
-            .enumerate()
-            .rev()
-            .map(|(i, &q)| q + vec2(0.0, open(i))),
-    );
+    crack.extend(k.points.iter().enumerate().rev().map(|(i, &q)| q + gap(i)));
     let mut rim = crack.clone();
     rim.push(rim[0]);
     p.path(&rim, 10.0, INK);
     p.fill(DEEP, &crack);
-    let shine: Vec<Vec2> = up.iter().map(|&q| q - vec2(0.0, 9.0)).collect();
-    let lit = if k.pan || k.robot.is_some() || k.piece.is_some() {
+    let off = if k.hoop {
+        vec2(9.0, 0.0)
+    } else {
+        vec2(0.0, 9.0)
+    };
+    let shine: Vec<Vec2> = up.iter().map(|&q| q - off).collect();
+    let lit = if k.pan || k.hoop || k.robot.is_some() || k.piece.is_some() {
         GLOVE
     } else {
         Color::hex(0xf0927b)
@@ -476,6 +486,12 @@ fn gauge(world: &World, p: &mut Pen, k: &Weld) {
                 } else {
                     format!("{name} goes {life:.0} minutes between oilings.")
                 }
+            } else if k.hoop {
+                if k.clean() < 0.7 {
+                    "It holds. With a plaster on it.".into()
+                } else {
+                    "A hoop to grow in. Stand back!".into()
+                }
             } else if k.pan {
                 let pay = world.pan_pays(k.clean());
                 format!("Good for a hundred breakfasts. Burr pays {pay} cogs.")
@@ -490,6 +506,8 @@ fn gauge(world: &World, p: &mut Pen, k: &Weld) {
     }
     let words = if k.cutting() {
         "Hold {a} and follow the chalk all the way round, with the arrows or the mouse"
+    } else if k.hoop {
+        "Hold {a} and follow the gap with the arrows, or hold the mouse button"
     } else {
         "Hold {a} and follow the crack with the arrows, or hold the mouse button"
     };

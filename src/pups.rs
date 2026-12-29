@@ -11,8 +11,10 @@ use crate::{CROPS, Crop, Event, Fly, World};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-/// As many as there are rockets to fill.
-pub const PUPS: usize = 3;
+/// As many as there are other planets than the main one.
+pub const PUPS: usize = 4;
+/// Those that come for rockets filled.
+pub(crate) const FILLED: usize = 3;
 
 /// Steps from the first crop aboard until it lifts off.
 pub const LOADS: u32 = 54;
@@ -158,12 +160,13 @@ impl World {
         ((self.tuning.pup_flight * 60.0) as u32).max(1)
     }
 
-    /// One for each rocket that was filled, from the first flight on.
+    /// One for each rocket that was filled, from the first flight on, and one for the skybean's
+    /// first growth.
     pub fn pups_due(&self) -> usize {
         if self.away.is_empty() {
             return 0;
         }
-        (self.flown.count_ones() as usize).min(PUPS)
+        (self.flown.count_ones() as usize).min(FILLED) + self.bean_pups()
     }
 
     /// The planets a route can lead to.
@@ -205,7 +208,7 @@ impl World {
     /// The load a pup would take aboard now, or why there is none.
     pub fn next_load(&self, i: usize) -> Result<[u32; CROPS], Waits> {
         let route = self.pups[i].route;
-        let hold = self.tuning.pup_load.max(1);
+        let hold = self.pup_hold();
         let mut load = [0; CROPS];
         if route.what == Freight::Asked {
             let there = self.asked_on(route.to);

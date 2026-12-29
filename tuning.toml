@@ -14,6 +14,19 @@ hold = [40, 20]            # crops a flight takes along, and how many more for e
 pup_load = 20              # crops one carries at a time
 pup_flight = 15.0          # seconds from one planet to another
 pup_until = [40, 80, 160]  # how many of a crop one can be told to stop at
+
+# The skybean, for whoever has been on all five planets. It grows five times, and a row is what it
+# wants for each: so many of either crop from Pebble, Cushion, Roundabout, Biscuit and Nightcap.
+bean = [
+  [10, 10, 10, 10, 10],
+  [20, 35, 20, 20, 20],
+  [30, 30, 30, 50, 30],
+  [40, 40, 40, 40, 60],
+  [60, 60, 60, 60, 60],
+]
+bean_lights = [2, 2]       # lights for robots of parts it brings with its second growth and its fourth
+bean_pods = 10             # how many crops more a pup carries from its third growth on
+flower = 1.25              # how many times as fast every crop grows once it is in flower
 # How many crops in the rocket wake the waterer, the picker, the planter and the hauler.
 wakes = [8, 24, 45, 70]
 

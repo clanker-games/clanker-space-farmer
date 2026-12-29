@@ -107,6 +107,9 @@ pub struct Kept {
     /// Burr's pans by the bench.
     #[serde(default)]
     pans: Pans,
+    /// The skybean, which nobody had heard of in an older save.
+    #[serde(default)]
+    bean: crate::Bean,
 }
 
 /// The farmer's own room on a planet.
@@ -624,6 +627,7 @@ impl World {
             lights: self.night.works.clone(),
             home: self.kept_home(),
             pans: self.pans,
+            bean: self.bean,
         }
     }
 
@@ -701,6 +705,7 @@ impl World {
             w.take_placed(placed, indoors);
         }
         w.pups = kept.pups;
+        w.bean = kept.bean;
         w.take_works(kept.water);
         w.take_lights(kept.lights);
         w.mine = kept.mine.fitted(w.planet);
@@ -764,6 +769,7 @@ impl World {
         w.check_water()?;
         w.check_lights()?;
         w.check_pups()?;
+        w.check_bean()?;
         Ok(w)
     }
 

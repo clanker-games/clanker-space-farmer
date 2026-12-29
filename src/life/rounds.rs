@@ -56,6 +56,8 @@ pub enum Spot {
     Lighthouse,
     /// Before the way into the cave.
     Cave,
+    /// By the skybean.
+    Bean,
     /// At one of the farmer's decorations.
     Yard,
     /// Wherever the evening is.
@@ -81,6 +83,7 @@ impl Spot {
                 | Spot::Lamps
                 | Spot::Lighthouse
                 | Spot::Cave
+                | Spot::Bean
                 | Spot::Yard
                 | Spot::Doorstep
         )
@@ -367,6 +370,10 @@ impl World {
         if lives(who, self.planet) {
             return false;
         }
+        // whoever looks after the skybean just now is where that is
+        if self.bean_at().is_some() && self.keeper() == Some(who) {
+            return false;
+        }
         // on an evening with something on, the rest of them come over too
         if self.gathering().is_some() {
             return false;
@@ -459,6 +466,10 @@ impl World {
             Spot::Lamps => self.rack().unwrap_or(HOME) + vec2(-84.0 - own * 14.0, 30.0),
             Spot::Lighthouse => self.lighthouse().unwrap_or(HOME) + vec2(own * 24.0 - 14.0, 38.0),
             Spot::Cave => map.cave.unwrap_or(HOME) + vec2(own * 12.0 - 70.0, 52.0),
+            Spot::Bean => {
+                let at = self.bean_at().unwrap_or(HOME);
+                at + vec2(if own > 0.0 { 84.0 } else { -84.0 }, 22.0)
+            }
             Spot::Evening => self.evening_place(who).0,
             // each time another: `plan` says which
             Spot::Yard => HOME,
@@ -560,6 +571,19 @@ impl World {
             return to(Spot::Mailbox, Act::Help, 9.0);
         }
         let stay = 15.0 + k(4) * 11.0;
+        // the skybean has somebody to look after it
+        if part < Part::Evening
+            && leg % 3 != 2
+            && self.bean_at().is_some()
+            && self.keeper() == Some(who)
+        {
+            let act = if leg.is_multiple_of(2) {
+                Act::Work
+            } else {
+                Act::Look
+            };
+            return to(Spot::Bean, act, stay);
+        }
         let slot = usize::from(part == Part::Noon);
         let first = u32::from(part == Part::Morning);
         if part < Part::Evening && self.visitors()[slot] == Some(who) && leg < first + 4 {

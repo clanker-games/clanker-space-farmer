@@ -1049,7 +1049,7 @@ impl World {
         if row.x.abs() < 1.0 && row.y.abs() < r.y + 25.0 {
             return Err(No::Soil);
         }
-        if self.on_own_soil(at, r + vec2(T / 2.0 + 2.0, 27.0)) {
+        if self.on_own_soil(at, r + crate::plots::SOIL) {
             return Err(No::Soil);
         }
         for &(pond, size) in map.ponds {

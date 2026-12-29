@@ -157,6 +157,9 @@ pub struct Robot {
     /// It belongs to its farm, and stays there when the farmer flies.
     #[serde(default)]
     pub stays: bool,
+    /// What it carries for the skybean, with nothing else to do.
+    #[serde(default)]
+    pub lends: Option<crate::Lend>,
 }
 
 impl Robot {
@@ -201,6 +204,7 @@ impl Robot {
             past: Vec::new(),
             past_also: Vec::new(),
             stays: false,
+            lends: None,
         }
     }
 
@@ -975,16 +979,40 @@ pub fn step(world: &mut World, blocks: &[(Vec2, Vec2)], events: &mut Vec<Event>)
             if r.kind == Kind::Planter && r.made.is_none() {
                 r.phase += DT * 1.6 * pace;
             }
-            if was < 0.5 && world.robots[i].work >= 0.5 {
+            if was < 0.5 && world.robots[i].work >= 0.5 && world.robots[i].lends.is_none() {
                 half_way(world, i, events);
             }
             if world.robots[i].work >= 1.0 {
                 world.robots[i].work = 0.0;
+                if world.robots[i].lends.is_some() {
+                    world.bring_armful(i, events);
+                    continue;
+                }
                 finish(world, i, events);
             }
             continue;
         }
-        match plan(world, i) {
+        // what it has in its arms for the bean goes there first
+        if world.robots[i].lends.is_some_and(|l| l.carries().is_some())
+            && let Some(to) = world.lends_a_hand(i, None)
+        {
+            go(world, i, blocks, to, pace);
+            continue;
+        }
+        let does = plan(world, i);
+        // and with nothing to do it fetches some
+        let nap = match does {
+            Do::Nap(nap) => Some(nap),
+            Do::Wait(_) => Some(Nap::CrateEmpty),
+            Do::Go(_) => None,
+        };
+        if world.bean.planted
+            && let Some(to) = world.lends_a_hand(i, nap)
+        {
+            go(world, i, blocks, to, pace);
+            continue;
+        }
+        match does {
             Do::Nap(nap) => {
                 let globe = world.globe();
                 let r = &mut world.robots[i];

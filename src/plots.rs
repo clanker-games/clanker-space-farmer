@@ -29,12 +29,18 @@ const FIRST_ROW: f32 = RING_Y - RING_ROW as f32 * ROW_PITCH;
 /// The long row's own.
 const RING_ROW: usize = 13;
 
+/// How far from the middle of a tile of the farmer's own a decoration keeps, to the sides and up
+/// and down.
+pub(crate) const SOIL: Vec2 = vec2(T / 2.0 + 2.0, 27.0);
+
 /// Tiles on each planet right behind something tall, where nobody would see what is ripe: a row,
 /// and its first and last column. `tests/fields.rs` looks at every open tile for more of them.
 const SHADED: [&[(u8, u8, u8)]; PLANETS] = [
     &[],
     &[],
     &[
+        // the skybean, once it is tall
+        (3, 25, 26),
         (5, 23, 23),
         (7, 8, 10),
         (10, 6, 10),
@@ -334,7 +340,8 @@ impl World {
         let half = vec2(T / 2.0, 26.0);
         let pieces = self.decor.placed.iter().any(|it| {
             let (e, r) = (wrap.delta(at, it.at(wrap)), it.half());
-            e.x.abs() < half.x + r.x && e.y.abs() < half.y + r.y
+            // as near as `has_room` lets a piece come to soil, or a save would put it in the box
+            e.x.abs() < SOIL.x + r.x && e.y.abs() < SOIL.y + r.y
         });
         let lamps = self.night.works.lamps.iter().any(|lamp| {
             let e = wrap.delta(lamp.at, at);

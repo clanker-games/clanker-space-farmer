@@ -97,7 +97,7 @@ impl World {
         let there = (self.away.iter().filter(|l| l.planet == planet)).flat_map(|l| &l.robots);
         let come = self.robots.iter().filter(|r| !r.stays);
         let built = there.chain(come).filter(|r| r.made.is_some()).count();
-        built.saturating_sub(crate::forge::MOST[nth(planet)])
+        built.saturating_sub(self.most_built(planet) as usize)
     }
 
     pub(crate) fn open_stay(&mut self, events: &mut Vec<Event>) {
@@ -261,8 +261,8 @@ impl World {
 }
 
 /// That more robots come along than there is light for.
-fn no_light(to: u32, n: usize) -> String {
-    let (name, most) = (planet_name(to), crate::forge::MOST[nth(to)]);
+fn no_light(w: &World, to: u32, n: usize) -> String {
+    let (name, most) = (planet_name(to), w.most_built(to));
     format!("{name} has light for {most} robots you built, so {n} more must stay here.")
 }
 
@@ -469,7 +469,7 @@ fn foot(w: &World, p: &mut Pen, s: &crate::Stars) {
             letters::text(p.d, Face::Plain, 50.0, 621.0, 22.0, INK, w.stay_says());
         }
         n => {
-            let words = no_light(s.to, n);
+            let words = no_light(w, s.to, n);
             letters::text(p.d, Face::Plain, 50.0, 621.0, 22.0, RED, &words);
         }
     }
@@ -570,8 +570,8 @@ mod tests {
             assert!(wide < 840.0, "{} is {wide} wide", w.stay_says());
         }
         for to in 0..PLANETS as u32 {
-            let wide = letters::width(Face::Plain, &no_light(to, 16), 22.0);
-            assert!(wide < 840.0, "{} is {wide} wide", no_light(to, 16));
+            let wide = letters::width(Face::Plain, &no_light(&w, to, 16), 22.0);
+            assert!(wide < 840.0, "{} is {wide} wide", no_light(&w, to, 16));
         }
     }
 }

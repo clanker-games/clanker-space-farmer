@@ -803,6 +803,8 @@ pub static PROPS: [&[(Prop, Vec2)]; PLANETS] = [
         // and farther off
         (Prop::Kettle, vec2(63.0 * T, 56.8 * T)),
         (Prop::Wreck, vec2(69.0 * T, 13.8 * T)),
+        // for whoever has been on every planet
+        (Prop::Bean, crate::bean::PLOT_AT),
         (Prop::Chimes, vec2(12.0 * T, 47.4 * T)),
     ],
     &[
