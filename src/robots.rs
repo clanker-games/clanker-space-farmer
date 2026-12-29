@@ -127,6 +127,9 @@ pub struct Robot {
     pub glad: f32,
     pub oiled: f32,
     pub run: f32,
+    /// How far to the side it naps from where it is, for the eye: `clear.rs`.
+    #[serde(default)]
+    pub over: f32,
     pub turn: f32,
     /// How far it goes in a radian of its phase.
     pub stride: Vec2,
@@ -178,6 +181,7 @@ impl Robot {
             glad: LONG,
             oiled: LONG,
             run: 0.0,
+            over: 0.0,
             turn: 1.0,
             stride: Vec2::ZERO,
             beside: 0.0,

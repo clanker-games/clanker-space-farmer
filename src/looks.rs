@@ -85,6 +85,7 @@ impl World {
         for r in &mut self.robots {
             r.tick();
         }
+        crate::clear::move_over(self);
         for tile in &mut self.tiles {
             tile.since = (tile.since + DT).min(LONG);
         }

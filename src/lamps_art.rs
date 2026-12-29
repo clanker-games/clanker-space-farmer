@@ -296,11 +296,11 @@ pub fn lamp(w: &World, p: &mut Pen, i: usize) {
     } else {
         Hop::STILL
     };
-    standing(p, i as u32 + 3, open, way, &hop);
+    standing(p, i as u32 + 3, open, way, &hop, crate::clear::bow(w, i));
 }
 
 /// One as it stands or leaps, facing the way it goes.
-pub fn standing(p: &mut Pen, seed: u32, open: f32, way: f32, hop: &Hop) {
+pub fn standing(p: &mut Pen, seed: u32, open: f32, way: f32, hop: &Hop, bow: f32) {
     let up = hop.up;
     // it draws itself in before a leap, is long in the air, and gives as it lands
     let give = wobble(hop.rests, 1.0) * 0.12 - up * 0.09;
@@ -312,7 +312,7 @@ pub fn standing(p: &mut Pen, seed: u32, open: f32, way: f32, hop: &Hop) {
         way * up * 0.12,
         1.15 * (1.0 + give) * face,
         1.15 * (1.0 - give),
-        |p| crate::cave_art::lamp_alone(p, open, seed),
+        |p| crate::cave_art::lamp_alone(p, open, seed, bow),
     );
 }
 

@@ -14,6 +14,7 @@ mod cart;
 mod cave;
 mod cave_art;
 mod chips;
+mod clear;
 mod crew;
 mod crew_page;
 mod crop_art;

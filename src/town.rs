@@ -782,7 +782,8 @@ pub static PROPS: [&[(Prop, Vec2)]; PLANETS] = [
         (Prop::Mailbox, MAILBOX),
         (Prop::Lab, vec2(23.3 * T, 10.0 * T)),
         // along the road
-        (Prop::Windmill, vec2(36.4 * T, 23.6 * T)),
+        // behind the long row, which it would hide
+        (Prop::Windmill, vec2(36.4 * T, 18.9 * T)),
         (Prop::Sleeper, vec2(24.0 * T, 28.9 * T)),
         (Prop::Lamp, vec2(27.0 * T, 24.2 * T)),
         (Prop::Lamp, vec2(39.4 * T, 31.4 * T)),

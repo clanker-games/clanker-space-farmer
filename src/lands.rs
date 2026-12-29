@@ -107,7 +107,7 @@ fn hops(d: &mut DrawList, now: f32) {
                 p.path(&[vec2(mark, y + 8.0), vec2(mark, y + 22.0)], 2.4, GOLD_L);
             }
             p.at(x + hop.gone * crate::HOP * way, y, 0.0, 1.0, 1.0, |p| {
-                lamps_art::standing(p, 3, 1.0, way, &hop)
+                lamps_art::standing(p, 3, 1.0, way, &hop, 0.0)
             });
         }
     }

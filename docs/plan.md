@@ -362,6 +362,17 @@ The owner liked how Slime Rancher's drones are told what to do, asked for some c
 - A rocket is as full as its scarcer crop. By that, the one sentence did better than the best of 160 sets of old orders dealt at random on each planet. Out of a thousand on Cushion the best had 157 of its scarcer crop, against 150.
 - A farm whose robots have no chip plays as it did, to the step, and an old save opens as it was.
 
+## A field that can be read
+
+The first art test left a list of four things that were hard to see. Two were about crops that are not in the game, and robots have kept apart and worn coats of their own for a while. What was still true, and what else was found with every crop on every tile of the five planets:
+
+- A robot that crosses a bed right before a ripe crop, or naps there, is drawn behind it. Crops lean out past the head of one that stands a little farther down. Two that nap in one place are drawn a little apart.
+- Fruit that is not ripe is duller than its own color: bellvines, pinkroots, tealbulbs and moonleeks had looked the same, ripe or not, but for a small pair of eyes. Eyes are larger, and both stalks of a moonleek have them. Pinkroots show a bit of root from the first leaf on.
+- On Nightcap ripe crops are less dim where no lamp shines, lamps by a row bow under the leaves, and mushrooms before a row are small ones.
+- The sign by Cushion's cave stands on its other side, and Roundabout's windmill behind the long row, where it had hidden four tiles.
+
+But for the windmill's place all of it is only how the farm is drawn, in `src/clear.rs` and the crops' own drawings: farms bring in the same, to the step.
+
 ## Decorations
 
 The owner asked for decorations. What they are, how they are earned and what they cost was left open: all of this is a proposal, and the numbers are on the cards in `src/decor.rs`.

@@ -75,6 +75,12 @@ const SHOOT: Color = Color::hex(0xc9cf6a);
 pub const PALE: Color = Color::hex(0xdfeadb);
 const PALE_S: Color = Color::hex(0xb0c8b4);
 const DEEP: Color = Color::hex(0x2f6d5c);
+/// Fruit that is not ripe is duller than its own color, so that only a ripe one shines out of a
+/// field: a bellvine, a pinkroot, a tealbulb and a moonleek, and the shade on each.
+const RAW_SKY: [Color; 2] = [Color::hex(0xa3bfa0), Color::hex(0x7d9c7d)];
+const RAW_PINK: [Color; 2] = [Color::hex(0xb98aa0), Color::hex(0x946579)];
+const RAW_TEAL: [Color; 2] = [Color::hex(0x8a9f74), Color::hex(0x687f58)];
+const RAW_PALE: [Color; 2] = [Color::hex(0x9dbb7c), Color::hex(0x7b9a5e)];
 
 /// A long leaf out of the ground at `x` that leans, and curls over at its end by `curl`.
 fn blade(p: &mut Pen, x: f32, lean: f32, h: f32, w: f32, curl: f32, color: Color) {
@@ -169,6 +175,7 @@ fn bellvine(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
     }
     // each bell swings a little after the one over it
     let big = if stage == 3 { 0.6 } else { 1.0 };
+    let [skin, dark] = if stage == 4 { [SKY, SKY_S] } else { RAW_SKY };
     for (i, (x, y, s)) in [(12.0, 0.5, 0.86), (-11.0, 0.78, 0.8), (1.0, 1.06, 1.25)]
         .into_iter()
         .enumerate()
@@ -177,7 +184,7 @@ fn bellvine(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
             trig::sin(p.t * TAU * 1.6 - i as f32 * 0.8) * if stage == 4 { 0.16 } else { 0.05 };
         p.at(3.0 + x, top * y - 4.0, swing, big * s, big * s, |p| {
             let bell = p.sh1(
-                SKY,
+                skin,
                 1.9,
                 blob(
                     &[
@@ -195,7 +202,7 @@ fn bellvine(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
                     0.15,
                 ),
             );
-            p.shade(SKY_S, &bell, &ell_r(8.0, 3.0, 4.6, 12.0, -0.2));
+            p.shade(dark, &bell, &ell_r(8.0, 3.0, 4.6, 12.0, -0.2));
             p.sh1(
                 PINE,
                 1.5,
@@ -205,7 +212,7 @@ fn bellvine(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
                 ),
             );
             if i == 2 {
-                eyes(p, o, 0.0, 2.6, 3.3, 2.9);
+                eyes(p, o, 0.0, 2.6, 3.7, 3.4);
                 crate::lab_art::face(p, o, &crate::lab_art::Face::at(0.0, 2.0, 8.4));
             }
         });
@@ -413,8 +420,13 @@ fn pinkroot(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
             });
         }
     };
+    let [skin, dark] = if stage == 4 { [PINK, PINK_S] } else { RAW_PINK };
     if stage < 2 {
-        return bush(p, 2.0);
+        bush(p, -1.0);
+        // the top of its root shows from the first, or it would be any green shoot
+        p.sh1(skin, 1.7, ell(0.0, 1.0, 8.0, 4.6));
+        p.fill(SOIL_WET, &ell(0.0, 5.4, 11.0, 2.6));
+        return;
     }
     let r = 9.0 + 6.5 * k;
     let root = blob(
@@ -431,14 +443,10 @@ fn pinkroot(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
         0.17,
     );
     bush(p, -up - 3.0);
-    let root = p.sh1(PINK, 2.0, root);
-    p.shade(
-        PINK_S,
-        &root,
-        &ell_r(r * 0.9, -up * 0.3, r * 0.4, 17.0, 0.1),
-    );
+    let root = p.sh1(skin, 2.0, root);
+    p.shade(dark, &root, &ell_r(r * 0.9, -up * 0.3, r * 0.4, 17.0, 0.1));
     p.line(&[(-r * 0.7, 0.6), (-r * 0.2, 1.8)], 1.3, INK);
-    eyes(p, o, -1.0, -up * 0.5 - 1.5, 4.0, 3.5);
+    eyes(p, o, -1.0, -up * 0.5 - 1.5, 4.6, 4.2);
     crate::lab_art::face(p, o, &crate::lab_art::Face::at(-1.0, -up * 0.5, r * 0.94));
     // the earth it stands in
     p.fill(SOIL_WET, &ell(0.0, 5.4, r + 3.0, 3.2));
@@ -550,9 +558,9 @@ fn tipgrass(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32, colors: [Color
         p.line(&stalk, 2.0, color);
         p.at(tip.x, tip.y, side * 0.62 + nod * 0.09, 1.0, 1.0, |p| {
             // the head: beads in pairs up to a point
-            let s = if stage == 3 { 0.55 } else { 1.0 };
+            let s = if stage == 3 { 0.55 } else { 1.24 };
             p.sh1(if stage == 3 { TEAL_L } else { bead }, 1.4, ear(s));
-            p.line(&[(0.0, -20.0 * s), (0.0, -6.0)], 1.3, INK);
+            p.line(&[(0.0, -20.0 * s), (0.0, -6.0 * s)], 1.3, INK);
             for y in [-11.6, -17.6] {
                 let (w, y) = (if y < -12.0 { 4.6 } else { 6.0 }, y * s - 0.6);
                 p.path(
@@ -568,10 +576,10 @@ fn tipgrass(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32, colors: [Color
             );
             if stage == 4 {
                 p.at(0.0, -2.0, -side * 0.62, 1.0, 1.0, |p| {
-                    eyes(p, o, 0.0, 0.0, 2.6, 2.4);
+                    eyes(p, o, 0.0, 0.0, 3.5, 3.2);
                     // one of the two does all that quirks do
                     if side > 0.0 {
-                        crate::lab_art::face(p, o, &crate::lab_art::Face::at(0.0, 0.0, 8.0));
+                        crate::lab_art::face(p, o, &crate::lab_art::Face::at(0.0, 0.0, 9.6));
                     }
                 });
             }
@@ -654,10 +662,10 @@ fn limestalk(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
     let s = if stage == 3 { 0.55 } else { 1.0 };
     let color = if stage == 3 { LIME_S } else { LIME };
     for (i, (x, u, r)) in [
-        (-11.0, 0.3, 6.2),
-        (11.5, 0.46, 6.6),
-        (-12.0, 0.7, 6.8),
-        (1.0, 1.02, 10.4),
+        (-11.0, 0.3, 7.0),
+        (11.5, 0.46, 7.4),
+        (-12.0, 0.7, 7.6),
+        (1.0, 1.02, 12.0),
     ]
     .into_iter()
     .enumerate()
@@ -672,7 +680,7 @@ fn limestalk(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
             &ell_r(x - r * 0.4, y - r * 0.48, r * 0.3, r * 0.18, -0.6),
         );
         if i == 3 {
-            eyes(p, o, x, y + 0.6, 4.0, 3.4);
+            eyes(p, o, x, y + 0.6, 4.5, 4.0);
             crate::lab_art::face(p, o, &crate::lab_art::Face::at(x, y, r));
         }
     }
@@ -713,8 +721,9 @@ fn tealbulb(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
                 )
             });
         }
+        let [skin, dark] = if stage == 4 { [TEAL, TEAL_S] } else { RAW_TEAL };
         let bulb = p.sh1(
-            TEAL,
+            skin,
             2.1,
             blob(
                 &[
@@ -730,7 +739,7 @@ fn tealbulb(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
                 0.17,
             ),
         );
-        p.shade(TEAL_S, &bulb, &ell(r * 0.3, 0.0, r * 1.0, r * 0.34));
+        p.shade(dark, &bulb, &ell(r * 0.3, 0.0, r * 1.0, r * 0.34));
         for x in [-0.55, 0.55] {
             p.line(
                 &[
@@ -739,10 +748,10 @@ fn tealbulb(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
                     (x * r * 0.95, -r * 0.14),
                 ],
                 1.3,
-                TEAL_S,
+                dark,
             );
         }
-        eyes(p, o, 0.0, -r * 0.62, 4.6, 3.8);
+        eyes(p, o, 0.0, -r * 0.62, 5.2, 4.7);
         crate::lab_art::face(p, o, &crate::lab_art::Face::at(0.0, -r * 0.62, r));
     });
     // its own small roots grip the soil
@@ -775,8 +784,9 @@ fn moonleek(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
                     )
                 });
             }
+            let [skin, dark] = if stage == 4 { [PALE, PALE_S] } else { RAW_PALE };
             let stalk = p.sh1(
-                PALE,
+                skin,
                 2.0,
                 blob(
                     &[
@@ -792,14 +802,10 @@ fn moonleek(p: &mut Pen, o: &Plant, stage: usize, k: f32, b: f32) {
                     0.12,
                 ),
             );
-            p.shade(
-                PALE_S,
-                &stalk,
-                &rr(w * 0.3, -h * 1.2, w * 2.0, h * 1.6, 0.0),
-            );
-            // one of the two looks about
+            p.shade(dark, &stalk, &rr(w * 0.3, -h * 1.2, w * 2.0, h * 1.6, 0.0));
+            eyes(p, o, 0.0, -h * 0.52, 3.9, 3.6);
+            // one of the two does all that quirks do
             if i == 1 {
-                eyes(p, o, 0.0, -h * 0.52, 3.7, 3.3);
                 let face = crate::lab_art::Face::at(0.0, -h * 0.5, w * 1.1);
                 crate::lab_art::face(p, o, &face);
             }

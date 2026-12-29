@@ -1006,6 +1006,27 @@ pub fn build(world: &mut World, name: &str) {
             }
             world.farmer.pos = world.map().fields[0] + vec2(6.4 * T, 2.0 * T);
         }
+        // twelve robots at work round a full field, one start for each planet
+        "busy" | "busy_moss" | "busy_main" | "busy_dry" | "busy_dark" => {
+            if name == "busy" {
+                robots(world);
+            } else {
+                settled(world, 1 + ["moss", "main", "dry", "dark"].iter().position(|p| name.ends_with(p)).unwrap_or(0) as u32);
+            }
+            seen(world);
+            crew(world);
+            for r in &mut world.robots {
+                // all in the field before the farmer
+                r.order.field = 0;
+            }
+            if world.is_dark() {
+                lamps(world);
+            }
+            for lesson in crate::LESSONS {
+                world.lessons.skip(lesson.name);
+            }
+            world.farmer.pos = world.map().fields[0] + vec2(5.8 * T, 2.0 * ROW_PITCH + 34.0);
+        }
         "full" => {
             robots(world);
             fill(world);
