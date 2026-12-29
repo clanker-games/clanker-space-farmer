@@ -285,6 +285,42 @@ fn robots_work_a_field_by_its_flag() {
     );
 }
 
+/// Two fields that meet are one, the larger, and everybody who was told of the other knows.
+#[test]
+fn fields_that_meet_become_one() {
+    let mut world = at("yard");
+    world.tractor.strength = 100;
+    plow(&mut world, (28, 15), 3);
+    plow(&mut world, (33, 15), 6);
+    assert_eq!(world.own_fields(), [OWN, OWN + 1]);
+    let kinds: Vec<Kind> = world.robots.iter().map(|r| r.kind).collect();
+    for (r, field) in world.robots.iter_mut().zip([OWN, OWN + 1, OWN, OWN]) {
+        (r.order.field, r.order.then, r.ordered) = (field, Some(Then::Rest), true);
+    }
+    let picker = kinds.iter().position(|k| *k == Kind::Picker).unwrap();
+    world.robots[picker].order.field = OWN + 1;
+    world.robots[picker].order.then = Some(Then::Go(OWN));
+    plow(&mut world, (31, 15), 2);
+    assert_eq!(world.own_fields(), [OWN + 1], "the larger one stays");
+    assert_eq!(world.tiles_of(OWN + 1).count(), 11);
+    assert!(world.robots.iter().all(|r| r.order.field == OWN + 1));
+    assert_eq!(world.robots[picker].order.then, Some(Then::Rest));
+    assert_eq!(again(&world).plots, world.plots);
+
+    // on the dry planet the pipe of the one that is gone waters both
+    let mut world = at("yard_dry");
+    let first = world.tap_ids().len() as u8;
+    plow(&mut world, (26, 14), 2);
+    plow(&mut world, (29, 14), 4);
+    let pipe = |tap, from| Pipe { tap, from };
+    world.water.works.laid.push(pipe(first, TOWER));
+    let mut world = again(&world);
+    plow(&mut world, (28, 14), 1);
+    assert_eq!(world.own_fields(), [OWN + 1]);
+    assert!(world.is_laid(usize::from(first) + 1) && !world.is_laid(first.into()));
+    again(&world);
+}
+
 /// Once its field is grass again, a robot says so, and works again as soon as it is back.
 #[test]
 fn a_robot_whose_field_is_gone_says_so() {

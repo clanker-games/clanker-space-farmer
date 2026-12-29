@@ -169,6 +169,24 @@ impl World {
         (k < FLAGS && self.map().well.is_some()).then_some(OWN + k as u8)
     }
 
+    /// Two fields have become one: the pipe that led to the other leads to it now, unless it has
+    /// one.
+    pub(crate) fn taps_join(&mut self, field: u8, other: u8) {
+        let first = taps(self.map()).len() as u8;
+        let [to, from] = [field, other].map(|f| first + f - OWN);
+        let laid = &mut self.water.works.laid;
+        if laid.iter().any(|p| p.tap == to) {
+            return;
+        }
+        for pipe in laid {
+            for tap in [&mut pipe.tap, &mut pipe.from] {
+                if *tap == from {
+                    *tap = to;
+                }
+            }
+        }
+    }
+
     /// The farmer's own fields have changed: a tap whose field is gone goes with it, and the
     /// pipes find their way to where the others stand now.
     pub(crate) fn pipes_follow(&mut self) {

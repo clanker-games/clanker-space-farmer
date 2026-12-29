@@ -7,7 +7,7 @@
 //! keeps its number for the next that is plowed, so no number of a tile ever changes.
 
 use crate::planet::*;
-use crate::{Tile, World};
+use crate::{Then, Tile, World};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
@@ -355,7 +355,16 @@ impl World {
     }
 
     /// The field a tile would be part of: that of a tile it touches, or a new one.
-    fn field_for(&self, (c, r): (u8, u8)) -> Option<u8> {
+    fn field_for(&self, cell: (u8, u8)) -> Option<u8> {
+        if let Some(&field) = self.touching(cell).first() {
+            return Some(field);
+        }
+        let there = self.own_fields();
+        (OWN..OWN + FLAGS as u8).find(|f| !there.contains(f))
+    }
+
+    /// The farmer's own fields that a tile touches, the largest first.
+    fn touching(&self, (c, r): (u8, u8)) -> Vec<u8> {
         let wide = self.map().size.0 as u8;
         let around = [
             Some(((c + 1) % wide, r)),
@@ -363,21 +372,48 @@ impl World {
             r.checked_sub(1).map(|r| (c, r)),
             Some((c, r + 1)),
         ];
-        let touches = around
-            .into_iter()
-            .flatten()
-            .find_map(|cell| self.plowed_at(cell));
-        if let Some(plot) = touches.and_then(|tile| self.plot(tile)) {
-            return Some(plot.field);
+        let mut fields: Vec<u8> = (around.into_iter().flatten())
+            .filter_map(|cell| self.plowed_at(cell))
+            .filter_map(|tile| self.plot(tile))
+            .map(|plot| plot.field)
+            .collect();
+        fields.sort_unstable();
+        fields.dedup();
+        // of two as large, the one that was there first
+        fields.sort_by_key(|&f| std::cmp::Reverse(self.tiles_of(f).count()));
+        fields
+    }
+
+    /// Two fields that meet are one from then on, the larger one, and whoever was told to see
+    /// to the other sees to that.
+    fn takes_in(&mut self, field: u8, other: u8) {
+        for plot in self.plots.iter_mut().filter(|p| p.field == other) {
+            plot.field = field;
         }
-        let there = self.own_fields();
-        (OWN..OWN + FLAGS as u8).find(|f| !there.contains(f))
+        for r in &mut self.robots {
+            for order in std::iter::once(&mut r.order).chain(&mut r.also) {
+                if order.field == other {
+                    order.field = field;
+                }
+                // what is past the crates' numbers is a field, whoever it was told to
+                if order.then == Some(Then::Go(other)) {
+                    order.then = Some(Then::Go(field));
+                }
+                if order.then == Some(Then::Go(order.field)) {
+                    order.then = Some(Then::Rest);
+                }
+            }
+        }
+        self.taps_join(field, other);
     }
 
     /// Plows a tile of the net, if it can be: its number.
     pub(crate) fn plow_cell(&mut self, cell: (u8, u8)) -> Result<usize, Bar> {
         self.may_plow(cell)?;
         let field = self.field_for(cell).ok_or(Bar::Flags)?;
+        for other in self.touching(cell).into_iter().skip(1) {
+            self.takes_in(field, other);
+        }
         let plot = Plot { cell, field };
         let first = self.first_own();
         let mut bare = Tile::bare();

@@ -1127,7 +1127,7 @@ pub fn build(world: &mut World, name: &str) {
             seen(world);
             world.tractor.welds = 1;
             world.tractor.strength = 400;
-            let cell = if planet == DARK { (24, 14) } else { (30, 15) };
+            let cell = if planet == DARK { (28, 14) } else { (30, 15) };
             world.tractor.pos = world.map().cell_at(cell) + vec2(24.0, 14.0);
             world.farmer.driving = true;
             world.farmer.pos = world.tractor.pos;

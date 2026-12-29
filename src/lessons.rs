@@ -154,14 +154,14 @@ const OWN_FIELD: Lesson<World> = Lesson::new(
     &[
         Step::new(
             "own_plow",
-            "All the ground between the stakes is yours. Hold {a} on the tractor to plow a field",
+            "The ground between the stakes is yours. Hold {a} on the tractor to plow",
             // who wants none of it is not asked for ever
             |w| w.own_tiles().0 >= 6 || past_plowing(w),
         )
         .marker(|w| (!w.farmer.driving).then(|| Marker::Over(w.tractor.pos + vec2(0.0, -150.0)))),
         Step::new(
             "own_order",
-            "Robots know a field by its flag. Press {start} and send one there",
+            "Robots know the field by its flag. Send one there with {start}",
             |w| {
                 let own = |o: &crate::Order| o.field >= crate::OWN;
                 w.robots.iter().any(|r| r.orders().any(own)) || past_plowing(w)
