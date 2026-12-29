@@ -190,7 +190,7 @@ impl World {
             || self.bean_at().is_none()
             || self.landing > 0
             || self.news.is_some()
-            || !(0..PLANETS as u32).all(|p| self.been(p))
+            || !(0..WILD as u32).all(|p| self.been(p))
         {
             return;
         }
@@ -383,7 +383,7 @@ impl World {
         self.meet_bean(events);
         // it opens for whoever is out on the farm with it, once it is up
         if self.in_flower()
-            && !self.bean.seen
+            && !(self.bean.seen && self.quilt.open)
             && self.scene == Scene::Farm
             && self.landing == 0
             && !self.farmer.driving
@@ -405,18 +405,21 @@ impl World {
     }
 
     /// What comes of it all: the one place to change for another ending. The flower opens, and
-    /// every farm has its light from then on (`flower_light`).
+    /// every farm has its light from then on (`flower_light`). Its seed comes to rest and swells
+    /// up into a planet that is all the farmer's own (`quilt.rs`). Whoever saw it open before
+    /// there was one sees it once more.
     fn flower_opens(&mut self, events: &mut Vec<Event>) {
         self.bean.seen = true;
+        self.quilt.open = true;
         self.farmer.moving = 0.0;
         self.go(Scene::Flower);
         events.push(Event::FlowerOpened);
     }
 
-    /// The planet that grows where the flower's seed comes to rest, in the picture of it: there is
-    /// none yet. Whatever else opens with it belongs in `flower_opens`.
+    /// The planet that grows where the flower's seed comes to rest, in the picture of it.
+    /// Whatever else opens with it belongs in `flower_opens`.
     pub(crate) fn seed_planet(&self) -> Option<u32> {
-        None
+        self.quilt.open.then_some(YOURS)
     }
 
     /// The picture of the open flower, until the farmer has seen enough of it.

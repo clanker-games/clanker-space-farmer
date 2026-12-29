@@ -2155,7 +2155,7 @@ fn globes(world: &World, d: &mut DrawList) {
                 world.clock as f32 / 60.0 + k as f32 * crate::space_art::DAY[planet as usize] / 8.0;
             let r = [44.0, 56.0, 72.0][planet as usize];
             let farm = (k > 0).then(|| (k - 1) as f32 / 6.0);
-            crate::space_art::globe(&mut p, planet, c, r, t, farm, false);
+            crate::space_art::globe(&mut p, planet, c, r, t, farm, false, &[]);
         }
     }
 }

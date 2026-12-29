@@ -14,8 +14,9 @@ use std::sync::OnceLock;
 
 /// The number of the first field of the farmer's own in an order: 3 is every field.
 pub const OWN: u8 = 4;
-/// How many of them a farm can have.
-pub const FLAGS: usize = 6;
+/// How many of them a farm can have at most: that many on the planet that is all the farmer's
+/// own, and half of them elsewhere.
+pub const FLAGS: usize = 12;
 
 /// A tile the farmer plowed: its column and its row on the net, and its field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -59,6 +60,7 @@ const SHADED: [&[(u8, u8, u8)]; PLANETS] = [
         (15, 13, 13),
         (15, 20, 24),
     ],
+    &[],
 ];
 
 /// Why a tile cannot be plowed.
@@ -77,7 +79,7 @@ pub enum Bar {
 
 impl Places {
     /// How many rows the net has.
-    fn net_rows(&self) -> usize {
+    pub(crate) fn net_rows(&self) -> usize {
         ((self.size.1 as f32 * T - 36.0 - FIRST_ROW) / ROW_PITCH) as usize + 1
     }
 
@@ -354,13 +356,18 @@ impl World {
         Ok(())
     }
 
+    /// How many fields of the farmer's own there can be here.
+    pub fn flags(&self) -> u8 {
+        FLAGS as u8 / if self.on_own() { 1 } else { 2 }
+    }
+
     /// The field a tile would be part of: that of a tile it touches, or a new one.
     fn field_for(&self, cell: (u8, u8)) -> Option<u8> {
         if let Some(&field) = self.touching(cell).first() {
             return Some(field);
         }
         let there = self.own_fields();
-        (OWN..OWN + FLAGS as u8).find(|f| !there.contains(f))
+        (OWN..OWN + self.flags()).find(|f| !there.contains(f))
     }
 
     /// The farmer's own fields that a tile touches, the largest first.

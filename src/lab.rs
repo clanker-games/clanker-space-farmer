@@ -394,9 +394,14 @@ impl World {
     }
 
     /// Takes what is ripe on a tile: which crop, how many it counts for, and its quirks.
-    pub(crate) fn reap(&mut self, tile: usize) -> Option<(Crop, u32, Quirks)> {
+    pub(crate) fn reap(
+        &mut self,
+        tile: usize,
+        events: &mut Vec<Event>,
+    ) -> Option<(Crop, u32, Quirks)> {
         let quirks = self.tiles[tile].quirks;
         let crop = self.tiles[tile].pick(self.tuning.vine_picks)?;
+        self.sew_on(tile, crop, events);
         Some((crop, counts(crop, quirks), quirks))
     }
 
@@ -481,7 +486,7 @@ impl World {
             let Some(to) = self.crate_for(at, n) else {
                 continue;
             };
-            let Some((crop, n, quirks)) = self.reap(i) else {
+            let Some((crop, n, quirks)) = self.reap(i, events) else {
                 continue;
             };
             let way = self.globe().delta(at, self.map().crates[to]);

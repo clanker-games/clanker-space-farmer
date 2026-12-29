@@ -1037,7 +1037,7 @@ impl World {
         }
         let map = self.map();
         // the beds, with the ground between their rows, which the robots work from
-        for field in map.fields {
+        for &field in map.beds() {
             let half = vec2(COLS as f32 * T / 2.0 + 4.0, ROW_PITCH + 24.0);
             let middle = field + vec2((COLS as f32 - 1.0) * T / 2.0, ROW_PITCH + 2.0);
             let e = wrap.delta(at, middle);
@@ -1046,7 +1046,7 @@ impl World {
             }
         }
         let row = wrap.delta(at, vec2(at.x, RING_Y + 2.0));
-        if row.x.abs() < 1.0 && row.y.abs() < r.y + 25.0 {
+        if map.has_beds() && row.x.abs() < 1.0 && row.y.abs() < r.y + 25.0 {
             return Err(No::Soil);
         }
         if self.on_own_soil(at, r + vec2(T / 2.0 + 2.0, 27.0)) {

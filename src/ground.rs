@@ -38,12 +38,12 @@ pub fn grounds(planet: u32) -> &'static Grounds {
 }
 
 pub fn in_field(map: &Places, at: Vec2, margin: f32) -> bool {
-    map.fields.iter().any(|f| {
+    map.beds().iter().any(|f| {
         at.x > f.x - 24.0 - margin
             && at.x < f.x + (COLS as f32 - 0.5) * T + margin
             && at.y > f.y - 24.0 - margin
             && at.y < f.y + ROW_PITCH * 2.0 + 24.0 + margin
-    }) || (at.y - RING_Y).abs() < 24.0 + margin
+    }) || map.by_the_long_row(at.y, 24.0 + margin)
 }
 
 impl Grounds {

@@ -193,10 +193,10 @@ impl Grid {
 
 /// Whether a place is on a field's soil.
 pub(crate) fn soil(map: &Places, at: Vec2) -> bool {
-    if (at.y - RING_Y).abs() < 28.0 {
+    if map.by_the_long_row(at.y, 28.0) {
         return true;
     }
-    map.fields.iter().any(|f| {
+    map.beds().iter().any(|f| {
         at.x > f.x - 30.0
             && at.x < f.x + (COLS as f32 - 1.0) * T + 30.0
             && at.y > f.y - 28.0

@@ -344,8 +344,8 @@ impl World {
     /// Whether a place is on one of the rows, and not between two.
     fn on_a_bed(&self, at: Vec2) -> bool {
         let row = |y: f32| (-24.0..30.0).contains(&(at.y - y));
-        row(RING_Y)
-            || self.map().fields.iter().any(|f| {
+        self.map().has_beds() && row(RING_Y)
+            || self.map().beds().iter().any(|f| {
                 (-34.0..(COLS as f32 - 1.0) * T + 34.0).contains(&(at.x - f.x))
                     && (0..ROWS).any(|k| row(f.y + k as f32 * ROW_PITCH))
             })

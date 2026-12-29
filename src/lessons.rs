@@ -126,7 +126,7 @@ const TRACTOR_DAY: Lesson<World> = Lesson::new(
         Step::new(
             "tractor_drive",
             "Press {a} to climb on, and drive to the dashed line",
-            |w| w.tiles[PLOT * 2..w.first_own()].iter().any(|t| t.tilled),
+            |w| w.tiles.iter().skip(PLOT * 2).any(|t| t.tilled),
         )
         .marker(|w| {
             Some(Marker::Over(if w.farmer.driving {

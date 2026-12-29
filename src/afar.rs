@@ -188,6 +188,9 @@ impl World {
                     planet: left.planet,
                 });
             }
+            // the ground may change with nobody there, and that is news wherever the farmer is
+            let sewn = |e: &Event| matches!(e, Event::Sewn { new: true, .. } | Event::QuiltWhole);
+            events.extend(told.iter().filter(|e| sewn(e)).cloned());
             told.clear();
             left.mine.extract(left.planet, &self.tuning, has);
             // what the cart brings up waits by the rock

@@ -804,6 +804,7 @@ pub fn flower(w: &World, d: &mut DrawList) {
         w.map_open as f32 / 60.0,
         None,
         false,
+        &[],
     );
     let middle = vec2(640.0, 232.0);
     let open = pop(((age - 0.9) / 0.9).clamp(0.0, 1.0)).clamp(0.0, 1.12);

@@ -153,11 +153,11 @@ pub fn draw(w: &World, d: &mut DrawList) {
     );
     letters::text(p.d, Face::Plain, LEFT, CARD.y + 47.0, 25.0, BROWN_S, &words);
     picture(w, p);
-    for planet in 0..PLANETS as u32 {
+    for planet in 0..WILD as u32 {
         row(w, p, planet);
     }
     if let Some(who) = w.keeper() {
-        let y = TOP + ROW * PLANETS as f32 + 26.0;
+        let y = TOP + ROW * WILD as f32 + 26.0;
         for (i, words) in keeps(who).into_iter().enumerate() {
             let color = if i == 0 { BROWN } else { INK };
             let y = y + i as f32 * 28.0;
@@ -342,7 +342,7 @@ mod tests {
                 assert!(right < CARD.right() - 12.0, "{words} ends at {right}");
             }
         }
-        for planet in 0..PLANETS as u32 {
+        for planet in 0..WILD as u32 {
             let wide = letters::width(Face::Plain, planet_name(planet), 23.0);
             assert!(wide < 134.0, "{} is {wide} wide", planet_name(planet));
         }

@@ -15,9 +15,9 @@ const ROOM: f32 = 26.0;
 /// and the long one.
 fn rows(w: &World, at: Vec2, margin: f32) -> impl Iterator<Item = f32> {
     let wrap = w.globe();
-    let fields = w.map().fields.into_iter().flat_map(move |f| {
+    let fields = w.map().beds().iter().flat_map(move |f| {
         let half = (COLS as f32 - 1.0) * T / 2.0;
-        let e = wrap.delta(f + vec2(half, 0.0), at);
+        let e = wrap.delta(*f + vec2(half, 0.0), at);
         let beside = e.x.abs() < half + T / 2.0 + margin;
         (0..ROWS)
             .filter(move |_| beside)
@@ -34,7 +34,7 @@ fn rows(w: &World, at: Vec2, margin: f32) -> impl Iterator<Item = f32> {
         .iter()
         .zip(&w.tiles[w.first_own()..])
         .filter_map(near);
-    fields.chain(std::iter::once(long)).chain(own)
+    fields.chain(w.map().has_beds().then_some(long)).chain(own)
 }
 
 /// What to add to a robot's place in the order things are drawn in. One that crosses a bed right

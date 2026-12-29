@@ -12,7 +12,7 @@ use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
 
 /// Seconds a planet takes to turn once.
-pub(crate) const DAY: [f32; PLANETS] = [60.0, 78.0, 110.0, 94.0, 86.0];
+pub(crate) const DAY: [f32; PLANETS] = [60.0, 78.0, 110.0, 94.0, 86.0, 90.0];
 /// How far the axis leans over, and how far its top leans toward whoever looks.
 const LEAN: [(f32, f32); PLANETS] = [
     (-0.3, 0.22),
@@ -20,6 +20,7 @@ const LEAN: [(f32, f32); PLANETS] = [
     (-0.2, 0.26),
     (0.26, 0.24),
     (0.34, 0.42),
+    (-0.24, 0.3),
 ];
 /// The way to the sun: up on the left, and this side of the planets.
 const SUN: Vec3 = Vec3::new(-0.66, -0.56, 0.5);
@@ -37,6 +38,7 @@ const FARM: [Spot; PLANETS] = [
     (0.24, -0.5),
     (0.2, -0.34),
     (0.02, -0.3),
+    (0.34, -0.3),
 ];
 
 /// What stands out from the ball, and shows on its edge: where, how wide and how high.
@@ -225,8 +227,61 @@ const GROVES: &[(Spot, usize)] = &[
     ((-0.62, -1.4), 0),
 ];
 
+/// The stuffing of the farmer's own, which bulges between the seams.
+const STUFFING: &[(Spot, f32, f32)] = &[
+    ((1.0, -3.0), 0.3, 0.034),
+    ((1.0, -2.21), 0.3, 0.042),
+    ((1.0, -1.43), 0.3, 0.034),
+    ((1.0, -0.65), 0.3, 0.042),
+    ((1.0, 0.14), 0.3, 0.034),
+    ((1.0, 0.93), 0.3, 0.042),
+    ((1.0, 1.71), 0.3, 0.034),
+    ((1.0, 2.5), 0.3, 0.042),
+    ((0.6, -2.61), 0.3, 0.042),
+    ((0.6, -1.82), 0.3, 0.034),
+    ((0.6, -1.04), 0.3, 0.042),
+    ((0.6, -0.25), 0.3, 0.034),
+    ((0.6, 0.53), 0.3, 0.042),
+    ((0.6, 1.32), 0.3, 0.034),
+    ((0.6, 2.1), 0.3, 0.042),
+    ((0.6, 2.89), 0.3, 0.034),
+    ((0.2, -3.0), 0.3, 0.034),
+    ((0.2, -2.21), 0.3, 0.042),
+    ((0.2, -1.43), 0.3, 0.034),
+    ((0.2, -0.65), 0.3, 0.042),
+    ((0.2, 0.14), 0.3, 0.034),
+    ((0.2, 0.93), 0.3, 0.042),
+    ((0.2, 1.71), 0.3, 0.034),
+    ((0.2, 2.5), 0.3, 0.042),
+    ((-0.2, -2.61), 0.3, 0.042),
+    ((-0.2, -1.82), 0.3, 0.034),
+    ((-0.2, -1.04), 0.3, 0.042),
+    ((-0.2, -0.25), 0.3, 0.034),
+    ((-0.2, 0.53), 0.3, 0.042),
+    ((-0.2, 1.32), 0.3, 0.034),
+    ((-0.2, 2.1), 0.3, 0.042),
+    ((-0.2, 2.89), 0.3, 0.034),
+    ((-0.6, -3.0), 0.3, 0.034),
+    ((-0.6, -2.21), 0.3, 0.042),
+    ((-0.6, -1.43), 0.3, 0.034),
+    ((-0.6, -0.65), 0.3, 0.042),
+    ((-0.6, 0.14), 0.3, 0.034),
+    ((-0.6, 0.93), 0.3, 0.042),
+    ((-0.6, 1.71), 0.3, 0.034),
+    ((-0.6, 2.5), 0.3, 0.042),
+    ((-1.0, -2.61), 0.3, 0.042),
+    ((-1.0, -1.82), 0.3, 0.034),
+    ((-1.0, -1.04), 0.3, 0.042),
+    ((-1.0, -0.25), 0.3, 0.034),
+    ((-1.0, 0.53), 0.3, 0.042),
+    ((-1.0, 1.32), 0.3, 0.034),
+    ((-1.0, 2.1), 0.3, 0.042),
+    ((-1.0, 2.89), 0.3, 0.034),
+];
+
 /// What stands out from each planet.
-const LUMPS: [&[(Spot, f32, f32)]; PLANETS] = [KNOLLS, PUFFS, HILLS, TABLES, HUMPS];
+const LUMPS: [&[(Spot, f32, f32)]; PLANETS] =
+    [KNOLLS, PUFFS, HILLS, TABLES, HUMPS, STUFFING];
 
 /// The town, and the lamps by the ring road and on the farms along it.
 const TOWN: Spot = (0.02, 0.78);
@@ -397,11 +452,13 @@ pub(crate) fn planet(p: &mut Pen, w: &World, planet: u32, c: Vec2, r: f32) {
     if planet == MAIN {
         crate::bean_art::from_space(p, w.bean.grown, c, r);
     }
-    globe(p, planet, c, r, w.map_open as f32 / 60.0, farm, wet);
+    let lands: Vec<u8> = w.quilt.patches.iter().map(|p| p.land).collect();
+    globe(p, planet, c, r, w.map_open as f32 / 60.0, farm, wet, &lands);
 }
 
 /// The same, `t` seconds after the map opened, with a farm that is planted so far, and with the
-/// lake on Biscuit back if it is `wet`.
+/// lake on Biscuit back if it is `wet`. `lands` are the grounds on the patches of the farmer's own.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn globe(
     p: &mut Pen,
     planet: u32,
@@ -410,6 +467,7 @@ pub(crate) fn globe(
     t: f32,
     farm: Option<f32>,
     wet: bool,
+    lands: &[u8],
 ) {
     let k = nth(planet);
     let ball = Ball {
@@ -422,6 +480,9 @@ pub(crate) fn globe(
     if k == 1 {
         clouds(p, &ball, t, false);
     }
+    if k == 5 {
+        needle(p, &ball, t, false);
+    }
     let edge = ball.edge(LUMPS[k]);
     // the dark one is a little lighter than its ground, or it would be lost among the stars
     let ground = if k == 4 { INDIGO } else { land.ground };
@@ -431,10 +492,12 @@ pub(crate) fn globe(
         1 => moss(p, &ball),
         2 => heather(p, &ball),
         3 => clay(p, &ball, wet),
-        _ => bedtime(p, &ball),
+        4 => bedtime(p, &ball),
+        _ => patchwork(p, &ball, lands),
     }
     if let Some(full) = farm {
-        field(p, &ball, FARM[k], full);
+        // on the farmer's own it leaves room for the patches
+        field(p, &ball, FARM[k], if k == 5 { full * 0.3 } else { full });
     }
     let dark = [
         Color::hex(0x5b3a2c),
@@ -442,11 +505,12 @@ pub(crate) fn globe(
         Color::hex(0x3a2355),
         Color::hex(0x57202c),
         Color::hex(0x141a3c),
+        Color::hex(0x4a2f4e),
     ][k];
     p.fill_a(dark, 0.2, &ball.dark(&edge, DUSK));
     p.fill_a(
         dark,
-        [0.42, 0.42, 0.68, 0.46, 0.5][k],
+        [0.42, 0.42, 0.68, 0.46, 0.5, 0.44][k],
         &ball.dark(&edge, NIGHT_IN),
     );
     if k == 2 {
@@ -460,6 +524,9 @@ pub(crate) fn globe(
     }
     if k == 1 {
         clouds(p, &ball, t, true);
+    }
+    if k == 5 {
+        needle(p, &ball, t, true);
     }
 }
 
@@ -761,6 +828,112 @@ fn groves(p: &mut Pen, ball: &Ball, t: f32) {
     });
 }
 
+/// The farmer's own: every patch in the color of its ground, the seams between them, and a
+/// button sewn on at the pole.
+fn patchwork(p: &mut Pen, ball: &Ball, lands: &[u8]) {
+    for (spots, color, planet) in crate::quilt_art::balls(lands) {
+        let ways: Vec<Vec3> = spots.iter().map(|&spot| ball.way(spot)).collect();
+        if ways.iter().all(|way| way.z < 0.02) {
+            continue;
+        }
+        let out: Out = (ways.iter())
+            .map(|&way| {
+                let way = if way.z < 0.0 {
+                    unit(Vec3::new(way.x, way.y, 0.0))
+                } else {
+                    way
+                };
+                ball.at(way)
+            })
+            .collect();
+        p.fill(if planet == Some(DARK) { INDIGO } else { color }, &out);
+        let Some(planet) = planet else { continue };
+        // a few of what grows there, as small as moss from here
+        let n = spots.len() as f32;
+        let (up, round) = (spots.iter()).fold((0.0, 0.0), |a, s| (a.0 + s.0 / n, a.1 + s.1 / n));
+        let tufts = crate::Crop::pair(planet).map(crate::Crop::color);
+        for (i, (y, x)) in [(0.1, -0.16), (-0.02, 0.14), (-0.12, -0.1), (0.12, 0.1)]
+            .into_iter()
+            .enumerate()
+        {
+            let way = ball.way((up + y, round + x));
+            if way.z > 0.12 {
+                let q = ball.at(way);
+                let r = ball.r * 0.028;
+                p.fill(tufts[i % 2], &ell(q.x, q.y, r * way.z.max(0.5), r));
+            }
+        }
+    }
+    let thread = Color::hex(0xb04a36);
+    for seam in crate::quilt_art::ball_seams() {
+        for line in ball.line(seam) {
+            // every other piece of it is under the cloth
+            for (i, pair) in line.windows(2).enumerate() {
+                if i % 2 == 0 {
+                    p.path(pair, 1.9 * (ball.r / 80.0).max(0.7), thread);
+                }
+            }
+        }
+    }
+    let top = PI / 2.0;
+    let rim = ball.cap((top, 0.0), 0.42);
+    if !rim.is_empty() {
+        p.fill(INK, &grown(&rim, 2.0));
+        p.fill(RED, &rim);
+        p.fill(RED_S, &ball.cap((top, 0.0), 0.31));
+        p.fill(RED, &ball.cap((top, 0.0), 0.27));
+        for i in 0..4 {
+            let hole = ball.cap((top - 0.13, 0.4 + i as f32 * PI / 2.0), 0.05);
+            p.fill(INK, &hole);
+        }
+    }
+}
+
+/// The needle it was sewn with, which goes round it still, and the thread after it.
+fn needle(p: &mut Pen, ball: &Ball, t: f32, before: bool) {
+    let at = t * 0.5 + 0.7;
+    let place = |a: f32| {
+        let (s, c) = trig::sin_cos(a);
+        let q = vec2(c * 1.36, s * 0.3) * ball.r;
+        let (st, ct) = trig::sin_cos(-0.3);
+        ball.c + vec2(q.x * ct - q.y * st, q.x * st + q.y * ct)
+    };
+    let k = (ball.r / 80.0).max(0.6);
+    let n = 54;
+    let step = 4.4 / n as f32;
+    let mut line: Vec<Vec2> = Vec::new();
+    let flush = |p: &mut Pen, line: &mut Vec<Vec2>| {
+        if line.len() > 1 {
+            p.path(line, 4.6 * k, INK);
+            p.path(line, 2.2 * k, RED_L);
+        }
+        line.clear();
+    };
+    for i in 0..=n {
+        let a = at - 0.16 - i as f32 * step;
+        if (trig::sin(a) > 0.0) == before {
+            line.push(place(a));
+        } else {
+            flush(p, &mut line);
+        }
+    }
+    flush(p, &mut line);
+    if (trig::sin(at) > 0.0) == before {
+        let (tail, tip) = (place(at - 0.2), place(at + 0.26));
+        let way = (tip - tail).normalized();
+        let side = vec2(-way.y, way.x);
+        let out = [
+            tail - side * (2.6 * k),
+            tip,
+            tail + side * (2.6 * k),
+            tail - way * (3.0 * k),
+        ];
+        p.sh1(STEEL, 1.7, out.to_vec());
+        let eye = tail + way * (4.0 * k);
+        p.path(&[eye, eye + way * (5.0 * k)], 1.6 * k, INK);
+    }
+}
+
 fn heather(p: &mut Pen, ball: &Ball) {
     let land = crate::view::land_of(2);
     // moors, darker and lighter
@@ -936,6 +1109,7 @@ mod tests {
             t,
             farm,
             false,
+            &[],
         );
         d
     }

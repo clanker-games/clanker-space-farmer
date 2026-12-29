@@ -139,6 +139,9 @@ pub struct Kept {
     /// The skybean, which nobody had heard of in an older save.
     #[serde(default)]
     bean: crate::Bean,
+    /// The farmer's own planet. In an older save it opens as soon as the bean is in flower.
+    #[serde(default)]
+    quilt: crate::Quilt,
 }
 
 /// The farmer's own room on a planet.
@@ -661,6 +664,7 @@ impl World {
             home: self.kept_home(),
             pans: self.pans,
             bean: self.bean,
+            quilt: self.quilt.clone(),
         }
     }
 
@@ -739,6 +743,7 @@ impl World {
         }
         w.pups = kept.pups;
         w.bean = kept.bean;
+        w.quilt = kept.quilt;
         w.take_works(kept.water);
         w.take_lights(kept.lights);
         w.mine = kept.mine.fitted(w.planet);
@@ -805,13 +810,14 @@ impl World {
         w.check_lights()?;
         w.check_pups()?;
         w.check_bean()?;
+        w.quilt.check()?;
         Ok(w)
     }
 
     /// The line a slot shows.
     pub(crate) fn told(&self) -> String {
         let n: u32 = self.cargo.iter().map(|(_, n)| n.min(self.goal())).sum();
-        let name = crate::planet_name(self.planet);
+        let name = self.name_of(self.planet);
         if self.has_flown() {
             return format!("{name}, {} cogs", self.town.cogs);
         }
@@ -921,7 +927,7 @@ mod tests {
         assert!(load(|k| k.cargo[0] += 1).is_err());
         assert!(load(|k| k.robots[0].order.pond = 2).is_err());
         assert!(load(|k| k.robots[1].order.crate_ = 2).is_err());
-        assert!(load(|k| k.robots[1].order.field = 10).is_err());
+        assert!(load(|k| k.robots[1].order.field = 16).is_err());
         assert!(load(|k| k.robots[2].order.then = Some(crate::Then::Go(2))).is_ok());
         assert!(load(|k| k.robots[3].order.then = Some(crate::Then::Go(2))).is_err());
         assert!(World::load(1, Tuning::default(), &Save::of(&3)).is_err());

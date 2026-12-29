@@ -13,7 +13,20 @@ use std::sync::OnceLock;
 const APART: f32 = 3.0 * T;
 
 /// The colors of the flags, in the order of the fields' names.
-pub const COLORS: [Color; crate::FLAGS] = [RED, BLUE, GOLD, LEAF, PLUM, GLOVE];
+pub const COLORS: [Color; crate::FLAGS] = [
+    RED,
+    BLUE,
+    GOLD,
+    LEAF,
+    PLUM,
+    GLOVE,
+    Color::hex(0xf08a3c),
+    Color::hex(0xf29ab5),
+    TEAL,
+    BROWN,
+    Color::hex(0xb7d84b),
+    Color::hex(0x4a4450),
+];
 
 pub fn color_of(field: u8) -> Color {
     COLORS[usize::from(field - OWN) % COLORS.len()]
@@ -101,7 +114,7 @@ pub fn flag(p: &mut Pen, field: u8, wind: f32) {
     let (long, high) = (30.0, 19.0);
     let low = |x: f32| wave(x) + vec2(0.0, high);
     let mid = |x: f32| wave(x) + vec2(0.0, high * 0.5);
-    let cut: Vec<Vec2> = match field - OWN {
+    let cut: Vec<Vec2> = match (field - OWN) % 6 {
         // a point
         0 => vec![wave(0.0), wave(15.0), mid(long + 4.0), low(15.0), low(0.0)],
         // two tails

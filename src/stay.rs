@@ -261,8 +261,8 @@ impl World {
 }
 
 /// That more robots come along than there is light for.
-fn no_light(to: u32, n: usize) -> String {
-    let (name, most) = (planet_name(to), crate::forge::MOST[nth(to)]);
+fn no_light(w: &World, to: u32, n: usize) -> String {
+    let (name, most) = (w.name_of(to), crate::forge::MOST[nth(to)]);
     format!("{name} has light for {most} robots you built, so {n} more must stay here.")
 }
 
@@ -304,17 +304,17 @@ pub fn draw(w: &World, d: &mut DrawList) {
         42.0,
         GOLD_L,
         6.0,
-        &format!("Who stays on {}?", planet_name(w.planet)),
+        &format!("Who stays on {}?", w.name_of(w.planet)),
     );
     label(
         &mut p,
         UP - 148.0,
-        &format!("Coming along to {}", planet_name(s.to)),
+        &format!("Coming along to {}", w.name_of(s.to)),
     );
     label(
         &mut p,
         DOWN - 128.0,
-        &format!("Staying on {}", planet_name(w.planet)),
+        &format!("Staying on {}", w.name_of(w.planet)),
     );
     p.tag("rocket", 0).at(116.0, 148.0, 0.0, 0.42, 0.42, |p| {
         crate::place_art::rocket(
@@ -469,14 +469,14 @@ fn foot(w: &World, p: &mut Pen, s: &crate::Stars) {
             letters::text(p.d, Face::Plain, 50.0, 621.0, 22.0, INK, w.stay_says());
         }
         n => {
-            let words = no_light(s.to, n);
+            let words = no_light(w, s.to, n);
             letters::text(p.d, Face::Plain, 50.0, 621.0, 22.0, RED, &words);
         }
     }
     for (at, words, color, ink) in [
         (
             stay_go(),
-            format!("{{a}} To {}", planet_name(s.to)),
+            format!("{{a}} To {}", w.name_of(s.to)),
             LEAF,
             GLOVE,
         ),
@@ -570,8 +570,8 @@ mod tests {
             assert!(wide < 840.0, "{} is {wide} wide", w.stay_says());
         }
         for to in 0..PLANETS as u32 {
-            let wide = letters::width(Face::Plain, &no_light(to, 16), 22.0);
-            assert!(wide < 840.0, "{} is {wide} wide", no_light(to, 16));
+            let wide = letters::width(Face::Plain, &no_light(&w, to, 16), 22.0);
+            assert!(wide < 840.0, "{} is {wide} wide", no_light(&w, to, 16));
         }
     }
 }

@@ -27,6 +27,9 @@ bean = [
 bean_lights = [2, 2]       # lights for robots of parts it brings with its second growth and its fourth
 bean_pods = 10             # how many crops more a pup carries from its third growth on
 flower = 1.25              # how many times as fast every crop grows once it is in flower
+# The planet that is all the farmer's own, which grows from the flower's seed.
+patch_picks = 10           # so many more of one planet's crops than of others give a patch that planet's ground
+own_ground = 1.15          # how many times as fast a crop grows there on the ground it comes from
 # How many crops in the rocket wake the waterer, the picker, the planter and the hauler.
 wakes = [8, 24, 45, 70]
 
@@ -86,8 +89,8 @@ wear_slows = 0.45          # how much slower a worn out robot is; it never stops
 
 # Robots built from parts, at the bench. Three numbers are for the thimble, the tin and the barrel.
 bench_at = 90              # how many crops in the rocket open its box
-power = [3, 3, 5, 4, 4]    # robots of parts each planet has light for
-mill_lights = [1, 1, 3, 2, 2] # and how many more each windmill gives light for
+power = [3, 3, 5, 4, 4, 5] # robots of parts each planet has light for
+mill_lights = [1, 1, 3, 2, 2, 3] # and how many more each windmill gives light for
 mills = [10, 14, 18, 24, 30] # cogs for each windmill, which comes along from planet to planet
 # Cogs for a part that is not in its drawer: the three bodies; legs, wheel, spring, balloon;
 # spout, gloves, drill, hooks, oil can, torch.
@@ -126,7 +129,7 @@ chip_prices = [3, 6]       # cogs for each more
 box_at = 34                # how many crops in the rocket bring the first box of them
 
 # The tractor.
-own = [0, 0, 184, 100, 108]  # tiles it plows for fields of your own on each planet, beside the beds and the long row
+own = [0, 0, 184, 100, 108, 320]  # tiles it plows for fields of your own on each planet, beside the beds and the long row
 drive_speed = 210.0
 road_speed = 330.0         # the tractor on the road to town, with its plow up
 weld_tiles = 40.0          # tiles a perfect weld plows before it cracks again: once round is 32

@@ -85,7 +85,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
     if !flies {
         crate::pups_page::lines(w, &mut p, &ball);
     }
-    for planet_ in 0..PLANETS as u32 {
+    for planet_ in w.there_are() {
         let (c, r) = ball(planet_);
         let bob = trig::sin(t * 0.7 + planet_ as f32 * 2.0) * 2.5;
         let c = c + vec2(0.0, bob);
@@ -113,7 +113,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
             if to { 32.0 } else { 26.0 },
             if to { GOLD_L } else { CREAM },
             5.0,
-            planet_name(planet_),
+            w.name_of(planet_),
         );
         if here {
             // the rocket stands where it is
@@ -242,14 +242,14 @@ fn crosses(w: &World, p: &mut Pen, s: &crate::Stars) {
         44.0,
         GOLD_L,
         6.0,
-        &format!("To {}!", planet_name(s.to)),
+        &format!("To {}!", w.name_of(s.to)),
     );
 }
 
 fn load(w: &World, p: &mut Pen, s: &crate::Stars) {
     p.tag("load", 0)
         .sh1(CREAM, 4.0, rr(CARD.x, CARD.y, CARD.w, CARD.h, 24.0));
-    let words = format!("To {}", planet_name(s.to));
+    let words = format!("To {}", w.name_of(s.to));
     letters::text(
         p.d,
         Face::Loud,

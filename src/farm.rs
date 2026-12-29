@@ -891,7 +891,7 @@ impl World {
         let flying = self.fx.len();
         match chore {
             Chore::Pick(i) => {
-                if let Some((crop, n, quirks)) = self.reap(i as usize) {
+                if let Some((crop, n, quirks)) = self.reap(i as usize, events) {
                     let n = n.min(self.basket_room() - self.farmer.carries());
                     self.farmer.basket[crop] += n;
                     self.farmer.odds.add(crop as usize, quirks, n);
@@ -1174,7 +1174,7 @@ impl World {
     /// Whether the tractor is so near the long row that it plows that.
     pub fn on_long_row(&self) -> bool {
         let row = vec2(self.tractor.pos.x, RING_Y + 14.0);
-        self.globe().delta(self.tractor.pos, row).y.abs() < 30.0
+        self.map().has_beds() && self.globe().delta(self.tractor.pos, row).y.abs() < 30.0
     }
 
     /// The tile of the net under the plow, behind the tractor.
@@ -1247,7 +1247,7 @@ impl World {
         let e = self
             .globe()
             .delta(self.tractor.pos, vec2(self.tractor.pos.x, RING_Y));
-        if !self.farmer.driving && e.y.abs() < 45.0 {
+        if self.map().has_beds() && !self.farmer.driving && e.y.abs() < 45.0 {
             self.tractor.pos = self.globe().norm(self.tractor.pos - vec2(0.0, 70.0 * DT));
             self.tractor.roll += 1.4 * DT;
         }
@@ -1270,6 +1270,9 @@ impl World {
                 continue;
             }
             let by = by * light;
+            let by = self.tiles[i]
+                .crop
+                .map_or(by, |crop| by * self.at_home_on(i, crop));
             let (dries, lit) = self.pace_of(&self.tiles[i]);
             let lasts = self.tiles[i]
                 .crop

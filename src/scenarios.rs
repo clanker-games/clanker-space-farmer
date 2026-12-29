@@ -444,7 +444,7 @@ pub fn build(world: &mut World, name: &str) {
             build(world, "meadow");
             world.town.told[Ask::Postcards as usize].stage = Stage::Taken;
             world.town.told[Ask::Soup as usize].stage = Stage::Done;
-            world.town.met = [0b11111, 0b100, 0, 0, 0];
+            world.town.met = [0b11111, 0b100, 0, 0, 0, 0];
             world.town.cogs = 41;
             world.farmer.pos = vec2(14.2 * T, 27.2 * T);
         }
@@ -1175,6 +1175,39 @@ pub fn build(world: &mut World, name: &str) {
             page(world, &mut Vec::new());
             return;
         }
+        // the planet that is all the farmer's own: the first landing on it, the farmer out on it
+        // for the first time, what has become of it after weeks, its sewing machine, as much on it
+        // as it can hold, and how it looks among the others
+        "quilt_land" | "quilt_first" | "quilt" | "quilt_sew" | "quilt_seeds" | "quilt_large"
+        | "quilt_stars" | "quilt_new" => {
+            pups(world, MAIN);
+            crew(world);
+            bean(world, "bean_farm");
+            world.give_big_can();
+            for lesson in crate::LESSONS {
+                world.lessons.skip(lesson.name);
+            }
+            if name == "quilt_new" {
+                world.quilt.open = true;
+                world.landing = 0;
+                world.cam = world.farmer.pos + vec2(0.0, -30.0);
+                world.open_stars(false, &mut Vec::new());
+                return;
+            }
+            crate::quilt_starts::lands(world);
+            match name {
+                "quilt_land" => world.landing = crate::LANDING,
+                "quilt_first" => {}
+                "quilt_large" => crate::quilt_starts::full(world),
+                _ => crate::quilt_starts::grown(world),
+            }
+            world.scene = Scene::Farm;
+            world.cam = world.farmer.pos + vec2(0.0, -30.0);
+            if name == "quilt_stars" {
+                world.open_stars(false, &mut Vec::new());
+            }
+            return;
+        }
         // on the tractor on open ground between the stakes, with nothing plowed there yet
         "yard" | "yard_dry" | "yard_dark" => {
             let planet = match name {
@@ -1244,7 +1277,7 @@ fn pups(world: &mut World, here: u32) {
     settled(world, here);
     seen(world);
     let orders: Vec<_> = world.robots.iter().map(|r| r.order).collect();
-    for planet in (0..PLANETS as u32).filter(|&p| p != here) {
+    for planet in (0..WILD as u32).filter(|&p| p != here) {
         world.fly_to(planet, [0; crate::CROPS]);
     }
     world.fly_to(here, [0; crate::CROPS]);
@@ -1260,7 +1293,7 @@ fn pups(world: &mut World, here: u32) {
     world.lessons.skip("then");
     world.farmer.pos = world.map().pad + vec2(-124.0, 30.0);
     world.farmer.facing = crate::Facing::Right;
-    for planet in 0..PLANETS as u32 {
+    for planet in 0..WILD as u32 {
         let stock = [[96, 71], [64, 52], [38, 27], [22, 31], [18, 12]][nth(planet)];
         for (crop, n) in crate::Crop::pair(planet).into_iter().zip(stock) {
             if planet == here {
@@ -1628,7 +1661,7 @@ fn farms(world: &mut World, here: u32, steps: u32) {
         .map(Some)
         .collect();
     // by their place among the twelve: the farm underfoot has a picker short
-    let teams: [&[usize]; PLANETS] = [&[4, 6, 9, 7], &[0, 2, 10], &[5, 1, 3], &[8, 11], &[]];
+    let teams: [&[usize]; WILD] = [&[4, 6, 9, 7], &[0, 2, 10], &[5, 1, 3], &[8, 11], &[]];
     let runs = std::mem::take(&mut world.water.runs);
     let mut away = std::mem::take(&mut world.away);
     for left in &mut away {
@@ -1656,7 +1689,7 @@ fn farms(world: &mut World, here: u32, steps: u32) {
         r.order.what = What::Either;
         r.order.own = r.kind == Kind::Planter;
         // each was told on every planet, once
-        let others = (0..PLANETS as u32).filter(|&p| p != k as u32);
+        let others = (0..WILD as u32).filter(|&p| p != k as u32);
         r.past = others.map(|p| (p, r.order)).collect();
         if k as u32 == here {
             world.robots.push(r);
@@ -1933,7 +1966,7 @@ fn town(world: &mut World) {
         got: 0b10110,
         ..told(Stage::Taken)
     };
-    world.town.met = [0b11111, 0, 0, 0, 0];
+    world.town.met = [0b11111, 0, 0, 0, 0, 0];
     world.town.cogs = 57;
     world.farmer.basket = crate::Crops::pair(world.planet, [3, 5]);
     world.farmer.pos = vec2(15.0 * T, 27.2 * T);
@@ -2117,6 +2150,32 @@ fn crowded(world: &mut World) {
                 .expect("it fits");
         }
     }
+}
+
+/// What somebody has set out who had a whole planet to do it on.
+pub(crate) fn own_garden(world: &mut World) {
+    use crate::Piece::*;
+    world.decor.begun = true;
+    world.town.cogs = 140;
+    let mut plan: Plan = vec![
+        // by the rocket, on the way to the sewing machine
+        (Lantern, 18.25, 18.25, 0, 0),
+        (Carousel, 31.5, 17.5, 0, 0),
+        (Popcorn, 34.5, 16.75, 0, 0),
+        (Balloons, 29.0, 17.25, 0, 0),
+        (Fountain, 15.5, 19.25, 0, 0),
+        (Bench, 13.0, 19.0, 3, 2),
+        (Parasol, 12.0, 16.75, 0, 0),
+        (Gramophone, 13.5, 16.75, 0, 0),
+        (Telescope, 24.5, 11.75, 0, 0),
+        (MoonSeat, 26.0, 11.25, 0, 0),
+        (GardenBot, 17.25, 17.0, 0, 0),
+    ];
+    for k in 0..7 {
+        plan.push((Pavers, 21.5, 15.5 + k as f32, 0, 0));
+        plan.push((Picket, 23.5 + k as f32, 17.75, 0, 0));
+    }
+    set_out(world, plan);
 }
 
 /// Nothing set out yet, and some of everything in the box: a farm to try things on.

@@ -7,6 +7,7 @@ use crate::decor::Use;
 use crate::folk_art::Who;
 use crate::lab::Quirk;
 use crate::orders::EVERY;
+use crate::planet::YOURS;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -944,6 +945,17 @@ pub fn hello(who: Who, planet: u32) -> &'static [&'static str] {
         }
         (Who::Gasket, 4) => &["Night all day long. I've waited sixty years for a place like this."],
         (Who::Blip, 4) => &["It's ALWAYS past my bedtime here! And I'm still UP!"],
+        (Who::Crumb, YOURS) => {
+            &["So it's all yours, dear. Well! I've never seen anybody plant a bean and get a ROOM."]
+        }
+        (Who::Burr, YOURS) => &["Hm. Nothing on it. Good. Nothing to mend."],
+        (Who::Dash, YOURS) => {
+            &["A whole new address! That's one more door! I'll have to start EARLIER!"]
+        }
+        (Who::Gasket, YOURS) => {
+            &["No beds, no rows, no road. In my day you had to ask where to stand."]
+        }
+        (Who::Blip, YOURS) => &["It's made of BLANKET! Can I jump on it? I'm ALREADY jumping!"],
         (Who::Crumb, _) => &["You must be the farmer from the rocket! I'm Auntie Crumb. I bake."],
         (Who::Burr, _) => &["Name's Burr. I mend what's cracked, and I sell what isn't."],
         (Who::Dash, 0) => {

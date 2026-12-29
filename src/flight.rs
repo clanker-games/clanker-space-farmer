@@ -33,13 +33,15 @@ const BY: u32 = 5;
 
 impl World {
     /// Whether the rocket on this planet was ever filled: from then on nothing more is counted.
+    /// On the farmer's own planet nothing is, from the start.
     pub fn has_flown(&self) -> bool {
-        self.flown & (1 << nth(self.planet)) != 0
+        self.on_own() || self.flown & (1 << nth(self.planet)) != 0
     }
 
-    /// The planets there are to fly to: all of them, once any rocket has been filled.
+    /// The planets there are to fly to: all of them, once any rocket has been filled, and the
+    /// farmer's own once the skybean's seed has come to rest.
     pub fn open_planets(&self) -> impl Iterator<Item = u32> + '_ {
-        (0..PLANETS as u32).filter(|&p| p != self.planet && self.flown != 0)
+        self.there_are().filter(|&p| p != self.planet && self.flown != 0)
     }
 
     /// Whether the farmer ever was on a planet.
@@ -139,6 +141,9 @@ impl World {
     /// Where one would most likely want to go next: to town, or home from there.
     fn first_choice(&self) -> u32 {
         let main = MAIN;
+        if self.quilt.open && !self.been(YOURS) {
+            return YOURS;
+        }
         let mut open = self.open_planets();
         if self.planet != main {
             return main;
@@ -493,6 +498,11 @@ impl World {
             self.back_on(left);
         } else {
             self.lessons = lessons::landed(&was.lessons);
+            if self.on_own() {
+                // there is nothing here but what is plowed, so the tractor comes welded
+                self.tractor.strength = self.tuning.weld_tiles as u32;
+                self.tractor.welds = 1;
+            }
         }
         for (n, more) in self.store.iter_mut().zip(load) {
             *n += more;
@@ -501,6 +511,9 @@ impl World {
         self.pups = was.pups;
         // the skybean stands where it was planted, and feeds on what comes there meanwhile
         self.bean = was.bean;
+        // and the farmer's own planet looks as it did
+        self.quilt = was.quilt;
+        self.sewn = was.sewn;
         // the table comes along, with all that is in its jars
         self.lab = was.lab;
         self.open_lab();
@@ -606,7 +619,7 @@ impl World {
         if self.afar || self.scene == Scene::Stay && self.staying.is_none() {
             return Err("a page or a farm that is half done".into());
         }
-        if self.flown >> PLANETS != 0 {
+        if self.flown >> WILD != 0 {
             return Err(format!("flown from {:b}", self.flown));
         }
         if self.scene == Scene::Stars && self.stars.is_none() {

@@ -287,6 +287,8 @@ pub fn lost(planet: u32) -> &'static [Vec2] {
             vec2(8.0 * T, 33.4 * T),
             vec2(47.6 * T, 8.6 * T),
         ],
+        // nobody has lost anything here yet
+        &[],
     ];
     LOST[nth(planet)]
 }
@@ -743,6 +745,10 @@ pub static HOUSES: [&[(House, Vec2)]; PLANETS] = [
         (House::Tools, vec2(22.6 * T, 25.6 * T)),
         (House::Home, vec2(37.0 * T, 13.6 * T)),
     ],
+    &[
+        (House::Stop, vec2(14.2 * T, 25.6 * T)),
+        (House::Home, vec2(33.0 * T, 13.6 * T)),
+    ],
 ];
 
 pub static PROPS: [&[(Prop, Vec2)]; PLANETS] = [
@@ -836,6 +842,23 @@ pub static PROPS: [&[(Prop, Vec2)]; PLANETS] = [
         (Prop::Pole, vec2(21.35 * T, 28.7 * T)),
         (Prop::Lighthouse, vec2(26.4 * T, 9.0 * T)),
         (Prop::Dozer, vec2(44.0 * T, 33.0 * T)),
+    ],
+    &[
+        (Prop::Signpost, vec2(20.9 * T, 18.2 * T)),
+        (Prop::Mailbox, MAILBOX),
+        (Prop::Lab, vec2(8.8 * T, 16.4 * T)),
+        (Prop::Machine, vec2(20.6 * T, 10.0 * T)),
+        (Prop::Lamp, vec2(17.3 * T, 25.2 * T)),
+        (Prop::Lamp, vec2(30.0 * T, 14.6 * T)),
+        (Prop::Bench, vec2(24.6 * T, 26.4 * T)),
+        (Prop::Secret, SECRET[5]),
+        (Prop::Pole, vec2(15.05 * T, 29.1 * T)),
+        (Prop::Pole, vec2(21.75 * T, 29.1 * T)),
+        // what somebody left lying about who sews, and is a good deal larger than anybody here
+        (Prop::Spools, vec2(48.0 * T, 12.8 * T)),
+        (Prop::Pins, vec2(43.4 * T, 33.2 * T)),
+        (Prop::Shears, vec2(9.6 * T, 47.8 * T)),
+        (Prop::Thimble, vec2(56.4 * T, 31.0 * T)),
     ],
 ];
 

@@ -17,7 +17,7 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 /// The most robots of parts there can be on each planet's farm, whatever the tuning says.
-pub const MOST: [usize; PLANETS] = [8, 8, 24, 14, 14];
+pub const MOST: [usize; PLANETS] = [8, 8, 24, 14, 14, 20];
 /// The most windmills that fit on the roof.
 pub const MILLS: usize = 5;
 
@@ -561,4 +561,5 @@ pub const FORGE: [Vec2; PLANETS] = [
     vec2(9.4 * T, 13.6 * T),
     vec2(26.4 * T, 14.6 * T),
     vec2(31.4 * T, 13.4 * T),
+    vec2(27.4 * T, 13.0 * T),
 ];

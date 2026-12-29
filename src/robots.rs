@@ -61,7 +61,13 @@ impl Nap {
                 2 => "Where did the yellow field go?",
                 3 => "Where did the green field go?",
                 4 => "Where did the purple field go?",
-                _ => "Where did the white field go?",
+                5 => "Where did the white field go?",
+                6 => "Where did the orange field go?",
+                7 => "Where did the pink field go?",
+                8 => "Where did the teal field go?",
+                9 => "Where did the brown field go?",
+                10 => "Where did the lime field go?",
+                _ => "Where did the black field go?",
             },
             Nap::Until(rule) => match (rule.when, rule.so) {
                 (When::Needed, _) => "All done",
@@ -718,8 +724,8 @@ fn plan_by(world: &mut World, i: usize, by: By) -> Do {
         Kind::Planter => {
             let empty = |t: usize| world.tiles[t].tilled && world.tiles[t].crop.is_none();
             let job = find(world, i, by, empty, |t| far(world, i, t));
-            let furrow = &world.tiles[PLOT * 2..world.first_own()];
-            let nap = if order.field == 2 && !furrow.iter().any(|t| t.tilled) {
+            let furrow = |t: usize| field_of(t) == 2 && world.tiles[t].tilled;
+            let nap = if order.field == 2 && !(0..world.first_own()).any(furrow) {
                 Nap::NotPlowed
             } else {
                 rests(world, order, Nap::NoRoom)
@@ -1185,7 +1191,7 @@ fn half_way(world: &mut World, i: usize, events: &mut Vec<Event>) {
     };
     match r.kind {
         Kind::Picker => {
-            if let Some((crop, n, quirks)) = world.reap(tile) {
+            if let Some((crop, n, quirks)) = world.reap(tile, events) {
                 world.robots[i].load[crop] += n;
                 world.robots[i].odds.add(crop as usize, quirks, n);
                 world.robots[i].job = None;

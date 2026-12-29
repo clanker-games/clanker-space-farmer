@@ -19,7 +19,7 @@ use crate::planet::*;
 use crate::robot_art::{self, Kind, Pose, crate_of};
 use crate::robots::Nap;
 use crate::town_art::{self, House, Stand};
-use crate::{Fly, Mote, RIPE, World, cave_art, life_art, tractor_art};
+use crate::{Fly, Mote, RIPE, World, cave_art, life_art, quilt_art, tractor_art};
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
 
@@ -35,13 +35,13 @@ pub fn hash(i: u32, k: u32) -> f32 {
     ((a ^ (a >> 15)) >> 8) as f32 / (1u32 << 24) as f32
 }
 
-struct Look<'w> {
-    w: &'w World,
-    cam: Vec2,
+pub(crate) struct Look<'w> {
+    pub w: &'w World,
+    pub cam: Vec2,
 }
 
 impl Look<'_> {
-    fn each(&self, at: Vec2, margin: f32, mut f: impl FnMut(Vec2)) {
+    pub fn each(&self, at: Vec2, margin: f32, mut f: impl FnMut(Vec2)) {
         for q in self.w.globe().copies(at, self.cam, VIEW, margin) {
             f(q);
         }
@@ -83,8 +83,8 @@ pub struct Land {
     /// Round a crater, and the light on its lip.
     rim: Color,
     pub(crate) lip: Color,
-    tuft: Color,
-    pebble: Color,
+    pub(crate) tuft: Color,
+    pub(crate) pebble: Color,
     bank: Color,
     /// Where the plow is to go.
     dashes: Color,
@@ -197,6 +197,25 @@ const LANDS: [Land; PLANETS] = [
         dashes: Color::hex(0x6370ae),
         dust: Color::hex(0x6d79b4),
     },
+    // cloth: each patch has a color of its own, in `quilt_art.rs`
+    Land {
+        ground: Color::hex(0xefe4d0),
+        dim: Color::hex(0xd9c9b0),
+        path: GLOVE,
+        patches: [
+            Color::hex(0xe0d1b8),
+            Color::hex(0xf9f2e4),
+            Color::hex(0xefc9c0),
+        ],
+        soil: [SOIL_EDGE, SOIL, SOIL_WET, SOIL_HI],
+        rim: Color::hex(0xd0bea3),
+        lip: Color::hex(0xf9f2e4),
+        tuft: Color::hex(0xb59f8c),
+        pebble: Color::hex(0xc9b69c),
+        bank: Color::hex(0xc9b69c),
+        dashes: Color::hex(0xb59f8c),
+        dust: Color::hex(0xfaf4e8),
+    },
 ];
 
 pub fn land(w: &World) -> &'static Land {
@@ -221,6 +240,11 @@ fn ground(look: &Look, p: &mut Pen, lights: &[Lit]) {
     let grounds = grounds(look.w.planet);
     let clear = p.lit(land.ground);
     p.d.clear(clear);
+    if look.w.on_own() {
+        quilt_art::ground(look, p);
+        lamplight(look, p);
+        return;
+    }
     p.tag("ground", 0);
     for s in &grounds.patches {
         let color = land.patches[(s.i % 3) as usize];
@@ -274,26 +298,7 @@ fn ground(look: &Look, p: &mut Pen, lights: &[Lit]) {
     if !grounds.roads.is_empty() {
         paving(look, p, grounds);
     }
-    // a pool of light under every lamp, once it is dark enough to see it
-    let dark = 1.0 - f32::from(p.sun.g) / 255.0;
-    if dark > 0.12 {
-        let was = std::mem::replace(&mut p.sun, Color::WHITE);
-        let pool = |p: &mut Pen, at: Vec2, r: f32| {
-            look.each(at, r + 20.0, |q| {
-                for (k, r) in [(0.4, r), (0.75, r * 0.64)] {
-                    let warm = mix(land.ground, town_art::GLOW, 0.45);
-                    p.fill(
-                        mix(under(land.ground, was), warm, k),
-                        &ell(q.x, q.y, r, r * 0.42),
-                    );
-                }
-            });
-        };
-        for (at, r) in lamps(look.w) {
-            pool(p, at, r);
-        }
-        p.sun = was;
-    }
+    lamplight(look, p);
     if let Some(well) = look.w.map().well {
         let (at, r) = well.lake;
         look.each(at, r.x + 30.0, |q| {
@@ -316,6 +321,35 @@ fn ground(look: &Look, p: &mut Pen, lights: &[Lit]) {
                 pond(p, q, r, i == 0, on(land.bank, at));
             }
         });
+    }
+}
+
+/// A pool of light under every lamp, once it is dark enough to see it.
+fn lamplight(look: &Look, p: &mut Pen) {
+    let land = land(look.w);
+    let dark = 1.0 - f32::from(p.sun.g) / 255.0;
+    if dark > 0.12 {
+        let was = std::mem::replace(&mut p.sun, Color::WHITE);
+        let pool = |p: &mut Pen, at: Vec2, r: f32, ground: Color| {
+            look.each(at, r + 20.0, |q| {
+                for (k, r) in [(0.4, r), (0.75, r * 0.64)] {
+                    let warm = mix(ground, town_art::GLOW, 0.45);
+                    p.fill(
+                        mix(under(ground, was), warm, k),
+                        &ell(q.x, q.y, r, r * 0.42),
+                    );
+                }
+            });
+        };
+        for (at, r) in lamps(look.w) {
+            let ground = if look.w.on_own() {
+                quilt_art::ground_at(look.w, at)
+            } else {
+                land.ground
+            };
+            pool(p, at, r, ground);
+        }
+        p.sun = was;
     }
 }
 
@@ -450,7 +484,7 @@ fn soil(look: &Look, p: &mut Pen, lights: &[Lit]) {
     let wrap = w.globe();
     let [edge, bed, wet, light] = land(w).soil;
     // one long bed for each row
-    for f in 0..2 {
+    for f in 0..w.map().beds().len() {
         for row in 0..ROWS {
             let first = w.tile_at(f * PLOT + row * COLS);
             let middle = first + vec2((COLS as f32 - 1.0) * T / 2.0, 0.0);
@@ -780,6 +814,7 @@ fn things(look: &Look) -> Vec<(f32, Vec2, Thing)> {
     let (n, wide) = match w.planet {
         DRY => (90, whole),
         DARK => (56, whole),
+        YOURS => (80, whole),
         _ => (30, vec2(W, H)),
     };
     for i in 400..400 + n {
@@ -1116,6 +1151,16 @@ fn weed(w: &World, i: usize) -> (f32, f32) {
 /// Seconds the balloon is seen over the rock before its load is there.
 const RISES: f32 = 5.0;
 
+/// Which planet's trees and rocks stand here: on the farmer's own that goes by the patch, and
+/// None is for its own.
+fn land_there(w: &World, of: fn(&World, usize) -> Option<u32>, i: usize) -> Option<u32> {
+    if w.on_own() {
+        of(w, i)
+    } else {
+        Some(w.planet)
+    }
+}
+
 fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
     let w = look.w;
     match *thing {
@@ -1337,10 +1382,11 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
         Thing::Rock(i) => {
             let s = w.map().rocks[i].1;
             p.tag("rock", i as u32)
-                .at(q.x, q.y, 0.0, 1.0, 1.0, |p| match w.planet {
-                    DRY => crate::lands_art::mesa(p, i as u32, s),
-                    DARK => crate::lands_art::crystal(p, i as u32, s),
-                    _ => place::rock(p, i as u32, s),
+                .at(q.x, q.y, 0.0, 1.0, 1.0, |p| match land_there(w, quilt_art::rock, i) {
+                    Some(DRY) => crate::lands_art::mesa(p, i as u32, s),
+                    Some(DARK) => crate::lands_art::crystal(p, i as u32, s),
+                    Some(_) => place::rock(p, i as u32, s),
+                    None => quilt_art::buttons(p, i as u32, s),
                 });
         }
         Thing::Tree(i) => {
@@ -1354,23 +1400,27 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
             };
             let k = room.map_or(1.0, |high| (high / (122.0 * size)).min(1.0));
             p.tag("tree", i as u32)
-                .at(q.x, q.y, 0.0, k, k, |p| match (w.planet, i % 4) {
-                    (DRY, 3) => crate::lands_art::barrel(p, i as u32),
-                    (DRY, _) => crate::lands_art::cactus(p, i as u32, wind),
-                    (DARK, _) => {
-                        let i = i as u32;
-                        crate::lands_art::shroom(p, i, size)
+                .at(q.x, q.y, 0.0, k, k, |p| {
+                    match land_there(w, quilt_art::tree, i) {
+                        Some(planet) => quilt_art::tall_tree(p, planet, i as u32, size, wind),
+                        None => quilt_art::pin(p, i as u32, wind),
                     }
-                    _ => place::curl_tree(p, i as u32, wind),
                 });
         }
         Thing::Flower(i) => {
             p.tag("flower", i).at(q.x, q.y, 0.0, 1.0, 1.0, |p| {
                 let wind = gust(p.t, hash(i, 1) * W);
-                match w.planet {
-                    DRY => crate::lands_art::twig(p, i, wind),
-                    DARK => crate::lands_art::bellcup(p, i),
-                    _ => place::star_flower(p, i, wind),
+                let at = vec2(hash(i, 1) * w.globe().w, hash(i, 2) * w.globe().h);
+                let land = if w.on_own() {
+                    w.quilt.land(crate::patch_at(at))
+                } else {
+                    Some(w.planet)
+                };
+                match land {
+                    Some(DRY) => crate::lands_art::twig(p, i, wind),
+                    Some(DARK) => crate::lands_art::bellcup(p, i),
+                    Some(_) => place::star_flower(p, i, wind),
+                    None => quilt_art::tuft(p, i, wind),
                 }
             });
         }
@@ -1587,6 +1637,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                         u32::from(mast) + 2 * u32::from(w.lake() > 0.6)
                     }
                     town_art::Prop::Rack => w.racked(),
+                    town_art::Prop::Machine => u32::from(w.sewn.iter().any(|&s| s < 1.6)),
                     town_art::Prop::Lighthouse => (w.beam().map_or(0.0, |b| b.0) * 1000.0) as u32,
                     town_art::Prop::Clock => (w.town.life.share(w.tuning.day) * 1000.0) as u32,
                     _ => 0,

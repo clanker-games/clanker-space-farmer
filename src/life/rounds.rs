@@ -111,6 +111,7 @@ pub const SECRET: [Vec2; PLANETS] = [
     vec2(56.4 * T, 42.0 * T),
     vec2(10.8 * T, 27.6 * T),
     vec2(10.4 * T, 27.3 * T),
+    vec2(10.2 * T, 27.4 * T),
 ];
 /// Where the bench is on each planet.
 const BENCH: [Vec2; PLANETS] = [
@@ -119,6 +120,7 @@ const BENCH: [Vec2; PLANETS] = [
     vec2(46.2 * T, 45.8 * T),
     vec2(25.9 * T, 26.2 * T),
     vec2(28.6 * T, 26.2 * T),
+    vec2(24.6 * T, 26.4 * T),
 ];
 
 /// Seconds between leaving, so that nobody sets off all at once.
@@ -138,11 +140,11 @@ pub(crate) fn home(who: Who, planet: u32) -> Vec2 {
         (Who::Dash, 2) => vec2(50.4 * T, 38.6 * T),
         (Who::Gasket, 2) => vec2(36.6 * T, 39.8 * T),
         (Who::Blip, 2) => vec2(57.2 * T, 39.2 * T),
-        (Who::Crumb, 3) => vec2(12.9 * T, 28.6 * T),
-        (Who::Burr, 3) => vec2(21.4 * T, 28.0 * T),
-        (Who::Dash, 3) => vec2(17.3 * T, 26.8 * T),
-        (Who::Gasket, 3) => vec2(20.4 * T, 26.9 * T),
-        (Who::Blip, 3) => vec2(15.0 * T, 27.6 * T),
+        (Who::Crumb, 3 | 5) => vec2(12.9 * T, 28.6 * T),
+        (Who::Burr, 3 | 5) => vec2(21.4 * T, 28.0 * T),
+        (Who::Dash, 3 | 5) => vec2(17.3 * T, 26.8 * T),
+        (Who::Gasket, 3 | 5) => vec2(20.4 * T, 26.9 * T),
+        (Who::Blip, 3 | 5) => vec2(15.0 * T, 27.6 * T),
         (Who::Crumb, 4) => vec2(12.0 * T, 28.3 * T),
         (Who::Burr, 4) => vec2(25.2 * T, 26.9 * T),
         (Who::Dash, 4) => vec2(16.3 * T, 26.8 * T),
@@ -166,6 +168,8 @@ pub fn lives(who: Who, planet: u32) -> bool {
         1 => matches!(who, Who::Dash | Who::Blip),
         DRY => matches!(who, Who::Dash | Who::Gasket),
         DARK => matches!(who, Who::Dash | Who::Burr),
+        // nobody but the farmer, and the mail
+        YOURS => who == Who::Dash,
         _ => matches!(who, Who::Crumb | Who::Blip | Who::Dash),
     }
 }
@@ -291,6 +295,41 @@ fn habits(who: Who, planet: u32) -> &'static [(Spot, Act)] {
                 (Pond(1), Splash),
                 (Bench, Sit),
                 (Lighthouse, Look),
+            ],
+        };
+    }
+    if planet == YOURS {
+        // guests, who look at how it's coming along
+        return match who {
+            Who::Dash => &[
+                (Door, Own),
+                (Field(0), Look),
+                (Bench, Own),
+                (Pond(1), Look),
+            ],
+            Who::Crumb => &[
+                (Field(0), Look),
+                (By(Who::Dash), Eat),
+                (Bench, Sit),
+                (Rocket, Look),
+            ],
+            Who::Burr => &[
+                (Tractor, Look),
+                (Robots, Look),
+                (By(Who::Dash), Own),
+                (Door, Own),
+            ],
+            Who::Gasket => &[
+                (Bench, Nap),
+                (By(Who::Dash), Own),
+                (Pond(0), Look),
+                (Bench, Sit),
+            ],
+            Who::Blip => &[
+                (Square, Dance),
+                (Pond(1), Splash),
+                (Field(1), Look),
+                (By(Who::Dash), Own),
             ],
         };
     }
@@ -450,6 +489,14 @@ impl World {
             }
             Spot::Mailbox => MAILBOX + vec2(56.0, 12.0),
             Spot::Rocket => DOOR + vec2(-96.0 + own * 14.0, 74.0),
+            Spot::Field(_) | Spot::Robots if !map.has_beds() => {
+                // by the head of a field of the farmer's, if there is one yet
+                let own_fields = self.own_fields();
+                let at = own_fields.get(who as usize % own_fields.len().max(1));
+                at.and_then(|&field| self.head_of(field))
+                    .unwrap_or(TRACTOR + vec2(0.0, 74.0))
+                    + vec2(-70.0, own * 12.0)
+            }
             Spot::Field(f) => {
                 map.fields[f as usize % 2] + vec2(-52.0, ROW_PITCH * (1.0 + own * 0.3))
             }

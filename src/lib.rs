@@ -80,6 +80,9 @@ mod plots;
 mod pup_art;
 mod pups;
 mod pups_page;
+mod quilt;
+mod quilt_art;
+mod quilt_starts;
 mod rig_page;
 mod robot_art;
 mod robots;
@@ -156,6 +159,7 @@ pub use pests::{Pest, WAVES, lot, waves};
 pub use planet::*;
 pub use plots::{Bar, FLAGS, OWN, Plot};
 pub use pups::{At, Doing as PupDoes, Freight, LOADS, PUPS, Pup, Route, Routes, Waits};
+pub use quilt::{ACROSS, NAMES, PATCHES, Patch, Quilt, patch_at};
 pub use rig_page::tab as rig_tab;
 pub use robot_art::Kind;
 pub use robots::{Nap, Robot};
@@ -190,10 +194,12 @@ pub struct Tuning {
     pub pup_load: u32,
     pub pup_flight: f32,
     pub pup_until: [u32; 3],
-    pub bean: [[u32; PLANETS]; bean::GROWTHS],
+    pub bean: [[u32; WILD]; bean::GROWTHS],
     pub bean_lights: [u32; 2],
     pub bean_pods: u32,
     pub flower: f32,
+    pub patch_picks: u32,
+    pub own_ground: f32,
     pub wakes: [u32; 4],
     pub then_at: u32,
     pub walk_speed: f32,
@@ -271,8 +277,8 @@ pub struct Tuning {
     pub hopper_hits: u32,
     pub pest_speed: f32,
     pub moth_hits: u32,
-    pub pest_rest: [f32; 5],
-    pub brute_hits: [u32; 5],
+    pub pest_rest: [f32; WILD],
+    pub brute_hits: [u32; WILD],
     pub mole_speed: f32,
     pub ram: u32,
     pub ram_holds: f32,
@@ -1034,6 +1040,14 @@ pub enum Event {
         n: u32,
     },
     FlowerOpened,
+    /// A patch of the farmer's own planet has another ground, `new` if there was none like it.
+    Sewn {
+        patch: u32,
+        ground: u32,
+        new: bool,
+    },
+    /// And every one of them has one.
+    QuiltWhole,
     /// A crop sings its note.
     Sang {
         note: u8,
@@ -1400,6 +1414,12 @@ pub struct World {
     pub bean_since: f32,
     #[serde(default)]
     pub bean_gulp: f32,
+    /// The planet that is all the farmer's own, and for the eye alone, seconds since each of its
+    /// patches had another ground.
+    #[serde(default)]
+    pub quilt: Quilt,
+    #[serde(default = "quilt::long_ago")]
+    pub(crate) sewn: Vec<f32>,
 }
 
 /// Steps the news stays on the screen.
@@ -1493,6 +1513,9 @@ pub enum News {
     BeanPlanted,
     BeanFull,
     BeanGrew(u32),
+    /// A ground the farmer never had to lay, and all patches with one.
+    NewGround(u32),
+    QuiltWhole,
 }
 
 impl News {
@@ -1592,6 +1615,8 @@ impl World {
             bean: Bean::default(),
             bean_since: looks::LONG,
             bean_gulp: 0.0,
+            quilt: Quilt::default(),
+            sewn: quilt::long_ago(),
             tuning,
         }
     }
@@ -1629,12 +1654,6 @@ impl World {
     /// The crops that grow here: two, or on the farmer's own planet all there are.
     pub fn crops(&self) -> &'static [Crop] {
         Crop::of(self.planet)
-    }
-
-    /// The two that are at home on the ground a tile lies on.
-    pub fn ground_suits(&self, tile: usize) -> [Crop; 2] {
-        let _ = tile;
-        self.pair()
     }
 
     /// The two that this planet is known for.
@@ -1774,6 +1793,7 @@ impl World {
         self.meet_pups(events);
         self.step_pups(events);
         self.step_bean(events);
+        self.step_quilt();
         self.follow();
         self.tick_news();
         let pressed = input.newly_pressed(&self.prev);
@@ -2051,6 +2071,8 @@ impl Game for World {
                 Event::Hauled { n } => News::Hauled { n },
                 Event::Wheeled { n } => News::Wheeled(n),
                 Event::Lensed { n } => News::Lensed(n),
+                Event::Sewn { ground, new: true, .. } => News::NewGround(ground),
+                Event::QuiltWhole => News::QuiltWhole,
                 Event::AllAwake => News::AllAwake,
                 Event::BigBasket => News::BigBasket,
                 Event::Learned => News::Learned,
@@ -2257,6 +2279,8 @@ impl Game for World {
                 | Event::BeanFed { by_hand: true, .. }
                 | Event::BeanGrew { .. }
                 | Event::FlowerOpened
+                | Event::Sewn { new: true, .. }
+                | Event::QuiltWhole
         )
     }
 
@@ -2284,6 +2308,7 @@ impl Game for World {
         self.check_lights()?;
         self.check_pups()?;
         self.check_bean()?;
+        self.quilt.check()?;
         if self.farmer.can > self.can_room() || self.farmer.carries() > self.basket_room() {
             return Err(format!(
                 "the farmer holds {} water and {} crops",
@@ -2325,7 +2350,14 @@ impl Game for World {
             Event::BeanPlanted { .. } => "plant",
             Event::BeanFed { .. } => "deliver",
             Event::BeanGrew { .. } => "boing",
-            Event::FlowerOpened => "organ",
+            Event::FlowerOpened | Event::QuiltWhole => "organ",
+            Event::Sewn { new, .. } => {
+                if *new {
+                    "news"
+                } else {
+                    "boop"
+                }
+            }
             Event::PupOff { .. } => "pup_off",
             Event::PupDown { .. } => "pup_down",
             Event::BoughtPiece { .. } => "paid",

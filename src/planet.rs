@@ -229,7 +229,7 @@ const CAVE: &[Vec2] = &[
 ];
 
 /// How many planets there are to land on.
-pub const PLANETS: usize = 5;
+pub const PLANETS: usize = 6;
 /// Those with a land and two crops of their own: all but the farmer's own, which comes last.
 pub const WILD: usize = 5;
 /// The main one, where the town moved to.
@@ -247,6 +247,7 @@ pub static MAPS: [Places; PLANETS] = [
     crate::roundabout::PLACES,
     crate::biscuit::PLACES,
     crate::nightcap::PLACES,
+    crate::quilt::PLACES,
 ];
 
 /// The first planet, so small that a lap of it is a stroll.
@@ -480,9 +481,9 @@ pub fn map(planet: u32) -> &'static Places {
     &MAPS[nth(planet)]
 }
 
-/// What a planet is called.
+/// What a planet is called. The last has the name the farmer gives it: `World::name_of`.
 pub fn planet_name(planet: u32) -> &'static str {
-    ["Pebble", "Cushion", "Roundabout", "Biscuit", "Nightcap"][nth(planet)]
+    ["Pebble", "Cushion", "Roundabout", "Biscuit", "Nightcap", "Quilt"][nth(planet)]
 }
 
 impl Places {
@@ -491,14 +492,33 @@ impl Places {
         Globe::new(wrap, self.size)
     }
 
+    /// Whether it comes with beds and a long row. On the farmer's own there is only what they plow.
+    pub fn has_beds(&self) -> bool {
+        self.planet != YOURS
+    }
+
+    /// The first tile of each bed it comes with.
+    pub fn beds(&self) -> &[Vec2] {
+        if self.has_beds() { &self.fields } else { &[] }
+    }
+
+    /// Whether so much lies between a height on the map and the long row, or less.
+    pub fn by_the_long_row(&self, y: f32, near: f32) -> bool {
+        self.has_beds() && (y - RING_Y).abs() < near
+    }
+
     /// How many tiles long the long row is: once round.
     pub fn ring(&self) -> usize {
-        self.size.0
+        if self.has_beds() { self.size.0 } else { 0 }
     }
 
     /// All the tiles there are: both fields, and the long row after them.
     pub fn tiles(&self) -> usize {
-        PLOT * 2 + self.ring()
+        if self.has_beds() {
+            PLOT * 2 + self.ring()
+        } else {
+            0
+        }
     }
 
     /// The tiles left and right of the `k`th of the long row, which meets itself.
@@ -587,12 +607,12 @@ impl Places {
 
     /// Whether a place is on a bed: soft going for a wheel.
     pub fn in_beds(&self, at: Vec2) -> bool {
-        self.fields.iter().any(|f| {
+        self.beds().iter().any(|f| {
             at.x > f.x - 24.0
                 && at.x < f.x + (COLS as f32 - 0.5) * T
                 && at.y > f.y - 34.0
                 && at.y < f.y + ROW_PITCH * 2.0 + 24.0
-        }) || (at.y - RING_Y).abs() < 26.0
+        }) || self.by_the_long_row(at.y, 26.0)
     }
 
     pub fn trees(&self) -> impl Iterator<Item = Vec2> + '_ {

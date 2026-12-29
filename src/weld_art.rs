@@ -498,7 +498,7 @@ fn gauge(world: &World, p: &mut Pen, k: &Weld) {
             } else {
                 format!(
                     "It will hold for {tiles} tiles of plowing. Once round is {}.",
-                    world.map().ring()
+                    world.map().size.0
                 )
             },
         );

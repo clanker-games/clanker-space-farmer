@@ -122,9 +122,9 @@ impl World {
                 say("Carry"),
                 fill(what, Blank::What),
                 say("from"),
-                fill(planet_name(r.from), Blank::From),
+                fill(self.name_of(r.from), Blank::From),
                 say("to"),
-                fill(planet_name(r.to), Blank::To),
+                fill(self.name_of(r.to), Blank::To),
             ],
             Vec::new(),
         ];
@@ -321,7 +321,7 @@ impl World {
     fn pup_says(&self, i: usize) -> [String; 2] {
         let pup = &self.pups[i];
         let r = pup.route;
-        let (from, to) = (planet_name(r.from), planet_name(r.to));
+        let (from, to) = (self.name_of(r.from), self.name_of(r.to));
         let so_far = if pup.brought > 0 {
             format!("{} crops brought so far", pup.brought)
         } else {
@@ -331,12 +331,12 @@ impl World {
             Doing::NoRoute => return ["It doesn't fly yet.".into(), String::new()],
             Doing::Rests => {
                 let at = pup.down_on().unwrap_or(r.to);
-                format!("It rests on {}", planet_name(at))
+                format!("It rests on {}", self.name_of(at))
             }
             Doing::Loads => format!("It loads on {from}"),
             Doing::Flies => {
                 let to = match pup.at {
-                    At::Up { to, .. } => planet_name(to),
+                    At::Up { to, .. } => self.name_of(to),
                     At::Down { .. } => to,
                 };
                 format!("It brings {} to {to}", pup.aboard())
@@ -490,13 +490,13 @@ pub fn draw(w: &World, d: &mut DrawList) {
     let mut p = Pen::new(d, t);
     crate::launch::stars(&mut p, w.clock as f32 * 0.08);
     lines(w, &mut p, &small);
-    for planet in 0..PLANETS as u32 {
+    for planet in w.there_are() {
         let (c, r) = small(planet);
         p.tag("planet", planet);
         crate::space_art::planet(&mut p, w, planet, c, r);
         let here = planet == w.planet;
         let (words, color) = if w.been(planet) {
-            (planet_name(planet), if here { GOLD_L } else { CREAM })
+            (w.name_of(planet), if here { GOLD_L } else { CREAM })
         } else {
             ("Not seen yet", GLOVE_S)
         };

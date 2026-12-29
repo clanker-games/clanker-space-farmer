@@ -556,20 +556,21 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
     };
     let (big, small) = match news {
         News::Back { planet, .. } => (
-            format!("Home on {}", crate::planet_name(planet)),
+            format!("Home on {}", w.name_of(planet)),
             back.as_str(),
         ),
         News::FullAfar(planet) => (
-            format!("{}'s rocket is full!", crate::planet_name(planet)),
+            format!("{}'s rocket is full!", w.name_of(planet)),
             "The robots there filled it by themselves. Go and fly it.",
         ),
         News::At(planet) => (
-            crate::planet_name(planet).to_string(),
+            w.name_of(planet).to_string(),
             match planet {
                 0 => "The old street, and the first field you ever plowed.",
                 1 => "Soft moss, bells on poles, and nobody in a hurry.",
                 DRY => "Baked hard and red. One well, one pump, and a lot of hose.",
                 DARK => "Always bedtime. Crops grow by lamplight, and the rest sleep.",
+                YOURS => "All of it yours. No beds, no stakes. Plow wherever you like.",
                 _ => "The big one. Town is down the road, past the windmill.",
             },
         ),
@@ -580,6 +581,14 @@ pub fn banner(w: &World, p: &mut Pen, news: News, age: u32) {
                 "Another rocket pup!".into()
             },
             "It carries crops from planet to planet by itself.",
+        ),
+        News::NewGround(planet) => (
+            format!("{}'s ground, on {}!", w.name_of(planet), w.name_of(YOURS)),
+            "Yours to lay on any patch now, at the sewing machine.",
+        ),
+        News::QuiltWhole => (
+            "Not a bare patch left!".into(),
+            "Everything on the whole planet is as you made it.",
         ),
         News::BeanCame => (
             "A parcel for the farm!".into(),
@@ -1101,7 +1110,7 @@ pub fn planet_at(w: &World, p: &mut Pen, c: Vec2, r: f32, title: bool) {
             }
         }
     }
-    for field in w.map().fields {
+    for &field in w.map().beds() {
         let middle = field + vec2(2.5 * T, ROW_PITCH);
         if let Some(q) = on(middle) {
             let (hw, hh) = (3.1 * T * k, 2.0 * T * k);

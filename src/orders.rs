@@ -89,6 +89,12 @@ const FIELDS: [&str; 4 + FLAGS] = [
     "the green field",
     "the purple field",
     "the white field",
+    "the orange field",
+    "the pink field",
+    "the teal field",
+    "the brown field",
+    "the lime field",
+    "the black field",
 ];
 
 /// How a field is called: "the red field".
