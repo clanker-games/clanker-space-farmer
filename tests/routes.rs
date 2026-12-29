@@ -157,7 +157,7 @@ fn no_crop_is_ever_lost_or_doubled() {
                     let from = pick(&mut rng, 3);
                     let pup = &mut world.pups[k];
                     pup.route = Route {
-                        what: Freight::ALL[pick(&mut rng, 4) as usize],
+                        what: Freight::all(0)[pick(&mut rng, 4) as usize],
                         from,
                         to: (from + 1 + pick(&mut rng, 2)) % 3,
                         full: rng.chance(0.3),
@@ -366,7 +366,7 @@ fn a_route_is_given_with_the_buttons() {
     // this rocket was filled once, too
     world.flown |= 0b10;
     world.farmer.pos = DOOR + vec2(0.0, 20.0);
-    world.farmer.basket = [0, 0];
+    world.farmer.basket = Crops::pair(world.planet, [0, 0]);
     hold(&mut world, Input::NONE, 30);
     press(&mut world, A);
     assert_eq!(world.scene, Scene::Stars);

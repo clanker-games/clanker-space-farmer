@@ -380,7 +380,7 @@ fn stage(w: &World, p: &mut Pen, make: &Make, kind: Kind) {
         6,
     );
     let u = (clock.saturating_sub(200)) as f32 / 90.0;
-    let crop = w.crops()[0];
+    let crop = w.pair()[0];
     let carries = match kind {
         Kind::Picker => !works || u > 0.5,
         Kind::Hauler => !works,

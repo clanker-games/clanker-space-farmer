@@ -124,7 +124,7 @@ fn inside(w: &World, den: &Den, d: &mut DrawList, t: f32, cam: Vec2) {
             Farmer {
                 lamp: true,
                 // it waits outside
-                basket: [0, 0],
+                basket: crate::Crops::NONE,
                 ..farmer_pose(w)
             },
         )),

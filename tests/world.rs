@@ -128,7 +128,10 @@ fn one_button_plants_waters_and_picks() {
     world.tiles[20].wet = 0.0;
     hold(&mut world, Input::NONE, 30);
     hold(&mut world, A, 1);
-    assert_eq!((tile(&world).crop, world.farmer.basket), (None, [1, 0]));
+    assert_eq!(
+        (tile(&world).crop, world.farmer.basket),
+        (None, Crops::pair(0, [1, 0]))
+    );
 }
 
 /// The words on the lesson's banner.
@@ -166,7 +169,7 @@ fn the_first_lessons_come_one_at_a_time() {
     world.tiles[0].stage = RIPE;
     hold(&mut world, Input::NONE, 1);
     assert_eq!(asked(&world), "first_pick");
-    world.farmer.basket = [4, 0];
+    world.farmer.basket = Crops::pair(world.planet, [4, 0]);
     hold(&mut world, Input::NONE, 1);
     assert_eq!(asked(&world), "first_load");
 }
@@ -177,13 +180,17 @@ fn a_hundred_crops_earn_the_big_can() {
     world.robots.clear();
     let earns = world.tuning.big_can_at;
     let tip = |world: &mut World, short: u32| {
-        world.cargo = [earns - 1 - short, 0];
+        world.cargo = Crops::pair(world.planet, [earns - 1 - short, 0]);
         (world.by_hand, world.by_robots) = (earns - 1 - short, 0);
         world.farmer.pos = HOPPER + vec2(20.0, 24.0);
-        world.farmer.basket = [1, 0];
+        world.farmer.basket = Crops::pair(world.planet, [1, 0]);
         world.farmer.can = 2;
         let events = hold(world, A, 1);
-        assert_eq!(world.farmer.basket, [0, 0], "nothing was tipped");
+        assert_eq!(
+            world.farmer.basket.of(world.planet),
+            [0, 0],
+            "nothing was tipped"
+        );
         hold(world, Input::NONE, 60);
         events.iter().filter(|e| **e == Event::BigCan).count()
     };
@@ -206,7 +213,7 @@ fn a_bellvine_gives_three_pickings_and_a_melon_one() {
     let picks = |start: &str| {
         let mut world = at(start);
         world.robots.clear();
-        let crop = world.crops()[0];
+        let crop = world.pair()[0];
         for tile in &mut world.tiles {
             tile.clear();
         }
@@ -219,7 +226,7 @@ fn a_bellvine_gives_three_pickings_and_a_melon_one() {
             hold(&mut world, A, 1);
             picks += 1;
         }
-        assert_eq!(world.farmer.basket, [picks, 0]);
+        assert_eq!(world.farmer.basket.of(world.planet), [picks, 0]);
         picks
     };
     assert_eq!(picks("farm"), 1);
@@ -247,7 +254,7 @@ fn a_ripe_bellvine_drops_no_seed() {
 fn it_says_when_the_rocket_has_enough_bellvines() {
     let mut world = at("landing");
     world.robots.iter_mut().for_each(|r| r.ordered = true);
-    world.cargo = [world.goal(), 40];
+    world.cargo = Crops::pair(world.planet, [world.goal(), 40]);
     (world.by_hand, world.by_robots) = (0, world.goal() + 40);
     hold(&mut world, Input::NONE, 2);
     assert_eq!(asked(&world), "next_roots");
@@ -280,7 +287,7 @@ fn the_rocket_flies_on_with_what_was_won() {
     let told = world.robots[2].order;
     fly(&mut world, 1);
     assert_eq!((world.planet, world.scene), (1, Scene::Farm));
-    assert_eq!((world.cargo, world.steps), ([0, 0], 1));
+    assert_eq!((world.cargo, world.steps), (Crops::NONE, 1));
     assert_eq!(world.farmer.can, world.tuning.big_can);
     assert_eq!(world.robots.len(), 4);
     assert_eq!(world.robots[2].order.field, told.field);
@@ -349,8 +356,8 @@ fn lone(kind: Kind, order: Order) -> World {
     let mut world = at("robots");
     world.robots.retain(|r| r.kind == kind);
     world.robots[0].order = order;
-    world.robots[0].load = [0, 0];
-    world.crates = [[0; 2]; 2];
+    world.robots[0].load = Crops::NONE;
+    world.crates = [Crops::NONE; 2];
     world
 }
 
@@ -412,25 +419,29 @@ fn a_picker_picks_only_what_it_is_told() {
             .iter()
             .all(|t| t.ripe() == Some(Crop::Melon) || t.crop.is_none())
     );
-    assert_eq!(world.crates, [[0, 0], [0, 9]], "the blue crate has them");
+    assert_eq!(
+        world.crates.map(|c| c.of(0)),
+        [[0, 0], [0, 9]],
+        "the blue crate has them"
+    );
 }
 
 #[test]
 fn a_hauler_waits_for_ten_when_told_to() {
     let carried = |own: bool| {
         let mut world = lone(Kind::Hauler, order(What::Either, 0, 0, 0, own, false));
-        world.crates[0] = [4, 3];
+        world.crates[0] = Crops::pair(world.planet, [4, 3]);
         hold(&mut world, Input::NONE, 60 * 20);
         world.crates[0]
     };
-    assert_eq!(carried(false), [0, 0]);
-    assert_eq!(carried(true), [4, 3]);
+    assert_eq!(carried(false), Crops::NONE);
+    assert_eq!(carried(true), Crops::pair(0, [4, 3]));
 }
 
 #[test]
 fn with_the_wind_it_goes_round_the_planet() {
     let mut world = lone(Kind::Hauler, order(What::Either, 0, 0, 1, false, true));
-    world.crates[1] = [90, 90];
+    world.crates[1] = Crops::pair(world.planet, [90, 90]);
     world.robots[0].pos = world.map().crates[1];
     let mut east = 0.0;
     for _ in 0..60 * 60 {
@@ -507,7 +518,7 @@ fn a_waterer_with_two_fields_shares_its_water() {
 fn no_vine_is_left_for_seed_it_never_drops() {
     let left = |start: &str| {
         let mut world = at(start);
-        let crop = world.crops()[0];
+        let crop = world.pair()[0];
         world.robots.retain(|r| r.kind == Kind::Picker);
         world.robots[0].order = order(What::Either, 0, 0, 0, true, false);
         world.robots[0].ordered = true;
@@ -553,10 +564,10 @@ fn the_time_to_fill_the_rocket_stops_when_it_is_full() {
     let mut world = at("robots");
     world.robots.clear();
     let goal = world.goal();
-    world.cargo = [goal, goal - 1];
+    world.cargo = Crops::pair(world.planet, [goal, goal - 1]);
     (world.by_hand, world.by_robots) = (0, goal * 2 - 1);
     world.farmer.pos = HOPPER + vec2(20.0, 24.0);
-    world.farmer.basket = [0, 1];
+    world.farmer.basket = Crops::pair(world.planet, [0, 1]);
     let events = hold(&mut world, A, 1);
     assert!(events.contains(&Event::Full));
     let filled = world.filled;
@@ -590,23 +601,23 @@ fn a_hauler_told_to_empties_both_crates() {
                 ..order(What::Either, 0, 0, 0, false, false)
             },
         );
-        world.crates = [[3, 2], [4, 4]];
+        world.crates = [[3, 2], [4, 4]].map(|n| Crops::pair(world.planet, n));
         hold(&mut world, Input::NONE, 60 * 40);
         world.crates
     };
-    assert_eq!(left(None), [[0, 0], [4, 4]]);
-    assert_eq!(left(Some(Then::Rest)), [[0, 0], [4, 4]]);
-    assert_eq!(left(Some(Then::Go(1))), [[0, 0], [0, 0]]);
+    assert_eq!(left(None).map(|c| c.of(0)), [[0, 0], [4, 4]]);
+    assert_eq!(left(Some(Then::Rest)).map(|c| c.of(0)), [[0, 0], [4, 4]]);
+    assert_eq!(left(Some(Then::Go(1))).map(|c| c.of(0)), [[0, 0], [0, 0]]);
 }
 
 #[test]
 fn the_robots_learn_the_word_once() {
     let mut world = at("robots");
     assert!(world.robots.iter().all(|r| r.order.then.is_none()));
-    world.cargo = [world.tuning.then_at - 1, 0];
-    (world.by_hand, world.by_robots) = (world.cargo[0], 0);
+    world.cargo = Crops::pair(world.planet, [world.tuning.then_at - 1, 0]);
+    (world.by_hand, world.by_robots) = (world.cargo.of(world.planet)[0], 0);
     world.farmer.pos = HOPPER + vec2(20.0, 24.0);
-    world.farmer.basket = [1, 0];
+    world.farmer.basket = Crops::pair(world.planet, [1, 0]);
     let events = hold(&mut world, A, 60 * 5);
     let learned = events.iter().filter(|e| **e == Event::Learned).count();
     assert_eq!(learned, 1);

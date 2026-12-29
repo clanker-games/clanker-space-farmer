@@ -97,9 +97,12 @@ fn a_favor_is_asked_done_and_paid() {
     assert_eq!(stage(&world, Ask::FirstPie), Stage::Taken);
     // half of it, and what is in the basket is not what was asked for
     world.store[melons] = 2;
-    world.farmer.basket = [2, 3];
+    world.farmer.basket = Crops::pair(world.planet, [2, 3]);
     greet(&mut world, Who::Crumb);
-    assert_eq!((world.farmer.basket, world.store[melons]), ([2, 3], 0));
+    assert_eq!(
+        (world.farmer.basket.of(world.planet), world.store[melons]),
+        ([2, 3], 0)
+    );
     assert_eq!(world.progress(Ask::FirstPie), (2, 4));
     hear_out(&mut world, A);
     assert_eq!(world.town.cogs, 0);
@@ -150,7 +153,7 @@ fn what_is_done_already_is_thanked_for_at_once() {
 fn dash_brings_the_mail_and_the_letters_go_round() {
     let mut world = at("farm");
     assert!(!world.mail_is_out());
-    world.deliver([8, 0], true, HOPPER, &mut Vec::new());
+    world.deliver(Crops::pair(0, [8, 0]), true, HOPPER, &mut Vec::new());
     assert!(world.mail_is_out());
     // well clear of the way
     world.farmer.pos = vec2(9.0 * T, 6.0 * T);

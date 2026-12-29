@@ -1294,7 +1294,7 @@ fn secret(p: &mut Pen, stage: u32) {
                 p,
                 &crate::farmer_art::Farmer {
                     act: crate::farmer_art::Act::None,
-                    basket: [2, 2],
+                    basket: crate::Crops::pair(0, [2, 2]),
                     ..crate::farmer_art::Farmer::STILL
                 },
             );

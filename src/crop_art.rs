@@ -43,7 +43,7 @@ pub enum Crop {
 
 impl Crop {
     /// What grows on each planet.
-    pub const PAIRS: [[Crop; 2]; crate::PLANETS] = [
+    pub const PAIRS: [[Crop; 2]; crate::WILD] = [
         [Crop::Melon, Crop::Berry],
         [Crop::Vine, Crop::Root],
         [Crop::Stalk, Crop::Cloud],
@@ -62,7 +62,24 @@ impl Crop {
         Crop::Blue,
         Crop::Leek,
     ];
-    /// Its place in its planet's pair, and so in the cargo, a basket and a crate.
+    /// What grows on a planet: its two, or on the farmer's own every one there is.
+    pub fn of(planet: u32) -> &'static [Crop] {
+        Crop::PAIRS
+            .get(planet as usize)
+            .map_or(&Crop::ALL, |pair| pair)
+    }
+    /// The two a planet is known for. The farmer's own has none, so it is given the first two.
+    pub fn pair(planet: u32) -> [Crop; 2] {
+        Crop::PAIRS
+            .get(planet as usize)
+            .copied()
+            .unwrap_or(Crop::PAIRS[0])
+    }
+    /// Whether it grows on a planet.
+    pub fn grows_on(self, planet: u32) -> bool {
+        Crop::of(planet).contains(&self)
+    }
+    /// Its place in its planet's pair.
     pub fn index(self) -> usize {
         self as usize % 2
     }

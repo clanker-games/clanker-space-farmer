@@ -32,15 +32,36 @@ pub enum Freight {
     Second,
     /// Of any crop as many as the neighbors at the other end ask for.
     Asked,
+    /// From where all of them grow, one by its name.
+    Of(Crop),
 }
 
 impl Freight {
-    pub const ALL: [Freight; 4] = [
-        Freight::Both,
-        Freight::First,
-        Freight::Second,
-        Freight::Asked,
-    ];
+    /// What can be told to carry from a planet.
+    pub fn all(from: u32) -> Vec<Freight> {
+        if (from as usize) < WILD {
+            return vec![
+                Freight::Both,
+                Freight::First,
+                Freight::Second,
+                Freight::Asked,
+            ];
+        }
+        let each = Crop::of(from).iter().copied().map(Freight::Of);
+        std::iter::once(Freight::Both)
+            .chain(each)
+            .chain([Freight::Asked])
+            .collect()
+    }
+
+    /// As it is read on a planet: what grows there is told by other names than elsewhere.
+    pub fn read(self, from: u32) -> Freight {
+        if Freight::all(from).contains(&self) {
+            self
+        } else {
+            Freight::Both
+        }
+    }
 }
 
 /// A pup's order.
@@ -230,11 +251,12 @@ impl World {
                 _ => Ok(load),
             };
         }
-        let [first, second] = Crop::PAIRS[nth(route.from)];
+        let [first, second] = Crop::pair(route.from);
         let crops = match route.what {
             Freight::First => vec![first],
             Freight::Second => vec![second],
-            _ => vec![first, second],
+            Freight::Of(crop) => vec![crop],
+            _ => Crop::of(route.from).to_vec(),
         };
         let until = self.until(&route).map(|n| n.max(hold));
         let room = |crop: Crop| {

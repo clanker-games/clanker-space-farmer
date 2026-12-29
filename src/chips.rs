@@ -50,7 +50,7 @@ impl World {
     pub(crate) fn chips_due(&self) -> bool {
         !self.forge.chips.open
             && (self.planet > 0 || self.has_flown())
-            && self.cargo[0] + self.cargo[1] >= self.tuning.chips_at
+            && self.cargo.sum() >= self.tuning.chips_at
     }
 
     pub(crate) fn open_chips(&mut self) {

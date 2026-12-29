@@ -63,7 +63,7 @@ pub fn build(world: &mut World, name: &str) {
             }
             world.settle_there();
             world.farmer.pos = world.square() + vec2(-10.0, 86.0);
-            world.farmer.basket = [4, 3];
+            world.farmer.basket = crate::Crops::pair(world.planet, [4, 3]);
             if name == "main_street" {
                 world.town.told[Ask::StreetPie as usize].stage = Stage::Done;
                 seen(world);
@@ -167,7 +167,7 @@ pub fn build(world: &mut World, name: &str) {
         "main_stall" => {
             settled(world, 2);
             world.store = [12, 3, 4, 0, 41, 33, 0, 0, 0, 0];
-            world.farmer.basket = [4, 3];
+            world.farmer.basket = crate::Crops::pair(world.planet, [4, 3]);
             world.town.cogs = 20;
             world.farmer.pos = world.stall().unwrap_or(HOME);
             world.open_stall(&mut Vec::new());
@@ -414,7 +414,7 @@ pub fn build(world: &mut World, name: &str) {
         "town" => town(world),
         "talk" => {
             town(world);
-            world.farmer.basket = [0, 0];
+            world.farmer.basket = crate::Crops::pair(world.planet, [0, 0]);
             speak(world, Who::Burr);
             return;
         }
@@ -434,7 +434,7 @@ pub fn build(world: &mut World, name: &str) {
         "mail" => {
             robots(world);
             world.robots.truncate(1);
-            world.cargo = [6, 4];
+            world.cargo = crate::Crops::pair(world.planet, [6, 4]);
             world.store = [6, 4, 0, 0, 0, 0, 0, 0, 0, 0];
             (world.by_hand, world.by_robots) = (10, 0);
             world.town.find_mut(Who::Dash).expect("Dash").pos = DOORSTEP + vec2(60.0, 120.0);
@@ -1230,8 +1230,8 @@ fn settled(world: &mut World, planet: u32) {
     world.mine = Mine::new(planet);
     world.flown |= 1;
     world.robots.clear();
-    world.farmer.seed = world.crops()[0];
-    world.farmer.basket = [0, 0];
+    world.farmer.seed = world.pair()[0];
+    world.farmer.basket = crate::Crops::pair(world.planet, [0, 0]);
     world.store = [0; crate::CROPS];
     robots(world);
     world.give_big_can();
@@ -1262,7 +1262,7 @@ fn pups(world: &mut World, here: u32) {
     world.farmer.facing = crate::Facing::Right;
     for planet in 0..PLANETS as u32 {
         let stock = [[96, 71], [64, 52], [38, 27], [22, 31], [18, 12]][nth(planet)];
-        for (crop, n) in crate::Crop::PAIRS[nth(planet)].into_iter().zip(stock) {
+        for (crop, n) in crate::Crop::pair(planet).into_iter().zip(stock) {
             if planet == here {
                 world.store[crop as usize] = n;
             } else if let Some(left) = world.away.iter_mut().find(|l| l.planet == planet) {
@@ -1312,7 +1312,7 @@ fn pups(world: &mut World, here: u32) {
             sat: 0,
             brought: 0,
         };
-        for crop in crate::Crop::PAIRS[nth(route.from)] {
+        for crop in crate::Crop::pair(route.from) {
             pup.load[crop as usize] = load;
         }
         world.pups.push(pup);
@@ -1356,7 +1356,7 @@ fn bean(world: &mut World, name: &str) {
     world.forge.built = 3;
     world.open_forge();
     world.open_chips();
-    world.crates[1] = [0; 2];
+    world.crates[1] = crate::Crops::NONE;
     for (i, (body, mover)) in [(Thimble, Legs), (Barrel, Wheel), (Tin, Spring)]
         .into_iter()
         .enumerate()
@@ -1386,7 +1386,7 @@ fn bean(world: &mut World, name: &str) {
         gone: world.crossing() / 2,
     };
     pup.load = [0; crate::CROPS];
-    pup.load[crate::Crop::PAIRS[nth(DARK)][0] as usize] = 9;
+    pup.load[crate::Crop::pair(DARK)[0] as usize] = 9;
     world.pups.push(pup);
 }
 
@@ -1465,7 +1465,7 @@ fn all_lamps(world: &mut World) {
 
 /// Two fields with something at every stage.
 fn growing(world: &mut World) {
-    let [one, two] = world.crops();
+    let [one, two] = world.pair();
     for i in 0..PLOT * 2 {
         let stage = [2, 4, 3, 5, 1, 4, 0, 3][(i * 3 + i / COLS * 5) % 8];
         if stage == 5 {
@@ -1497,12 +1497,12 @@ fn seen(world: &mut World) {
 /// The table out of its box, with the first quirk caught, crops in the basket and a pocketful.
 fn lab(world: &mut World) {
     robots(world);
-    let melon = world.crops()[0];
+    let melon = world.pair()[0];
     let big = Quirks::of(&[Quirk::Big]);
     world.lab.caught[melon as usize] = big;
     world.lab.mix[melon as usize] = big;
     world.farmer.quirky = true;
-    world.farmer.basket = [4, 3];
+    world.farmer.basket = crate::Crops::pair(world.planet, [4, 3]);
     world.farmer.odds.add(0, big, 4);
     for (n, find) in [2, 0, 1, 1, 1, 1, 0, 1].into_iter().zip(Find::ALL) {
         world.town.life.pocket[find as usize] = n;
@@ -1518,7 +1518,7 @@ fn lab(world: &mut World) {
 fn quirky(world: &mut World) {
     let all = Quirks::of(&Quirk::ALL);
     world.lab.known = all;
-    let [one, two] = world.crops();
+    let [one, two] = world.pair();
     for (crop, mix) in [
         (one, [Quirk::Singing, Quirk::Big]),
         (two, [Quirk::Glowing, Quirk::Strolling]),
@@ -1566,7 +1566,7 @@ fn quirky(world: &mut World) {
 pub fn robots(world: &mut World) {
     fields(world);
 
-    let [one, two] = world.crops();
+    let [one, two] = world.pair();
     let north = world.map().fields[0];
     for (i, kind) in Kind::WOKEN.into_iter().enumerate() {
         world.wake(kind);
@@ -1586,8 +1586,8 @@ pub fn robots(world: &mut World) {
     // they came long ago
     world.fx.clear();
     world.robots[3].order.what = What::Either;
-    world.crates = [[9, 6], [4, 0]];
-    world.cargo = [41, 33];
+    world.crates = [[9, 6], [4, 0]].map(|n| crate::Crops::pair(world.planet, n));
+    world.cargo = crate::Crops::pair(world.planet, [41, 33]);
     world.store[one as usize] = 41;
     world.store[two as usize] = 33;
     world.by_hand = 30;
@@ -1605,7 +1605,7 @@ pub fn robots(world: &mut World) {
 fn fields(world: &mut World) {
     world.tiles = farm::field(world.map(), true);
     growing(world);
-    let [one, two] = world.crops();
+    let [one, two] = world.pair();
     for i in PLOT * 2..world.tiles.len() {
         world.tiles[i].plant(if i % 4 < 2 { one } else { two });
         world.tiles[i].stage = (i % 5) as u8;
@@ -1621,7 +1621,7 @@ fn farms(world: &mut World, here: u32, steps: u32) {
     crew(world);
     for r in &mut world.robots {
         r.wear = 0.0;
-        r.load = [0, 0];
+        r.load = crate::Crops::NONE;
     }
     let mut all: Vec<Option<crate::Robot>> = std::mem::take(&mut world.robots)
         .into_iter()
@@ -1718,7 +1718,7 @@ fn crew(world: &mut World) {
         r.order.crate_ = u8::from(i == 4 || i == 7);
         r.order.pond = 1;
         if kind == Kind::Picker {
-            r.load = [3, 1];
+            r.load = crate::Crops::pair(world.planet, [3, 1]);
         }
         world.robots.push(r);
     }
@@ -1739,7 +1739,7 @@ fn large(world: &mut World) {
         DRY => &[[9, 14, 24, 16], [26, 14, 42, 17], [2, 11, 10, 11]],
         _ => &[[1, 14, 20, 15], [25, 14, 42, 15], [30, 8, 42, 11]],
     };
-    let [one, two] = world.crops();
+    let [one, two] = world.pair();
     let mut cells: Vec<(u8, u8)> = Vec::new();
     for &[a, top, b, bottom] in fields {
         cells.extend((top..=bottom).flat_map(|r| (a..=b).map(move |c| (c, r))));
@@ -1886,10 +1886,10 @@ fn smart(world: &mut World) {
     for (r, (order, also)) in world.robots.iter_mut().zip(orders) {
         r.order = order;
         r.also = also;
-        r.load = [0, 0];
+        r.load = crate::Crops::NONE;
     }
     // each crate with what the picker brings there
-    world.crates = [[6, 0], [0, 9]];
+    world.crates = [[6, 0], [0, 9]].map(|n| crate::Crops::pair(world.planet, n));
 }
 
 /// Four of those eight, oiled and with their seats on the crew's page.
@@ -1935,7 +1935,7 @@ fn town(world: &mut World) {
     };
     world.town.met = [0b11111, 0, 0, 0, 0];
     world.town.cogs = 57;
-    world.farmer.basket = [3, 5];
+    world.farmer.basket = crate::Crops::pair(world.planet, [3, 5]);
     world.farmer.pos = vec2(15.0 * T, 27.2 * T);
 }
 
@@ -1956,7 +1956,7 @@ fn friends(world: &mut World) {
     // the cave and the first box are no news by now, nor is what they have earned
     world.mine.visits = world.mine.visits.max(1);
     world.decor.begun = true;
-    world.farmer.basket = [0, 0];
+    world.farmer.basket = crate::Crops::pair(world.planet, [0, 0]);
     for piece in crate::Set::Keepsakes.pieces() {
         if world.earned(piece) && world.decor.got[piece as usize] == 0 {
             world.decor.add(piece, 1);
@@ -1974,8 +1974,8 @@ fn speak(world: &mut World, who: Who) {
 }
 
 fn fill(world: &mut World) {
-    world.cargo = [world.goal(); 2];
-    for crop in world.crops() {
+    world.cargo = crate::Crops::pair(world.planet, [world.goal(); 2]);
+    for crop in world.crops().iter().copied() {
         world.store[crop as usize] = world.goal();
     }
     world.by_robots = world.goal() * 2 - world.by_hand;

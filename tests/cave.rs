@@ -260,7 +260,7 @@ fn a_visit_from_the_farm_and_back() {
 #[test]
 fn thrown_out_the_farmer_loses_nothing() {
     let mut world = lair("cave");
-    world.farmer.basket = [3, 2];
+    world.farmer.basket = Crops::pair(world.planet, [3, 2]);
     let mouth = world.mouth().unwrap();
     // before his feet
     let foe = world.den.as_ref().unwrap().foe.as_ref().unwrap().pos;
@@ -274,7 +274,7 @@ fn thrown_out_the_farmer_loses_nothing() {
     assert_eq!(world.scene, Scene::Farm);
     assert_eq!(count(&events, |e| matches!(e, Event::Hurt { .. })), 5);
     assert_eq!(count(&events, |e| *e == Event::ThrownOut), 1);
-    assert_eq!(world.farmer.basket, [3, 2]);
+    assert_eq!(world.farmer.basket.of(world.planet), [3, 2]);
     assert!(world.globe().distance(world.farmer.pos, mouth) < 80.0);
     assert!(!world.mine.cleared);
     // he has all his breath back, and so has the farmer

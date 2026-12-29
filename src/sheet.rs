@@ -4,6 +4,7 @@
 use crate::cave::{self, Beast, DEN, HALL, Rig};
 use crate::cave_art::{self, Ore, WayIn};
 use crate::crop_art::{self, Crop, Plant};
+use crate::crops::Crops;
 use crate::farmer_art::{Act, Farmer, View, farmer};
 use crate::folk_art::{Act as FolkAct, Folk, Mood, Who, folk};
 use crate::later_art::{self, Brutal, Extractor, Later};
@@ -192,7 +193,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
                     view,
                     act,
                     u: u * 1.3,
-                    basket,
+                    basket: Crops::pair(0, basket),
                     ..Farmer::STILL
                 },
             )
@@ -835,8 +836,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
             0.95,
             12,
             &[
-                ("Walk", 0.5, &walk(View::Side, [0, 0])),
-                ("Carry", 0.5, &walk(View::Side, [2, 2])),
+                ("Walk", 0.5, &walk(View::Side, Crops::pair(0, [0, 0]))),
+                ("Carry", 0.5, &walk(View::Side, Crops::pair(0, [2, 2]))),
                 ("Plant", 0.55, &act(View::Side, Act::Plant, [0, 0])),
                 ("Water", 0.55, &act(View::Side, Act::Water, [0, 0])),
                 ("Pick", 0.55, &act(View::Side, Act::Pick, [0, 0])),
@@ -847,7 +848,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
             0.95,
             12,
             &[
-                ("Toward", 0.5, &walk(View::Front, [0, 0])),
+                ("Toward", 0.5, &walk(View::Front, Crops::pair(0, [0, 0]))),
                 ("Stop", 0.6, &|p, u| {
                     farmer(
                         p,
@@ -1095,7 +1096,7 @@ fn cast(world: &World, d: &mut DrawList) {
             view,
             act: if u < 1.3 { act } else { Act::None },
             u,
-            basket,
+            basket: Crops::pair(0, basket),
             ..Farmer::STILL
         };
         p.at(110.0 + i as f32 * 150.0, 230.0, 0.0, 1.3, 1.3, |p| {
@@ -1113,7 +1114,7 @@ fn cast(world: &World, d: &mut DrawList) {
         farmer(
             p,
             &Farmer {
-                basket: [3, 2],
+                basket: Crops::pair(0, [3, 2]),
                 ..o
             },
         )

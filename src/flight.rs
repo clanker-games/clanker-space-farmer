@@ -81,7 +81,7 @@ impl World {
             // the skybean asks for all of them
             let lacks = self.bean_lacks();
             for crop in Crop::ALL {
-                if crop.planet() != planet as usize {
+                if !crop.grows_on(planet) {
                     out[crop as usize] += lacks[crop as usize];
                 }
             }
@@ -126,7 +126,7 @@ impl World {
             out[crop as usize] = n;
             room -= n;
         }
-        let [a, b] = self.crops();
+        let [a, b] = self.pair();
         for (crop, share) in [(a, room / 2), (b, room), (a, room)] {
             let rest = self.stored(crop) - out[crop as usize];
             let used: u32 = out.iter().sum();
@@ -177,8 +177,8 @@ impl World {
     fn stow(&mut self) {
         let basket = std::mem::take(&mut self.farmer.basket);
         self.farmer.odds = Default::default();
-        for crop in self.crops() {
-            self.store[crop as usize] += basket[crop.index()];
+        for crop in self.crops().iter().copied() {
+            self.store[crop as usize] += basket[crop];
         }
     }
 
@@ -442,9 +442,7 @@ impl World {
             let c = self.crate_at(self.robots[r].pos);
             let r = &mut self.robots[r];
             let (load, odds) = (std::mem::take(&mut r.load), std::mem::take(&mut r.odds));
-            for (there, n) in self.crates[c].iter_mut().zip(load) {
-                *there += n;
-            }
+            self.crates[c].add(load);
             self.crate_odds[c].join(odds);
         }
         for (n, gone) in self.store.iter_mut().zip(load) {
@@ -596,7 +594,7 @@ impl World {
             if left.robots.iter().any(|r| !r.ordered || r.trip.is_some()) {
                 return Err(format!("somebody on planet {} is not at work", left.planet));
             }
-            if left.by_hand + left.by_robots != left.cargo[0] + left.cargo[1] {
+            if left.by_hand + left.by_robots != left.cargo.sum() {
                 return Err(format!("{:?} in the rocket on {}", left.cargo, left.planet));
             }
         }

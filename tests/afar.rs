@@ -82,16 +82,16 @@ fn page_open(world: &mut World) {
 }
 
 /// All there is of a farm's crops from the plant to the rocket, by kind.
-fn held(robots: &[Robot], crates: &[[u32; 2]; 2], cargo: &[u32; 2], walk: &[Stroller]) -> [u32; 2] {
-    [0, 1].map(|i| {
+fn held(robots: &[Robot], crates: &[Crops; 2], cargo: &Crops, walk: &[Stroller]) -> [u32; CROPS] {
+    Crop::ALL.map(|i| {
         let arms: u32 = robots.iter().map(|r| r.load[i]).sum();
-        let feet = walk.iter().filter(|s| s.crop.index() == i).map(|s| s.n);
+        let feet = walk.iter().filter(|s| s.crop == i).map(|s| s.n);
         arms + crates[0][i] + crates[1][i] + cargo[i] + feet.sum::<u32>()
     })
 }
 
 /// The same of every farm there is, by planet.
-fn every(w: &World) -> Vec<(u32, [u32; 2])> {
+fn every(w: &World) -> Vec<(u32, [u32; CROPS])> {
     let here = held(&w.robots, &w.crates, &w.cargo, &w.strollers);
     let mut out = vec![(w.planet, here)];
     for l in &w.away {
@@ -106,13 +106,8 @@ fn ledger(w: &World) -> [i64; CROPS] {
     Crop::ALL.map(|c| {
         let stores: u32 = (0..PLANETS as u32).map(|p| w.stored_on(p, c)).sum();
         let pups: u32 = w.pups.iter().map(|p| p.load[c as usize]).sum();
-        let planet = c.planet() as u32;
-        let cargo = if planet == w.planet {
-            w.cargo
-        } else {
-            w.left(planet).map_or([0; 2], |l| l.cargo)
-        };
-        i64::from(stores + pups) - i64::from(cargo[c.index()])
+        let cargo = w.cargo[c] + w.away.iter().map(|l| l.cargo[c]).sum::<u32>();
+        i64::from(stores + pups) - i64::from(cargo)
     })
 }
 
@@ -193,8 +188,8 @@ fn a_farm_brings_in_the_same_with_nobody_there() {
                     hold(&mut gone, Input::NONE, 1);
                 }
                 let left = gone.left(home).unwrap();
-                let n: u32 = here.cargo.iter().sum::<u32>() - brought.iter().sum::<u32>();
-                let m: u32 = left.came_in().iter().sum();
+                let n: u32 = here.cargo.sum() - brought.sum();
+                let m: u32 = left.came_in().sum();
                 println!("{start}, every field {every}: {n} crops there, {m} away");
                 assert!(m > 60, "{start}: only {m}");
                 if !every {
@@ -308,7 +303,7 @@ fn old_saves_load_and_their_farms_go_on() {
         let farms = kept.map_or(0, Vec::len);
         assert_eq!(world.away.len(), farms, "{name}");
         assert!(world.away.iter().all(|l| l.robots.is_empty()), "{name}");
-        assert!(world.away.iter().all(|l| l.came_in() == [0, 0]), "{name}");
+        assert!(world.away.iter().all(|l| l.came_in().is_none()), "{name}");
         let robots = raw["robots"].as_array().unwrap().len();
         assert_eq!(world.robots.len(), robots, "{name}");
         for (l, k) in world.away.iter().zip(kept.into_iter().flatten()) {
@@ -473,7 +468,7 @@ fn nobody_is_stranded_without_robots() {
     press(&mut world, A);
     hold(&mut world, Input::NONE, CROSSING + LANDING + 4);
     assert_ne!(world.planet, 1);
-    assert_eq!((world.flown, world.cargo), (1, [0, 0]));
+    assert_eq!((world.flown, world.cargo), (1, Crops::NONE));
 }
 
 /// Four robots come with the rocket and no more, and every light is taken once, wherever a robot
@@ -485,7 +480,12 @@ fn robots_elsewhere_count_too() {
     fly(&mut world, 1);
     assert!(world.robots.is_empty());
     let mut events = Vec::new();
-    world.deliver([60, 60], true, HOPPER, &mut events);
+    world.deliver(
+        Crops::pair(world.planet, [60, 60]),
+        true,
+        HOPPER,
+        &mut events,
+    );
     assert!(world.robots.is_empty(), "nobody wakes twice");
     assert_eq!(world.woken(), 4);
 
@@ -513,8 +513,8 @@ fn a_rocket_fills_by_itself_and_waits() {
     all_stay(&mut world);
     world.flown = 0b10;
     let goal = world.goal();
-    world.cargo = [goal - 12, goal - 12];
-    world.by_hand = world.cargo.iter().sum::<u32>() - world.by_robots;
+    world.cargo = Crops::pair(world.planet, [goal - 12, goal - 12]);
+    world.by_hand = world.cargo.sum() - world.by_robots;
     world.asked = 0b1111;
     // off without the launch that a full one would have
     world.farmer.pos = DOOR + vec2(0.0, 20.0);
@@ -630,7 +630,7 @@ fn a_crew_that_stays_farms_and_goes_on_later() {
     assert!(left.robots.iter().all(|r| r.trip.is_none()));
     hold(&mut world, Input::NONE, 60 * 60 * 3);
     let left = world.left(0).unwrap();
-    assert!(left.came_in().iter().sum::<u32>() > 40);
+    assert!(left.came_in().sum() > 40);
     let full = left.mine.rigs(0).iter().all(|w| w.glass >= 9.9);
     assert!(full, "{:?}", left.mine.rigs(0));
     fly(&mut world, 0);

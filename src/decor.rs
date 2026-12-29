@@ -1263,7 +1263,7 @@ impl World {
             p.touched = (p.touched + DT).min(LONG);
         }
         if !self.decor.begun
-            && (self.planet > 0 || self.cargo[0] + self.cargo[1] >= self.tuning.box_at)
+            && (self.planet > 0 || self.cargo.sum() >= self.tuning.box_at)
             // no other news goes unread for it
             && self.news.is_none()
         {

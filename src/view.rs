@@ -971,7 +971,7 @@ pub(crate) fn farmer_pose(w: &World) -> Farmer {
             ..
         } = fx.mote
         {
-            basket[crop.index()] = basket[crop.index()].saturating_sub(1);
+            basket[crop] = basket[crop].saturating_sub(1);
         }
     }
     if act == Act::Tip && u < 0.35 {
@@ -997,7 +997,6 @@ pub(crate) fn farmer_pose(w: &World) -> Farmer {
         overalls: w.town.wears.cloth(),
         still: f.still,
         basket,
-        crops: w.crops(),
         big_basket: f.big_basket,
     }
 }
@@ -1019,7 +1018,7 @@ fn robot_pose(w: &World, r: &crate::Robot) -> Pose {
         },
         work: r.work,
         away_job: !tile,
-        load: r.showing(w.crops()),
+        load: r.showing(),
         full: match r.fix {
             // for who has the torch, how high it holds that
             Some(fix) => fix.high(w.pans.n),
@@ -1397,15 +1396,11 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 } else {
                     1.0
                 },
-                aboard: match w.cargo {
-                    [0, 0] => None,
-                    [melons, berries] => Some(
-                        if ((p.t * 0.3) as u32).is_multiple_of(2) && melons > 0 || berries == 0 {
-                            w.crops()[0]
-                        } else {
-                            w.crops()[1]
-                        },
-                    ),
+                aboard: {
+                    // one after another looks out of the window
+                    let there: Vec<_> = w.cargo.iter().filter(|&(_, n)| n > 0).collect();
+                    let turn = (p.t * 0.3) as usize % there.len().max(1);
+                    there.get(turn).map(|it| it.0)
                 },
             };
             if fire {
@@ -1423,12 +1418,8 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
         }
         Thing::Crate(i) => {
             let stock = w.crates[i];
-            let n: u32 = stock.iter().sum();
-            let crop = if stock[0] >= stock[1] {
-                w.crops()[0]
-            } else {
-                w.crops()[1]
-            };
+            let n = stock.sum();
+            let crop = stock.most();
             // it gives as a load lands in it, and springs as one is lifted out
             let give = wobble(w.thuds[i] / 0.5, 1.5) * 0.3;
             p.tag("crate", i as u32).at(
@@ -1439,12 +1430,7 @@ fn draw_thing(look: &Look, p: &mut Pen, q: Vec2, thing: &Thing) {
                 1.45 * (1.0 - give),
                 |p| {
                     p.shadow(0.0, 0.0, 18.0, 5.0);
-                    crate_of(
-                        p,
-                        (n > 0).then_some(crop),
-                        n,
-                        if i == 0 { Color::hex(0xd8694f) } else { BLUE },
-                    );
+                    crate_of(p, crop, n, if i == 0 { Color::hex(0xd8694f) } else { BLUE });
                 },
             );
             if n > 0 {
@@ -1915,9 +1901,8 @@ pub fn calls(w: &World, who: Who) -> Option<Call> {
     }
     if let Some(ask) = w.open_ask(who) {
         let enough = match ask.card().need {
-            Need::Crops(want) => {
-                (0..2).all(|i| w.farmer.basket[i] + w.town.told(ask).given[i] >= want[i])
-            }
+            Need::Crops(want) => (0..2)
+                .all(|i| w.farmer.basket.of(w.planet)[i] + w.town.told(ask).given[i] >= want[i]),
             Need::Quirky(n) => w.farmer.odds.all() + w.town.told(ask).got >= n,
             _ => w.ready(ask),
         } || w.has_instead(ask);

@@ -52,7 +52,7 @@ fn idle(start: &str) -> World {
         }
         left.robots.clear();
     }
-    world.crates = [[0; 2]; 2];
+    world.crates = [Crops::NONE; 2];
     world.robots.retain(|r| r.kind == Kind::Hauler);
     world.strollers.clear();
     world
@@ -214,7 +214,7 @@ fn robots_carry_and_no_crop_is_lost() {
             for r in &mut world.robots {
                 r.stays = true;
             }
-            world.farmer.basket = [0, 0];
+            world.farmer.basket = Crops::pair(world.planet, [0, 0]);
             fly(&mut world, 1);
         }
         let had = world.bean_had().0;
@@ -331,7 +331,7 @@ fn crops_grow_faster_in_flower() {
         world.bean.grown = grown;
         world.bean.given = [0; CROPS];
         world.bean.seen = true;
-        let crop = world.crops()[0];
+        let crop = world.pair()[0];
         world.tiles[0].plant(crop);
         for n in 0..60 * 60 * 10 {
             world.tiles[0].wet = 9.0;

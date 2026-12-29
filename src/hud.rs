@@ -50,9 +50,9 @@ fn cargo(w: &World, p: &mut Pen) {
         .sh1(CREAM, 3.0, rr(18.0, 18.0, 272.0, 126.0, 18.0));
     if w.has_flown() {
         // no more to fill: what there is to load, or to hand over
-        let crops = w.crops().into_iter();
+        let crops = w.crops().iter().copied();
         let far = w.loadable().into_iter();
-        let all = crops.chain(far.filter(|c| c.planet() != w.planet as usize));
+        let all = crops.chain(far.filter(|c| !c.grows_on(w.planet)));
         let all: Vec<_> = all.collect();
         // one row stands in the middle of the card, two fill it
         let (wide, step, size) = if all.len() > 6 {
@@ -86,10 +86,9 @@ fn cargo(w: &World, p: &mut Pen) {
         );
         return;
     }
-    for crop in w.crops() {
-        let i = crop.index();
+    for (i, crop) in w.pair().into_iter().enumerate() {
         let y = 34.0 + i as f32 * 36.0;
-        let (n, goal) = (w.cargo[i], w.goal());
+        let (n, goal) = (w.cargo[crop], w.goal());
         p.at(40.0, y + 24.0, 0.0, 0.72, 0.72, |p| picked(p, crop));
         p.sh1(GLOVE_S, 2.0, rr(60.0, y, 122.0, 22.0, 9.0));
         let full = 122.0 * (n as f32 / goal as f32).min(1.0);
@@ -112,22 +111,19 @@ fn cargo(w: &World, p: &mut Pen) {
     let words = if w.full() {
         "The rocket is full".to_string()
     } else if w.woken() < 4 {
-        let left = w.tuning.wakes[w.woken()].saturating_sub(w.cargo[0] + w.cargo[1]);
+        let left = w.tuning.wakes[w.woken()].saturating_sub(w.cargo.sum());
         format!(
             "{left} more wake the {}",
             Kind::WOKEN[w.woken()].name().to_lowercase()
         )
     } else if w.planet > 0 && !w.farmer.big_basket {
-        let left = w
-            .tuning
-            .big_basket_at
-            .saturating_sub(w.cargo[0] + w.cargo[1]);
+        let left = w.tuning.big_basket_at.saturating_sub(w.cargo.sum());
         format!("{left} more earn a big basket")
     } else if !w.farmer.big_can {
-        let left = w.tuning.big_can_at.saturating_sub(w.cargo[0] + w.cargo[1]);
+        let left = w.tuning.big_can_at.saturating_sub(w.cargo.sum());
         format!("{left} more earn a big can")
     } else if !w.knows_then {
-        let left = w.tuning.then_at.saturating_sub(w.cargo[0] + w.cargo[1]);
+        let left = w.tuning.then_at.saturating_sub(w.cargo.sum());
         format!("{left} more teach robots a word")
     } else {
         "Fill the rocket".to_string()
@@ -411,7 +407,7 @@ fn does(w: &World, p: &mut Pen) {
             },
             Ok(Chore::Join) => joins(w).into(),
             Err(Some(Stuck::NoFilling)) => {
-                let [one, two] = w.crops().map(crate::Crop::plural);
+                let [one, two] = w.pair().map(crate::Crop::plural);
                 let n = w.tuning.pie_crops;
                 format!("A pie takes {n} {one} and {n} {two}")
             }
@@ -490,7 +486,7 @@ fn uses(w: &World, house: House) -> String {
         },
         House::Tools => format!("Mend a pan, for up to {} cogs", k.pan_pay),
         House::Post => {
-            let n = w.farmer.carries() + w.crates.iter().flatten().sum::<u32>();
+            let n = w.farmer.carries() + w.crates.iter().map(crate::Crops::sum).sum::<u32>();
             format!("Mail all {n} crops to the rocket: {} cog", k.postage)
         }
         House::Boiler => format!("Oil every robot: {} cogs", k.oil_all),
@@ -518,8 +514,8 @@ pub fn asked(p: &mut Pen, now: &engine::lessons::Now<World>) {
 }
 
 /// What the robots who stayed have to tell.
-pub fn while_away(planet: u32, came: [u32; 2], cogs: u32, robots: u32) -> String {
-    let [one, two] = crate::Crop::PAIRS[nth(planet)].map(crate::Crop::plural);
+pub fn while_away(planet: u32, came: crate::Crops, cogs: u32, robots: u32) -> String {
+    let [one, two] = crate::Crop::pair(planet).map(crate::Crop::plural);
     let who = if robots == 1 {
         "The robot who stayed"
     } else {
@@ -531,7 +527,11 @@ pub fn while_away(planet: u32, came: [u32; 2], cogs: u32, robots: u32) -> String
         1 => format!("{rest}, and a cog for a pan."),
         n => format!("{rest}, and {n} cogs for pans."),
     };
-    match came {
+    // ten kinds are too many to tell one by one
+    if planet == YOURS && !came.is_none() {
+        return also(&format!("{who} brought in {} crops", came.sum()));
+    }
+    match came.of(planet) {
         [0, 0] if cogs > 0 => format!("{who} earned {cogs} cogs with pans."),
         [0, 0] => format!("{who} brought in nothing yet."),
         [n, 0] => also(&format!("{who} brought in {n} {one}")),

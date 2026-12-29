@@ -159,7 +159,7 @@ fn hidden(start: &str, crop: Crop, world: &World, tiles: std::ops::Range<usize>)
 fn nothing_that_stands_about_hides_a_ripe_crop() {
     let mut all = Vec::new();
     for start in FARMS {
-        for crop in at(start).crops() {
+        for crop in at(start).pair() {
             let world = planted(start, crop, RIPE);
             all.extend(hidden(start, crop, &world, 0..world.tiles.len()));
         }
@@ -175,7 +175,7 @@ fn nothing_hides_what_grows_on(start: &str) {
         world.plots.push(Plot { cell, field: OWN });
         world.tiles.push(Tile::bare());
     }
-    let crops = world.crops();
+    let crops = world.pair();
     let mut all = Vec::new();
     for crop in crops {
         let world = plant_all(world.clone(), crop, RIPE);
@@ -203,7 +203,7 @@ fn nothing_hides_what_the_farmer_may_plow_on_nightcap() {
 fn a_robot_wades_behind_a_ripe_crop_and_before_a_young_one() {
     for start in FARMS {
         for (stage, behind) in [(RIPE, true), (1, false)] {
-            let mut world = planted(start, at(start).crops()[0], stage);
+            let mut world = planted(start, at(start).pair()[0], stage);
             world.robots = at(start).robots;
             world
                 .robots
@@ -249,7 +249,7 @@ fn new_colors(start: &str, crop: Crop) -> f32 {
 fn a_ripe_crop_has_a_color_of_its_own() {
     let mut alike = Vec::new();
     for start in FARMS {
-        for crop in at(start).crops() {
+        for crop in at(start).pair() {
             let new = new_colors(start, crop);
             println!("{:12} {:.0}% new", crop.one(), new * 100.0);
             if new < 0.2 {

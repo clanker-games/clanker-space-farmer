@@ -8,6 +8,7 @@
 //! as it was after it, so the farm underfoot grows the same whatever the others do.
 
 use crate::crop_art::Crop;
+use crate::crops::Crops;
 use crate::farm::Tile;
 use crate::kept::{KeptHome, KeptPlaced};
 use crate::lab::{Odds, Stroller};
@@ -31,9 +32,9 @@ pub struct Left {
     pub tiles: Vec<Tile>,
     #[serde(default)]
     pub plots: Vec<crate::Plot>,
-    pub crates: [[u32; 2]; 2],
+    pub crates: [Crops; 2],
     pub(crate) crate_odds: [Odds; 2],
-    pub cargo: [u32; 2],
+    pub cargo: Crops,
     pub store: [u32; CROPS],
     pub(crate) fills: u32,
     pub(crate) by_hand: u32,
@@ -60,7 +61,7 @@ pub struct Left {
     /// Those who stayed.
     pub robots: Vec<Robot>,
     /// What was in its rocket when the farmer left, so whatever is more came in since.
-    pub had: [u32; 2],
+    pub had: Crops,
     /// Steps since anybody there did anything.
     pub quiet: u32,
 }
@@ -122,8 +123,9 @@ impl Left {
     }
 
     /// How many of each of its crops came to the rocket since the farmer left.
-    pub fn came_in(&self) -> [u32; 2] {
-        [0, 1].map(|i: usize| self.cargo[i].saturating_sub(self.had[i]))
+    pub fn came_in(&self) -> Crops {
+        let n = |i: usize| self.cargo.0[i].saturating_sub(self.had.0[i]);
+        Crops(std::array::from_fn(n))
     }
 
     /// Every piece that stands there, outside and in.
@@ -230,12 +232,12 @@ impl World {
 
     /// Crops into the rocket of a farm the farmer is not on. What a number of them opens or
     /// wakes waits until the farmer is there to see it.
-    pub(crate) fn deliver_afar(&mut self, load: [u32; 2], events: &mut Vec<Event>) {
-        for crop in self.crops() {
-            self.cargo[crop.index()] += load[crop.index()];
-            self.store[crop as usize] += load[crop.index()];
+    pub(crate) fn deliver_afar(&mut self, load: Crops, events: &mut Vec<Event>) {
+        for crop in self.crops().iter().copied() {
+            self.cargo[crop] += load[crop];
+            self.store[crop as usize] += load[crop];
         }
-        let n = load[0] + load[1];
+        let n = load.sum();
         self.by_robots += n;
         events.push(Event::Delivered { n, by_hand: false });
         if self.full() && !self.told_full {
@@ -265,7 +267,10 @@ impl World {
     /// How a farm that was left fares.
     pub fn fares(&self, left: &Left) -> Fares {
         let goal = self.goal_of(left.planet);
-        if self.flown & (1 << nth(left.planet)) == 0 && left.cargo.iter().all(|&n| n >= goal) {
+        if left.planet != YOURS
+            && self.flown & (1 << nth(left.planet)) == 0
+            && left.cargo.of(left.planet).iter().all(|&n| n >= goal)
+        {
             return Fares::Full;
         }
         if left.robots.is_empty() {
@@ -273,7 +278,7 @@ impl World {
         }
         let lacks = |kind: Kind| !left.robots.iter().any(|r| r.kind == kind);
         let any = |is: fn(&Tile) -> bool| left.tiles.iter().any(is);
-        let brim = |c: &[u32; 2]| c.iter().sum::<u32>() >= self.crate_room();
+        let brim = |c: &Crops| c.sum() >= self.crate_room();
         // these two keep everything from the store however busy the others are: fields that
         // nobody picks sow themselves, and somebody waters them for good
         if lacks(Kind::Hauler) && left.crates.iter().any(brim) {

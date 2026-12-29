@@ -162,6 +162,12 @@ impl Ask {
         INSTEAD.iter().find(|i| i.0 == self).map(|i| &i.1)
     }
 
+    /// Which crop that has to be, by its place in `Crop`: one of the two where who asks lives.
+    pub(crate) fn instead_of(self) -> Option<usize> {
+        let one = self.instead()?.crop?;
+        Some(crate::Crop::pair(self.card().planet)[one] as usize)
+    }
+
     /// How many of each of the planet's crops it wants, if it wants crops.
     pub fn wants(self) -> Option<[u32; 2]> {
         match self.card().need {

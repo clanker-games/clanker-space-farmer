@@ -393,7 +393,7 @@ impl Bot {
             return to(hatch + vec2(0.0, 8.0), 12.0);
         }
         for ask in w.open_asks() {
-            if ask == Ask::Weird && w.quirky_seeds() == [false; 2] {
+            if ask == Ask::Weird && w.quirky_seeds() == [false; CROPS] {
                 return to(w.table()? + vec2(0.0, 30.0), 14.0);
             }
             if ask == Ask::Hose
@@ -538,16 +538,16 @@ impl Bot {
             return Bot::toward(w, w.tractor.pos + vec2(0.0, -20.0), 16.0).unwrap_or(press);
         }
         // the nearest tile with something to do
-        let lacks = |crop: Crop| w.cargo[crop.index()] < w.goal();
-        let [one, two] = w.crops();
+        let lacks = |crop: Crop| w.cargo[crop] < w.goal();
+        let [one, two] = w.pair();
         let dry = w.tuning.wet * 0.3;
         // what a favor waits for is planted by hand, whatever the robots plant
         let asked = (0..2).find(|&k| {
             self.neighbor
-                && w.farmer.basket[k] < 2
+                && w.farmer.basket.of(w.planet)[k] < 2
                 && w.open_asks().any(|ask| {
                     let given = w.town.told(ask).given[k];
-                    let quirky = ask == Ask::Weird && w.quirky_seeds()[k];
+                    let quirky = ask == Ask::Weird && w.quirky_seeds()[w.pair()[k] as usize];
                     quirky
                         || ask.card().pair == w.planet && ask.wants().is_some_and(|n| n[k] > given)
                 })
@@ -595,7 +595,7 @@ impl Bot {
         }
         // when a hauler is not there yet, empty the crates by hand
         let hauled = w.robots.iter().any(|r| r.kind == Kind::Hauler);
-        if carries == 0 && !hauled && w.crates[0].iter().sum::<u32>() >= 8 {
+        if carries == 0 && !hauled && w.crates[0].sum() >= 8 {
             return Bot::toward(w, w.map().crates[0] + vec2(0.0, 22.0), 12.0).unwrap_or(press);
         }
         let Some((_, i)) = best else {
@@ -606,7 +606,7 @@ impl Bot {
         };
         // the seed the rocket lacks most
         let want = if let Some(k) = asked {
-            w.crops()[k]
+            w.pair()[k]
         } else if field_of(i) == 1 && lacks(two) || !lacks(one) {
             two
         } else {
@@ -704,7 +704,7 @@ fn wanted(w: &World, ask: Ask) -> u32 {
             .sum();
     }
     (0..2)
-        .map(|i| (want[i] - given[i]).min(w.farmer.basket[i]))
+        .map(|i| (want[i] - given[i]).min(w.farmer.basket.of(w.planet)[i]))
         .sum()
 }
 
@@ -1121,7 +1121,7 @@ pub fn fly(w: &mut World, to: u32) {
     w.farmer.busy = 0.0;
     w.farmer.driving = false;
     if !w.has_flown() {
-        w.cargo = [w.goal(); 2];
+        w.cargo = Crops::pair(w.planet, [w.goal(); 2]);
         w.by_hand = w.goal() * 2 - w.by_robots;
         w.scene = Scene::Farm;
     }

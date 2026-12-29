@@ -321,7 +321,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
             p,
             &Rocket {
                 ready: true,
-                aboard: Some(w.crops()[0]),
+                aboard: Some(w.pair()[0]),
                 ..Rocket::STILL
             },
         )
@@ -522,7 +522,7 @@ pub fn chip(w: &World, p: &mut Pen) {
         );
         let (words, ink) = match how {
             Fares::Works => {
-                let came: u32 = left.came_in().iter().sum();
+                let came: u32 = left.came_in().sum();
                 (format!("+{came}"), INK)
             }
             Fares::Full => ("Full!".into(), GOLD_S),

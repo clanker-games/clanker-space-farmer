@@ -107,10 +107,11 @@ fn catch(world: &mut World) -> Vec<Event> {
 }
 
 fn basket(world: &mut World, crop: usize, n: u32, quirks: &[Quirk]) {
-    world.farmer.basket = [0, 0];
+    world.farmer.basket = Crops::pair(world.planet, [0, 0]);
     world.farmer.odds = Odds::default();
+    let crop = world.pair()[crop];
     world.farmer.basket[crop] = n;
-    world.farmer.odds.add(crop, Quirks::of(quirks), n);
+    world.farmer.odds.add(crop as usize, Quirks::of(quirks), n);
 }
 
 #[test]
@@ -137,15 +138,15 @@ fn the_box_opens_once_the_rocket_holds_enough() {
     let mut world = at("farm");
     world.robots.clear();
     world.lab = Lab::default();
-    world.cargo = [world.tuning.lab_at - 1, 0];
-    world.by_robots = world.cargo[0];
+    world.cargo = Crops::pair(world.planet, [world.tuning.lab_at - 1, 0]);
+    world.by_robots = world.cargo.of(world.planet)[0];
     world.farmer.pos = world.table().unwrap() + vec2(0.0, 30.0);
     world.farmer.facing = Facing::Up;
     hold(&mut world, Input::NONE, 1);
     let shut = world.tuning.lab_at;
     assert_eq!(world.chore(), Err(Some(Stuck::Shut(shut))));
     assert_eq!(world.deals().len(), 5);
-    world.farmer.basket = [1, 0];
+    world.farmer.basket = Crops::pair(world.planet, [1, 0]);
     world.farmer.pos = HOPPER + vec2(0.0, 30.0);
     hold(&mut world, Input::NONE, 1);
     assert_eq!(world.chore(), Ok(Chore::Tip));
@@ -331,14 +332,14 @@ fn a_big_one_counts_for_two_wherever_it_goes() {
     world.farmer.pos = world.map().tile_at(0) + vec2(0.0, 14.0);
     hold(&mut world, Input::NONE, 1);
     hold(&mut world, A, 30);
-    assert_eq!(world.farmer.basket, [2, 0]);
+    assert_eq!(world.farmer.basket.of(world.planet), [2, 0]);
     assert_eq!(world.farmer.odds.count(Some(Quirk::Big), Some(0)), 2);
     world.farmer.pos = HOPPER + vec2(0.0, 30.0);
     world.farmer.busy = 0.0;
     hold(&mut world, Input::NONE, 1);
-    let had = world.cargo[0];
+    let had = world.cargo.of(world.planet)[0];
     hold(&mut world, A, 40);
-    assert_eq!(world.cargo[0], had + 2);
+    assert_eq!(world.cargo.of(world.planet)[0], had + 2);
     assert_eq!(world.farmer.odds.all(), 0);
 }
 
@@ -346,7 +347,7 @@ fn a_big_one_counts_for_two_wherever_it_goes() {
 #[test]
 fn a_strolling_one_brings_itself_in() {
     let mut world = bare();
-    world.crates = [[0; 2]; 2];
+    world.crates = [Crops::NONE; 2];
     let tiles = [0, 5, 30, 34, 50, 67];
     for i in tiles {
         grow(&mut world, i, Crop::Berry, &[Quirk::Strolling], RIPE);
@@ -354,18 +355,18 @@ fn a_strolling_one_brings_itself_in() {
     let before = hold(&mut world, Input::NONE, 60);
     assert!(before.iter().all(|e| !matches!(e, Event::SetOff { .. })));
     hold(&mut world, Input::NONE, 60 * 60);
-    let there: u32 = world.crates.iter().map(|c| c[1]).sum();
+    let there: u32 = world.crates.iter().map(|c| c.of(world.planet)[1]).sum();
     assert_eq!(there, tiles.len() as u32, "{:?}", world.strollers);
     assert_eq!(world.lab.strolled, there);
     let odd: u32 = world.crate_odds.iter().map(|o| o.all()).sum();
     assert_eq!(odd, there);
     // full crates: nobody sets off, and nothing spoils
     let room = world.crate_room();
-    world.crates = [[0, room]; 2];
+    world.crates = [Crops::pair(world.planet, [0, room]); 2];
     grow(&mut world, 3, Crop::Melon, &[Quirk::Strolling], RIPE);
     hold(&mut world, Input::NONE, 60 * 30);
     assert_eq!(world.tiles[3].ripe(), Some(Crop::Melon));
-    world.crates[0] = [0, 0];
+    world.crates[0] = Crops::pair(world.planet, [0, 0]);
     assert!(
         hold(&mut world, Input::NONE, 60 * 5)
             .iter()
@@ -377,7 +378,7 @@ fn a_strolling_one_brings_itself_in() {
 #[test]
 fn a_strolling_one_faces_the_way_it_goes() {
     let mut world = bare();
-    world.crates = [[0; 2]; 2];
+    world.crates = [Crops::NONE; 2];
     for i in [0, 21, 45, 66] {
         grow(&mut world, i, Crop::Melon, &[Quirk::Strolling], RIPE);
     }
@@ -525,7 +526,10 @@ fn the_stall_pays_for_the_quirk_of_the_day() {
     let row = world.deals().iter().position(|&d| d == deal).unwrap();
     let events = choose(&mut world, row as u32);
     assert!(events.contains(&Event::Traded { deal }), "{events:?}");
-    assert_eq!((world.town.cogs, world.farmer.basket), (cogs, [0, 1]));
+    assert_eq!(
+        (world.town.cogs, world.farmer.basket),
+        (cogs, Crops::pair(world.planet, [0, 1]))
+    );
     assert_eq!(world.farmer.odds.all(), 1);
 }
 
@@ -646,7 +650,7 @@ fn blip_wants_something_weird() {
     }
     world.town.told[Ask::Weird as usize] = Told::default();
     world.town.cogs = 0;
-    world.farmer.basket = [2, 0];
+    world.farmer.basket = Crops::pair(world.planet, [2, 0]);
     world.farmer.odds = Odds::default();
     // he asks only somebody with a table
     let shut = {
@@ -664,11 +668,18 @@ fn blip_wants_something_weird() {
         Stage::Taken,
         "plain ones are not"
     );
-    assert_eq!(world.farmer.basket, [2, 0]);
-    world.farmer.odds.add(0, Quirks::of(&[Quirk::Thrifty]), 1);
+    assert_eq!(world.farmer.basket.of(world.planet), [2, 0]);
+    let first = world.pair()[0] as usize;
+    world
+        .farmer
+        .odds
+        .add(first, Quirks::of(&[Quirk::Thrifty]), 1);
     talk(&mut world, Who::Blip);
     assert_eq!(world.town.told(ask).stage, Stage::Done);
-    assert_eq!((world.town.cogs, world.farmer.basket), (15, [1, 0]));
+    assert_eq!(
+        (world.town.cogs, world.farmer.basket),
+        (15, Crops::pair(world.planet, [1, 0]))
+    );
 }
 
 type Fields = BTreeMap<String, Save>;
@@ -740,7 +751,12 @@ fn the_table_flies_along() {
     hold(&mut world, Input::NONE, 30);
     assert_eq!(world.lab.known, known);
     assert!(world.lab.open && world.table().is_some());
-    assert_eq!(world.quirky_seeds(), [false; 2]);
+    assert!(
+        world
+            .pair()
+            .iter()
+            .all(|&c| !world.quirky_seeds()[c as usize])
+    );
     assert!(world.tiles.iter().all(|t| t.quirks.is_none()));
     assert_eq!(world.farmer.odds.all(), 0);
 }

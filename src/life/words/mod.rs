@@ -348,7 +348,7 @@ impl World {
                 yes(on_farm && grows < 6, 500)
             }
             On::Filling => {
-                let has: u32 = self.cargo.iter().map(|&n| n.min(self.goal())).sum();
+                let has: u32 = self.cargo.iter().map(|(_, n)| n.min(self.goal())).sum();
                 yes(has > self.goal() && !self.full(), 200)
             }
             On::Robots(n) => yes(self.robots.len() as u32 == n, 220),

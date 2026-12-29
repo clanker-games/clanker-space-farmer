@@ -129,7 +129,7 @@ pub(crate) fn place<B>(bits: &[Bit<B>], top: f32, mut blank: usize, alone: bool)
 }
 
 /// All the bits of a robot's orders where they stand.
-fn placed(r: &Robot, row: Row, crops: [Crop; 2]) -> Vec<Placed> {
+fn placed(r: &Robot, row: Row, crops: &[Crop]) -> Vec<Placed> {
     let trade = r.trade();
     let alone = r.order.then.is_none() && r.order.rule.is_none();
     let mut out = place(&r.order.sentence(trade, crops), row.top, 0, alone);
@@ -659,18 +659,18 @@ mod tests {
     }
 
     /// A farm with quirky seed of both crops and as many fields as there are flags.
-    fn all_there_is(crops: [Crop; 2]) -> Here<'static> {
+    fn all_there_is(crops: &'static [Crop]) -> Here<'static> {
         const FIELDS: [u8; crate::FLAGS] = [4, 5, 6, 7, 8, 9];
         Here {
             crops,
-            quirky: [true; 2],
+            quirky: [true; crate::CROPS],
             own: &FIELDS,
         }
     }
 
     /// Every order there is on a planet, by turning each blank through all its words. What the
     /// rule says stands on a line of its own, so it is turned for one order only.
-    fn every_order(r: &Robot, crops: [Crop; 2]) -> Vec<Order> {
+    fn every_order(r: &Robot, crops: &'static [Crop]) -> Vec<Order> {
         let first = Order {
             then: Some(Then::Rest),
             rule: Some(Rule::default()),
@@ -707,7 +707,7 @@ mod tests {
 
     #[test]
     fn a_blank_stays_under_the_pointer_while_it_is_turned() {
-        let crops = Crop::PAIRS[3];
+        let crops = Crop::of(3);
         for mut r in everyone() {
             for order in every_order(&r, crops) {
                 for (i, blank) in order.blanks(r.trade()).into_iter().enumerate() {
@@ -735,7 +735,7 @@ mod tests {
     #[test]
     fn every_order_fits_its_card() {
         for mut r in everyone() {
-            for crops in Crop::PAIRS {
+            for crops in (0..crate::PLANETS as u32).map(Crop::of) {
                 for mut order in every_order(&r, crops) {
                     // with its chips and without, as its first order and as its second
                     for chips in [[false; 2], [true, false], [false, true], [true; 2]] {

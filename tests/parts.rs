@@ -72,11 +72,11 @@ fn worker(world: &mut World, body: RobotBody, mover: Mover, kind: Kind, order: O
 fn done_by(planet: &str, body: RobotBody, mover: Mover, kind: Kind, order: Order) -> f32 {
     let mut world = at(planet);
     world.robots.clear();
-    world.crates = [[0, 0]; 2];
+    world.crates = [Crops::NONE; 2];
     let me = worker(&mut world, body, mover, kind, order);
     let mut events = Vec::new();
     let mut done = 0.0;
-    let crops = world.crops();
+    let crops = world.pair();
     for step in 0..7200 {
         for (i, tile) in world.tiles.iter_mut().enumerate() {
             let crop = crops[i % 2];
@@ -112,14 +112,14 @@ fn done_by(planet: &str, body: RobotBody, mover: Mover, kind: Kind, order: Order
         }
         if kind == Kind::Hauler {
             // a crate that fills as fast as a good crew fills it
-            if step % 12 == 0 && world.crates[order.crate_ as usize][0] < 40 {
-                world.crates[order.crate_ as usize][0] += 1;
+            if step % 12 == 0 && world.crates[order.crate_ as usize][crops[0]] < 40 {
+                world.crates[order.crate_ as usize][crops[0]] += 1;
             }
         }
         if kind == Kind::Picker {
-            world.crates = [[0, 0]; 2];
+            world.crates = [Crops::NONE; 2];
         }
-        let was = (world.cargo[0] + world.cargo[1]) as f32;
+        let was = (world.cargo.sum()) as f32;
         let planted = world.tiles.iter().filter(|t| t.crop.is_some()).count();
         let from = events.len();
         world.robots[me].wear = 0.0;
@@ -136,7 +136,7 @@ fn done_by(planet: &str, body: RobotBody, mover: Mover, kind: Kind, order: Order
             done += now.saturating_sub(planted) as f32;
         }
         if kind == Kind::Hauler {
-            done += (world.cargo[0] + world.cargo[1]) as f32 - was;
+            done += (world.cargo.sum()) as f32 - was;
         }
     }
     if kind == Kind::Picker {
@@ -371,7 +371,7 @@ fn the_box_opens_with_enough_in_the_rocket() {
     hold(&mut world, Input::NONE, 2);
     let n = world.tuning.bench_at;
     assert_eq!(world.chore(), Err(Some(Stuck::Nailed(n))));
-    world.cargo = [n / 2, n - n / 2 - 1];
+    world.cargo = Crops::pair(world.planet, [n / 2, n - n / 2 - 1]);
     [world.by_hand, world.by_robots] = [n - 1, 0];
     let mut events = hold(&mut world, Input::NONE, 60 * 60);
     events.retain(|e| *e == Event::ForgeOpened);
@@ -613,7 +613,7 @@ fn taking_one_apart_loses_nothing() {
     let r = world.robots[i.unwrap()].clone();
     let nth = world.crew().position(|c| c.id == r.id).unwrap() as u32;
     let made = r.made.unwrap();
-    let there = |w: &World| w.crates.iter().flatten().sum::<u32>();
+    let there = |w: &World| w.crates.iter().map(Crops::sum).sum::<u32>();
     let (crops, drawers) = (there(&world), world.forge.drawers);
     let place = CREW + nth;
     click(&mut world, place);

@@ -21,6 +21,7 @@ mod clear;
 mod crew;
 mod crew_page;
 mod crop_art;
+mod crops;
 mod decor;
 mod decor_art;
 mod decor_sets;
@@ -115,6 +116,7 @@ pub use cave_art::Ore;
 pub use chips::{Chip, Chips};
 pub use crew::{Crew, CrewPlan, EVERYWHERE, Errand, Leg, Refusal, Report, SEATS, Trip, Until};
 pub use crop_art::{CROPS, Crop, RIPE};
+pub use crops::Crops;
 pub use decor::{
     Body, CARDS, CELL, CROWD, Card, Cost, Decor, HEFT, MOST, No, PAINTS, Piece, Placed, Set, Use,
     cell_at, cell_for,
@@ -1296,10 +1298,10 @@ pub struct World {
     #[serde(default)]
     pub plots: Vec<Plot>,
     /// Melons and droopberries in the red crate and the blue one.
-    pub crates: [[u32; 2]; 2],
+    pub crates: [Crops; 2],
     /// Which of them are quirky.
     pub crate_odds: [Odds; 2],
-    pub cargo: [u32; 2],
+    pub cargo: Crops,
     /// Times the farmer has filled the can.
     pub fills: u32,
     pub by_hand: u32,
@@ -1477,7 +1479,7 @@ pub enum News {
     /// Back on a farm that went on by itself: what came in meanwhile, and how many had stayed.
     Back {
         planet: u32,
-        came: [u32; 2],
+        came: Crops,
         /// And for Burr's pans.
         #[serde(default)]
         cogs: u32,
@@ -1518,9 +1520,9 @@ impl World {
             farmer,
             tiles: farm::field(planet::map(0), false),
             plots: Vec::new(),
-            crates: [[0; 2]; 2],
+            crates: [Crops::NONE; 2],
             crate_odds: Default::default(),
-            cargo: [0; 2],
+            cargo: Crops::NONE,
             fills: 0,
             by_hand: 0,
             by_robots: 0,
@@ -1596,7 +1598,7 @@ impl World {
 
     /// The rocket has all it needs for the first time: from then on it is never empty.
     pub fn full(&self) -> bool {
-        !self.has_flown() && self.cargo.iter().all(|&n| n >= self.goal())
+        !self.has_flown() && self.cargo.of(self.planet).iter().all(|&n| n >= self.goal())
     }
 
     /// How many of each crop fill the rocket here.
@@ -1624,9 +1626,20 @@ impl World {
         self.map().globe(self.tuning.wrap)
     }
 
-    /// The two crops that grow here.
-    pub fn crops(&self) -> [Crop; 2] {
-        Crop::PAIRS[nth(self.planet)]
+    /// The crops that grow here: two, or on the farmer's own planet all there are.
+    pub fn crops(&self) -> &'static [Crop] {
+        Crop::of(self.planet)
+    }
+
+    /// The two that are at home on the ground a tile lies on.
+    pub fn ground_suits(&self, tile: usize) -> [Crop; 2] {
+        let _ = tile;
+        self.pair()
+    }
+
+    /// The two that this planet is known for.
+    pub fn pair(&self) -> [Crop; 2] {
+        Crop::pair(self.planet)
     }
 
     /// Back on the farm the rocket left, as a save of it would be: a new game is begun from the

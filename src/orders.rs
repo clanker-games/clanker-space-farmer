@@ -1,7 +1,7 @@
 //! A robot's order: a sentence with blanks. What, where from and where to are shared by the
 //! robots that need them; the last blank is each kind's own choice.
 
-use crate::crop_art::Crop;
+use crate::crop_art::{CROPS, Crop};
 use crate::lab::Quirks;
 use crate::plots::FLAGS;
 use crate::robot_art::Kind;
@@ -20,6 +20,14 @@ pub enum What {
     QuirkyBerries,
     /// For who picks or hauls: whatever has no quirk.
     Plain,
+    /// Where every crop grows, one of them by its name, and the same from the table's seed.
+    Of(Crop),
+    Quirky(Crop),
+}
+
+/// Whether these are the crops of the farmer's own planet, where all of them grow.
+fn is_all(crops: &[Crop]) -> bool {
+    crops.len() > 2
 }
 
 impl What {
@@ -29,12 +37,27 @@ impl What {
             What::Berries | What::QuirkyBerries => crop.index() == 1,
             What::Either => true,
             What::Plain => quirks.is_none(),
+            What::Of(one) | What::Quirky(one) => crop == one,
         }
     }
 
     /// What a robot of a kind can be told, where there is quirky seed of these crops.
-    fn all(kind: Kind, quirky: [bool; 2]) -> Vec<What> {
+    fn all(kind: Kind, crops: &[Crop], quirky: [bool; CROPS]) -> Vec<What> {
         use What::*;
+        if is_all(crops) {
+            let mut out = vec![Either];
+            for &crop in crops {
+                out.push(Of(crop));
+                if kind == Kind::Planter && quirky[crop as usize] {
+                    out.push(Quirky(crop));
+                }
+            }
+            if kind != Kind::Planter && quirky.contains(&true) {
+                out.push(Plain);
+            }
+            return out;
+        }
+        let quirky = [quirky[crops[0] as usize], quirky[crops[1] as usize]];
         // a planter plants one thing; the rest may take either
         let (list, given): (&[What], [bool; 4]) = if kind == Kind::Planter {
             (
@@ -74,9 +97,10 @@ pub fn field_name(field: u8) -> &'static str {
 }
 
 /// The fields an order can name where the farmer has these of their own, in the order a blank
-/// turns through them.
-fn places(own: &[u8]) -> impl Iterator<Item = u8> {
-    (0..EVERY).chain(own.iter().copied())
+/// turns through them. No planet but the farmer's own comes without the first three.
+fn places(crops: &[Crop], own: &[u8]) -> impl Iterator<Item = u8> {
+    let first = if is_all(crops) { 0 } else { EVERY };
+    (0..first).chain(own.iter().copied())
 }
 
 const CRATES: [&str; 2] = ["the red crate", "the blue crate"];
@@ -151,10 +175,12 @@ pub struct Rule {
 
 impl When {
     /// What a robot of a kind can be told to look at, on the planet where `crops` grow.
-    fn all(kind: Kind, crops: [Crop; 2]) -> Vec<When> {
+    fn all(kind: Kind, crops: &[Crop]) -> Vec<When> {
         use When::*;
-        let planet = crops[0].planet();
+        let (planet, all) = (crops[0].planet(), is_all(crops));
         let given = |when: &When| match when {
+            // with ten kinds in the store none is the other
+            Rocket if all => false,
             RedCrate | BlueCrate | Rocket => !matches!(kind, Kind::Oiler | Kind::Mender),
             Tower => kind == Kind::Waterer && planet == crate::planet::DRY as usize,
             // it never gets light there
@@ -178,7 +204,7 @@ impl When {
 impl Rule {
     /// As it is read where these crops grow: an order can be taken along to where the tower or
     /// the night it names is not.
-    pub fn read(self, kind: Kind, crops: [Crop; 2]) -> Rule {
+    pub fn read(self, kind: Kind, crops: &[Crop]) -> Rule {
         if When::all(kind, crops).contains(&self.when) {
             self
         } else {
@@ -218,8 +244,8 @@ pub enum Blank {
 /// quirky seed, and the fields of the farmer's own.
 #[derive(Clone, Copy, Debug)]
 pub struct Here<'a> {
-    pub crops: [Crop; 2],
-    pub quirky: [bool; 2],
+    pub crops: &'static [Crop],
+    pub quirky: [bool; CROPS],
     pub own: &'a [u8],
 }
 
@@ -251,6 +277,27 @@ pub enum Bit<B = Blank> {
 }
 
 impl Order {
+    /// The same where these crops grow, for whoever is told something there for the first time:
+    /// what it names has to be there.
+    pub fn suited(mut self, kind: Kind, crops: &[Crop]) -> Order {
+        let named = matches!(self.what, What::Of(_) | What::Quirky(_));
+        if is_all(crops) {
+            if !named && self.what != What::Plain {
+                self.what = What::Either;
+            }
+            if self.field < EVERY {
+                self.field = EVERY;
+            }
+            let gone = |place: u8| kind != Kind::Hauler && place <= EVERY;
+            if self.field == EVERY && kind != Kind::Hauler || self.next_place().is_some_and(gone) {
+                self.then = self.then.map(|_| Then::Rest);
+            }
+        } else if named || self.what == What::Either && kind == Kind::Planter {
+            self.what = Order::first(kind).what;
+        }
+        self
+    }
+
     /// Its own field, or the one it goes on to.
     pub fn sees_to(&self, field: usize) -> bool {
         self.in_field(field) || self.next_place().is_some_and(|f| f as usize == field)
@@ -315,6 +362,9 @@ impl Order {
             // its own choice is about the tractor
             out.retain(|&blank| blank != Blank::Own);
         }
+        if kind == Kind::Planter && self.what == What::Either {
+            out.retain(|&blank| blank != Blank::Own);
+        }
         // after every field there is nowhere left to go
         let on = self.then.is_some() && (kind == Kind::Hauler || self.field != EVERY);
         if on && !matches!(kind, Kind::Oiler | Kind::Mender) {
@@ -346,7 +396,7 @@ impl Order {
         }
     }
 
-    fn words(&self, trade: Trade, blank: Blank, crops: [Crop; 2]) -> &'static str {
+    fn words(&self, trade: Trade, blank: Blank, crops: &[Crop]) -> &'static str {
         let kind = trade.kind;
         let rule = self.rule.unwrap_or_default();
         match blank {
@@ -393,6 +443,9 @@ impl Order {
                 What::QuirkyMelons => crops[0].quirky(),
                 What::QuirkyBerries => crops[1].quirky(),
                 What::Plain => "only what is plain",
+                What::Of(crop) => crop.plural(),
+                What::Quirky(crop) => crop.quirky(),
+                What::Either if kind == Kind::Planter => "what suits the ground",
                 What::Either => {
                     if kind == Kind::Picker {
                         "whatever is ripe"
@@ -435,7 +488,7 @@ impl Order {
     }
 
     /// The whole order, as it is read on the planet where `crops` grow.
-    pub fn sentence(&self, trade: impl Into<Trade>, crops: [Crop; 2]) -> Vec<Bit> {
+    pub fn sentence(&self, trade: impl Into<Trade>, crops: &[Crop]) -> Vec<Bit> {
         use Bit::{Fill, Say};
         let trade = trade.into();
         let kind = trade.kind;
@@ -474,12 +527,16 @@ impl Order {
                     fill(Blank::Own),
                     Say("."),
                 ];
-                if self.own {
+                if self.what == What::Either {
+                    // the two of that ground, a row each, whatever it was told of rows
+                    out.truncate(out.len() - 3);
+                    out.push(Say("."));
+                } else if self.own {
                     out.pop();
                     out.extend([
                         Say(","),
                         Say("with"),
-                        Say(self.plants(1, crops).plural()),
+                        Say(self.plants(1, [crops[0], crops[1]]).plural()),
                         Say("between"),
                         Say("."),
                     ]);
@@ -543,7 +600,7 @@ impl Order {
 
     /// The same as a robot's second order: what it does once the first wants nothing. A waterer
     /// is never done with a growing field, so it takes the two in turns, a canful each.
-    pub fn second_sentence(&self, trade: impl Into<Trade>, crops: [Crop; 2]) -> Vec<Bit> {
+    pub fn second_sentence(&self, trade: impl Into<Trade>, crops: &[Crop]) -> Vec<Bit> {
         let trade = trade.into();
         let mut out = self.sentence(trade, crops);
         let (lead, verb) = match trade.kind {
@@ -562,8 +619,8 @@ impl Order {
     /// The next answer for a blank, or the one before.
     pub fn turn(&mut self, kind: Kind, blank: Blank, by: i32) {
         let here = Here {
-            crops: Crop::PAIRS[0],
-            quirky: [false; 2],
+            crops: Crop::of(0),
+            quirky: [false; CROPS],
             own: &[],
         };
         self.turn_among(kind, blank, by, &here);
@@ -575,7 +632,7 @@ impl Order {
         let next = |now: u8, n: i32| (i32::from(now) + by).rem_euclid(n) as u8;
         match blank {
             Blank::What => {
-                let all = What::all(kind, quirky);
+                let all = What::all(kind, crops, quirky);
                 let now = all.iter().position(|&what| what == self.what);
                 self.what = match now {
                     Some(now) => all[next(now as u8, all.len() as i32) as usize],
@@ -584,7 +641,7 @@ impl Order {
                 };
             }
             Blank::Field => {
-                let all: Vec<u8> = places(own).chain([EVERY]).collect();
+                let all: Vec<u8> = places(crops, own).chain([EVERY]).collect();
                 self.field = match all.iter().position(|&field| field == self.field) {
                     Some(now) => all[next(now as u8, all.len() as i32) as usize],
                     // that field went back to grass
@@ -623,7 +680,7 @@ impl Order {
                 let (all, first): (Vec<u8>, u8) = if kind == Kind::Hauler {
                     (vec![0, 1], self.crate_)
                 } else {
-                    (places(own).collect(), self.field)
+                    (places(crops, own).collect(), self.field)
                 };
                 let others = all.into_iter().filter(|&place| place != first);
                 let places: Vec<Then> = std::iter::once(Then::Rest)
@@ -646,10 +703,14 @@ impl Order {
         }
     }
 
-    /// The crop a planter puts in a row.
-    pub fn plants(&self, row: usize, crops: [Crop; 2]) -> Crop {
-        let second = matches!(self.what, What::Berries | What::QuirkyBerries);
-        let main = crops[usize::from(second)];
+    /// The crop a planter puts in a row, on ground that these two are at home on.
+    pub fn plants(&self, row: usize, home: [Crop; 2]) -> Crop {
+        let main = match self.what {
+            What::Of(crop) | What::Quirky(crop) => crop,
+            What::Either => return home[row % 2],
+            What::Berries | What::QuirkyBerries => home[1],
+            _ => home[0],
+        };
         if self.own && row % 2 == 1 {
             main.other()
         } else {
@@ -659,7 +720,11 @@ impl Order {
 
     /// Whether it is quirky seed in that row. What goes between the rows is always plain.
     pub fn plants_quirky(&self, row: usize) -> bool {
-        matches!(self.what, What::QuirkyMelons | What::QuirkyBerries) && !(self.own && row % 2 == 1)
+        let quirky = matches!(
+            self.what,
+            What::QuirkyMelons | What::QuirkyBerries | What::Quirky(_)
+        );
+        quirky && !(self.own && row % 2 == 1)
     }
 }
 
@@ -669,7 +734,7 @@ mod tests {
 
     fn read(order: &Order, kind: impl Into<Trade>) -> String {
         let mut out = String::new();
-        for bit in order.sentence(kind, Crop::PAIRS[0]) {
+        for bit in order.sentence(kind, Crop::of(0)) {
             let (Bit::Say(words) | Bit::Fill(_, words)) = bit;
             if !out.is_empty() && !words.starts_with([',', '.']) {
                 out.push(' ');
@@ -778,10 +843,10 @@ mod tests {
         );
         let next = order.otherwise(Kind::Planter);
         assert_eq!((next.field, next.rule), (1, Some(Rule::default())));
-        let bits = next.second_sentence(Kind::Planter, Crop::PAIRS[0]);
+        let bits = next.second_sentence(Kind::Planter, Crop::of(0));
         assert_eq!(bits[0], Bit::Say("Otherwise, plant"));
         // a tower is only named where there is one, and the night only where there is a day
-        let named = |kind, planet: usize| When::all(kind, Crop::PAIRS[planet]);
+        let named = |kind, planet: u32| When::all(kind, Crop::of(planet));
         assert!(named(Kind::Waterer, 3).contains(&When::Tower));
         assert!(!named(Kind::Waterer, 0).contains(&When::Tower));
         assert!(!named(Kind::Picker, 4).contains(&When::Sky));
@@ -789,8 +854,8 @@ mod tests {
             when: When::Tower,
             so: true,
         };
-        assert_eq!(tower.read(Kind::Waterer, Crop::PAIRS[3]), tower);
-        assert_eq!(tower.read(Kind::Waterer, Crop::PAIRS[0]), Rule::default());
+        assert_eq!(tower.read(Kind::Waterer, Crop::of(3)), tower);
+        assert_eq!(tower.read(Kind::Waterer, Crop::of(0)), Rule::default());
     }
 
     #[test]

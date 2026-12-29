@@ -358,7 +358,7 @@ fn a_farm_with_moths_brings_in_more() {
                 shines: false,
             });
         }
-        let has = |w: &World| (w.cargo.iter().chain(&w.store)).sum::<u32>();
+        let has = |w: &World| w.cargo.sum() + w.store.iter().sum::<u32>();
         let had = has(&world);
         hold(&mut world, Input::NONE, 60 * 180);
         has(&world) - had

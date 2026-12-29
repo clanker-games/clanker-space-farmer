@@ -418,8 +418,9 @@ impl World {
             .map(Thing::Find);
         let crops = self
             .crops()
-            .into_iter()
-            .filter(|c| self.farmer.basket[c.index()] > 0)
+            .iter()
+            .copied()
+            .filter(|&c| self.farmer.basket[c] > 0)
             .map(Thing::Crop);
         finds.chain(crops).collect()
     }
@@ -436,7 +437,7 @@ impl World {
                 *n = n.saturating_sub(1);
             }
             Thing::Crop(crop) => {
-                let n = &mut self.farmer.basket[crop.index()];
+                let n = &mut self.farmer.basket[crop];
                 *n = n.saturating_sub(1);
                 let from = self.farmer.pos + vec2(0.0, -100.0);
                 self.fly(crop, from, crate::Fly::Folk(who), 1);
@@ -540,10 +541,8 @@ impl World {
         }
         let warm = self.tuning.pie_lasts;
         let holds = (self.tuning.weld_tiles * 0.5) as u32;
-        let load = self
-            .crates
-            .iter()
-            .fold([0; 2], |sum, stock| [sum[0] + stock[0], sum[1] + stock[1]]);
+        let mut load = self.crates[0];
+        load.add(self.crates[1]);
         let dry: Vec<usize> = (0..self.tiles.len())
             .filter(|&i| {
                 let tile = &self.tiles[i];
@@ -556,7 +555,7 @@ impl World {
         let has_work = match who {
             Who::Crumb => self.town.warm < warm,
             Who::Burr => self.tractor.welds > 0 && self.tractor.strength < holds,
-            Who::Dash => load != [0, 0],
+            Who::Dash => !load.is_none(),
             Who::Gasket => !self.robots.is_empty(),
             Who::Blip => !dry.is_empty(),
         };
@@ -571,7 +570,7 @@ impl World {
                 self.tractor.glad = 0.0;
             }
             Who::Dash => {
-                self.crates.fill([0; 2]);
+                self.crates = Default::default();
                 self.deliver(load, true, HOPPER + vec2(0.0, -300.0), events);
             }
             Who::Gasket => {

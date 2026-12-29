@@ -513,7 +513,7 @@ pub static LETTERS: &[Note] = &[
         "rockets",
         From::Far("the Rocket People"),
         With::Nothing,
-        |w| w.cargo[0] + w.cargo[1] > w.goal(),
+        |w| w.cargo.sum() > w.goal(),
         &[
             "Dear Owner,",
             "Your rocket is now more than half full of fruit. We built it for science. We've had a meeting about it.",

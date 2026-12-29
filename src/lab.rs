@@ -8,6 +8,7 @@
 
 use crate::CROPS;
 use crate::crop_art::{Crop, RIPE};
+use crate::crops::Crops;
 use crate::farm::Tile;
 use crate::lens::Lens;
 use crate::life::{Find, Part};
@@ -140,7 +141,7 @@ impl Quirks {
 /// Quirks a crop has room for.
 pub const ROOM: usize = 2;
 
-/// So many crops with the same quirks, of the planet's first or second.
+/// So many crops with the same quirks, of a kind by its place in `Crop`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Odd {
     pub crop: u32,
@@ -196,15 +197,15 @@ impl Odds {
     }
 
     /// Takes `n` of those `count` counts, and tells how many of each crop they were.
-    pub fn take(&mut self, quirk: Option<Quirk>, crop: Option<usize>, n: u32) -> [u32; 2] {
+    pub fn take(&mut self, quirk: Option<Quirk>, crop: Option<usize>, n: u32) -> Crops {
         let mut left = n;
-        let mut out = [0; 2];
+        let mut out = Crops::NONE;
         for o in &mut self.0 {
             if fits(o, quirk, crop) {
                 let n = o.n.min(left);
                 left -= n;
                 o.n -= n;
-                out[o.crop as usize % 2] += n;
+                out.0[o.crop as usize % CROPS] += n;
             }
         }
         self.0.retain(|o| o.n > 0);
@@ -233,8 +234,8 @@ impl Odds {
     }
 
     /// There can be no more of these than there are crops.
-    pub fn trim(&mut self, all: [u32; 2]) {
-        for (crop, &n) in all.iter().enumerate() {
+    pub fn trim(&mut self, all: Crops) {
+        for (crop, n) in all.0.into_iter().enumerate() {
             let over = self.of(crop).saturating_sub(n);
             if over > 0 {
                 self.pull(crop, over);
@@ -377,8 +378,8 @@ impl World {
     }
 
     /// Which of the planet's crops there is quirky seed of.
-    pub fn quirky_seeds(&self) -> [bool; 2] {
-        self.crops().map(|crop| !self.lab.mix(crop).is_none())
+    pub fn quirky_seeds(&self) -> [bool; CROPS] {
+        Crop::ALL.map(|crop| !self.lab.mix(crop).is_none())
     }
 
     /// The next seed in the pouch: each crop, and after it its quirky kind if there is one.
@@ -457,7 +458,7 @@ impl World {
     fn crate_for(&self, at: Vec2, n: u32) -> Option<usize> {
         let free = |c: usize| {
             let coming = self.strollers.iter().filter(|s| s.to as usize == c);
-            let there: u32 = self.crates[c].iter().sum::<u32>() + coming.map(|s| s.n).sum::<u32>();
+            let there: u32 = self.crates[c].sum() + coming.map(|s| s.n).sum::<u32>();
             there + n <= self.crate_room()
         };
         let far = |c: &usize| self.globe().distance(at, self.map().crates[*c]);
@@ -517,8 +518,8 @@ impl World {
             let to = self.map().crates[c] + vec2(0.0, 12.0);
             let way = wrap.delta(s.pos, to);
             if way.length() < 26.0 {
-                self.crates[c][s.crop.index()] += s.n;
-                self.crate_odds[c].add(s.crop.index(), s.quirks, s.n);
+                self.crates[c][s.crop] += s.n;
+                self.crate_odds[c].add(s.crop as usize, s.quirks, s.n);
                 self.lab.strolled += s.n;
                 self.fx.push(crate::Fx {
                     mote: Mote::Crop {
@@ -629,7 +630,9 @@ impl World {
 
     pub(crate) fn open_bench(&mut self, events: &mut Vec<Event>) {
         self.bench = Bench {
-            crop: self.farmer.seed.index() as u32,
+            crop: (self.crops().iter())
+                .position(|&c| c == self.farmer.seed)
+                .unwrap_or(0) as u32,
             said: None,
             age: 1000,
         };
@@ -641,7 +644,13 @@ impl World {
 
     /// The crop on the table.
     pub fn on_bench(&self) -> Crop {
-        self.crops()[self.bench.crop as usize % 2]
+        let there = self.crops();
+        there[self.bench.crop as usize % there.len()]
+    }
+
+    /// The two in the dishes: the one on the table, and the other of its planet.
+    pub fn dishes(&self) -> [Crop; 2] {
+        Crop::pair(self.on_bench().planet() as u32)
     }
 
     fn say(&mut self, said: Option<Said>) {
@@ -692,7 +701,13 @@ impl World {
 
     fn use_bench(&mut self, events: &mut Vec<Event>) {
         if self.pick < JARS {
-            self.bench.crop = self.pick;
+            let crop = self.dishes()[self.pick as usize];
+            let mut at = self.crops().iter().position(|&c| c == crop).unwrap_or(0);
+            if crop == self.on_bench() {
+                // where all ten grow, a second press brings the next two
+                at = (at + 2) % self.crops().len().max(2);
+            }
+            self.bench.crop = at as u32;
             self.say(None);
             events.push(Event::Turned);
         } else if self.pick < FINDS {
@@ -785,7 +800,7 @@ impl World {
 
     pub(crate) fn check_lab(&self) -> Result<(), String> {
         self.lab.check()?;
-        let within = |odds: &Odds, all: [u32; 2]| (0..2).all(|i| odds.of(i) <= all[i]);
+        let within = |odds: &Odds, all: Crops| (0..CROPS).all(|i| odds.of(i) <= all.0[i]);
         if !within(&self.farmer.odds, self.farmer.basket)
             || !(0..2).all(|c| within(&self.crate_odds[c], self.crates[c]))
             || !self.robots.iter().all(|r| within(&r.odds, r.load))
@@ -794,7 +809,7 @@ impl World {
         }
         for s in &self.strollers {
             let on = self.globe().holds(s.pos);
-            if !on || s.to > 1 || s.crop.planet() != self.planet as usize || s.n > 2 {
+            if !on || s.to > 1 || !s.crop.grows_on(self.planet) || s.n > 2 {
                 return Err(format!("{s:?} strolls"));
             }
         }
@@ -810,7 +825,8 @@ impl World {
     pub fn filling(&self) -> Option<Quirk> {
         let n = self.tuning.pie_crops;
         let of = |q: Quirk| {
-            let each = (0..2).map(|c| self.farmer.odds.count(Some(q), Some(c)).min(n));
+            let each = (self.pair().into_iter())
+                .map(|c| self.farmer.odds.count(Some(q), Some(c as usize)).min(n));
             each.sum::<u32>()
         };
         let best = Quirk::ALL.into_iter().rev().max_by_key(|&q| of(q))?;
@@ -859,9 +875,9 @@ mod tests {
         // ten melons, five of them plain: six that go are five plain and one odd
         let gone = odds.shift(0, 6, 10);
         assert_eq!((gone.all(), odds.of(0)), (1, 4));
-        odds.trim([2, 9]);
+        odds.trim(Crops::pair(0, [2, 9]));
         assert_eq!((odds.of(0), odds.of(1)), (2, 1));
-        assert_eq!(odds.take(None, None, 9), [2, 1]);
+        assert_eq!(odds.take(None, None, 9), Crops::pair(0, [2, 1]));
         assert_eq!(odds, Odds::default());
     }
 

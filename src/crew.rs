@@ -305,9 +305,7 @@ impl World {
             r.glad = 0.0;
             let load = std::mem::take(&mut r.load);
             let odds = std::mem::take(&mut r.odds);
-            for (there, n) in self.crates[c].iter_mut().zip(load) {
-                *there += n;
-            }
+            self.crates[c].add(load);
             self.crate_odds[c].join(odds);
         }
         for r in &mut self.robots {

@@ -808,7 +808,10 @@ fn told(w: &World) -> String {
         };
     }
     if w.pick < JARS {
-        let crop = w.crops()[w.pick as usize];
+        let crop = w.dishes()[w.pick as usize];
+        if crop == w.on_bench() && w.crops().len() > 2 {
+            return "Press again for the crops of the next planet.".into();
+        }
         format!("What your quirky {} are like.", crop.plural())
     } else if w.pick < FINDS {
         let quirk = Quirk::ALL[(w.pick - JARS) as usize];
@@ -904,9 +907,9 @@ pub fn draw(w: &World, d: &mut DrawList) {
         "The biology table",
     );
     // the two dishes
-    for (i, crop) in w.crops().into_iter().enumerate() {
+    for (i, crop) in w.dishes().into_iter().enumerate() {
         let at = place(i as u32);
-        let (here, on) = (w.pick == i as u32, w.bench.crop == i as u32);
+        let (here, on) = (w.pick == i as u32, w.on_bench() == crop);
         p.tag("dish", i as u32);
         chosen(&mut p, at, here);
         p.sh1(

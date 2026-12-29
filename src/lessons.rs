@@ -145,7 +145,7 @@ const TRACTOR_DAY: Lesson<World> = Lesson::new(
 
 /// Enough went by on ground that can be plowed, and nobody plowed it.
 fn past_plowing(w: &World) -> bool {
-    w.cargo[0] + w.cargo[1] >= 160
+    w.cargo.sum() >= 160
 }
 
 const OWN_FIELD: Lesson<World> = Lesson::new(
@@ -216,7 +216,7 @@ const THEN: Lesson<World> = Lesson::new(
         // who wants none of it is not asked for ever
         |w| {
             w.robots.iter().any(|r| r.order.next_place().is_some())
-                || w.cargo[0] + w.cargo[1] >= w.tuning.then_at + 25
+                || w.cargo.sum() >= w.tuning.then_at + 25
         },
     )],
 );
@@ -230,7 +230,7 @@ const CHIPS: Lesson<World> = Lesson::new(
         // who wants none of it is not asked for ever
         |w| {
             let fitted = |r: &crate::Robot| crate::Chip::ALL.iter().any(|&chip| r.has_chip(chip));
-            w.everybody().any(fitted) || w.cargo[0] + w.cargo[1] >= w.tuning.chips_at + 60
+            w.everybody().any(fitted) || w.cargo.sum() >= w.tuning.chips_at + 60
         },
     )],
 );
@@ -251,7 +251,7 @@ fn of(w: &World, crop: crate::Crop) -> usize {
 
 /// Far enough on to have seen it all.
 fn settled(w: &World) -> bool {
-    w.cargo[0] + w.cargo[1] >= 30
+    w.cargo.sum() >= 30
 }
 
 const NEXT_CROPS: Lesson<World> = Lesson::new(
@@ -366,7 +366,7 @@ const DRY_CROPS: Lesson<World> = Lesson::new(
         Step::new(
             "dry_wheel",
             "More rows drink more. For cogs, the pump gets a larger wheel",
-            |w| w.water.works.wheel > 0 || w.cargo[0] + w.cargo[1] >= 60,
+            |w| w.water.works.wheel > 0 || w.cargo.sum() >= 60,
         )
         .marker(|w| {
             let well = w.map().well?;
@@ -479,7 +479,7 @@ fn planted_full(w: &World) -> bool {
 
 const NEXT_SHORT: Lesson<World> = Lesson::new(
     "next_short",
-    |w| w.planet == 1 && w.cargo[0] >= w.goal() && w.cargo[1] * 4 < w.goal() * 3,
+    |w| w.planet == 1 && w.cargo.of(1)[0] >= w.goal() && w.cargo.of(1)[1] * 4 < w.goal() * 3,
     &[Step::new(
         "next_roots",
         "That is enough bellvines. Press {start} and have only pinkroots planted",
@@ -490,7 +490,7 @@ const NEXT_SHORT: Lesson<World> = Lesson::new(
                 let ruled =
                     |o: &crate::Order| o.rule.is_some_and(|r| r.when == crate::When::Rocket);
                 r.order.what == crate::What::Berries && !r.order.own || r.orders().any(ruled)
-            }) || w.cargo[1] >= w.goal()
+            }) || w.cargo.of(1)[1] >= w.goal()
         },
     )
     .marker(|w| robot(w, Kind::Planter))],
@@ -514,7 +514,7 @@ const MINES: Lesson<World> = Lesson::new(
         "mines_mouth",
         "Something growls in the big sleeping rock. Press {a} at its mouth",
         // who wants none of it is not asked for ever
-        |w| w.mine.visits > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.then_at,
+        |w| w.mine.visits > 0 || w.cargo.sum() >= w.tuning.then_at,
     )
     .marker(|w| Some(Marker::Over(w.map().cave? + vec2(5.0, -126.0))))],
 );
@@ -522,7 +522,7 @@ const MINES: Lesson<World> = Lesson::new(
 /// Who wants none of a cave is not asked for ever.
 fn leaves_it(w: &World) -> bool {
     let been = w.den.is_some() || w.mine.cleared || w.mine.pests > 0;
-    been || w.crew.trips > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.then_at
+    been || w.crew.trips > 0 || w.cargo.sum() >= w.tuning.then_at
 }
 
 const MAIN_MINE: Lesson<World> = Lesson::new(
@@ -621,7 +621,7 @@ const BUILD: Lesson<World> = Lesson::new(
 
 /// Enough went by since the bench opened, and nothing came of it.
 fn past_building(w: &World) -> bool {
-    w.forge.built > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.bench_at + 110
+    w.forge.built > 0 || w.cargo.sum() >= w.tuning.bench_at + 110
 }
 
 /// How many robots of parts know their work.
@@ -636,7 +636,7 @@ const RING: Lesson<World> = Lesson::new(
         "ring_bell",
         "Your robots would go in the cave for you. Press {a} at the bell by the big rock",
         // who wants none of it is not asked for ever
-        |w| w.crew.trips > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.bench_at + 170,
+        |w| w.crew.trips > 0 || w.cargo.sum() >= w.tuning.bench_at + 170,
     )
     .marker(|w| Some(Marker::Over(w.map().bell? + vec2(0.0, -112.0))))],
 );
@@ -667,7 +667,7 @@ fn has_mixed(w: &World) -> bool {
 }
 
 fn past_quirks(w: &World) -> bool {
-    w.cargo[0] + w.cargo[1] >= w.tuning.lab_at + 60 && !has_mixed(w)
+    w.cargo.sum() >= w.tuning.lab_at + 60 && !has_mixed(w)
 }
 
 fn foe(w: &World) -> Option<&crate::Foe> {

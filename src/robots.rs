@@ -1,6 +1,7 @@
 //! The robots at work. Each reads its order, picks a job nobody else has, and walks there.
 
 use crate::crop_art::Crop;
+use crate::crops::Crops;
 use crate::lab::Odds;
 use crate::looks::LONG;
 use crate::mender::{Fix, Knack};
@@ -125,7 +126,7 @@ pub struct Robot {
     pub can: u32,
     /// A waterer told "then" takes its places in turns, a canful each: this one is the next's.
     pub second: bool,
-    pub load: [u32; 2],
+    pub load: Crops,
     /// Which of them are quirky.
     pub odds: Odds,
     /// From 0, fresh, to 1: a worn robot is slow and never stops.
@@ -187,7 +188,7 @@ impl Robot {
             work: 0.0,
             can: 0,
             second: false,
-            load: [0, 0],
+            load: Crops::NONE,
             odds: Odds::default(),
             wear: 0.0,
             nap: Some(Nap::NoOrder),
@@ -259,7 +260,7 @@ impl Robot {
     }
 
     /// Rules that mean nothing where it is now are let go: there is a tower on one planet only.
-    pub(crate) fn keep_to_rules(&mut self, crops: [Crop; 2]) {
+    pub(crate) fn keep_to_rules(&mut self, crops: &[Crop]) {
         for order in std::iter::once(&mut self.order).chain(&mut self.also) {
             order.rule = order.rule.map(|rule| rule.read(self.kind, crops));
         }
@@ -286,18 +287,12 @@ impl Robot {
     }
 
     pub fn loaded(&self) -> u32 {
-        self.load[0] + self.load[1]
+        self.load.sum()
     }
 
     /// The crop there is most of in its load.
-    pub fn showing(&self, crops: [Crop; 2]) -> Option<(Crop, u32)> {
-        let n = self.loaded();
-        let crop = if self.load[0] >= self.load[1] {
-            crops[0]
-        } else {
-            crops[1]
-        };
-        (n > 0).then_some((crop, n))
+    pub fn showing(&self) -> Option<(Crop, u32)> {
+        self.load.most().map(|crop| (crop, self.loaded()))
     }
 }
 
@@ -388,10 +383,7 @@ impl World {
 
     /// How many of a crop in a crate a hauler told this much would take.
     fn stock_for(&self, what: What, c: usize, crop: Crop) -> u32 {
-        let (all, odd) = (
-            self.crates[c][crop.index()],
-            self.crate_odds[c].of(crop.index()),
-        );
+        let (all, odd) = (self.crates[c][crop], self.crate_odds[c].of(crop as usize));
         match what {
             What::Plain => all.saturating_sub(odd),
             _ if what.takes(crop, crate::Quirks::NONE) => all,
@@ -543,7 +535,7 @@ impl World {
             }
         };
         let in_crate = |c: usize| {
-            let n: u32 = self.crates[c].iter().sum();
+            let n: u32 = self.crates[c].sum();
             half(n as f32, self.crate_room() as f32)
         };
         match rule.when {
@@ -654,7 +646,7 @@ fn plan(world: &mut World, i: usize) -> Do {
                 continue;
             }
             // a picker with another order does not fill its arms for a crate with no room left
-            let brim = world.crates[order.crate_ as usize].iter().sum::<u32>();
+            let brim = world.crates[order.crate_ as usize].sum();
             if also.is_some() && is_picker && brim >= world.crate_room() {
                 idle.get_or_insert(Do::Nap(Nap::CrateFull));
                 continue;
@@ -746,7 +738,7 @@ fn plan_by(world: &mut World, i: usize, by: By) -> Do {
                 find(world, i, by, ripe, |t| far(world, i, t))
             };
             if job.is_none() && r.loaded() > 0 {
-                let room = world.crate_room() > world.crates[order.crate_ as usize].iter().sum();
+                let room = world.crate_room() > world.crates[order.crate_ as usize].sum();
                 world.robots[i].job = None;
                 let side = if wrap.delta(at, pos).x < 0.0 {
                     -1.0
@@ -778,7 +770,7 @@ fn plan_by(world: &mut World, i: usize, by: By) -> Do {
             let (flies, near) = (r.flies(), near_enough(r));
             let stock = |c: u8| -> u32 {
                 let of = |crop: Crop| world.stock_for(order.what, c as usize, crop);
-                world.crops().map(of).iter().sum()
+                world.crops().iter().map(|&crop| of(crop)).sum()
             };
             let enough = |c: u8| stock(c) >= if order.own { load } else { 1 };
             // the other crate only while its own has no load for it
@@ -1194,8 +1186,8 @@ fn half_way(world: &mut World, i: usize, events: &mut Vec<Event>) {
     match r.kind {
         Kind::Picker => {
             if let Some((crop, n, quirks)) = world.reap(tile) {
-                world.robots[i].load[crop.index()] += n;
-                world.robots[i].odds.add(crop.index(), quirks, n);
+                world.robots[i].load[crop] += n;
+                world.robots[i].odds.add(crop as usize, quirks, n);
                 world.robots[i].job = None;
                 world.clods(world.tile_at(tile), 4, 0.0);
                 events.push(Event::Picked {
@@ -1209,7 +1201,7 @@ fn half_way(world: &mut World, i: usize, events: &mut Vec<Event>) {
         Kind::Planter => {
             if world.tiles[tile].tilled && world.tiles[tile].crop.is_none() {
                 let row = world.planters_row(tile);
-                let crop = r.told().plants(row, world.crops());
+                let crop = r.told().plants(row, world.ground_suits(tile));
                 let quirks = if r.told().plants_quirky(row) {
                     world.lab.mix(crop)
                 } else {
@@ -1290,17 +1282,15 @@ fn finish(world: &mut World, i: usize, events: &mut Vec<Event>) {
             let c = order.crate_ as usize;
             let near = world.globe().distance(pos, world.map().crates[c]) < 60.0;
             if near && r.job.is_none() && r.loaded() > 0 {
-                let mut room = world
-                    .crate_room()
-                    .saturating_sub(world.crates[c].iter().sum());
-                for crop in world.crops() {
-                    let had = world.robots[i].load[crop.index()];
+                let mut room = world.crate_room().saturating_sub(world.crates[c].sum());
+                for crop in world.crops().iter().copied() {
+                    let had = world.robots[i].load[crop];
                     let n = had.min(room);
                     room -= n;
-                    let odds = world.robots[i].odds.shift(crop.index(), n, had);
+                    let odds = world.robots[i].odds.shift(crop as usize, n, had);
                     world.crate_odds[c].join(odds);
-                    world.robots[i].load[crop.index()] -= n;
-                    world.crates[c][crop.index()] += n;
+                    world.robots[i].load[crop] -= n;
+                    world.crates[c][crop] += n;
                     if n > 0 {
                         world.fly(crop, pos + vec2(0.0, -40.0), Fly::Crate(c as u32), n);
                         world.thuds[c] = -0.4;
@@ -1312,23 +1302,23 @@ fn finish(world: &mut World, i: usize, events: &mut Vec<Event>) {
         Kind::Hauler => {
             if r.loaded() > 0 {
                 let load = r.load;
-                world.robots[i].load = [0, 0];
+                world.robots[i].load = Crops::NONE;
                 world.deliver(load, false, pos + vec2(0.0, -20.0), events);
             } else {
                 let c = world.crate_at(pos);
                 let mut room = world.room_of(r);
                 // first what the rocket still lacks
-                let mut crops = world.crops();
-                crops.sort_by_key(|&crop| world.cargo[crop.index()] >= world.goal());
+                let mut crops = world.crops().to_vec();
+                crops.sort_by_key(|&crop| world.cargo[crop] >= world.goal());
                 for crop in crops {
-                    let had = world.crates[c][crop.index()];
+                    let had = world.crates[c][crop];
                     let n = world.stock_for(order.what, c, crop).min(room);
                     if n > 0 {
                         room -= n;
-                        let odds = world.crate_odds[c].shift(crop.index(), n, had);
+                        let odds = world.crate_odds[c].shift(crop as usize, n, had);
                         world.robots[i].odds.join(odds);
-                        world.crates[c][crop.index()] -= n;
-                        world.robots[i].load[crop.index()] += n;
+                        world.crates[c][crop] -= n;
+                        world.robots[i].load[crop] += n;
                     }
                 }
                 if world.robots[i].loaded() > 0 {

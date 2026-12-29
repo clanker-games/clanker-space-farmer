@@ -547,14 +547,14 @@ impl World {
             let there = if far {
                 self.store[crop as usize]
             } else {
-                self.farmer.basket[i]
+                self.farmer.basket[crop]
             };
             let n = lacks.min(there);
             if n > 0 {
                 if far {
                     self.store[crop as usize] -= n;
                 } else {
-                    self.farmer.basket[i] -= n;
+                    self.farmer.basket[crop] -= n;
                 }
                 self.town.told[ask as usize].given[i] += n;
                 let from = self.farmer.pos + vec2(0.0, -100.0);
@@ -574,7 +574,7 @@ impl World {
         crate::Crop::PAIRS[pair].into_iter().any(|crop| {
             let i = crop.index();
             let there = if pair == nth(self.planet) {
-                self.farmer.basket[i]
+                self.farmer.basket[crop]
             } else {
                 self.stored(crop)
             };
@@ -584,8 +584,9 @@ impl World {
 
     /// The other way through an ask: the basket holds what does as well.
     pub fn has_instead(&self, ask: Ask) -> bool {
-        ask.instead()
-            .is_some_and(|i| i.n > 0 && self.farmer.odds.count(Some(i.quirk), i.crop) >= i.n)
+        ask.instead().is_some_and(|i| {
+            i.n > 0 && self.farmer.odds.count(Some(i.quirk), ask.instead_of()) >= i.n
+        })
     }
 
     /// Hands that over, and tells whether it did.
@@ -593,7 +594,7 @@ impl World {
         let Some(i) = ask.instead().filter(|_| self.has_instead(ask)) else {
             return false;
         };
-        self.hand_odd(ask, Some(i.quirk), i.crop, i.n);
+        self.hand_odd(ask, Some(i.quirk), ask.instead_of(), i.n);
         self.town.cogs += i.more;
         true
     }
@@ -607,15 +608,15 @@ impl World {
         n: u32,
     ) -> u32 {
         let gave = self.farmer.odds.take(quirk, crop, n);
-        for crop in self.crops() {
-            let n = gave[crop.index()];
+        for crop in self.crops().iter().copied() {
+            let n = gave[crop];
             if n > 0 {
-                self.farmer.basket[crop.index()] -= n;
+                self.farmer.basket[crop] -= n;
                 let from = self.farmer.pos + vec2(0.0, -100.0);
                 self.fly(crop, from, crate::Fly::Folk(ask.card().who), n);
             }
         }
-        gave[0] + gave[1]
+        gave.sum()
     }
 
     /// An ask is done and paid.

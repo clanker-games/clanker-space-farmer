@@ -4,6 +4,7 @@ use crate::asks::Ask;
 use crate::board::Board;
 use crate::crew::KeptCrew;
 use crate::crop_art::Crop;
+use crate::crops::Crops;
 use crate::decor::{Piece, Placed};
 use crate::den::Mine;
 use crate::farm::Tile;
@@ -37,6 +38,34 @@ where
     Ok(std::array::from_fn(|_| all.next().unwrap_or_default()))
 }
 
+/// So many of each crop, in a save: of all there are, or of the planet's two in one from before
+/// anywhere grew more than those.
+type Held = Vec<u32>;
+
+fn crops_of(held: &Held, planet: u32) -> Crops {
+    match held[..] {
+        [one, two] => Crops::pair(planet, [one, two]),
+        _ => {
+            let mut all = held.iter().copied();
+            Crops(std::array::from_fn(|_| all.next().unwrap_or_default()))
+        }
+    }
+}
+
+/// The quirky ones among them, which such a save numbers in the same way.
+fn odds_of(mut odds: Odds, held: &Held, planet: u32) -> Odds {
+    if held.len() == 2 {
+        for o in &mut odds.0 {
+            o.crop += Crop::pair(planet)[0] as u32;
+        }
+    }
+    odds
+}
+
+fn held(crops: Crops) -> Held {
+    crops.0.to_vec()
+}
+
 /// A field added after a release needs `#[serde(default)]`, or older saves stop loading.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Kept {
@@ -47,8 +76,8 @@ pub struct Kept {
     /// Where the last of them lie, which the farmer plowed. None, in a save from before one could.
     #[serde(default)]
     plots: Vec<Plot>,
-    crates: [[u32; 2]; 2],
-    cargo: [u32; 2],
+    crates: [Held; 2],
+    cargo: Held,
     fills: u32,
     by_hand: u32,
     by_robots: u32,
@@ -129,9 +158,9 @@ struct KeptLeft {
     steps: u32,
     tiles: Vec<KeptTile>,
     plots: Vec<Plot>,
-    crates: [[u32; 2]; 2],
+    crates: [Held; 2],
     crate_odds: [Odds; 2],
-    cargo: [u32; 2],
+    cargo: Held,
     #[serde(deserialize_with = "padded")]
     store: [u32; crate::CROPS],
     fills: u32,
@@ -154,7 +183,7 @@ struct KeptLeft {
     robots: Vec<KeptRobot>,
     /// What its rocket held as the farmer left. A farm put away before farms went on by
     /// themselves has brought nothing in since.
-    had: Option<[u32; 2]>,
+    had: Option<Held>,
 }
 
 impl KeptLeft {
@@ -164,9 +193,9 @@ impl KeptLeft {
             steps: l.steps,
             tiles: l.tiles.iter().map(KeptTile::of).collect(),
             plots: l.plots.clone(),
-            crates: l.crates,
+            crates: l.crates.map(held),
             crate_odds: l.crate_odds.clone(),
-            cargo: l.cargo,
+            cargo: held(l.cargo),
             store: l.store,
             fills: l.fills,
             by_hand: l.by_hand,
@@ -185,7 +214,7 @@ impl KeptLeft {
             lights: l.lights.clone(),
             pans: l.pans,
             robots: l.robots.iter().map(KeptRobot::of).collect(),
-            had: Some(l.had),
+            had: Some(held(l.had)),
         }
     }
 
@@ -196,9 +225,13 @@ impl KeptLeft {
             steps: self.steps,
             tiles: tiles_of(self.tiles, map),
             plots: self.plots,
-            crates: self.crates,
-            crate_odds: self.crate_odds,
-            cargo: self.cargo,
+            crates: [0, 1].map(|c: usize| crops_of(&self.crates[c], map.planet)),
+            crate_odds: {
+                let mut c = 0..2;
+                (self.crate_odds)
+                    .map(|odds| odds_of(odds, &self.crates[c.next().unwrap_or(0)], map.planet))
+            },
+            cargo: crops_of(&self.cargo, map.planet),
             store: self.store,
             fills: self.fills,
             by_hand: self.by_hand,
@@ -223,9 +256,9 @@ impl KeptLeft {
             robots: self
                 .robots
                 .into_iter()
-                .map(|r| r.robot(ids.next_id()))
+                .map(|r| r.robot(ids.next_id(), map.planet))
                 .collect(),
-            had: self.had.unwrap_or(self.cargo),
+            had: crops_of(&self.had.unwrap_or(self.cargo), map.planet),
             quiet: 0,
         }
     }
@@ -306,7 +339,7 @@ struct KeptFarmer {
     can: u32,
     big_can: bool,
     big_basket: bool,
-    basket: [u32; 2],
+    basket: Held,
     #[serde(default)]
     quirky: bool,
     #[serde(default)]
@@ -346,7 +379,7 @@ struct KeptRobot {
     order: Order,
     ordered: bool,
     can: u32,
-    load: [u32; 2],
+    load: Held,
     wear: f32,
     /// Steps since it came, while that still matters: a new one walks out of the doorway.
     age: u32,
@@ -426,7 +459,7 @@ impl KeptRobot {
             order: r.order,
             ordered: r.ordered,
             can: r.can,
-            load: r.load,
+            load: held(r.load),
             wear: r.wear,
             age: r.age.min(1000),
             odds: r.odds.clone(),
@@ -441,16 +474,16 @@ impl KeptRobot {
         }
     }
 
-    fn robot(self, id: u32) -> Robot {
+    fn robot(self, id: u32, planet: u32) -> Robot {
         Robot {
             pos: self.pos,
             order: self.order,
             ordered: self.ordered,
             can: self.can,
-            load: self.load,
+            load: crops_of(&self.load, planet),
             wear: self.wear,
             age: self.age,
-            odds: self.odds,
+            odds: odds_of(self.odds, &self.load, planet),
             made: self.made,
             ways: self.ways,
             past: self.past,
@@ -543,14 +576,14 @@ impl World {
                 can: f.can,
                 big_can: f.big_can,
                 big_basket: f.big_basket,
-                basket: f.basket,
+                basket: held(f.basket),
                 quirky: f.quirky,
                 odds: f.odds.clone(),
             },
             tiles: self.tiles.iter().map(KeptTile::of).collect(),
             plots: self.plots.clone(),
-            crates: self.crates,
-            cargo: self.cargo,
+            crates: self.crates.map(held),
+            cargo: held(self.cargo),
             fills: self.fills,
             by_hand: self.by_hand,
             by_robots: self.by_robots,
@@ -643,20 +676,20 @@ impl World {
         w.farmer.can = f.can;
         w.farmer.big_can = f.big_can;
         w.farmer.big_basket = f.big_basket;
-        w.farmer.basket = f.basket;
+        w.farmer.basket = crops_of(&f.basket, w.planet);
         w.farmer.quirky = f.quirky;
-        w.farmer.odds = f.odds;
+        w.farmer.odds = odds_of(f.odds, &f.basket, w.planet);
         w.cam = w.globe().norm(f.pos + vec2(0.0, -30.0));
         w.tiles = tiles_of(kept.tiles, w.map());
         w.plots = kept.plots;
-        w.crates = kept.crates;
-        w.cargo = kept.cargo;
+        w.crates = [0, 1].map(|c: usize| crops_of(&kept.crates[c], w.planet));
+        w.cargo = crops_of(&kept.cargo, w.planet);
         w.fills = kept.fills;
         w.by_hand = kept.by_hand;
         w.by_robots = kept.by_robots;
         for r in kept.robots {
             let id = w.ids.next_id();
-            w.robots.push(r.robot(id));
+            w.robots.push(r.robot(id, w.planet));
         }
         w.knows_then = kept.knows_then;
         (w.tractor.pos, w.tractor.strength, w.tractor.welds) = kept.tractor;
@@ -710,7 +743,7 @@ impl World {
         w.take_lights(kept.lights);
         w.mine = kept.mine.fitted(w.planet);
         w.lab = kept.lab;
-        if w.planet > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.lab_at {
+        if w.planet > 0 || w.cargo.sum() >= w.tuning.lab_at {
             w.open_lab();
         }
         w.forge.open = kept.forge.open;
@@ -727,10 +760,12 @@ impl World {
         w.forge.wanted = kept.forge.wanted;
         w.pans = kept.pans;
         w.forge.best = kept.forge.best.unwrap_or_else(|| w.guess_best());
-        if w.planet > 0 || w.cargo[0] + w.cargo[1] >= w.tuning.bench_at {
+        if w.planet > 0 || w.cargo.sum() >= w.tuning.bench_at {
             w.open_forge();
         }
-        w.crate_odds = kept.crate_odds;
+        let mut c = 0..2;
+        w.crate_odds = (kept.crate_odds)
+            .map(|odds| odds_of(odds, &kept.crates[c.next().unwrap_or(0)], w.planet));
         w.strollers = kept
             .strollers
             .into_iter()
@@ -744,8 +779,8 @@ impl World {
                 }
             }
             None => {
-                for crop in w.crops() {
-                    w.store[crop as usize] = w.cargo[crop.index()];
+                for crop in w.crops().iter().copied() {
+                    w.store[crop as usize] = w.cargo[crop];
                 }
             }
         }
@@ -775,7 +810,7 @@ impl World {
 
     /// The line a slot shows.
     pub(crate) fn told(&self) -> String {
-        let n: u32 = self.cargo.iter().map(|&c| c.min(self.goal())).sum();
+        let n: u32 = self.cargo.iter().map(|(_, n)| n.min(self.goal())).sum();
         let name = crate::planet_name(self.planet);
         if self.has_flown() {
             return format!("{name}, {} cogs", self.town.cogs);
@@ -786,9 +821,7 @@ impl World {
     /// What must hold of a farm, whatever the tuning.
     pub(crate) fn check_farm(&self) -> Result<(), String> {
         self.lessons.check(&crate::lessons::every())?;
-        if self.planet as usize >= Crop::PAIRS.len()
-            || self.farmer.seed.planet() != self.planet as usize
-        {
+        if self.planet as usize >= crate::PLANETS || !self.farmer.seed.grows_on(self.planet) {
             return Err(format!("{:?} on planet {}", self.farmer.seed, self.planet));
         }
         check_tiles(&self.tiles, &self.plots, self.planet)?;
@@ -805,7 +838,7 @@ impl World {
             return Err(format!("{came} robots that came with the rocket"));
         }
         check_robots(&self.robots, globe)?;
-        if self.by_hand + self.by_robots != self.cargo[0] + self.cargo[1] {
+        if self.by_hand + self.by_robots != self.cargo.sum() {
             return Err(format!(
                 "{} by hand and {} by robots are not {:?}",
                 self.by_hand, self.by_robots, self.cargo
@@ -852,7 +885,7 @@ pub(crate) fn check_tiles(all: &[Tile], plots: &[Plot], planet: u32) -> Result<(
             || tile.crop.is_none() && tile.stage > 0
             || tile
                 .crop
-                .is_some_and(|c| !tile.tilled || c.planet() != planet as usize)
+                .is_some_and(|c| !tile.tilled || !c.grows_on(planet))
         {
             return Err(format!("tile {i} is {tile:?}"));
         }

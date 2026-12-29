@@ -29,10 +29,10 @@ fn farm(start: &str, told: &[Told]) -> World {
     let mut world = World::new(1, tuning(start));
     world.flown = 0b11111;
     world.asked = 0b11111;
-    world.cargo = [0, 0];
+    world.cargo = Crops::pair(world.planet, [0, 0]);
     world.store = [0; CROPS];
     (world.by_hand, world.by_robots) = (0, 0);
-    world.crates = [[0; 2]; 2];
+    world.crates = [Crops::NONE; 2];
     for (robot, &(order, also)) in world.robots.iter_mut().zip(told) {
         robot.order = order;
         robot.also = also;
@@ -95,7 +95,7 @@ fn a_farm_evens_out_its_two_crops_by_itself() {
                 let brings = |plants: Told| {
                     let mut world = farm(start, &everywhere(plants));
                     run(&mut world, minutes * 60);
-                    world.cargo
+                    world.cargo.of(world.planet)
                 };
                 let old = brings((order(What::Melons, 3, 0, 0, false, false), None));
                 (start, old, brings(evens_out()))
@@ -125,10 +125,10 @@ fn a_picker_sorts_the_crops_into_two_crates() {
     let mut world = farm("meadow", &told[..2]);
     // nobody carries anything away
     world.robots.truncate(3);
-    world.robots[1].load = [0, 0];
+    world.robots[1].load = Crops::NONE;
     // also once there is no more room in the first
     run(&mut world, 240);
-    let [red, blue] = world.crates;
+    let [red, blue] = world.crates.map(|c| c.of(world.planet));
     assert!(red[0] >= 6 && blue[1] >= 6, "{red:?} {blue:?}");
     assert_eq!((red[1], blue[0]), (0, 0), "{red:?} {blue:?}");
 }
@@ -144,18 +144,25 @@ fn what_it_holds_goes_where_its_order_says() {
         When::Needed,
         true,
     ));
-    picker.load = [0, 3];
+    picker.load = Crops::pair(world.planet, [0, 3]);
     picker.at_also = true;
     world.robots[1].order.rule = Some(Rule::default());
     let mut events = Vec::new();
     for _ in 0..60 * 30 {
         world.step(&Input::NONE, &mut events);
-        if world.crates[1][1] > 0 {
+        if world.crates[1].of(world.planet)[1] > 0 {
             break;
         }
-        assert!(world.crates[0][0] == 0, "it went for the melons first");
+        assert!(
+            world.crates[0].of(world.planet)[0] == 0,
+            "it went for the melons first"
+        );
     }
-    assert!(world.crates[1][1] >= 3, "{:?}", world.crates);
+    assert!(
+        world.crates[1].of(world.planet)[1] >= 3,
+        "{:?}",
+        world.crates
+    );
 }
 
 /// Steps until a robot says that it waits, or gives up.
@@ -179,16 +186,16 @@ fn a_hauler_waits_for_its_crate() {
     let haul = order(ANY, 0, 0, 0, false, false);
     let mut world = farm("robots", &[]);
     world.robots.drain(..3);
-    world.robots[0].load = [0, 0];
+    world.robots[0].load = Crops::NONE;
     world.robots[0].order = when(haul, When::RedCrate, true);
     let half = world.crate_room() / 2;
-    world.crates = [[half - 1, 0], [0, 0]];
+    world.crates = [[half - 1, 0], [0, 0]].map(|n| Crops::pair(world.planet, n));
     assert_eq!(naps(&mut world, 0), until(When::RedCrate, true));
-    assert_eq!(world.crates[0][0], half - 1);
-    world.crates[0][1] = 1;
+    assert_eq!(world.crates[0].of(world.planet)[0], half - 1);
+    world.crates[0][Crop::Berry] = 1;
     run(&mut world, 30);
     // it took one load, and with that the crate is no longer half full
-    let left: u32 = world.crates[0].iter().sum();
+    let left: u32 = world.crates[0].sum();
     assert_eq!(left, half - world.tuning.hauler_load);
     assert_eq!(world.robots[0].nap, until(When::RedCrate, true));
 }
@@ -199,15 +206,15 @@ fn a_picker_stops_before_the_crate_runs_over() {
     world.robots.truncate(2);
     world.robots.remove(0);
     world.robots[0].order = when(order(ANY, 3, 0, 0, false, false), When::RedCrate, false);
-    world.robots[0].load = [0, 0];
+    world.robots[0].load = Crops::NONE;
     let half = world.crate_room() / 2;
-    world.crates = [[half + 1, 0], [0, 0]];
+    world.crates = [[half + 1, 0], [0, 0]].map(|n| Crops::pair(world.planet, n));
     assert_eq!(naps(&mut world, 0), until(When::RedCrate, false));
     assert_eq!(world.robots[0].loaded(), 0);
     // half is half empty too
-    world.crates[0][0] = half;
+    world.crates[0].of(world.planet)[0] = half;
     run(&mut world, 60);
-    assert!(world.crates[0].iter().sum::<u32>() > half);
+    assert!(world.crates[0].sum() > half);
 }
 
 #[test]
@@ -231,10 +238,10 @@ fn it_waits_until_the_farmer_is_gone() {
     for so in [false, true] {
         let mut world = farm("meadow", &everywhere(evens_out()));
         let picker = &mut world.robots[1];
-        picker.load = [0, 0];
+        picker.load = Crops::NONE;
         picker.job = None;
         picker.order = when(picker.order, When::You, so);
-        world.crates = [[0; 2]; 2];
+        world.crates = [Crops::NONE; 2];
         for r in &mut world.robots {
             r.stays = true;
         }
@@ -251,7 +258,7 @@ fn it_waits_until_the_farmer_is_gone() {
         common::fly(&mut world, 2);
         run(&mut world, 120);
         let left = &world.away[0];
-        let came = left.cargo[0] + left.cargo[1] - was[0] - was[1];
+        let came = left.cargo.sum() - was.sum();
         assert_eq!(came > 12, !so, "{came} came in with the farmer gone");
     }
 }
@@ -264,7 +271,7 @@ fn each_kind_has_a_rule_of_its_own() {
     world.robots.truncate(2);
     world.robots.remove(0);
     let ripe = |world: &mut World, n: usize| {
-        let crop = world.crops()[0];
+        let crop = world.pair()[0];
         for (i, tile) in world.tiles[..PLOT].iter_mut().enumerate() {
             tile.tilled = true;
             tile.crop = Some(crop);
@@ -273,7 +280,7 @@ fn each_kind_has_a_rule_of_its_own() {
         }
     };
     world.robots[0].order = when(order(ANY, 0, 0, 0, false, false), When::Own, false);
-    world.robots[0].load = [0, 0];
+    world.robots[0].load = Crops::NONE;
     ripe(&mut world, 9);
     assert_eq!(naps(&mut world, 0), until(When::Own, false));
     ripe(&mut world, 10);
@@ -336,7 +343,7 @@ fn an_oiler_leaves_who_only_squeaks() {
     for r in &mut world.robots {
         r.order = when(r.order, When::You, false);
         r.wear = 0.5;
-        r.load = [0, 0];
+        r.load = Crops::NONE;
         r.job = None;
         if r.made.is_some() {
             r.ways = None;
@@ -417,7 +424,7 @@ fn the_box_comes_once_the_rocket_has_flown() {
         },
     );
     let mut events = Vec::new();
-    world.cargo = [60, 40];
+    world.cargo = Crops::pair(world.planet, [60, 40]);
     (world.by_hand, world.by_robots) = (0, 100);
     for _ in 0..60 {
         world.step(&Input::NONE, &mut events);
@@ -681,7 +688,7 @@ fn chips_work_the_same_on_a_farm_left_behind() {
         world
     };
     let was = start().cargo;
-    let came = |cargo: [u32; 2]| [cargo[0] - was[0], cargo[1] - was[1]];
+    let came = |cargo: Crops| Crop::pair(1).map(|crop| cargo[crop] - was[crop]);
     let mut here = start();
     run(&mut here, 300);
     let mut gone = start();
@@ -706,7 +713,7 @@ fn search() {
     let measure = |told: &[Told]| {
         let mut w = farm(&start, told);
         run(&mut w, minutes * 60);
-        w.cargo
+        w.cargo.of(w.planet)
     };
     // every old order there is, at random
     let threads: Vec<_> = (0..4u64)
@@ -736,7 +743,7 @@ fn search() {
                     });
                     let mut w = farm(&start, &told.map(|o| (o, None)));
                     run(&mut w, minutes * 60);
-                    best.push((w.cargo, told));
+                    best.push((w.cargo.of(w.planet), told));
                 }
                 best.sort_by_key(|(c, _)| std::cmp::Reverse(c[0].min(c[1])));
                 best.truncate(5);

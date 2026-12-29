@@ -715,7 +715,7 @@ fn draw_tray(w: &World, p: &mut Pen, who: Who, now: u32) {
         );
         let n = match thing {
             Thing::Find(find) => w.town.life.pocket[find as usize],
-            Thing::Crop(crop) => w.farmer.basket[crop.index()],
+            Thing::Crop(crop) => w.farmer.basket[crop],
         };
         if n > 1 {
             let words = n.to_string();

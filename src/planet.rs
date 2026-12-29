@@ -230,12 +230,16 @@ const CAVE: &[Vec2] = &[
 
 /// How many planets there are to land on.
 pub const PLANETS: usize = 5;
+/// Those with a land and two crops of their own: all but the farmer's own, which comes last.
+pub const WILD: usize = 5;
 /// The main one, where the town moved to.
 pub const MAIN: u32 = 2;
 /// The dry one, with its pump and pipes.
 pub const DRY: u32 = 3;
 /// The one where it is always night.
 pub const DARK: u32 = 4;
+/// The last, which is all the farmer's own: `quilt.rs`.
+pub const YOURS: u32 = 5;
 
 pub static MAPS: [Places; PLANETS] = [
     PEBBLE,

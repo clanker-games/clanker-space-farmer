@@ -107,12 +107,13 @@ impl World {
     /// A pup's sentence, set in two lines beside it.
     fn route_bits(&self, i: usize) -> Vec<Bit> {
         let r = self.pups[i].route;
-        let [first, second] = Crop::PAIRS[nth(r.from)];
+        let [first, second] = Crop::pair(r.from);
         let what = match r.what {
             Freight::Both => "whatever grows there",
             Freight::First => first.plural(),
             Freight::Second => second.plural(),
             Freight::Asked => "whatever is asked for",
+            Freight::Of(crop) => crop.plural(),
         };
         let say = |words: &str| (words.to_string(), None);
         let fill = |words: &str, blank: Blank| (words.to_string(), Some(blank));
@@ -290,8 +291,9 @@ impl World {
         };
         match blank {
             Blank::What => {
-                let k = Freight::ALL.iter().position(|&w| w == r.what).unwrap_or(0) as i32;
-                r.what = Freight::ALL[(k + turn).rem_euclid(4) as usize];
+                let all = Freight::all(r.from);
+                let k = all.iter().position(|&w| w == r.what).unwrap_or(0) as i32;
+                r.what = all[(k + turn).rem_euclid(all.len() as i32) as usize];
             }
             // the other end makes room: a route never leads back to where it begins
             Blank::From => {
@@ -312,6 +314,7 @@ impl World {
             Blank::Until => r.until = (i32::from(r.until) + turn).rem_euclid(limits) as u8,
             Blank::Go => pup.on = !pup.on,
         }
+        r.what = r.what.read(r.from);
     }
 
     /// How one is doing, in two short lines beside its sentence.
@@ -501,7 +504,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
         letters::inked(p.d, Face::Loud, c.x, side, 21.0, color, 4.0, words);
         if w.been(planet) {
             // what lies there of its own crops
-            let crops = Crop::PAIRS[nth(planet)];
+            let crops = Crop::pair(planet);
             for (k, crop) in crops.into_iter().enumerate() {
                 // on the side where fewer pups go by
                 let x = if planet > 0 {
@@ -756,7 +759,7 @@ mod tests {
             },
         );
         let start = w.pups[0].clone();
-        for what in Freight::ALL {
+        for what in Freight::all(YOURS) {
             for (from, to) in [(0, 1), (1, 0), (1, 2), (2, 1), (2, 0), (0, 2)] {
                 for k in 0..8 {
                     w.pups[0] = Pup {

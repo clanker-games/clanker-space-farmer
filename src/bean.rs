@@ -245,12 +245,12 @@ impl World {
     pub(crate) fn feed_all(&mut self, events: &mut Vec<Event>) -> u32 {
         let from = self.farmer.pos + vec2(0.0, -40.0);
         let mut all = 0;
-        for crop in self.crops() {
-            let had = self.farmer.basket[crop.index()];
+        for crop in self.crops().iter().copied() {
+            let had = self.farmer.basket[crop];
             let n = had.min(self.bean_lacks()[crop as usize]);
             if n > 0 {
-                self.farmer.odds.shift(crop.index(), n, had);
-                self.farmer.basket[crop.index()] -= n;
+                self.farmer.odds.shift(crop as usize, n, had);
+                self.farmer.basket[crop] -= n;
                 self.bean.given[crop as usize] += n;
                 self.fly(crop, from, Fly::Bean, n);
                 all += n;

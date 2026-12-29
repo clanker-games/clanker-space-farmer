@@ -4,6 +4,7 @@
 //! A room is laid out in its own pixels, as large as the farm's, from the top left of its wall.
 //! `room_art.rs` draws it half as large again.
 
+use crate::crops::Crops;
 use crate::decor::Placed;
 use crate::farm::{Chore, Facing, Stuck};
 use crate::folk_art::Who;
@@ -326,12 +327,15 @@ impl World {
         let short = |price: u32| (self.town.cogs < price).then_some(Stuck::Cogs(price));
         match house {
             House::Pies => {
-                let enough = self.farmer.basket.iter().all(|&n| n >= k.pie_crops);
+                let enough = self
+                    .pair()
+                    .iter()
+                    .all(|&crop| self.farmer.basket[crop] >= k.pie_crops);
                 (!enough).then_some(Stuck::NoFilling)
             }
             House::Tools => (self.town.pan_wait > 0.0).then_some(Stuck::NoPan),
             House::Post => {
-                let load = self.farmer.carries() + self.crates.iter().flatten().sum::<u32>();
+                let load = self.farmer.carries() + self.crates.iter().map(Crops::sum).sum::<u32>();
                 if load == 0 {
                     Some(Stuck::NothingToSend)
                 } else {
@@ -360,13 +364,13 @@ impl World {
         match house {
             House::Pies => {
                 let flavor = self.filling();
-                for crop in 0..2 {
+                for crop in self.pair() {
                     let n = self.tuning.pie_crops;
+                    let k = Some(crop as usize);
                     // the oddest go in, since that is what they are saved for
-                    let odd =
-                        flavor.map_or(0, |q| self.farmer.odds.take(Some(q), Some(crop), n)[crop]);
+                    let odd = flavor.map_or(0, |q| self.farmer.odds.take(Some(q), k, n)[crop]);
                     let had = self.farmer.basket[crop] - odd;
-                    self.farmer.odds.shift(crop, n - odd, had);
+                    self.farmer.odds.shift(crop as usize, n - odd, had);
                     self.farmer.basket[crop] -= n;
                 }
                 self.town.flavor = flavor;
@@ -391,11 +395,9 @@ impl World {
                 let mut load = std::mem::take(&mut self.farmer.basket);
                 self.crate_odds = Default::default();
                 for stock in &mut self.crates {
-                    for (all, n) in load.iter_mut().zip(std::mem::take(stock)) {
-                        *all += n;
-                    }
+                    load.add(std::mem::take(stock));
                 }
-                let n = load[0] + load[1];
+                let n = load.sum();
                 self.deliver(
                     load,
                     true,

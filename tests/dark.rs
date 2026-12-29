@@ -493,9 +493,9 @@ fn robots_farm_by_lamplight() {
             for r in &mut world.robots {
                 r.order.field = 3;
             }
-            let was: u32 = world.cargo.iter().sum();
+            let was: u32 = world.cargo.sum();
             hold(&mut world, Input::NONE, 60 * 60 * 5);
-            world.cargo.iter().sum::<u32>() - was
+            world.cargo.sum() - was
         })
     };
     let (with, without) = (brings("dark", true), brings("dark", false));

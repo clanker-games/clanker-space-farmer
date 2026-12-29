@@ -152,7 +152,7 @@ fn the_farm_goes_on_behind_a_shut_door() {
     };
     let (with, without) = (run(true), run(false));
     assert_eq!(with, without);
-    assert!(with.0[0] + with.0[1] > 41 + 33, "nothing was brought");
+    assert!(with.0.sum() > 41 + 33, "nothing was brought");
 }
 
 #[test]
@@ -215,13 +215,13 @@ fn at_home_they_walk_the_way_they_face() {
 #[test]
 fn a_pie_takes_crops_and_makes_quick_gloves() {
     let mut world = beside(House::Pies);
-    world.farmer.basket = [1, 5];
+    world.farmer.basket = Crops::pair(world.planet, [1, 5]);
     enter(&mut world, House::Pies);
     assert_eq!(stuck(&mut world), Stuck::NoFilling);
-    world.farmer.basket = [3, 5];
+    world.farmer.basket = Crops::pair(world.planet, [3, 5]);
     let events = work(&mut world);
     assert!(events.contains(&Event::Baked));
-    assert_eq!(world.farmer.basket, [1, 3]);
+    assert_eq!(world.farmer.basket.of(world.planet), [1, 3]);
     press(&mut world, B);
     // how many tiles a held button plants in five seconds
     let planted = |warm: f32| {
@@ -290,16 +290,19 @@ fn a_pan_is_mended_for_cogs_and_the_next_takes_a_while() {
 #[test]
 fn the_mail_takes_every_crop_to_the_rocket() {
     let mut world = beside(House::Post);
-    world.farmer.basket = [2, 3];
+    world.farmer.basket = Crops::pair(world.planet, [2, 3]);
     enter(&mut world, House::Post);
     assert_eq!(stuck(&mut world), Stuck::Cogs(1));
     world.town.cogs = 1;
     let (cargo, crates) = (world.cargo, world.crates);
     let events = work(&mut world);
-    let sent = 5 + crates.iter().flatten().sum::<u32>();
+    let sent = 5 + crates.iter().map(Crops::sum).sum::<u32>();
     assert!(events.contains(&Event::Sent { n: sent }), "{events:?}");
-    assert_eq!(world.cargo[0] + world.cargo[1], cargo[0] + cargo[1] + sent);
-    assert_eq!((world.farmer.basket, world.crates), ([0; 2], [[0; 2]; 2]));
+    assert_eq!(world.cargo.sum(), cargo.sum() + sent);
+    assert_eq!(
+        (world.farmer.basket, world.crates),
+        (Crops::NONE, [Crops::NONE; 2])
+    );
     assert_eq!(world.town.cogs, 0);
     assert_eq!(stuck(&mut world), Stuck::NothingToSend);
 }
@@ -383,21 +386,21 @@ fn the_stall_trades_what_its_rows_say() {
             continue;
         }
         // too little of anything
-        world.farmer.basket = [0, 0];
+        world.farmer.basket = Crops::pair(world.planet, [0, 0]);
         world.town.cogs = 0;
         assert!(press(&mut world, A).contains(&Event::Refused), "{deal:?}");
         let (give, get) = world.terms(deal);
-        world.farmer.basket = give.crops;
+        world.farmer.basket = Crops::pair(world.planet, give.crops);
         world.town.cogs = give.cogs;
         assert!(press(&mut world, A).contains(&Event::Traded { deal }));
         assert_eq!(
-            (world.farmer.basket, world.town.cogs),
+            (world.farmer.basket.of(world.planet), world.town.cogs),
             (get.crops, get.cogs)
         );
         press(&mut world, DOWN);
     }
     // a full basket has no room for a crate of them
-    world.farmer.basket = [4, 4];
+    world.farmer.basket = Crops::pair(world.planet, [4, 4]);
     world.town.cogs = 50;
     assert!(!world.can_trade(Deal::Crate));
     press(&mut world, B);
@@ -515,7 +518,7 @@ fn every_job_can_be_done() {
                     events.extend(press(&mut world, A));
                 }
                 OddJob::Trade => {
-                    world.farmer.basket = [4, 0];
+                    world.farmer.basket = Crops::pair(world.planet, [4, 0]);
                     world.farmer.pos = STALL + vec2(0.0, 10.0);
                     press(&mut world, A);
                     hold(&mut world, Input::NONE, 10);
@@ -534,12 +537,12 @@ fn every_job_can_be_done() {
                 OddJob::Pick => {
                     world.tiles[0].plant(Crop::Melon);
                     world.tiles[0].stage = RIPE;
-                    world.farmer.basket = [0, 0];
+                    world.farmer.basket = Crops::pair(world.planet, [0, 0]);
                     world.farmer.pos = world.map().tile_at(0) + vec2(0.0, 6.0);
                     events.extend(press(&mut world, A));
                 }
                 OddJob::Load => {
-                    world.farmer.basket = [4, 4];
+                    world.farmer.basket = Crops::pair(world.planet, [4, 4]);
                     world.farmer.pos = HOPPER + vec2(20.0, 24.0);
                     events.extend(press(&mut world, A));
                 }

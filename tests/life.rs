@@ -343,7 +343,7 @@ fn a_present_is_given_at_the_end_of_a_talk() {
     let mut world = alone("robots");
     world.town.life.pocket[Find::Button as usize] = 2;
     world.town.life.pocket[Find::Sock as usize] = 1;
-    world.farmer.basket = [0, 0];
+    world.farmer.basket = Crops::pair(world.planet, [0, 0]);
     greet(&mut world, Who::Gasket);
     for _ in 0..400 {
         if world.could_give() {

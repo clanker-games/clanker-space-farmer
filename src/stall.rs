@@ -175,7 +175,9 @@ impl World {
             return self.stored(self.longed_for()) >= self.tuning.stall_far[0];
         }
         let (give, get) = self.terms(deal);
-        let has = (0..2).all(|i| self.farmer.basket[i] >= give.crops[i]);
+        let has = (self.farmer.basket.of(self.planet).iter())
+            .zip(give.crops)
+            .all(|(&n, takes)| n >= takes);
         let after = self.farmer.carries() + get.crops[0] + get.crops[1];
         has && self.town.cogs >= give.cogs
             && after <= self.basket_room() + give.crops[0] + give.crops[1]
@@ -192,18 +194,19 @@ impl World {
             give.crops = self
                 .farmer
                 .odds
-                .take(quirk, None, self.tuning.stall_quirky[0]);
+                .take(quirk, None, self.tuning.stall_quirky[0])
+                .of(self.planet);
         }
         if deal == Deal::Far {
             self.store[self.longed_for() as usize] -= self.tuning.stall_far[0];
         }
-        for i in 0..2 {
+        for (i, crop) in self.pair().into_iter().enumerate() {
             // the plain ones go over the counter first
             if deal != Deal::Quirky {
-                let had = self.farmer.basket[i];
-                self.farmer.odds.shift(i, give.crops[i], had);
+                let had = self.farmer.basket[crop];
+                self.farmer.odds.shift(crop as usize, give.crops[i], had);
             }
-            self.farmer.basket[i] = self.farmer.basket[i] - give.crops[i] + get.crops[i];
+            self.farmer.basket[crop] = self.farmer.basket[crop] - give.crops[i] + get.crops[i];
         }
         self.town.cogs = self.town.cogs - give.cogs + get.cogs;
         self.town.rang = 0.0;
@@ -311,7 +314,7 @@ fn pile(p: &mut Pen, x: f32, y: f32, load: &Load, crops: [crate::Crop; 2], color
 pub fn draw(w: &World, d: &mut DrawList) {
     let t = (w.clock / 5) as f32 / 12.0;
     let mut p = Pen::new(d, t);
-    let crops = w.crops();
+    let crops = w.pair();
     p.tag("stall", 0);
     for x in [CARD.x + 16.0, 1090.0] {
         p.path(&[vec2(x, 760.0), vec2(x, 60.0)], 34.0, INK);
@@ -428,7 +431,11 @@ pub fn draw(w: &World, d: &mut DrawList) {
                 "Too few cogs"
             } else if deal == Deal::Far {
                 "Not flown in"
-            } else if deal == Deal::Quirky || (0..2).any(|k| w.farmer.basket[k] < give.crops[k]) {
+            } else if deal == Deal::Quirky
+                || (w.farmer.basket.of(w.planet).iter())
+                    .zip(give.crops)
+                    .any(|(&n, takes)| n < takes)
+            {
                 "Too few"
             } else {
                 "No room"
@@ -467,7 +474,7 @@ pub fn draw(w: &World, d: &mut DrawList) {
             y + 18.0,
             20.0,
             INK,
-            &w.farmer.basket[i].to_string(),
+            &w.farmer.basket[crops[i]].to_string(),
         ) + 16.0;
     }
     purse(

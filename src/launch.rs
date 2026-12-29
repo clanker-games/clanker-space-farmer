@@ -149,7 +149,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
                 burn: 1.0,
                 ready: true,
                 tall: 1.05,
-                aboard: Some(world.crops()[0]),
+                aboard: Some(world.pair()[0]),
                 ..Rocket::STILL
             };
             crate::place_art::rocket(p, &state)

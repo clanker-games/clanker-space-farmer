@@ -151,11 +151,11 @@ fn what_stands_on_a_farm_that_is_left_stays() {
             hold(&mut world, Input::NONE, 60 * 20);
             // nothing on its way: what a robot carries goes into a crate for the flight
             for r in &mut world.robots {
-                (r.load, r.odds) = ([0, 0], Odds::default());
+                (r.load, r.odds) = (Crops::NONE, Odds::default());
             }
             map_open(&mut world);
             for r in &mut world.robots {
-                (r.load, r.odds) = ([0, 0], Odds::default());
+                (r.load, r.odds) = (Crops::NONE, Odds::default());
             }
             let was = farm(&world);
             let grew = world.tiles.iter().filter(|t| t.crop.is_some()).count();
@@ -321,7 +321,7 @@ fn a_look_at_the_map_changes_nothing() {
     fly(&mut world, 1);
     fly(&mut world, 0);
     hold(&mut world, Input::NONE, 60);
-    world.farmer.basket = [0, 0];
+    world.farmer.basket = Crops::pair(world.planet, [0, 0]);
     map_open(&mut world);
     let (was, store) = (farm(&world), world.store);
     hold(&mut world, B, 1);
@@ -399,13 +399,13 @@ fn a_save_from_fewer_planets_loads() {
         world.check_invariants().unwrap();
         let old: std::collections::BTreeMap<String, Save> = saved(text).read().unwrap();
         let cargo: [u32; 2] = old["cargo"].read().unwrap();
-        assert_eq!(world.cargo, cargo, "{name}");
+        assert_eq!(world.cargo.of(world.planet), cargo, "{name}");
         // what lies in the rocket can be sent on
         if let Some(store) = old.get("store") {
             let store: Vec<u32> = store.read().unwrap();
             assert_eq!(world.store[..store.len()], store, "{name}");
         } else {
-            for crop in world.crops() {
+            for crop in world.pair() {
                 assert!(world.stored(crop) <= cargo[crop.index()], "{name}");
             }
         }
@@ -606,12 +606,12 @@ fn the_crops_of_the_main_planet_have_ways_of_their_own() {
     }
     world.tiles[0].plant(Crop::Stalk);
     world.tiles[0].stage = RIPE;
-    world.farmer.basket = [0, 0];
+    world.farmer.basket = Crops::pair(world.planet, [0, 0]);
     world.farmer.pos = world.map().tile_at(0) + vec2(0.0, 6.0);
     world.farmer.busy = 0.0;
     hold(&mut world, Input::NONE, 1);
     press(&mut world, A);
-    assert_eq!(world.farmer.basket, [2, 0]);
+    assert_eq!(world.farmer.basket.of(world.planet), [2, 0]);
 }
 
 /// The market pays for what was flown in, out of the store by the rocket.

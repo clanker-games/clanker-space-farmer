@@ -88,8 +88,8 @@ impl World {
 
     /// How many crops would go into it at one press.
     fn there_for_it(&self, crop: Crop) -> u32 {
-        let basket = if crop.planet() == self.planet as usize {
-            self.farmer.basket[crop.index()]
+        let basket = if crop.grows_on(self.planet) {
+            self.farmer.basket[crop]
         } else {
             0
         };

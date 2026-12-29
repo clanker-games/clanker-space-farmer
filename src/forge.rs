@@ -505,9 +505,7 @@ impl World {
             self.forge.chips.spare[chip as usize] += u32::from(r.has_chip(chip));
         }
         let c = self.crate_at(r.pos);
-        for (there, n) in self.crates[c].iter_mut().zip(r.load) {
-            *there += n;
-        }
+        self.crates[c].add(r.load);
         self.crate_odds[c].join(r.odds);
         for other in &mut self.robots {
             other.mate = other.mate.filter(|&mate| mate != id);

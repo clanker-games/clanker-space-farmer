@@ -83,7 +83,7 @@ fn with(words: &str, floor: u32, seed: u64) -> World {
         let make = r.made.as_mut().unwrap();
         (make.body, make.mover) = (body, mover);
         r.kind = kind;
-        r.load = [0, 0];
+        r.load = Crops::NONE;
         let ways = Ways::first(kind, make);
         r.wear = (seed - 1) as f32 * 0.06;
         r.ways = Some(Ways { stand, ..ways });
@@ -618,8 +618,8 @@ fn the_rocket_leaves_nobody_behind() {
         world.rings(&mut Vec::new());
         hold(&mut world, Input::NONE, after);
         let full = [world.goal(); 2];
-        world.by_hand += full.iter().sum::<u32>() - world.cargo.iter().sum::<u32>();
-        world.cargo = full;
+        world.by_hand += full.iter().sum::<u32>() - world.cargo.sum();
+        world.cargo = Crops::pair(world.planet, full);
         world.farmer.pos = DOOR + vec2(0.0, 20.0);
         let mut events = Vec::new();
         for k in 0..MINUTE {

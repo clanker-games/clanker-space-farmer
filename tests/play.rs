@@ -258,9 +258,9 @@ fn alone_at(start: &str, orders: [Order; 4], minutes: u32) -> [u32; 2] {
             ..Tuning::default()
         },
     );
-    world.cargo = [0, 0];
+    world.cargo = Crops::pair(world.planet, [0, 0]);
     (world.by_hand, world.by_robots) = (0, 0);
-    world.crates = [[0; 2]; 2];
+    world.crates = [Crops::NONE; 2];
     for (robot, order) in world.robots.iter_mut().zip(orders) {
         robot.order = order;
     }
@@ -276,7 +276,7 @@ fn alone_at(start: &str, orders: [Order; 4], minutes: u32) -> [u32; 2] {
         world.by_robots as f32 / minutes as f32,
         world.crates
     );
-    world.cargo
+    world.cargo.of(world.planet)
 }
 
 /// The rocket is as full as its scarcer crop. On the second planet vines grow back and roots do

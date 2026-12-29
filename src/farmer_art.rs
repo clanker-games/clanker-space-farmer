@@ -1,6 +1,7 @@
 //! The farmer: a white space suit under denim overalls, a straw hat on a glass helmet.
 
-use crate::crop_art::{Crop, picked};
+use crate::crop_art::picked;
+use crate::crops::Crops;
 use crate::pen::{pal::*, *};
 use engine::prelude::*;
 use std::f32::consts::PI;
@@ -82,9 +83,8 @@ pub struct Farmer {
     /// The cloth of the overalls, and its shaded side.
     pub overalls: (Color, Color),
     /// The crops overhead.
-    pub basket: [u32; 2],
+    pub basket: Crops,
     /// Which crops those are.
-    pub crops: [Crop; 2],
     pub big_basket: bool,
 }
 
@@ -103,8 +103,7 @@ impl Farmer {
         big_can: false,
         ribbon: false,
         overalls: (DENIM, DENIM_S),
-        basket: [0, 0],
-        crops: Crop::PAIRS[0],
+        basket: Crops::NONE,
         big_basket: false,
     };
 }
@@ -443,7 +442,7 @@ fn figure(p: &mut Pen, f: &Farmer) {
     let rock = wobble(f.still / 0.55, 2.0) * (1.0 - a);
     // nothing to do for a while: a look round, a tug at the hat, a tapping foot
     let bored = (f.idle - 3.0).max(0.0) % 9.0;
-    let bored = if f.idle < 3.0 || f.act != Act::None || f.basket != [0, 0] {
+    let bored = if f.idle < 3.0 || f.act != Act::None || !f.basket.is_none() {
         -1.0
     } else {
         bored
@@ -570,7 +569,7 @@ fn figure(p: &mut Pen, f: &Farmer) {
         let tap = if i == 1 { tap } else { 0.0 };
         shoe(p, fx, fy, side, !back, roll - tap * 0.4);
     };
-    let overhead = f.basket != [0, 0];
+    let overhead = !f.basket.is_none();
     // a hand is ahead when the other side's foot is, and back when that one is: the foot is
     // farthest ahead at phase 0, and farthest back at the end of its stance
     let beat = ph - (stance - 0.5) * PI;
@@ -1153,7 +1152,7 @@ fn wrench(p: &mut Pen, x: f32, y: f32, turn: f32, side: bool, u: f32) {
 
 /// The basket overhead: it lags the walk, and its crops hop in it.
 fn basket(p: &mut Pen, f: &Farmer, bob: f32, x: f32, nod: f32, rock: f32, has: f32) {
-    let n = f.basket[0] + f.basket[1];
+    let n = f.basket.sum();
     let a = f.moving;
     let (mut px, mut py, mut turn) = (
         x + rock * 7.0,
@@ -1179,11 +1178,13 @@ fn basket(p: &mut Pen, f: &Farmer, bob: f32, x: f32, nod: f32, rock: f32, has: f
     }
     p.at(px, py, turn, 1.0, 1.0, |p| {
         for i in 0..n.min(5) {
-            let crop = if i < (f.basket[0] * 5).div_ceil(n).min(f.basket[0]) {
-                f.crops[0]
-            } else {
-                f.crops[1]
-            };
+            // as many of each as its share of the basket
+            let mut upto = 0;
+            let shown = f.basket.iter().find(|&(_, had)| {
+                upto += had;
+                i < (upto * 5).div_ceil(n).min(upto)
+            });
+            let Some((crop, _)) = shown else { continue };
             // each hops on its own beat
             let hop = trig::sin(f.phase * 2.0 - 1.2 - i as f32 * 0.7).max(0.0) * 3.0 * a
                 + (rock * 6.0).max(0.0);

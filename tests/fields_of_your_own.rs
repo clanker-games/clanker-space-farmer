@@ -178,7 +178,7 @@ fn empty_soil_is_raked_to_grass_and_its_place_is_used_again() {
     let mut world = at("yard");
     plow(&mut world, (28, 15), 6);
     let first = world.first_own();
-    let crop = world.crops()[0];
+    let crop = world.pair()[0];
     world.tiles[first + 3].plant(crop);
     over(&mut world, (28, 15));
     let events = hold(&mut world, RIGHT.holding(TURN), 100);
@@ -248,7 +248,7 @@ fn what_stands_there_stays() {
 #[test]
 fn robots_work_a_field_by_its_flag() {
     let mut world = at("yard");
-    world.farmer.seed = world.crops()[0];
+    world.farmer.seed = world.pair()[0];
     plow(&mut world, (28, 14), 8);
     hold(
         &mut world,
@@ -356,7 +356,7 @@ fn one_tap_waters_a_whole_field() {
     plow(&mut world, (2, 11), 4);
     assert_eq!(world.tap_ids().len(), before + 2);
     let tap = before as u8;
-    let crop = world.crops()[0];
+    let crop = world.pair()[0];
     for tile in world.tiles_of(OWN).collect::<Vec<_>>() {
         world.tiles[tile].plant(crop);
         world.tiles[tile].wet = 0.0;
@@ -458,10 +458,7 @@ fn a_save_keeps_every_field() {
         let came = world.away[0].came_in();
         hold(&mut world, Input::NONE, 60 * 60);
         let more = world.away[0].came_in();
-        assert!(
-            more[0] + more[1] > came[0] + came[1] + 10,
-            "{start}: {came:?} {more:?}"
-        );
+        assert!(more.sum() > came.sum() + 10, "{start}: {came:?} {more:?}");
         fly(&mut world, at(start).planet);
         assert_eq!(world.plots, plots);
     }
@@ -507,6 +504,11 @@ fn holds(name: &str, old: &Value, new: &Value) {
                     .unwrap_or_else(|| panic!("{name}.{key} is gone"));
                 holds(&format!("{name}.{key}"), old, new);
             }
+        }
+        // it kept two numbers where there is one for every crop by now
+        (Value::Array(old), Value::Array(new)) if old.len() == 2 && new.len() == CROPS => {
+            let sum = |all: &[Value]| all.iter().map(|n| n.as_u64().unwrap()).sum::<u64>();
+            assert_eq!(sum(old), sum(new), "{name}");
         }
         (Value::Array(old), Value::Array(new)) => {
             assert_eq!(old.len(), new.len(), "{name}");

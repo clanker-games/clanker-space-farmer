@@ -69,7 +69,7 @@ fn little_rocket(w: &World, p: &mut Pen, at: Vec2, turn: f32, k: f32) {
                 burn: 1.0,
                 ready: true,
                 tall: 1.05,
-                aboard: Some(w.crops()[0]),
+                aboard: Some(w.pair()[0]),
                 ..Rocket::STILL
             },
         )
@@ -171,7 +171,7 @@ fn fares(w: &World, p: &mut Pen, left: &crate::Left, at: Vec2) {
     if how == Fares::Alone {
         return;
     }
-    let came: u32 = left.came_in().iter().sum();
+    let came: u32 = left.came_in().sum();
     let words = match how {
         Fares::Works => format!("+{came}"),
         _ => how.says().to_string(),

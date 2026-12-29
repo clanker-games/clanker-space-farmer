@@ -1,6 +1,7 @@
 //! The soil, and the farmer's own hands.
 
 use crate::crop_art::{Crop, RIPE};
+use crate::crops::Crops;
 use crate::farmer_art::{Act, View};
 use crate::folk_art::Who;
 use crate::lab::{Odds, Quirk, Quirks, SILENT};
@@ -136,7 +137,7 @@ pub struct Farmer {
     /// The can in hand is the big one.
     pub big_can: bool,
     pub big_basket: bool,
-    pub basket: [u32; 2],
+    pub basket: Crops,
     /// Which of them are quirky.
     pub odds: Odds,
     /// Seconds left of the chore in hand.
@@ -147,7 +148,7 @@ pub struct Farmer {
     /// For the eye alone, as `looks.rs` says: the chore last begun and the seconds since, the
     /// seconds with nothing to do, and since the walk last stopped or turned round.
     pub act: Act,
-    pub tipped: [u32; 2],
+    pub tipped: Crops,
     pub spent: f32,
     pub idle: f32,
     pub still: f32,
@@ -167,13 +168,13 @@ impl Farmer {
             can,
             big_can: false,
             big_basket: false,
-            basket: [0, 0],
+            basket: Crops::NONE,
             odds: Odds::default(),
             busy: 0.0,
             wave: 0.0,
             driving: false,
             act: Act::None,
-            tipped: [0, 0],
+            tipped: Crops::NONE,
             spent: LONG,
             idle: 0.0,
             still: LONG,
@@ -181,7 +182,7 @@ impl Farmer {
         }
     }
     pub fn carries(&self) -> u32 {
-        self.basket[0] + self.basket[1]
+        self.basket.sum()
     }
 
     /// The legs of one step of a walk, at `speed` and so many times as quick as at first:
@@ -455,7 +456,7 @@ impl World {
             };
         }
         for (c, &at) in self.map().crates.iter().enumerate() {
-            let stock: u32 = self.crates[c].iter().sum();
+            let stock: u32 = self.crates[c].sum();
             if far(at) < 48.0 && (f.carries() > 0 || stock > 0) {
                 if f.carries() == 0 {
                     return Ok(Chore::Take(c as u32));
@@ -693,19 +694,19 @@ impl World {
     }
 
     /// Crops into the rocket.
-    pub fn deliver(&mut self, load: [u32; 2], by_hand: bool, from: Vec2, events: &mut Vec<Event>) {
+    pub fn deliver(&mut self, load: Crops, by_hand: bool, from: Vec2, events: &mut Vec<Event>) {
         if self.afar {
             return self.deliver_afar(load, events);
         }
-        for crop in self.crops() {
-            let n = load[crop.index()];
+        for crop in self.crops().iter().copied() {
+            let n = load[crop];
             if n > 0 {
-                self.cargo[crop.index()] += n;
+                self.cargo[crop] += n;
                 self.store[crop as usize] += n;
                 self.fly(crop, from, Fly::Rocket, n);
             }
         }
-        let n = load[0] + load[1];
+        let n = load.sum();
         if by_hand {
             self.by_hand += n;
         } else {
@@ -715,17 +716,17 @@ impl World {
         events.push(Event::Delivered { n, by_hand });
         // four in all come with the rocket, wherever they work by now
         while let Some(&at) = self.tuning.wakes.get(self.woken())
-            && self.cargo[0] + self.cargo[1] >= at
+            && self.cargo.sum() >= at
         {
             let kind = crate::robot_art::Kind::WOKEN[self.woken()];
             self.wake(kind);
             events.push(Event::Woke { kind });
         }
-        if !self.lab.open && self.cargo[0] + self.cargo[1] >= self.tuning.lab_at {
+        if !self.lab.open && self.cargo.sum() >= self.tuning.lab_at {
             self.open_lab();
             events.push(Event::LabOpened);
         }
-        if !self.forge.open && self.cargo[0] + self.cargo[1] >= self.tuning.bench_at {
+        if !self.forge.open && self.cargo.sum() >= self.tuning.bench_at {
             self.open_forge();
             events.push(Event::ForgeOpened);
         }
@@ -733,20 +734,20 @@ impl World {
             self.open_chips();
             events.push(Event::ChipsCame);
         }
-        if !self.farmer.big_can && self.cargo[0] + self.cargo[1] >= self.tuning.big_can_at {
+        if !self.farmer.big_can && self.cargo.sum() >= self.tuning.big_can_at {
             self.give_big_can();
             self.stars(self.farmer.pos + vec2(0.0, -44.0), 7, 0.0);
             events.push(Event::BigCan);
         }
         if self.planet > 0
             && !self.farmer.big_basket
-            && self.cargo[0] + self.cargo[1] >= self.tuning.big_basket_at
+            && self.cargo.sum() >= self.tuning.big_basket_at
         {
             self.farmer.big_basket = true;
             self.stars(self.farmer.pos + vec2(0.0, -44.0), 7, 0.0);
             events.push(Event::BigBasket);
         }
-        if !self.knows_then && self.cargo[0] + self.cargo[1] >= self.tuning.then_at {
+        if !self.knows_then && self.cargo.sum() >= self.tuning.then_at {
             self.learn_then();
             for r in &mut self.robots {
                 r.glad = 0.0;
@@ -892,8 +893,8 @@ impl World {
             Chore::Pick(i) => {
                 if let Some((crop, n, quirks)) = self.reap(i as usize) {
                     let n = n.min(self.basket_room() - self.farmer.carries());
-                    self.farmer.basket[crop.index()] += n;
-                    self.farmer.odds.add(crop.index(), quirks, n);
+                    self.farmer.basket[crop] += n;
+                    self.farmer.odds.add(crop as usize, quirks, n);
                     let at = self.tile_at(i as usize);
                     self.pull(crop, quirks, at);
                     events.push(Event::Picked {
@@ -962,17 +963,15 @@ impl World {
             }
             Chore::Drop(c) => {
                 let c = c as usize;
-                let mut room = self
-                    .crate_room()
-                    .saturating_sub(self.crates[c].iter().sum());
-                for crop in self.crops() {
-                    let had = self.farmer.basket[crop.index()];
+                let mut room = self.crate_room().saturating_sub(self.crates[c].sum());
+                for crop in self.crops().iter().copied() {
+                    let had = self.farmer.basket[crop];
                     let n = had.min(room);
                     room -= n;
-                    let odds = self.farmer.odds.shift(crop.index(), n, had);
+                    let odds = self.farmer.odds.shift(crop as usize, n, had);
                     self.crate_odds[c].join(odds);
-                    self.farmer.basket[crop.index()] -= n;
-                    self.crates[c][crop.index()] += n;
+                    self.farmer.basket[crop] -= n;
+                    self.crates[c][crop] += n;
                     if n > 0 {
                         self.fly(crop, from + vec2(0.0, -100.0), Fly::Crate(c as u32), n);
                         self.thuds[c] = -0.4;
@@ -986,14 +985,14 @@ impl World {
             Chore::Take(c) => {
                 let c = c as usize;
                 let mut room = self.basket_room();
-                for crop in self.crops() {
-                    let had = self.crates[c][crop.index()];
+                for crop in self.crops().iter().copied() {
+                    let had = self.crates[c][crop];
                     let n = had.min(room);
                     room -= n;
-                    let odds = self.crate_odds[c].shift(crop.index(), n, had);
+                    let odds = self.crate_odds[c].shift(crop as usize, n, had);
                     self.farmer.odds.join(odds);
-                    self.crates[c][crop.index()] -= n;
-                    self.farmer.basket[crop.index()] += n;
+                    self.crates[c][crop] -= n;
+                    self.farmer.basket[crop] += n;
                     if n > 0 {
                         self.fly(crop, self.map().crates[c], Fly::Farmer, n);
                         self.thuds[c] = 0.0;
