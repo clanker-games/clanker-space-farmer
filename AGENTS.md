@@ -166,6 +166,7 @@ A game on Clanker Engine, a 2D engine in Rust made for AI agents: everything is 
 - Keep tool output short by default, because it lands in an agent's context. Write full dumps to files.
 - `cargo test` and `cargo lint` both pass when the work is done.
 - Stage files by name and never throw away changes that are not yours: another session may be working here. `.claude/settings.json` denies the commands that would, `git add -A` and `git reset --hard` among them, and the reads of the owner's sign-in tokens.
+- The game is in testing (A223 of the engine): only the players the owner let in have it, and everyone else sees `No release yet`. A build for them is a tag `v0.1-test.N`, with no `cargo ship notes`, which the engine's `cargo admin test "Space Farmer" v0.1-test.N` then gives to them. Never push a tag `v0.1` unless the owner says the game is out: that is a release for everyone. "Test builds" in the engine's guide has the rest.
 - A change a player would notice adds its line under `# Next` in `NOTES.md`, in the player's words, in the commit that makes it. Before a release is tagged, `cargo ship notes TAG` makes the draft that tag's notes: commit it, then tag.
 
 ## Environment
