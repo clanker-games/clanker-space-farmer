@@ -5,6 +5,7 @@
 use crate::view::VIEW;
 use engine::prelude::*;
 use std::f32::consts::{PI, TAU};
+use std::sync::LazyLock;
 
 pub mod pal {
     use engine::prelude::Color;
@@ -93,14 +94,55 @@ fn corners(r: f32) -> usize {
     ((r.max(0.0).sqrt() * 5.0) as usize).clamp(8, 40)
 }
 
+/// The most points a circle of [`circle`]'s has.
+const ROUND: usize = 40;
+
+/// The points of a circle of radius 1 in `n` steps, the sine and the cosine of each, worked
+/// out once for all of them: a frame draws thousands of circles.
+fn circle(n: usize) -> &'static [(f32, f32)] {
+    static ALL: LazyLock<Vec<Vec<(f32, f32)>>> = LazyLock::new(|| {
+        (0..=ROUND)
+            .map(|n| {
+                (0..n)
+                    .map(|i| trig::sin_cos(i as f32 * TAU / n as f32))
+                    .collect()
+            })
+            .collect()
+    });
+    &ALL[n]
+}
+
+/// The same for the four corners of a rounded rectangle, each a quarter in `n` steps, at most
+/// a quarter of [`ROUND`].
+fn quarters(n: usize) -> &'static [(f32, f32)] {
+    static ALL: LazyLock<Vec<Vec<(f32, f32)>>> = LazyLock::new(|| {
+        (0..=ROUND / 4)
+            .map(|n| {
+                (0..4)
+                    .flat_map(|q| (0..=n).map(move |i| (q, i)))
+                    .map(|(q, i)| trig::sin_cos((q as f32 + i as f32 / n as f32) * PI / 2.0))
+                    .collect()
+            })
+            .collect()
+    });
+    &ALL[n]
+}
+
 pub fn ell_n(x: f32, y: f32, rx: f32, ry: f32, rot: f32, n: usize) -> Out {
-    let (s, c) = trig::sin_cos(rot);
+    let (s, c) = if rot == 0.0 {
+        (0.0, 1.0)
+    } else {
+        trig::sin_cos(rot)
+    };
+    let place = |&(py, px): &(f32, f32)| {
+        let (px, py) = (px * rx, py * ry);
+        vec2(x + px * c - py * s, y + px * s + py * c)
+    };
+    if n <= ROUND {
+        return circle(n).iter().map(place).collect();
+    }
     (0..n)
-        .map(|i| {
-            let (py, px) = trig::sin_cos(i as f32 * TAU / n as f32);
-            let (px, py) = (px * rx, py * ry);
-            vec2(x + px * c - py * s, y + px * s + py * c)
-        })
+        .map(|i| place(&trig::sin_cos(i as f32 * TAU / n as f32)))
         .collect()
 }
 
@@ -123,23 +165,18 @@ pub fn rr(x: f32, y: f32, w: f32, h: f32, r: f32) -> Out {
         ];
     }
     let n = (corners(r) / 4).max(2);
-    let mut out = Vec::with_capacity(4 * (n + 1));
-    for (q, (cx, cy)) in [
+    let middles = [
         (x + w - r, y + h - r),
         (x + r, y + h - r),
         (x + r, y + r),
         (x + w - r, y + r),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        for i in 0..=n {
-            let a = (q as f32 + i as f32 / n as f32) * PI / 2.0;
-            let (s, c) = trig::sin_cos(a);
-            out.push(vec2(cx + c * r, cy + s * r));
-        }
-    }
-    out
+    ];
+    (quarters(n).iter().enumerate())
+        .map(|(at, &(s, c))| {
+            let (cx, cy) = middles[at / (n + 1)];
+            vec2(cx + c * r, cy + s * r)
+        })
+        .collect()
 }
 
 pub fn poly(points: &[(f32, f32)]) -> Out {
@@ -253,23 +290,30 @@ fn ribbon(points: &[Vec2], half: f32) -> Out {
 /// The part of `p` inside `clip`, which must be convex. Both are outlines.
 pub fn clipped(p: &[Vec2], clip: &[Vec2]) -> Out {
     let turn = if area2(clip) >= 0.0 { 1.0 } else { -1.0 };
-    let mut out = p.to_vec();
+    // the outline goes from one of two lists to the other, a point or two more each time
+    let mut out = Vec::with_capacity(p.len() + 8);
+    out.extend_from_slice(p);
+    let mut from = Vec::with_capacity(p.len() + 8);
     for i in 0..clip.len() {
         if out.len() < 3 {
             return Vec::new();
         }
         let (a, b) = (clip[i], clip[(i + 1) % clip.len()]);
         let side = |q: Vec2| ((b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x)) * turn;
-        let from = std::mem::take(&mut out);
-        for j in 0..from.len() {
-            let (q, r) = (from[j], from[(j + 1) % from.len()]);
-            let (sq, sr) = (side(q), side(r));
+        std::mem::swap(&mut out, &mut from);
+        out.clear();
+        let mut q = from[0];
+        let mut sq = side(q);
+        for j in 1..=from.len() {
+            let r = if j < from.len() { from[j] } else { from[0] };
+            let sr = side(r);
             if sq >= 0.0 {
                 out.push(q);
             }
             if (sq >= 0.0) != (sr >= 0.0) {
                 out.push(q + (r - q) * (sq / (sq - sr)));
             }
+            (q, sq) = (r, sr);
         }
     }
     if out.len() < 3 { Vec::new() } else { out }
