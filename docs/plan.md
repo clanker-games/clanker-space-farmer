@@ -369,6 +369,7 @@ What it does to the pace, as the players made of code have it (see "The pace of 
 - **A price alone was a drag.** Whoever only farms has 3 to 26 cogs in a whole game, so they stood at the market to sell crops, for up to a quarter of an hour at a stretch. With cogs for crops they hardly stop: the straight player needs 73 minutes and never stands still for longer than five and a half.
 - **Going out of turn takes saving up, and is no shortcut.** The skipper has the 95 for Nightcap after 30 minutes where the curious player is off to Cushion after 21, and is done twelve minutes later than that player in the end.
 - **Robots, lamps and wheels are not much cheaper for it.** Crops bring the curious player about 200 cogs in a game, and the four planets take 140 of them. It ends with 31 robots built where it was 23, but most of that comes from the longer game, in which it does more favors.
+- The longest stretch with nothing new is 8, 7 and 14 minutes for the straight, the curious and the slow player, where it was 9, 8 and 12 with all planets open.
 - Cogs for no more crops than fill the rocket were tried too, so that a large farm would not earn more. It made the slow player wait longer and changed nothing for the curious one.
 
 The other way to read the owner's words is still there, as `planets_ask = "rocket_or_cogs"`: each rocket filled opens the next planet for nothing, and cogs open any of them without a rocket. With 40, 70, 100 and 130 cogs and nothing for crops the game is as long as it was (70, 83 and 106 minutes), and whoever skips ahead takes 80.
@@ -554,7 +555,7 @@ What did not stand out: farms of 200 plants do not fill a rocket twice as fast f
 Left as they are, for the owner to choose:
 
 - One full rocket opened all five planets, so whoever flew straight on had the skybean after a quarter of an hour. Since then they open one by one: see "Opening the planets".
-- A slow player still has stretches of about ten minutes with nothing new on Biscuit and Nightcap, and one of about twelve while the skybean grows for the last time.
+- A slow player still has stretches of about ten minutes with nothing new on Biscuit and Nightcap, and one of about fourteen while the skybean grows for the last time.
 
 ## For later
 
