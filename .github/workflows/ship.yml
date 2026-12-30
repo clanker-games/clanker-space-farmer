@@ -235,6 +235,17 @@ jobs:
             echo "the game has no NOTES.md: copy the engine's template/NOTES.md to its root" >&2
             exit 1
           fi
+          # A test build (A223), v0.7-test.1, has the draft for its notes: what
+          # is under `# Next`, given a heading of its own.
+          case "$GITHUB_REF_NAME" in
+            *-test.*)
+              awk -v head="# $GITHUB_REF_NAME · $(date -u +%F)" '
+                { print }
+                /^# Next/ && !done { print ""; print head; done = 1 }
+              ' game/NOTES.md > notes.new
+              mv notes.new game/NOTES.md
+              ;;
+          esac
           cp game/NOTES.md dist/NOTES.md
           awk -v tag="$GITHUB_REF_NAME" '
             /^# / { on = ($2 == tag); next }
@@ -260,7 +271,13 @@ jobs:
           if [ -f dist/achievements.json ]; then
             words=dist/achievements.json
           fi
-          gh release create "$GITHUB_REF_NAME" dist/*.zip dist/release.json dist/NOTES.md $words \
+          # A test build is a pre-release, which `releases/latest` passes over:
+          # the launcher offers it to those with a pass and the page to no one.
+          test=""
+          case "$GITHUB_REF_NAME" in
+            *-test.*) test=--prerelease ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" dist/*.zip dist/release.json dist/NOTES.md $words $test \
             --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes-file tag-notes.md
 
   # The Mac's zip, added to the release `release` made, and its line added to
