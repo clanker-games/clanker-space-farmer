@@ -63,6 +63,7 @@ mod looks;
 mod mark_art;
 mod mender;
 mod mender_art;
+mod menu;
 mod moth;
 mod moth_art;
 mod moths;
@@ -155,6 +156,7 @@ pub use life::{
     Where, evenings::CUSHION, evenings::UNVEILED, rounds::MAILBOX, rounds::SECRET,
 };
 pub use mender::{Fix, Knack, Pans, TRAYS, Tray};
+pub use menu::Packet;
 pub use moths::Moth;
 pub use opens::{PlanetsAsk, SPRINGS, Shut};
 pub use orders::{Blank, Mend, Order, Rule, Then, Trade, What, When};
@@ -2009,6 +2011,7 @@ const ENGINE: (f32, f32) = (0.3, 0.5);
 impl Game for World {
     const NAME: &'static str = "space-farmer";
     const TITLE: &'static str = "Space Farmer";
+    const MENU: MenuLook = menu::LOOK;
     const ICON: Option<&'static [u8]> = Some(include_bytes!("../icon.png"));
     const ASSETS: &'static [AssetFile<'static>] = &[
         AssetFile {
@@ -2274,6 +2277,10 @@ impl Game for World {
                 seeds_page::draw(self, d);
             }
         }
+    }
+
+    fn draw_menu(&self, _seat: u32, menu: &MenuView, d: &mut DrawList) {
+        menu::draw(self, menu, d);
     }
 
     fn draw_cursor(&self, _seat: u32, pointer: Option<(i32, i32)>, d: &mut DrawList) {

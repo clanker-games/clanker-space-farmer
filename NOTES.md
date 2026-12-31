@@ -30,6 +30,7 @@ v0.3, dated today, and commits nothing. -->
 ## Interface
 
 - Your farm is saved as you go, in three slots.
+- The menu is a packet of the seeds you hold, with your cogs and how full the rocket is on a card beside it.
 - A notebook keeps track of who asked for what and where everybody is: Q, or Y on a gamepad.
 - The launcher shows how long you have played, without the menu, the title screen and the card after a launch.
 - Play with keys, a mouse or a gamepad. F3 shows how fast it runs, and F11 fills the screen.

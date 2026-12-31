@@ -561,6 +561,10 @@ Left as they are, for the owner to choose:
 
 The owner, on 2026-12-30, of every game in the launcher: "can we show time played for each game? i don't want just how long it was opened, because if i pause a game or i am in the menu, it should not count that as play time", and "Do the rest". The engine counts it (its A226) and leaves out what it draws, the menu and its title screen. `Game::in_play` leaves out what here only waits for a press: this game's own title, the card after a launch, and the skybean's flower once it is open. Every page of the farm, the star map, a talk, a letter and the launch itself are play.
 
+## The menu
+
+The owner picked the packet of seeds from two mockups on 2026-12-31. `src/menu.rs` draws it with the game's own letters and crops. Not seen in a real window yet.
+
 ## For later
 
 - More of the mines: deeper floors, or caves whose rock has a trick of its own.
