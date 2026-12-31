@@ -2678,6 +2678,16 @@ impl Game for World {
         }
     }
 
+    /// The launcher's time played leaves out what only waits for a press: the title, the card
+    /// after a launch, and the skybean's flower once it is open (A226 of the engine).
+    fn in_play(&self, _seat: u32) -> bool {
+        match self.scene {
+            Scene::Title | Scene::End => false,
+            Scene::Flower => self.scene_age <= bean::OPENS,
+            _ => true,
+        }
+    }
+
     fn goals(&self, goals: &mut Goals) {
         self.lessons.goals(&lessons::every(), goals);
         goals.reach("cave_cleared", self.mine.cleared);

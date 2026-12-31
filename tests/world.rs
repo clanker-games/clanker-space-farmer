@@ -315,6 +315,56 @@ fn the_rocket_flies_on_with_what_was_won() {
     assert_eq!(asked(&world), "");
 }
 
+/// The launcher's time played: what waits for a press with nothing to do is not, and every page
+/// of the farm is.
+#[test]
+fn only_what_waits_for_a_press_is_no_time_played() {
+    let mut world = at("title");
+    hold(&mut world, Input::NONE, 30);
+    assert_eq!((world.scene, world.in_play(0)), (Scene::Title, false));
+    hold(&mut world, A, 1);
+    assert_eq!((world.scene, world.in_play(0)), (Scene::Farm, true));
+    // the launch runs by itself, and its card waits
+    let mut world = at("launch");
+    while world.scene == Scene::Launch {
+        assert!(world.in_play(0));
+        hold(&mut world, Input::NONE, 1);
+    }
+    assert_eq!((world.scene, world.in_play(0)), (Scene::End, false));
+    hold(&mut world, Input::NONE, 100);
+    assert!(!world.in_play(0));
+    let mut stays = world.clone();
+    hold(&mut world, A, 1);
+    assert_eq!((world.scene, world.in_play(0)), (Scene::Stars, true));
+    let b = Input {
+        b: true,
+        ..Input::NONE
+    };
+    hold(&mut stays, b, 1);
+    assert_eq!((stays.scene, stays.in_play(0)), (Scene::Farm, true));
+    // the flower opens by itself, and then waits
+    let mut world = at("bean_open");
+    hold(&mut world, Input::NONE, 360);
+    assert_eq!((world.scene, world.in_play(0)), (Scene::Flower, true));
+    hold(&mut world, Input::NONE, 20);
+    assert_eq!((world.scene, world.in_play(0)), (Scene::Flower, false));
+    hold(&mut world, A, 1);
+    assert_eq!((world.scene, world.in_play(0)), (Scene::Farm, true));
+    for (start, scene) in [
+        ("orders", Scene::Orders),
+        ("weld", Scene::Weld),
+        ("talk", Scene::Talk),
+        ("shop", Scene::Shop),
+        ("notes", Scene::Notes),
+        ("stars", Scene::Stars),
+        ("bean_page", Scene::Bean),
+        ("cave", Scene::Cave),
+    ] {
+        let world = at(start);
+        assert_eq!((world.scene, world.in_play(0)), (scene, true), "{start}");
+    }
+}
+
 #[test]
 fn b_swaps_the_seed() {
     let mut world = at("farm");
