@@ -309,7 +309,7 @@ impl World {
         };
         talk.age += 1;
         let told = talk.told(planet);
-        if !told && talk.age.is_multiple_of(5) {
+        if !told && talk.age.is_multiple_of(7) {
             events.push(Event::Said { who: talk.who });
         }
         if self.scene_age < 8 {

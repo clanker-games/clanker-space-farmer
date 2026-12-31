@@ -35,3 +35,6 @@ v0.3, dated today, and commits nothing. -->
 - In a browser, a slow computer draws a slightly softer picture to keep up.
 
 ## Fixes
+
+- The tractor sounds like an old tractor: it coughs as it starts, putters where it stands and picks up as it drives.
+- The loud sounds are softer, the caves most of all, and what is heard over and over is quieter than what is news.

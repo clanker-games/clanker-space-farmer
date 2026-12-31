@@ -7,6 +7,11 @@ Titles and numbers: Copyright (c) 2011 Fontstage (info@fontstage.com), with Rese
 Name "Chango".
 Other text: Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One)
 
+The tractor's engine is a recording of a 1961 car's:
+assets/engine.wav, assets/engine_start.wav: "Volkswagen Beetle 1961.wav" by klankbeeld, CC BY
+4.0, https://creativecommons.org/licenses/by/4.0/, cut, softened, made to go round, slowed for
+the start, and converted. https://freesound.org/people/klankbeeld/sounds/544344/
+
 Everything else in the game is its own.
 
 http://scripts.sil.org/OFL

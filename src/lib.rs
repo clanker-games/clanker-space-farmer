@@ -2003,14 +2003,27 @@ pub(crate) const DECORATE: Act = Act::of(World::ACTIONS, "decorate");
 pub(crate) const TURN: Act = Act::of(World::ACTIONS, "turn");
 pub(crate) const PAINT: Act = Act::of(World::ACTIONS, "paint");
 
+/// How loud the tractor's engine is, standing and driving, as shares of its recording.
+const ENGINE: (f32, f32) = (0.3, 0.5);
+
 impl Game for World {
     const NAME: &'static str = "space-farmer";
     const TITLE: &'static str = "Space Farmer";
     const ICON: Option<&'static [u8]> = Some(include_bytes!("../icon.png"));
-    const ASSETS: &'static [AssetFile<'static>] = &[AssetFile {
-        name: "sounds.toml",
-        bytes: include_bytes!("../assets/sounds.toml"),
-    }];
+    const ASSETS: &'static [AssetFile<'static>] = &[
+        AssetFile {
+            name: "engine.wav",
+            bytes: include_bytes!("../assets/engine.wav"),
+        },
+        AssetFile {
+            name: "engine_start.wav",
+            bytes: include_bytes!("../assets/engine_start.wav"),
+        },
+        AssetFile {
+            name: "sounds.toml",
+            bytes: include_bytes!("../assets/sounds.toml"),
+        },
+    ];
 
     const CANVAS_SIZE: (u32, u32) = (1280, 720);
     const FILL_WINDOW: bool = true;
@@ -2411,7 +2424,7 @@ impl Game for World {
             Event::BeanPlanted { .. } => "plant",
             Event::BeanFed { .. } => "deliver",
             Event::BeanGrew { .. } => "boing",
-            Event::FlowerOpened | Event::QuiltWhole => "organ",
+            Event::FlowerOpened | Event::QuiltWhole => "flower",
             Event::Sewn { new, .. } => {
                 if *new {
                     "news"
@@ -2468,7 +2481,8 @@ impl Game for World {
                 }
             }
             Event::Oiled { .. } => "oil",
-            Event::WeldBegan | Event::Engine => "clank",
+            Event::WeldBegan => "clank",
+            Event::Engine => "engine_start",
             Event::Welded { .. } => "welded",
             Event::MendedBy { .. } => "welded",
             Event::PanDone { .. } => "tink",
@@ -2646,10 +2660,14 @@ impl Game for World {
 
     fn voices(&self, _seat: u32, voices: &mut Voices) {
         if self.scene == Scene::Farm && self.farmer.driving {
+            // it putters where it stands, and picks up and slows down as its nose does; the plow in
+            // the ground holds it back a little
+            let run = self.tractor.run.clamp(0.0, 1.0);
+            let load = if self.tractor.down { 0.94 } else { 1.0 };
             voices
                 .play("engine")
-                .level(0.5)
-                .pitch(if self.tractor.moving { 1.25 } else { 0.85 });
+                .level(ENGINE.0 + (ENGINE.1 - ENGINE.0) * run)
+                .pitch((0.74 + 0.28 * run) * load);
         }
         if self.weld.as_ref().is_some_and(|w| w.on) {
             voices.play("torch").level(0.6);

@@ -1,507 +1,3003 @@
-# Every sound of the farm. Each comment says what it is of. Nobody has judged them by ear yet.
+# Every sound of the farm. Each comment says what it is of. They are leveled by `loud`, as AGENTS.md
+# has it, and nobody has judged them by ear since they were gone through on 2026-12-30.
 
-# a boot in dry soil
-step = { preset = "thud", energy = -44, vary = 1.0, pitch = 1.7 }
 # a seed pushed into the earth
-plant = { preset = "thud", energy = -31, vary = 1.0, pitch = 1.3 }
-# water on soil
-water = { preset = "splat", energy = -32, vary = 1.0, pitch = 1.2 }
-# a can dipped in a pond
-fill = { preset = "splat", energy = -28, vary = 0.6, pitch = 0.6, stretch = 1.6 }
-# a crop pulled up
-pick = { preset = "pluck", energy = -29, vary = 0.8, pitch = 1.2 }
-# a crop opens its eyes
-ripe = { preset = "bar", energy = -36, pitch = 1.5 }
+plant = { preset = "thud", energy = -37, vary = 1.0, pitch = 1.3, stretch = 0.6 }
 # crops tumble into a wooden crate
-crate = { preset = "knock", energy = -29, vary = 0.8 }
-# a load goes down the rocket's funnel
-deliver = { preset = "bar", energy = -25 }
-# news: a robot wakes, the furrow closes
-news = { preset = "bell", energy = -25 }
-# the orders open
-open = { preset = "whoosh", energy = -34 }
-# from one blank to the next
-tick = { preset = "knock", energy = -38, pitch = 1.8 }
-# a blank turns
-turn = { preset = "pluck", energy = -32, pitch = 1.6 }
-# to work
-work = { preset = "hand_bell", energy = -30 }
-# oil and a wipe
-oil = { preset = "pipe", energy = -32, pitch = 1.4 }
-# a hand on the tractor's hood
-clank = { preset = "hand_bell", energy = -30, pitch = 0.5 }
-# the crack is closed
-welded = { preset = "bell", energy = -25, pitch = 1.3 }
-# the plow bites
-plow = { preset = "drag", energy = -31, vary = 1.0 }
-# the weld gives
-crack = { preset = "crack", energy = -31 }
-# lift off
-launch = { preset = "fireball", energy = -22, pitch = 0.6, stretch = 2.0 }
-# a small rocket lifts off, and sits down
-pup_off = { preset = "fireball", energy = -33, pitch = 1.5 }
-pup_down = { preset = "whoosh", energy = -34, pitch = 0.8 }
-
-# the townsfolk talk: a few letters of a mushroom, a mole, a snail, an old robot and a child
-say_crumb = { preset = "pluck", energy = -40, vary = 1.0, pitch = 1.0 }
-say_burr = { preset = "knock", energy = -38, vary = 1.0, pitch = 0.7 }
-say_dash = { preset = "pluck", energy = -40, vary = 1.0, pitch = 1.5 }
-say_gasket = { preset = "pipe", energy = -40, vary = 1.0, pitch = 0.6 }
-say_blip = { preset = "pluck", energy = -41, vary = 1.0, pitch = 2.2 }
-# cogs in the hand: an ask is done, or a thing is bought
-paid = { preset = "bar", energy = -26, pitch = 1.25 }
-# a letter handed over
-letter = { preset = "whoosh", energy = -33, pitch = 1.6 }
-# something small found in the sand
-found = { preset = "bar", energy = -30, pitch = 1.8 }
-# the shelf keeps what you cannot pay for
-refused = { preset = "knock", energy = -34, pitch = 0.6 }
-# a wooden door
-door = { preset = "knock", energy = -31, pitch = 0.8 }
-# a pie comes out of the oven
-baked = { preset = "bell", energy = -29, pitch = 1.6 }
-# up the dropper it goes
-slurp = { preset = "pluck", energy = -29, vary = 0.6, pitch = 2.0 }
+crate = { preset = "knock", energy = -33, vary = 0.8 }
 # a wrong one, spat out
-ptoo = { preset = "splat", energy = -32, vary = 0.6, pitch = 1.8 }
-# a drop into the seed, or out of it
-plink = { preset = "bar", energy = -32, pitch = 2.0 }
-# a ripe crop gets to its feet
-hup = { preset = "pluck", energy = -31, vary = 0.8, pitch = 1.5 }
-# crops that sing, a note each
-la_1 = { preset = "pipe", energy = -37, pitch = 1.0 }
-la_2 = { preset = "pipe", energy = -37, pitch = 1.122 }
-la_3 = { preset = "pipe", energy = -37, pitch = 1.26 }
-la_5 = { preset = "pipe", energy = -37, pitch = 1.498 }
-la_6 = { preset = "pipe", energy = -37, pitch = 1.682 }
-la_8 = { preset = "pipe", energy = -37, pitch = 2.0 }
-# crops go up the mail's tube
-tube = { preset = "whoosh", energy = -27, pitch = 0.8, stretch = 1.5 }
-# the stall's till rings
-till = { preset = "hand_bell", energy = -28, pitch = 1.7 }
-
-# decorating: a piece set down, taken up, put away and painted, and a light on and off
-set_down = { preset = "knock", energy = -29, vary = 1.0, pitch = 0.9 }
-take_up = { preset = "pluck", energy = -33, vary = 1.0, pitch = 1.2 }
-put_away = { preset = "knock", energy = -35, pitch = 1.3 }
-dab = { preset = "pluck", energy = -34, vary = 1.0, pitch = 0.8 }
-light_on = { preset = "bar", energy = -31, pitch = 1.5 }
-light_off = { preset = "bar", energy = -34, pitch = 0.9 }
-# a pinwheel or a vane goes round, tea is poured, a kite pulls, a pie smells good, the stone one
-# grumbles, a small robot says hello, and somebody sits down
-spin = { preset = "whoosh", energy = -34, pitch = 1.5, stretch = 1.3 }
-splash = { preset = "splat", energy = -28, vary = 1.0, pitch = 0.9, stretch = 1.3 }
-pour = { preset = "splat", energy = -35, vary = 0.6, pitch = 1.8, stretch = 1.8 }
-tug = { preset = "whoosh", energy = -33, vary = 1.0, pitch = 1.1 }
-yum = { preset = "bar", energy = -32, pitch = 0.8 }
-grumble = { preset = "hull_groan", energy = -24, pitch = 1.3, stretch = 0.5 }
-hello = { preset = "hand_bell", energy = -33, pitch = 1.3 }
-sit = { preset = "thud", energy = -36, vary = 1.0, pitch = 1.1 }
-# the sleeping rock swallows whoever goes in
-gulp = { preset = "pipe", energy = -30, pitch = 0.5, stretch = 1.4 }
-# a wrench as long as an arm cuts the air
-swing = { preset = "whoosh", energy = -34, vary = 1.0, pitch = 1.4 }
-# it lands on a thick hide
-bonk = { preset = "knock", energy = -27, vary = 1.0, pitch = 0.8 }
-# and where it hurts
-bonk_hard = { preset = "bar", energy = -25, vary = 0.8, pitch = 0.55 }
-# the brute bellows
-bellow = { preset = "hull_groan", energy = -16, pitch = 0.9 }
-# his foot comes down
-stomp = { preset = "thud", energy = -28, vary = 1.0, pitch = 0.6 }
-# small feet out of a hole
-skitter = { preset = "knock", energy = -33, vary = 1.0, pitch = 2.2 }
-# a small one snaps its claws, and is about to run
-snap = { preset = "crack", energy = -32, vary = 1.0, pitch = 1.8 }
-# and there it goes
-dart = { preset = "whoosh", energy = -30, vary = 1.0, pitch = 1.9 }
-# it missed, and lands on its shell
-tumble = { preset = "knock", energy = -30, vary = 1.0, pitch = 1.3 }
-# the wrench sends it off
-swat = { preset = "splat", energy = -27, vary = 1.0, pitch = 1.5 }
-# a heart comes back
-mended = { preset = "pluck", energy = -29, vary = 1.0, pitch = 1.5 }
-# he lifts his arm, and it can be heard coming
-growl = { preset = "hull_groan", energy = -21, pitch = 1.7, stretch = 0.5 }
-# four claws through the air and into the ground
-swipe = { preset = "drag", energy = -26, pitch = 1.2 }
-# a blow lands on the farmer
-hurt = { preset = "body_hit", energy = -26, pitch = 1.3 }
-# somebody sits down hard
-flop = { preset = "thud", energy = -23, pitch = 0.5, stretch = 1.5 }
-# a blow on a shell, and nothing comes of it
-clang = { preset = "hand_bell", energy = -29, vary = 1.0, pitch = 1.1 }
-# a squirt from a spout
-squirt = { preset = "splat", energy = -30, vary = 1.0, pitch = 1.7 }
-# a seed drill where no seed goes
-drill = { preset = "drag", energy = -29, vary = 1.0, pitch = 1.8 }
-# a blow on a tin, and one too many
-dent = { preset = "hand_bell", energy = -27, vary = 1.0, pitch = 0.7 }
-conk = { preset = "pipe", energy = -25, pitch = 0.5 }
-# the mine: a wheel over a joint of the rails, the cart's bell, and the cart into somebody
+ptoo = { preset = "splat", energy = -38, vary = 0.6, pitch = 1.8, stretch = 0.6 }
+# somebody sits down
+sit = { preset = "thud", energy = -37, vary = 1.0, pitch = 1.1 }
+# the mine: a wheel over a joint of the rails, near three a second while the cart runs wild
 clack = { preset = "knock", energy = -35, vary = 1.0, pitch = 0.7 }
-toll = { preset = "hand_bell", energy = -33, vary = 0.3, pitch = 0.8 }
-rammed = { preset = "hand_bell", energy = -29, vary = 0.8, pitch = 0.42 }
-# the mole goes along under the floor, and comes up through it
-dug = { preset = "drag", energy = -34, vary = 1.0, pitch = 0.9, stretch = 0.5 }
-burst = { preset = "thud", energy = -28, vary = 0.6, pitch = 0.8, stretch = 1.3 }
-# the toad says what she thinks of company, and her tongue
-croak = { preset = "hull_groan", energy = -21, pitch = 1.3, stretch = 0.7 }
-lash = { preset = "whoosh", energy = -26, vary = 0.6, pitch = 1.6 }
-# a spout is about to blow, and blows
-bubble = { preset = "pipe", energy = -33, vary = 1.0, pitch = 1.8 }
-spout = { preset = "splat", energy = -25, vary = 0.8, pitch = 0.5, stretch = 2.0 }
-# the lamp works: a lamp wound up, one that runs down, and somebody into the glass of one
-wind_up = { preset = "drag", energy = -29, vary = 0.5, pitch = 2.4, stretch = 0.5 }
-ran_down = { preset = "pipe", energy = -32, vary = 0.5, pitch = 0.8 }
-tink = { preset = "hand_bell", energy = -27, vary = 1.0, pitch = 1.7 }
-# the moth yawns, sets off for a lamp, and beats her wings
-yawn = { preset = "hull_groan", energy = -23, pitch = 2.1, stretch = 1.1 }
-flutter = { preset = "whoosh", energy = -30, vary = 0.8, pitch = 2.2, stretch = 0.6 }
-gust = { preset = "whoosh", energy = -23, vary = 0.4, pitch = 0.6, stretch = 1.8 }
-# a dust bunny comes apart
-puffed = { preset = "whoosh", energy = -32, vary = 1.0, pitch = 1.3, stretch = 0.5 }
-# a load of ore tipped into the bin
-carted = { preset = "knock", energy = -29, vary = 0.8, pitch = 0.9, stretch = 1.3 }
-# the bell that calls the crew
-crew_bell = { preset = "bell", energy = -24, pitch = 1.1 }
-# a new day: two notes of somebody's kettle
-cockcrow = { preset = "bar", energy = -32, pitch = 0.9 }
-# a friend made, or a present that is just right
-closer = { preset = "bell", energy = -27, pitch = 1.5 }
-# a star comes down
-star = { preset = "bar", energy = -31, pitch = 2.2, stretch = 1.6 }
-# the band on the square: a squeezebox up the scale, and a barrel for a drum
-note_1 = { preset = "pluck", energy = -34, pitch = 1.0 }
-note_2 = { preset = "pluck", energy = -34, pitch = 1.122 }
-note_3 = { preset = "pluck", energy = -34, pitch = 1.26 }
-note_4 = { preset = "pluck", energy = -34, pitch = 1.335 }
-note_5 = { preset = "pluck", energy = -34, pitch = 1.498 }
-note_6 = { preset = "pluck", energy = -34, pitch = 1.682 }
-note_7 = { preset = "pluck", energy = -34, pitch = 1.888 }
-note_8 = { preset = "pluck", energy = -34, pitch = 2.0 }
-drum_low = { preset = "thud", energy = -36, pitch = 1.0 }
-drum_high = { preset = "knock", energy = -40, pitch = 1.3 }
+# the orders open: a page turned
+open = { preset = "whoosh", energy = -40.8 }
+# from one blank to the next: a small wooden bead
+tick = { preset = "knock", energy = -39.8, pitch = 1.5 }
+# a heart comes back
+mended = { preset = "pluck", energy = -30.5, pitch = 1.5 }
+# decorating: a piece set down, and put away in the box
+set_down = { preset = "knock", energy = -30.4, vary = 1.0, pitch = 0.9 }
+put_away = { preset = "knock", energy = -33.4, vary = 0.6, pitch = 1.2 }
+# to work
+work = { preset = "hand_bell", energy = -36.3 }
+# the little robot in the garden says hello
+hello = { preset = "hand_bell", energy = -35.7, pitch = 1.3 }
+# a light goes on
+light_on = { preset = "bar", energy = -35.1, pitch = 1.5 }
+# a wrench as long as an arm cuts the air
+swing = { preset = "whoosh", energy = -37.2, vary = 1.0, pitch = 1.3 }
+# a blow lands on the farmer
+hurt = { preset = "body_hit", energy = -29.3, pitch = 1.3 }
+# a seed drill where no seed goes
+drill = { preset = "drag", energy = -36.4, vary = 1.0 }
+# a stone ornament that is touched, and grumbles
+grumble = { preset = "hull_groan", energy = -27.2, pitch = 1.4, stretch = 0.3 }
+# a small one dashes at somebody, or is tossed
+dart = { preset = "inrush", energy = -34.9, vary = 1.0, pitch = 1.2, stretch = 0.6 }
 
-# the tractor's engine, a low hum
-[engine]
-loop = 2.0
-blend = 0.25
-energy = -16
+# a ripe crop gets to its feet: out of the soil, and two short strings up
+[hup]
+energy = -39.5
+vary = 0.8
 
-[[engine.layer]]
+[[hup.layer]]
+kind = "noise"
+at = 0
+hz = [450, 1300]
+sweep = 0.06
+glide = "line"
+q = 1.0
+rise = 0.051
+decay = 0.016
+level = 0.6
+
+[[hup.layer]]
 kind = "modes"
-hz = 56
-modes = [[1, 0.55, 10], [2, 0.8, 10], [3, 0.7, 10], [4, 0.3, 10]]
-hold = 2.3
+at = 0.055
+hz = 392
+modes = [[1.0, 1.0, 0.05], [2.0, 0.5, 0.034], [3.0, 0.25, 0.022]]
+attack = 0.002
+level = 0.15
+notes = [[0.0, 330], [0.08, 494]]
 
-# the torch, a steady hiss
+# The tractor, whose engine is a recording, engine.wav.
+
+# the plow turns a clod over: the soil lets go, as for a crop that is pulled, and falls back
+[plow]
+energy = -41.5
+vary = 1.0
+
+[[plow.layer]]
+kind = "noise"
+at = 0
+hz = [320, 850]
+sweep = 0.09
+glide = "line"
+q = 1.0
+rise = 0.076
+decay = 0.016
+level = 0.7
+
+[[plow.layer]]
+kind = "noise"
+filter = "low"
+at = 0.085
+hz = [600, 208]
+sweep = 0.050
+attack = 0.009
+decay = 0.027
+level = 0.8
+
+[[plow.layer]]
+kind = "modes"
+at = 0.085
+hz = 172
+modes = [[1.0, 1.0, 0.027], [1.62, 0.7, 0.020], [2.5, 0.4, 0.014]]
+attack = 0.004
+level = 0.072
+
+# Chores and water.
+
+# a boot in dry soil: a soft pat, and a few crumbs after it
+[step]
+energy = -46
+vary = 1.0
+
+[[step.layer]]
+kind = "noise"
+filter = "low"
+hz = [750, 260]
+sweep = 0.04
+attack = 0.007
+decay = 0.022
+
+[[step.layer]]
+kind = "modes"
+hz = 215
+modes = [[1.0, 1.0, 0.022], [1.62, 0.7, 0.016], [2.5, 0.4, 0.011]]
+attack = 0.004
+level = 0.09
+
+[[step.layer]]
+kind = "noise"
+at = 0.03
+hz = 620
+q = 0.8
+attack = 0.01
+decay = 0.018
+level = 0.22
+
+# water on soil: the splash of the can in the pond, smaller, and two drops after it
+[water]
+energy = -39.6
+vary = 1.0
+
+[[water.layer]]
+preset = "splat"
+at = 0
+pitch = 0.95
+stretch = 0.8
+level = 0.7
+
+[[water.layer]]
+kind = "thump"
+at = 0.03
+hz = [420, 620]
+sweep = 0.025
+decay = 0.016
+level = 0.05
+notes = [[0.0, 420], [0.075, 520, 0.6]]
+
+# a can dipped in a pond: it goes under, and glugs three times, each higher
+[fill]
+energy = -35.5
+vary = 0.6
+
+[[fill.layer]]
+preset = "splat"
+pitch = 0.75
+stretch = 1.3
+level = 0.6
+
+[[fill.layer]]
+kind = "thump"
+at = 0.07
+hz = [240, 380]
+sweep = 0.06
+decay = 0.04
+level = 0.07
+notes = [[0.0, 240], [0.1, 290, 0.8], [0.19, 350, 0.6]]
+
+# a crop pulled up: the soil lets go, and one short string
+[pick]
+energy = -37.5
+vary = 0.8
+
+[[pick.layer]]
+kind = "noise"
+hz = [450, 1300]
+sweep = 0.075
+glide = "line"
+q = 1.0
+rise = 0.065
+decay = 0.014
+level = 0.8
+
+[[pick.layer]]
+kind = "modes"
+at = 0.062
+hz = 392
+modes = [[1.0, 1.0, 0.05], [2.0, 0.5, 0.034], [3.0, 0.25, 0.022]]
+attack = 0.002
+level = 0.15
+
+[[pick.layer]]
+kind = "thump"
+at = 0.062
+hz = [190, 120]
+decay = 0.025
+level = 0.06
+
+# a crop opens its eyes: two short notes on a small wooden bar, a third apart (paid has a fifth)
+[ripe]
+energy = -40.7
+vary = 0.3
+
+[[ripe.layer]]
+kind = "modes"
+hz = 659.26
+modes = [[1.0, 1.0, 0.06], [3.98, 0.14, 0.02]]
+attack = 0.003
+notes = [[0.0, 830.61, 0.8], [0.1, 1046.5]]
+
+# up the dropper it goes: wet air that rises, and it is in
+[slurp]
+energy = -37.5
+vary = 0.6
+
+[[slurp.layer]]
+kind = "noise"
+hz = [320, 1000]
+sweep = 0.22
+glide = "gather"
+q = 3.5
+rise = 0.2
+decay = 0.015
+
+[[slurp.layer]]
+kind = "grains"
+at = 0.03
+over = 0.17
+pace = [30, 60]
+hz = [450, 1100]
+q = 6
+decay = 0.013
+each = [0.5, 1.5]
+
+[[slurp.layer]]
+kind = "thump"
+at = 0.22
+hz = [400, 640]
+sweep = 0.03
+decay = 0.026
+level = 0.1
+
+# a hand in the fountain: a splash, and the drops that fall back
+[splash]
+energy = -34.5
+vary = 1.0
+
+[[splash.layer]]
+kind = "noise"
+filter = "low"
+hz = [1500, 420]
+sweep = 0.07
+attack = 0.008
+decay = 0.06
+
+[[splash.layer]]
+kind = "noise"
+at = 0.05
+filter = "low"
+hz = 800
+rise = 0.05
+decay = 0.1
+level = 0.4
+
+[[splash.layer]]
+kind = "grains"
+at = 0.08
+count = 14
+over = 0.4
+hz = [450, 1300]
+q = 7
+decay = 0.018
+each = [1.0, 3.0]
+fade = 0.25
+
+# tea is poured into a cup: it trickles, and rises as the cup fills
+[pour]
+energy = -32.3
+vary = 0.6
+
+[[pour.layer]]
+kind = "noise"
+filter = "low"
+hz = [700, 1000]
+sweep = 0.55
+glide = "line"
+rise = 0.06
+hold = 0.2
+decay = 0.11
+level = 0.6
+
+[[pour.layer]]
+kind = "grains"
+at = 0.04
+over = 0.6
+pace = [45, 60]
+hz = [500, 900]
+q = 8
+decay = 0.02
+each = [2.0, 5.0]
+fade = 0.2
+
+[[pour.layer]]
+kind = "grains"
+at = 0.3
+over = 0.38
+pace = [40, 50]
+hz = [800, 1300]
+q = 8
+decay = 0.018
+each = [1.0, 3.5]
+fade = 0.2
+
+# straw rustles: three soft brushes, and the stalks
+[rustle]
+energy = -36
+vary = 1.0
+
+[[rustle.layer]]
+kind = "noise"
+hz = [700, 1100]
+sweep = 0.12
+glide = "line"
+q = 0.9
+rise = 0.08
+decay = 0.05
+level = 0.6
+notes = [[0.0, 700], [0.19, 820, 0.8], [0.36, 660, 0.5]]
+
+[[rustle.layer]]
+kind = "grains"
+over = 0.55
+count = 45
+hz = [900, 2200]
+q = 2
+decay = 0.007
+each = [0.3, 1.2]
+fade = 0.4
+
+# corn pops against a lid: fifteen dull pops, no two alike
+[popcorn]
+energy = -30
+vary = 1.0
+
+[[popcorn.layer]]
+kind = "modes"
+hz = 480
+modes = [[1.0, 1.0, 0.012], [1.57, 0.7, 0.009], [2.4, 0.5, 0.006]]
+attack = 0.001
+notes = [[0.0, 480, 0.6], [0.17, 560, 0.8], [0.29, 430], [0.36, 620, 0.7], [0.51, 500], [0.57, 690, 0.6], [0.66, 450, 0.9], [0.79, 580, 0.8], [0.84, 520, 0.5], [0.98, 640, 0.9], [1.09, 470, 0.7], [1.28, 600, 0.6], [1.37, 540, 0.5], [1.62, 490, 0.5], [1.98, 570, 0.35]]
+level = 0.25
+
+[[popcorn.layer]]
+kind = "noise"
+hz = 750
+q = 0.9
+attack = 0.001
+decay = 0.009
+notes = [[0.0, 750, 0.6], [0.17, 850, 0.8], [0.29, 690], [0.36, 950, 0.7], [0.51, 780], [0.57, 1050, 0.6], [0.66, 700, 0.9], [0.79, 900, 0.8], [0.84, 800, 0.5], [0.98, 1000, 0.9], [1.09, 730, 0.7], [1.28, 920, 0.6], [1.37, 840, 0.5], [1.62, 760, 0.5], [1.98, 880, 0.35]]
+
+[[popcorn.layer]]
+kind = "grains"
+over = 1.9
+count = 16
+hz = [600, 1800]
+q = 3
+decay = 0.007
+each = [0.5, 1.6]
+fade = 1.5
+
+# a load of ore tipped into the bin: four stones on wood, and the rubble with them
+[carted]
+energy = -30.5
+vary = 0.8
+
+[[carted.layer]]
+kind = "noise"
+filter = "low"
+hz = [900, 420]
+sweep = 0.3
+rise = 0.05
+hold = 0.1
+decay = 0.1
+level = 0.8
+
+[[carted.layer]]
+preset = "knock"
+pitch = 0.9
+stretch = 1.1
+
+[[carted.layer]]
+preset = "knock"
+at = 0.08
+pitch = 1.2
+level = 0.6
+
+[[carted.layer]]
+preset = "knock"
+at = 0.17
+pitch = 1.0
+level = 0.5
+
+[[carted.layer]]
+preset = "knock"
+at = 0.25
+pitch = 1.35
+level = 0.3
+
+# the wrench sends it off: a smack, and through the air it goes
+[swat]
+energy = -33.5
+vary = 1.0
+
+[[swat.layer]]
+preset = "knock"
+pitch = 1.5
+level = 0.5
+
+[[swat.layer]]
+preset = "body_hit"
+pitch = 1.4
+stretch = 0.8
+level = 0.8
+
+[[swat.layer]]
+kind = "noise"
+at = 0.04
+hz = [700, 1400]
+sweep = 0.14
+glide = "line"
+q = 1.6
+rise = 0.06
+decay = 0.05
+level = 0.45
+
+# a squirt from a spout: the jet, and where it lands
+[squirt]
+energy = -35.5
+vary = 1.0
+
+[[squirt.layer]]
+kind = "noise"
+hz = [1100, 600]
+sweep = 0.12
+q = 1.3
+rise = 0.02
+hold = 0.05
+decay = 0.03
+
+[[squirt.layer]]
+kind = "noise"
+at = 0.12
+filter = "low"
+hz = [1200, 420]
+sweep = 0.03
+attack = 0.003
+decay = 0.035
+level = 0.9
+
+# a spout is about to blow: bubbles that come faster and higher
+[bubble]
+energy = -28
+vary = 0.4
+
+[[bubble.layer]]
+kind = "grains"
+over = 0.75
+hz = [330, 330]
+pace = [7, 16]
+decay = 0.028
+q = 12
+each = [0.7, 0.9]
+level = 3.0
+
+[[bubble.layer]]
+kind = "grains"
+at = 0.09
+over = 0.66
+hz = [470, 470]
+pace = [6, 15]
+decay = 0.028
+q = 12
+each = [0.7, 0.9]
+level = 3.0
+
+[[bubble.layer]]
+kind = "grains"
+at = 0.3
+over = 0.45
+hz = [650, 650]
+pace = [8, 16]
+decay = 0.025
+q = 12
+each = [0.7, 1.0]
+level = 3.0
+
+[[bubble.layer]]
+kind = "noise"
+hz = [380, 750]
+sweep = 0.7
+glide = "gather"
+q = 0.9
+rise = 0.65
+decay = 0.06
+level = 0.5
+
+# and it blows: a gush of water, and the drops coming down
+[spout]
+energy = -29
+vary = 0.8
+
+[[spout.layer]]
+kind = "noise"
+filter = "low"
+hz = [400, 1250]
+sweep = 0.12
+glide = "line"
+rise = 0.07
+hold = 0.16
+decay = 0.16
+
+[[spout.layer]]
+kind = "thump"
+hz = [190, 110]
+decay = 0.09
+level = 0.07
+
+[[spout.layer]]
+kind = "grains"
+at = 0.25
+count = 18
+over = 0.6
+hz = [450, 1400]
+q = 6
+decay = 0.018
+each = [0.5, 1.5]
+fade = 0.3
+
+# News, pages and small things.
+
+# a piece taken up: wood lets go, with a small round note
+[take_up]
+energy = -34.4
+vary = 1.0
+
+[[take_up.layer]]
+preset = "knock"
+pitch = 1.3
+level = 0.4
+
+[[take_up.layer]]
+kind = "modes"
+at = 0.05
+hz = 523.25
+modes = [[1.0, 1.0, 0.06], [2.0, 0.4, 0.04], [3.0, 0.2, 0.025]]
+attack = 0.003
+seconds = 0.35
+level = 0.2
+
+# a blank turns: a wooden block tipped over, two small knocks
+[turn]
+energy = -37.0
+vary = 0.6
+
+[[turn.layer]]
+preset = "knock"
+pitch = 1.5
+level = 0.5
+
+[[turn.layer]]
+preset = "knock"
+at = 0.055
+pitch = 1.25
+level = 0.8
+
+# news: a robot wakes, the furrow closes. Two soft strokes on wooden bars, falling
+[news]
+energy = -31.2
+
+[[news.layer]]
+kind = "modes"
+hz = 587.33
+modes = [[1.0, 1.0, 0.18], [3.98, 0.24, 0.05], [9.9, 0.05, 0.015]]
+attack = 0.002
+seconds = 0.75
+notes = [[0.0, 880.0, 0.8], [0.14, 660.0, 1.0]]
+
+[[news.layer]]
+kind = "noise"
+hz = 700
+q = 1.0
+decay = 0.006
+level = 3.0
+notes = [[0.0, 800], [0.14, 700]]
+
+# a friend made, or a present that is just right: a music box, four notes up
+[closer]
+energy = -28.0
+
+[[closer.layer]]
+kind = "modes"
+hz = 784
+modes = [[1.0, 1.0, 0.34], [2.0, 0.12, 0.2], [3.0, 0.2, 0.12], [6.27, 0.12, 0.03]]
+attack = 0.0015
+seconds = 1.4
+notes = [[0.0, 784.0, 0.9], [0.17, 1045.33, 0.75], [0.33, 1306.67, 0.8], [0.52, 1568.0, 0.7], [0.53, 784.0, 0.5]]
+
+[[closer.layer]]
+kind = "noise"
+hz = 3000
+q = 1.5
+decay = 0.002
+level = 2.0
+notes = [[0.0, 2800], [0.17, 3000], [0.33, 3000], [0.52, 3200]]
+
+# cogs in the hand: a favor is done, or a thing is bought
+[paid]
+energy = -31.8
+
+[[paid.layer]]
+preset = "bar"
+pitch = 1.1
+
+[[paid.layer]]
+kind = "modes"
+at = 0.03
+hz = 2100
+modes = [[1.0, 1.0, 0.03], [1.62, 0.6, 0.022], [2.41, 0.4, 0.014]]
+seconds = 0.2
+level = 0.7
+notes = [[0.0, 2100, 0.8], [0.06, 2500, 0.6], [0.15, 2250, 0.7], [0.23, 2700, 0.4]]
+
+# a load goes down the rocket's funnel, and lands
+[deliver]
+energy = -33.7
+vary = 0.6
+
+[[deliver.layer]]
+kind = "noise"
+hz = [1000, 400]
+sweep = 0.16
+glide = "line"
+q = 1.2
+rise = 0.05
+hold = 0.05
+decay = 0.04
+level = 0.6
+
+[[deliver.layer]]
+preset = "thud"
+at = 0.17
+pitch = 1.2
+level = 0.8
+
+[[deliver.layer]]
+kind = "modes"
+at = 0.17
+hz = 587.33
+modes = [[1.0, 1.0, 0.1], [3.98, 0.2, 0.04]]
+attack = 0.003
+seconds = 0.45
+level = 0.12
+
+# something small found: sand brushed off, and it glints
+[found]
+energy = -34.8
+
+[[found.layer]]
+kind = "noise"
+hz = [900, 1900]
+sweep = 0.12
+glide = "line"
+q = 0.9
+rise = 0.09
+decay = 0.03
+level = 1.2
+
+[[found.layer]]
+kind = "modes"
+at = 0.12
+hz = 1174.66
+modes = [[1.0, 1.0, 0.13], [2.76, 0.18, 0.06], [3.98, 0.1, 0.03]]
+attack = 0.002
+seconds = 0.6
+level = 0.35
+notes = [[0.0, 1174.66, 0.7], [0.07, 1566.2, 1.0]]
+
+# a star comes down: four small notes on glass, falling
+[star]
+energy = -32.0
+
+[[star.layer]]
+kind = "modes"
+hz = 1408
+modes = [[1.0, 1.0, 0.26], [2.76, 0.3, 0.11], [4.1, 0.12, 0.06]]
+attack = 0.006
+seconds = 1.1
+notes = [[0.0, 2112.0, 0.6], [0.11, 1760.0, 0.7], [0.22, 1408.0, 0.85], [0.36, 1056.0, 1.0]]
+
+[[star.layer]]
+kind = "noise"
+hz = [2600, 800]
+sweep = 0.4
+glide = "line"
+q = 1.5
+rise = 0.2
+decay = 0.1
+seconds = 0.8
+level = 1.4
+
+# a new day: a cock's crow, tapped on somebody's kettle
+[cockcrow]
+energy = -31.0
+
+[[cockcrow.layer]]
+kind = "modes"
+hz = 660
+modes = [[1.0, 1.0, 0.11], [2.32, 0.35, 0.06], [3.9, 0.22, 0.035], [5.6, 0.08, 0.02]]
+attack = 0.002
+seconds = 0.5
+notes = [[0.0, 523.25, 0.7], [0.15, 784.0, 0.8], [0.28, 1046.5, 1.0], [0.56, 784.0, 0.9]]
+
+[[cockcrow.layer]]
+kind = "noise"
+hz = 1200
+q = 1.0
+decay = 0.004
+level = 2.5
+notes = [[0.0, 1100], [0.15, 1200], [0.28, 1300], [0.56, 1200]]
+
+# a pie comes out of the oven: one stroke of its bell, and steam
+[baked]
+energy = -32.6
+
+[[baked.layer]]
+kind = "modes"
+hz = 1452
+modes = [[1.0, 1.0, 0.42], [2.76, 0.4, 0.26], [5.4, 0.14, 0.12]]
+seconds = 1.7
+level = 0.2
+
+[[baked.layer]]
+kind = "noise"
+at = 0.12
+hz = [700, 1300]
+sweep = 0.35
+glide = "line"
+q = 0.8
+rise = 0.16
+decay = 0.14
+seconds = 0.9
+level = 0.3
+
+# a drop into the seed, or out of it: wet, and it rises
+[plink]
+energy = -37.1
+vary = 0.4
+
+[[plink.layer]]
+kind = "noise"
+hz = [560, 1150]
+sweep = 0.045
+glide = "line"
+q = 5
+attack = 0.003
+decay = 0.03
+level = 6.0
+
+[[plink.layer]]
+kind = "thump"
+hz = [560, 1150]
+sweep = 0.045
+glide = "line"
+decay = 0.026
+seconds = 0.2
+level = 0.45
+
+[[plink.layer]]
+kind = "modes"
+at = 0.03
+hz = 1150
+modes = [[1.0, 0.7, 0.05], [2.3, 0.4, 0.03], [3.9, 0.15, 0.015]]
+attack = 0.006
+seconds = 0.3
+level = 0.5
+
+# the shelf keeps what you cannot pay for: a soft no, two dull notes on wood, the second lower
+[refused]
+energy = -33.7
+
+[[refused.layer]]
+kind = "modes"
+hz = 311
+modes = [[1.0, 0.9, 0.05], [1.52, 0.4, 0.04], [2.0, 0.5, 0.035], [3.1, 0.25, 0.02]]
+attack = 0.004
+seconds = 0.3
+level = 0.35
+notes = [[0.0, 330.0, 0.8], [0.15, 262.0, 1.0]]
+
+[[refused.layer]]
+preset = "knock"
+pitch = 1.1
+level = 0.35
+
+[[refused.layer]]
+preset = "knock"
+at = 0.15
+pitch = 0.85
+level = 0.45
+
+# a wooden door: the latch, the swing, and it falls to
+[door]
+energy = -29.0
+vary = 0.6
+
+[[door.layer]]
+preset = "knock"
+pitch = 1.4
+level = 0.3
+
+[[door.layer]]
+kind = "noise"
+at = 0.03
+hz = [300, 600]
+sweep = 0.2
+glide = "line"
+q = 1.0
+rise = 0.16
+decay = 0.03
+level = 0.3
+
+[[door.layer]]
+preset = "thud"
+at = 0.24
+level = 0.7
+
+[[door.layer]]
+preset = "knock"
+at = 0.245
+pitch = 0.85
+level = 0.7
+
+# a letter handed over: paper unfolded, and folded again
+[letter]
+energy = -36.2
+
+[[letter.layer]]
+kind = "noise"
+hz = [600, 1200]
+sweep = 0.1
+glide = "line"
+q = 0.8
+rise = 0.07
+decay = 0.03
+
+[[letter.layer]]
+kind = "noise"
+at = 0.15
+hz = [1100, 550]
+sweep = 0.08
+glide = "line"
+q = 0.8
+rise = 0.03
+decay = 0.035
+level = 0.8
+
+# a pie smells good: "mm-mm", two low notes on a soft wooden bar
+[yum]
+energy = -29.8
+
+[[yum.layer]]
+kind = "modes"
+hz = 392
+modes = [[1.0, 1.0, 0.12], [2.0, 0.3, 0.08], [3.98, 0.2, 0.035]]
+attack = 0.012
+seconds = 0.7
+notes = [[0.0, 349.23, 0.8], [0.22, 440.0, 1.0]]
+
+[[yum.layer]]
+kind = "noise"
+hz = 500
+q = 0.9
+attack = 0.006
+decay = 0.03
+level = 0.9
+notes = [[0.0, 450, 0.8], [0.22, 560]]
+
+# decorating: a dab of a wet brush, and the stroke after it
+[dab]
+energy = -37.2
+vary = 1.0
+
+[[dab.layer]]
+kind = "noise"
+filter = "low"
+hz = [1500, 500]
+sweep = 0.04
+attack = 0.006
+decay = 0.03
+
+[[dab.layer]]
+kind = "noise"
+at = 0.05
+hz = [900, 1500]
+sweep = 0.1
+glide = "line"
+q = 1.0
+rise = 0.05
+decay = 0.03
+level = 0.45
+
+# Metal and bells.
+
+# a hand on the tractor's hood, a hammer or a wrench on tin: dull, and over at once
+[clank]
+energy = -36.0
+vary = 1.0
+
+[[clank.layer]]
+kind = "modes"
+hz = 360
+modes = [[1.0, 0.6, 0.06], [1.47, 0.8, 0.05], [2.09, 0.8, 0.045], [2.93, 0.6, 0.035], [4.2, 0.35, 0.022], [5.9, 0.18, 0.012]]
+level = 0.5
+
+[[clank.layer]]
+kind = "noise"
+filter = "band"
+hz = 1500
+q = 0.8
+decay = 0.004
+level = 1.3
+
+[[clank.layer]]
+kind = "thump"
+hz = [150, 95]
+decay = 0.04
+level = 0.1
+
+# the crack is closed: a small triangle struck twice, left to ring out
+[welded]
+energy = -31.6
+
+[[welded.layer]]
+kind = "modes"
+hz = 1716
+modes = [[1.0, 1.0, 0.5], [2.76, 0.5, 0.35], [5.4, 0.2, 0.2]]
+seconds = 2.0
+notes = [[0.0, 1716, 1.0], [0.13, 1716, 0.7]]
+level = 0.4
+
+# the weld gives: tin snaps, and a few crumbs of it fall
+[crack]
+energy = -32.5
+
+[[crack.layer]]
+kind = "noise"
+filter = "high"
+hz = 2200
+decay = 0.002
+level = 0.35
+
+[[crack.layer]]
+kind = "modes"
+hz = 480
+modes = [[1.0, 0.7, 0.05], [1.57, 0.8, 0.04], [2.41, 0.6, 0.03], [3.6, 0.4, 0.018], [5.2, 0.2, 0.01]]
+level = 0.4
+
+[[crack.layer]]
+kind = "noise"
+filter = "band"
+hz = [1500, 700]
+sweep = 0.03
+q = 1.2
+decay = 0.016
+level = 0.6
+
+[[crack.layer]]
+kind = "thump"
+hz = [200, 110]
+decay = 0.04
+level = 0.08
+
+[[crack.layer]]
+kind = "grains"
+at = 0.02
+count = 8
+over = 0.16
+hz = [900, 2600]
+decay = 0.006
+each = [0.15, 0.5]
+fade = 0.08
+
+# the torch: a low rush that flutters as a flame does, with no hiss
 [torch]
-loop = 2.0
-blend = 0.25
-energy = -24
+loop = 3.0
+blend = 0.5
+energy = -31.9
+
+[[torch.layer]]
+kind = "noise"
+filter = "low"
+hz = 420
+decay = 0.3
+hold = 3.7
+level = 0.5
 
 [[torch.layer]]
 kind = "noise"
 filter = "band"
-hz = 2400
-hold = 2.3
-decay = 0.1
+at = 0.0
+hz = [560, 760]
+sweep = 0.22
+q = 0.8
+rise = 0.18
+decay = 0.12
+level = 0.5
 
-# the rocket from close by
-[roar]
-loop = 3.0
-blend = 0.4
-energy = -17
-
-[[roar.layer]]
+[[torch.layer]]
 kind = "noise"
-filter = "low"
-hz = 420
-hold = 3.5
-decay = 0.1
-
-# What the decorations do when they are touched. The tunes are the game's own.
-# an old record, through a tin horn
-[tune]
-energy = -24
-
-
-[[tune.layer]]
-kind = "modes"
-hz = 440
-modes = [[1.0, 0.7, 0.2], [2.0, 0.8, 0.16], [3.0, 0.5, 0.12], [5.0, 0.12, 0.05]]
-attack = 0.012
-seconds = 0.9
-notes = [[0.0, 523.25], [0.273, 587.33], [0.42, 698.46], [0.693, 880.0], [0.84, 783.99], [1.113, 698.46], [1.26, 587.33], [1.68, 523.25], [1.953, 587.33], [2.1, 698.46], [2.373, 783.99], [2.52, 880.0], [3.36, 932.33], [3.633, 880.0], [3.78, 783.99], [4.053, 698.46], [4.2, 587.33], [4.473, 698.46], [4.62, 523.25], [5.04, 587.33], [5.313, 659.26], [5.46, 783.99], [5.733, 659.26], [5.88, 698.46]]
-
-[[tune.layer]]
-kind = "modes"
-hz = 110
-modes = [[1.0, 0.6, 0.16], [2.0, 0.6, 0.12], [4.0, 0.2, 0.05]]
-attack = 0.006
-seconds = 0.7
+filter = "band"
+at = 0.7
+hz = [500, 820]
+sweep = 0.26
+q = 0.8
+rise = 0.22
+decay = 0.14
 level = 0.6
-notes = [[0.0, 87.31], [0.42, 130.81], [0.84, 116.54], [1.26, 87.31], [1.68, 87.31], [2.1, 110.0], [2.52, 130.81], [2.94, 87.31], [3.36, 116.54], [3.78, 146.83], [4.2, 98.0], [4.62, 130.81], [5.04, 130.81], [5.46, 82.41], [5.88, 87.31], [6.3, 87.31]]
 
-[[tune.layer]]
-kind = "grains"
-over = 6.6
-pace = [9.0, 9.0]
-hz = [1800, 4200]
-decay = 0.002
-each = [0.01, 0.035]
-# the carousel's little organ
-[organ]
-energy = -25
-
-
-[[organ.layer]]
-kind = "modes"
-hz = 440
-modes = [[1.0, 0.8, 0.22], [2.0, 0.4, 0.2], [4.0, 0.22, 0.14]]
-attack = 0.02
-hold = 0.08
-release = 0.12
-seconds = 0.6
-notes = [[0.0, 783.99], [0.38, 659.26], [0.57, 523.25], [0.95, 659.26], [1.14, 783.99], [1.33, 880.0], [1.52, 783.99], [1.71, 659.26], [2.28, 698.46], [2.66, 587.33], [2.85, 493.88], [3.23, 587.33], [3.42, 698.46], [3.61, 783.99], [3.8, 698.46], [3.99, 587.33], [4.56, 523.25], [4.75, 659.26], [4.94, 783.99], [5.13, 1046.5]]
-
-[[organ.layer]]
-kind = "modes"
-hz = 196
-modes = [[1.0, 0.7, 0.1], [2.0, 0.5, 0.1], [3.0, 0.2, 0.06]]
-attack = 0.01
-seconds = 0.4
+[[torch.layer]]
+kind = "noise"
+filter = "band"
+at = 1.5
+hz = [540, 700]
+sweep = 0.19
+q = 0.8
+rise = 0.16
+decay = 0.12
 level = 0.45
-notes = [[0.0, 130.81], [0.19, 196.0], [0.38, 196.0], [0.57, 130.81], [0.76, 196.0], [0.95, 196.0], [1.14, 130.81], [1.33, 196.0], [1.52, 196.0], [1.71, 130.81], [1.9, 196.0], [2.09, 196.0], [2.28, 98.0], [2.47, 174.61], [2.66, 174.61], [2.85, 98.0], [3.04, 174.61], [3.23, 174.61], [3.42, 98.0], [3.61, 174.61], [3.8, 174.61], [3.99, 98.0], [4.18, 174.61], [4.37, 174.61], [4.56, 130.81], [4.75, 196.0], [4.94, 196.0], [5.13, 130.81]]
-# the crystal gong
-[gong]
-energy = -24
 
+[[torch.layer]]
+kind = "noise"
+filter = "band"
+at = 2.2
+hz = [480, 780]
+sweep = 0.29
+q = 0.8
+rise = 0.24
+decay = 0.16
+level = 0.6
 
-[[gong.layer]]
-kind = "modes"
-hz = 196
-modes = [[1.0, 1.0, 1.1], [1.52, 0.6, 0.9], [2.03, 0.55, 0.7], [2.74, 0.35, 0.5], [4.1, 0.22, 0.3], [5.6, 0.12, 0.2]]
-attack = 0.004
-seconds = 3.6
-
-[[gong.layer]]
-kind = "thump"
-hz = [150, 80]
-decay = 0.06
-level = 0.4
-# a spring lets go
-[boing]
-energy = -30
+# oil and a wipe: the can's tin bottom, a squirt, and two strokes of the rag
+[oil]
+energy = -35.7
 vary = 0.6
 
+[[oil.layer]]
+preset = "splat"
+pitch = 1.4
+stretch = 0.6
+at = 0.09
+level = 1.1
 
-[[boing.layer]]
-kind = "thump"
-hz = [150, 330]
-sweep = 0.14
-glide = "line"
-decay = 0.2
-seconds = 0.7
-
-[[boing.layer]]
-kind = "thump"
-hz = [300, 660]
-sweep = 0.14
-glide = "line"
-decay = 0.12
+[[oil.layer]]
+kind = "modes"
+hz = 520
+modes = [[1.0, 0.7, 0.022], [1.53, 0.7, 0.018], [2.4, 0.5, 0.012], [3.7, 0.25, 0.007]]
+notes = [[0.0, 520, 1.0], [0.085, 640, 0.6]]
 level = 0.4
 
-[[boing.layer]]
-kind = "thump"
-at = 0.2
-hz = [340, 200]
-sweep = 0.2
-glide = "line"
-decay = 0.18
-seconds = 0.7
+[[oil.layer]]
+kind = "noise"
+filter = "band"
+at = 0.27
+hz = [650, 1150]
+sweep = 0.12
+q = 0.9
+rise = 0.09
+decay = 0.05
+level = 0.9
+
+[[oil.layer]]
+kind = "noise"
+filter = "band"
+at = 0.47
+hz = [1100, 650]
+sweep = 0.12
+q = 0.9
+rise = 0.09
+decay = 0.05
+level = 0.7
+
+# the bell that calls the crew, struck twice
+[crew_bell]
+energy = -30.4
+
+[[crew_bell.layer]]
+kind = "modes"
+hz = 1452
+modes = [[1.0, 1.0, 0.5], [2.76, 0.5, 0.35], [5.4, 0.2, 0.2]]
+seconds = 2.0
+notes = [[0.0, 1452, 1.0], [0.13, 1452, 0.7]]
+level = 0.4
+
+# the cart's bell: one stroke of a small brass one, short, since it tolls every second
+[toll]
+energy = -33.8
+vary = 0.3
+
+[[toll.layer]]
+kind = "modes"
+hz = 932.33
+modes = [[1.0, 1.0, 0.32], [1.51, 0.35, 0.22], [2.02, 0.45, 0.18], [2.74, 0.25, 0.1], [3.63, 0.14, 0.06], [4.7, 0.07, 0.035]]
+attack = 0.002
+seconds = 1.3
 level = 0.5
+
+[[toll.layer]]
+kind = "noise"
+filter = "band"
+hz = 2400
+q = 0.8
+decay = 0.003
+level = 0.1
+
+# the cart into somebody: a bin of sheet iron, and the ore in it jumps
+[rammed]
+energy = -29.3
+vary = 0.8
+
+[[rammed.layer]]
+preset = "thud"
+pitch = 0.9
+level = 0.8
+
+[[rammed.layer]]
+kind = "modes"
+hz = 235
+modes = [[1.0, 0.6, 0.11], [1.54, 0.8, 0.09], [2.21, 0.8, 0.07], [3.07, 0.6, 0.05], [4.3, 0.35, 0.03], [6.1, 0.2, 0.015]]
+level = 0.4
+
+[[rammed.layer]]
+kind = "grains"
+at = 0.05
+count = 12
+over = 0.28
+hz = [700, 2200]
+decay = 0.012
+each = [0.3, 0.9]
+fade = 0.12
+level = 2.2
+
+# a blow on a tin robot
+[dent]
+energy = -31.6
+vary = 1.0
+
+[[dent.layer]]
+kind = "modes"
+hz = 320
+modes = [[1.0, 0.6, 0.09], [1.61, 0.8, 0.075], [2.42, 0.7, 0.055], [3.37, 0.4, 0.035], [4.9, 0.2, 0.02]]
+level = 0.5
+
+[[dent.layer]]
+preset = "thud"
+pitch = 1.1
+level = 1.2
+
+# a blow on a shell, and nothing comes of it: hard, high and dry
+[clang]
+energy = -36.0
+vary = 1.0
+
+[[clang.layer]]
+kind = "modes"
+hz = 840
+modes = [[1.0, 0.7, 0.05], [1.46, 0.8, 0.045], [2.17, 0.6, 0.035], [3.05, 0.35, 0.022], [4.3, 0.18, 0.012]]
+level = 0.5
+
+[[clang.layer]]
+preset = "knock"
+pitch = 1.5
+level = 0.5
+
+# one blow too many: a pan on the head, and the lid goes round and lies still
+[conk]
+energy = -30.1
+
+[[conk.layer]]
+kind = "modes"
+hz = 420
+modes = [[1.0, 0.6, 0.1], [1.58, 0.75, 0.09], [2.31, 0.55, 0.06], [3.4, 0.3, 0.03]]
+level = 0.6
+
+[[conk.layer]]
+preset = "thud"
+pitch = 0.9
+level = 0.5
+
+[[conk.layer]]
+kind = "modes"
+hz = 640
+modes = [[1.0, 0.7, 0.045], [1.57, 0.6, 0.035], [2.4, 0.4, 0.025], [3.7, 0.2, 0.012]]
+notes = [[0.26, 640, 0.6], [0.42, 600, 0.5], [0.55, 640, 0.42], [0.655, 600, 0.35], [0.74, 640, 0.28], [0.81, 600, 0.2], [0.865, 640, 0.13]]
+level = 0.45
+
+# somebody into the glass of a lamp, or a pan that is mended: one small clink
+[tink]
+energy = -37.8
+vary = 1.0
+
+[[tink.layer]]
+kind = "modes"
+hz = 1320
+modes = [[1.0, 0.65, 0.09], [1.52, 0.7, 0.075], [2.37, 0.4, 0.05], [3.4, 0.2, 0.025]]
+level = 0.4
+
+[[tink.layer]]
+preset = "knock"
+pitch = 1.6
+level = 0.25
+
+# the stall's till: its key, its bell and the drawer
+[till]
+energy = -33.2
+
+[[till.layer]]
+preset = "knock"
+pitch = 1.6
+stretch = 0.7
+level = 2.6
+
+[[till.layer]]
+preset = "hand_bell"
+at = 0.06
+pitch = 1.4
+
+[[till.layer]]
+preset = "drag"
+at = 0.22
+pitch = 1.4
+stretch = 0.5
+level = 3.0
+
+# the crystal gong, with a felt mallet
+[gong]
+energy = -29.6
+
+[[gong.layer]]
+kind = "modes"
+hz = 523.25
+modes = [[1.0, 1.0, 0.8], [1.52, 0.55, 0.65], [2.07, 0.5, 0.5], [2.71, 0.3, 0.35], [3.9, 0.15, 0.2], [5.4, 0.08, 0.12]]
+attack = 0.01
+seconds = 3.4
+level = 0.5
+
+[[gong.layer]]
+kind = "thump"
+hz = [190, 110]
+decay = 0.06
+level = 0.25
+
 # the hammer lands, the puck runs up, and the bell rings
 [striker]
-energy = -26
-
+energy = -32.1
 
 [[striker.layer]]
 preset = "thud"
 at = 0.26
-level = 0.8
+level = 1.8
 
 [[striker.layer]]
 kind = "noise"
 filter = "band"
-q = 9.0
+q = 6.0
 at = 0.3
-hz = [300, 1200]
+hz = [350, 1200]
 sweep = 0.4
 glide = "line"
 rise = 0.36
 decay = 0.02
 seconds = 0.44
-level = 0.5
+level = 1.8
 
 [[striker.layer]]
 kind = "modes"
 at = 0.71
 hz = 1318.5
-modes = [[1.0, 0.8, 0.5], [2.0, 0.4, 0.3], [2.9, 0.25, 0.16]]
-seconds = 1.8
+modes = [[1.0, 0.8, 0.4], [2.0, 0.4, 0.25], [2.9, 0.25, 0.14]]
+seconds = 1.7
 notes = [[0.0, 1318.5], [0.13, 1318.5, 0.6], [0.27, 1318.5, 0.35]]
-# corn pops against a lid
-[popcorn]
-energy = -30
+level = 0.4
+
+# and off: the same two notes, falling
+[light_off]
+energy = -34
+
+[[light_off.layer]]
+kind = "modes"
+hz = 587.33
+modes = [[1.0, 1.0, 0.16], [3.98, 0.28, 0.05], [9.9, 0.1, 0.02]]
+seconds = 0.7
+notes = [[0.0, 880.0, 0.8], [0.11, 587.33]]
+
+# The caves.
+
+# the sleeping rock swallows whoever goes in: down, and shut
+[gulp]
+energy = -31.3
+
+[[gulp.layer]]
+kind = "noise"
+filter = "band"
+hz = [620, 230]
+sweep = 0.16
+glide = "line"
+rise = 0.05
+hold = 0.08
+decay = 0.03
+q = 7
+level = 2.0
+
+[[gulp.layer]]
+kind = "noise"
+filter = "band"
+at = 0.22
+hz = [260, 620]
+sweep = 0.1
+glide = "gather"
+rise = 0.05
+hold = 0.03
+decay = 0.035
+q = 7
+level = 2.0
+
+[[gulp.layer]]
+kind = "thump"
+at = 0.17
+hz = [240, 120]
+decay = 0.05
+level = 0.1
+
+# the wrench lands on a thick hide
+[bonk]
+energy = -32.0
 vary = 1.0
 
+[[bonk.layer]]
+preset = "body_hit"
+pitch = 1.1
+level = 0.9
 
-[[popcorn.layer]]
+[[bonk.layer]]
+preset = "knock"
+pitch = 1.35
+level = 0.9
+
+# and where it hurts: twice, the second higher
+[bonk_hard]
+energy = -31.2
+vary = 0.8
+
+[[bonk_hard.layer]]
+preset = "knock"
+pitch = 1.25
+
+[[bonk_hard.layer]]
+preset = "knock"
+at = 0.075
+pitch = 1.6
+level = 0.7
+
+[[bonk_hard.layer]]
+preset = "body_hit"
+pitch = 1.1
+level = 0.35
+
+# the brute bellows: a voice up and down again, a mouth that opens over it, and a roll in the throat
+[bellow]
+energy = -22.1
+
+[[bellow.layer]]
+kind = "noise"
+filter = "band"
+hz = [230, 340]
+sweep = 0.35
+glide = "line"
+rise = 0.2
+hold = 0.2
+decay = 0.12
+q = 9
+level = 1.8
+
+[[bellow.layer]]
+kind = "noise"
+filter = "band"
+at = 0.42
+hz = [340, 210]
+sweep = 0.8
+glide = "line"
+rise = 0.12
+hold = 0.3
+decay = 0.22
+q = 9
+level = 2.0
+
+[[bellow.layer]]
+kind = "noise"
+filter = "band"
+at = 0.1
+hz = [480, 800]
+sweep = 0.4
+glide = "line"
+rise = 0.25
+hold = 0.2
+decay = 0.15
+q = 5
+level = 0.8
+
+[[bellow.layer]]
+kind = "noise"
+filter = "band"
+at = 0.55
+hz = [800, 420]
+sweep = 0.7
+glide = "line"
+rise = 0.1
+hold = 0.2
+decay = 0.22
+q = 5
+level = 0.7
+
+[[bellow.layer]]
 kind = "grains"
-over = 2.4
-count = 26
-hz = [700, 2600]
-decay = 0.006
+at = 0.05
+over = 1.25
+pace = [36, 22]
+hz = [420, 900]
+q = 3
+decay = 0.024
+each = [0.7, 1.3]
+fade = 0.5
+level = 2.4
+
+# he lifts his arm, and it can be heard coming: as long as the arm is up, and rising
+[growl]
+energy = -25.7
+
+[[growl.layer]]
+kind = "noise"
+filter = "band"
+hz = [250, 400]
+sweep = 0.5
+glide = "gather"
+rise = 0.4
+hold = 0.1
+decay = 0.07
+q = 8
+level = 2.6
+
+[[growl.layer]]
+kind = "noise"
+filter = "band"
+hz = [250, 400]
+sweep = 0.5
+glide = "gather"
+rise = 0.42
+hold = 0.08
+decay = 0.07
+q = 3
+level = 0.9
+
+[[growl.layer]]
+kind = "grains"
+over = 0.6
+pace = [28, 34]
+hz = [260, 520]
 q = 4
-each = [0.2, 1.0]
-fade = 1.8
+decay = 0.03
+each = [0.8, 1.2]
+level = 0.9
+
+# four claws through the last of the air and into the ground
+[swipe]
+energy = -28.9
+
+[[swipe.layer]]
+preset = "whoosh"
+pitch = 1.1
+stretch = 0.6
+
+[[swipe.layer]]
+preset = "thud"
+at = 0.06
+pitch = 1.25
+level = 1.0
+
+# his foot comes down
+[stomp]
+energy = -31.7
+vary = 1.0
+
+[[stomp.layer]]
+kind = "thump"
+hz = [180, 105]
+decay = 0.035
+level = 0.08
+
+[[stomp.layer]]
+kind = "noise"
+filter = "band"
+hz = 300
+q = 0.8
+attack = 0.004
+decay = 0.035
+level = 1.3
+
+[[stomp.layer]]
+kind = "modes"
+hz = 215
+modes = [[1.0, 1.0, 0.03], [1.62, 0.7, 0.022], [2.5, 0.4, 0.014]]
+level = 0.2
+
+# small feet out of a hole
+[skitter]
+energy = -35.5
+vary = 1.0
+
+[[skitter.layer]]
+kind = "grains"
+over = 0.34
+pace = [20, 30]
+hz = [520, 1100]
+q = 3
+decay = 0.011
+each = [0.6, 1.1]
+fade = 0.4
+
+[[skitter.layer]]
+kind = "noise"
+filter = "band"
+hz = [420, 800]
+sweep = 0.25
+glide = "line"
+q = 0.9
+rise = 0.1
+hold = 0.1
+decay = 0.06
+level = 0.22
+
+# a small one snaps its claws twice, and is about to run
+[snap]
+energy = -32.6
+vary = 1.0
+
+[[snap.layer]]
+preset = "knock"
+pitch = 1.6
+level = 0.6
+
+[[snap.layer]]
+preset = "crack"
+pitch = 0.85
+level = 1.0
+
+[[snap.layer]]
+preset = "knock"
+at = 0.1
+pitch = 1.8
+level = 0.6
+
+[[snap.layer]]
+preset = "crack"
+at = 0.1
+pitch = 0.95
+level = 1.0
+
+# it missed, and lands on its shell and rocks
+[tumble]
+energy = -31.1
+vary = 1.0
+
+[[tumble.layer]]
+preset = "knock"
+pitch = 1.2
+
+[[tumble.layer]]
+preset = "knock"
+at = 0.14
+pitch = 1.4
+level = 0.6
+
+[[tumble.layer]]
+preset = "knock"
+at = 0.24
+pitch = 1.3
+level = 0.4
+
+[[tumble.layer]]
+preset = "knock"
+at = 0.31
+pitch = 1.45
+level = 0.25
+
+# somebody sits down hard
+[flop]
+energy = -28.3
+
+[[flop.layer]]
+preset = "body_hit"
+pitch = 0.85
+stretch = 1.2
+
+[[flop.layer]]
+kind = "noise"
+filter = "low"
+at = 0.02
+hz = [900, 350]
+sweep = 0.12
+rise = 0.04
+decay = 0.1
+level = 0.5
+
+[[flop.layer]]
+preset = "thud"
+at = 0.2
+pitch = 1.1
+level = 0.4
+
+# the mole goes along under the floor
+[dug]
+energy = -35.8
+vary = 1.0
+
+[[dug.layer]]
+kind = "noise"
+filter = "band"
+hz = [320, 560]
+sweep = 0.1
+glide = "line"
+q = 1.0
+rise = 0.05
+decay = 0.045
+
+[[dug.layer]]
+kind = "grains"
+at = 0.04
+count = 5
+over = 0.1
+hz = [400, 1100]
+q = 2
+decay = 0.01
+each = [0.2, 0.6]
+level = 0.7
+
+# and comes up through it: the floor breaks, and clods come down
+[burst]
+energy = -30.3
+vary = 0.6
+
+[[burst.layer]]
+kind = "noise"
+filter = "low"
+hz = [1500, 420]
+sweep = 0.12
+attack = 0.006
+hold = 0.03
+decay = 0.08
+level = 1.0
+
+[[burst.layer]]
+preset = "thud"
+pitch = 1.2
+level = 0.6
+
+[[burst.layer]]
+kind = "grains"
+at = 0.06
+count = 16
+over = 0.4
+hz = [350, 1200]
+q = 2
+decay = 0.014
+each = [0.4, 1.0]
+fade = 0.25
+level = 1.3
+
+# the toad says what she thinks of company, in two words
+[croak]
+energy = -27.6
+
+[[croak.layer]]
+kind = "grains"
+over = 0.3
+pace = [28, 34]
+hz = [330, 520]
+q = 5
+decay = 0.022
+each = [0.8, 1.1]
+level = 1.6
+
+[[croak.layer]]
+kind = "noise"
+filter = "band"
+hz = [280, 400]
+sweep = 0.3
+glide = "line"
+rise = 0.12
+hold = 0.12
+decay = 0.05
+q = 7
+level = 1.25
+
+[[croak.layer]]
+kind = "grains"
+at = 0.42
+over = 0.26
+pace = [34, 46]
+hz = [420, 760]
+q = 5
+decay = 0.02
+each = [0.8, 1.2]
+level = 2.0
+
+[[croak.layer]]
+kind = "noise"
+filter = "band"
+at = 0.42
+hz = [330, 640]
+sweep = 0.24
+glide = "gather"
+rise = 0.1
+hold = 0.1
+decay = 0.05
+q = 7
+level = 1.5
+
+# her tongue: through the air, and a wet slap
+[lash]
+energy = -31.3
+vary = 0.6
+
+[[lash.layer]]
+kind = "noise"
+filter = "band"
+hz = [500, 1300]
+sweep = 0.1
+glide = "line"
+q = 1.3
+rise = 0.07
+decay = 0.035
+
+[[lash.layer]]
+preset = "splat"
+at = 0.09
+pitch = 1.1
+level = 0.9
+
+# the lamp works: a lamp is wound up, four clicks of the wheel and it burns
+[wind_up]
+energy = -29.8
+vary = 0.5
+
+[[wind_up.layer]]
+preset = "knock"
+pitch = 1.1
+level = 0.7
+
+[[wind_up.layer]]
+preset = "knock"
+at = 0.08
+pitch = 1.2
+level = 0.75
+
+[[wind_up.layer]]
+preset = "knock"
+at = 0.15
+pitch = 1.32
+level = 0.8
+
+[[wind_up.layer]]
+preset = "knock"
+at = 0.21
+pitch = 1.45
+level = 0.85
+
+[[wind_up.layer]]
+preset = "bar"
+at = 0.27
+pitch = 1.3
+level = 0.18
+
+# and one that runs down, the same clicks the other way, slower and slower
+[ran_down]
+energy = -32.2
+vary = 0.5
+
+[[ran_down.layer]]
+preset = "knock"
+pitch = 1.4
+level = 0.8
+
+[[ran_down.layer]]
+preset = "knock"
+at = 0.1
+pitch = 1.27
+level = 0.7
+
+[[ran_down.layer]]
+preset = "knock"
+at = 0.23
+pitch = 1.14
+level = 0.6
+
+[[ran_down.layer]]
+preset = "knock"
+at = 0.41
+pitch = 1.0
+level = 0.5
+
+[[ran_down.layer]]
+kind = "noise"
+filter = "band"
+at = 0.4
+hz = [700, 330]
+sweep = 0.3
+glide = "line"
+q = 2.5
+rise = 0.06
+hold = 0.05
+decay = 0.12
+level = 0.35
+
+# the moth yawns
+[yawn]
+energy = -26.6
+
+[[yawn.layer]]
+kind = "noise"
+filter = "band"
+hz = [380, 620]
+sweep = 0.45
+glide = "line"
+rise = 0.35
+hold = 0.05
+decay = 0.12
+q = 6
+level = 1.4
+
+[[yawn.layer]]
+kind = "noise"
+filter = "band"
+at = 0.42
+hz = [620, 300]
+sweep = 0.7
+glide = "line"
+rise = 0.16
+hold = 0.25
+decay = 0.25
+q = 6
+level = 2.0
+
+[[yawn.layer]]
+kind = "noise"
+filter = "band"
+at = 0.42
+hz = [1240, 600]
+sweep = 0.7
+glide = "line"
+rise = 0.16
+hold = 0.2
+decay = 0.2
+q = 4
+level = 0.5
+
+[[yawn.layer]]
+kind = "noise"
+filter = "band"
+hz = [800, 1500]
+sweep = 0.45
+glide = "line"
+rise = 0.4
+hold = 0.0
+decay = 0.15
+q = 1.2
+level = 0.2
+
+# she sets off for a lamp: two beats of soft wings
+[flutter]
+energy = -36.6
+vary = 0.8
+
+[[flutter.layer]]
+kind = "noise"
+filter = "band"
+hz = [420, 850]
+sweep = 0.08
+glide = "line"
+q = 1.0
+rise = 0.06
+decay = 0.035
+
+[[flutter.layer]]
+kind = "noise"
+filter = "band"
+at = 0.14
+hz = [800, 450]
+sweep = 0.08
+glide = "line"
+q = 1.0
+rise = 0.05
+decay = 0.04
+level = 0.7
+
+# and beats them once at everybody
+[gust]
+energy = -29.6
+vary = 0.4
+
+[[gust.layer]]
+preset = "whoosh"
+pitch = 0.75
+stretch = 1.8
+
+[[gust.layer]]
+kind = "noise"
+filter = "low"
+at = 0.1
+hz = [900, 300]
+sweep = 0.5
+glide = "line"
+rise = 0.12
+hold = 0.1
+decay = 0.2
+level = 0.4
+
+# a dust bunny comes apart
+[puffed]
+energy = -35.1
+vary = 1.0
+
+[[puffed.layer]]
+kind = "noise"
+filter = "low"
+hz = [1300, 420]
+sweep = 0.12
+rise = 0.025
+decay = 0.07
+
+[[puffed.layer]]
+preset = "whoosh"
+at = 0.03
+pitch = 1.2
+stretch = 0.6
+level = 0.5
+
+# Rockets, wind and breath.
+
+# lift off: the fire takes with a soft whoomp, and a low rush rolls away under it
+[launch]
+energy = -24.5
+
+[[launch.layer]]
+preset = "flame_whoomp"
+pitch = 0.75
+stretch = 1.5
+
+[[launch.layer]]
+kind = "noise"
+filter = "low"
+at = 0.25
+hz = [620, 280]
+sweep = 1.2
+rise = 0.6
+hold = 0.2
+decay = 0.6
+seconds = 3.2
+level = 1.0
+
+# the rocket from close by: a low rush that slowly swells and sinks
+[roar]
+loop = 4.0
+blend = 0.8
+energy = -23.2
+
+[[roar.layer]]
+kind = "noise"
+filter = "low"
+hz = 460
+hold = 4.9
+decay = 0.1
+
+[[roar.layer]]
+kind = "noise"
+filter = "band"
+hz = [330, 480]
+sweep = 1.0
+glide = "line"
+q = 0.9
+at = 0.7
+rise = 0.9
+decay = 0.55
+seconds = 3.1
+level = 0.75
+
+[[roar.layer]]
+kind = "noise"
+filter = "band"
+hz = [480, 330]
+sweep = 1.0
+glide = "line"
+q = 0.9
+at = 2.1
+rise = 0.9
+decay = 0.4
+seconds = 2.5
+level = 0.75
+
+# a small rocket puffs and climbs away
+[pup_off]
+energy = -33.9
+
+[[pup_off.layer]]
+preset = "flame_puff"
+
+[[pup_off.layer]]
+kind = "noise"
+filter = "band"
+at = 0.12
+hz = [500, 1250]
+sweep = 0.55
+glide = "line"
+q = 1.2
+rise = 0.12
+decay = 0.2
+seconds = 1.1
+level = 0.7
+
+# a small rocket sits down: the air falls, and its feet touch the ground
+[pup_down]
+energy = -35.5
+
+[[pup_down.layer]]
+kind = "noise"
+filter = "band"
+hz = [900, 380]
+sweep = 0.34
+glide = "line"
+q = 1.0
+rise = 0.12
+hold = 0.1
+decay = 0.07
+seconds = 0.7
+
+[[pup_down.layer]]
+preset = "thud"
+at = 0.36
+pitch = 1.4
+level = 0.35
+
+# three wooden pips and a small lift off
+[count_down]
+energy = -29.6
+
+[[count_down.layer]]
+kind = "modes"
+hz = 620
+modes = [[1.0, 0.7, 0.045], [2.6, 0.45, 0.025], [4.1, 0.25, 0.014], [6.7, 0.1, 0.008]]
+attack = 0.0015
+seconds = 0.4
+notes = [[0.0, 620], [0.34, 620], [0.68, 620]]
+
+[[count_down.layer]]
+preset = "flame_puff"
+at = 1.0
+level = 1.3
+
+# crops go up the mail's tube: drawn in, and a soft stop at the end
+[tube]
+energy = -34.4
+
+[[tube.layer]]
+preset = "inrush"
+stretch = 1.25
+
+[[tube.layer]]
+preset = "thud"
+at = 0.39
+pitch = 1.5
+level = 0.3
+
+# a pinwheel goes round, slower each time
+[spin]
+energy = -34.5
+vary = 0.6
+
+[[spin.layer]]
+kind = "noise"
+filter = "band"
+hz = [500, 1000]
+sweep = 0.12
+glide = "line"
+q = 1.1
+rise = 0.07
+decay = 0.05
+seconds = 0.4
+notes = [[0.0, 500, 1.0], [0.15, 470, 0.8], [0.33, 430, 0.55], [0.56, 390, 0.32]]
+
+# the kite pulls: wind in its cloth, and the string goes taut
+[tug]
+energy = -35.5
+vary = 1.0
+
+[[tug.layer]]
+preset = "whoosh"
+pitch = 0.9
+
+[[tug.layer]]
+kind = "modes"
+at = 0.17
+hz = 330
+modes = [[1.0, 1.0, 0.045], [2.0, 0.7, 0.035], [3.01, 0.4, 0.022], [4.03, 0.2, 0.015]]
+attack = 0.003
+level = 0.16
+
 # a kettle finds its note
 [kettle]
-energy = -31
-
+energy = -31.3
 
 [[kettle.layer]]
 kind = "noise"
 filter = "band"
-q = 30.0
+q = 30
 at = 0.2
-hz = [900, 1760]
-sweep = 0.7
+hz = [900, 1500]
+sweep = 0.75
 glide = "line"
-attack = 0.3
-hold = 1.3
-decay = 0.2
+attack = 0.4
+hold = 1.2
+decay = 0.22
 seconds = 2.6
 
 [[kettle.layer]]
 kind = "noise"
 filter = "band"
-hz = 3200
+hz = 2400
 q = 1.0
-decay = 0.5
-attack = 0.2
+attack = 0.4
 hold = 1.0
-seconds = 2.2
-level = 0.12
-# stars come out: the telescope, the little planets and the tickled caps
-[twinkle]
-energy = -32
+decay = 0.4
+seconds = 2.4
+level = 0.06
 
+# a porter's whistle, one breath
+[whistle]
+energy = -30.2
+
+[[whistle.layer]]
+kind = "noise"
+filter = "band"
+q = 30
+hz = [1600, 1850]
+sweep = 0.08
+glide = "line"
+attack = 0.03
+hold = 0.42
+decay = 0.08
+seconds = 0.9
+
+[[whistle.layer]]
+kind = "noise"
+filter = "band"
+hz = 1900
+q = 1.0
+attack = 0.03
+hold = 0.4
+decay = 0.08
+seconds = 0.8
+level = 0.05
+
+# a spring lets go, and swings up, down and up again
+[boing]
+energy = -30.6
+vary = 0.6
+
+[[boing.layer]]
+kind = "thump"
+hz = [200, 420]
+sweep = 0.12
+glide = "line"
+decay = 0.09
+seconds = 0.5
+
+[[boing.layer]]
+kind = "thump"
+hz = [400, 840]
+sweep = 0.12
+glide = "line"
+decay = 0.08
+seconds = 0.5
+level = 0.45
+
+[[boing.layer]]
+kind = "thump"
+hz = [600, 1260]
+sweep = 0.12
+glide = "line"
+decay = 0.05
+seconds = 0.4
+level = 0.25
+
+[[boing.layer]]
+kind = "thump"
+at = 0.15
+hz = [420, 260]
+sweep = 0.12
+glide = "line"
+decay = 0.09
+seconds = 0.5
+level = 0.6
+
+[[boing.layer]]
+kind = "thump"
+at = 0.15
+hz = [840, 520]
+sweep = 0.12
+glide = "line"
+decay = 0.06
+seconds = 0.4
+level = 0.28
+
+[[boing.layer]]
+kind = "thump"
+at = 0.3
+hz = [260, 380]
+sweep = 0.12
+glide = "line"
+decay = 0.1
+seconds = 0.6
+level = 0.35
+
+[[boing.layer]]
+kind = "thump"
+at = 0.3
+hz = [520, 760]
+sweep = 0.12
+glide = "line"
+decay = 0.07
+seconds = 0.5
+level = 0.16
+
+# a balloon, booped
+[boop]
+energy = -30.8
+vary = 1.0
+
+[[boop.layer]]
+kind = "noise"
+filter = "band"
+hz = [330, 620]
+sweep = 0.07
+q = 5
+attack = 0.006
+decay = 0.06
+level = 1.0
+
+[[boop.layer]]
+kind = "thump"
+hz = [250, 410]
+sweep = 0.07
+decay = 0.06
+seconds = 0.4
+level = 0.12
+
+# The townsfolk, the crops and the band.
+
+# the townsfolk talk, a sound for every few letters, twelve a second. A mushroom: a soft "bup", falling
+[say_crumb]
+energy = -41.6
+vary = 0.7
+
+[[say_crumb.layer]]
+kind = "thump"
+hz = [450, 330]
+sweep = 0.03
+decay = 0.022
+seconds = 0.12
+level = 0.4
+
+[[say_crumb.layer]]
+kind = "modes"
+hz = 330
+modes = [[2.0, 0.7, 0.018], [3.0, 0.4, 0.013], [4.1, 0.12, 0.008]]
+attack = 0.007
+seconds = 0.11
+level = 0.4
+
+[[say_crumb.layer]]
+kind = "noise"
+filter = "band"
+hz = [900, 520]
+sweep = 0.03
+q = 0.9
+attack = 0.007
+decay = 0.014
+seconds = 0.09
+level = 0.9
+
+# a mole: a mumble low in his chest, like a wooden tub tapped through a coat
+[say_burr]
+energy = -38.9
+vary = 0.8
+
+[[say_burr.layer]]
+kind = "modes"
+hz = 175
+modes = [[1.0, 0.5, 0.026], [1.55, 0.8, 0.024], [2.3, 0.9, 0.018], [3.4, 0.5, 0.012]]
+attack = 0.007
+seconds = 0.13
+level = 0.4
+
+[[say_burr.layer]]
+kind = "noise"
+filter = "band"
+hz = [520, 300]
+sweep = 0.03
+q = 1.0
+attack = 0.007
+decay = 0.02
+seconds = 0.11
+level = 0.9
+
+# a snail: a small wet "wup", rising
+[say_dash]
+energy = -42.0
+vary = 0.7
+
+[[say_dash.layer]]
+kind = "thump"
+hz = [400, 600]
+sweep = 0.055
+glide = "line"
+decay = 0.026
+seconds = 0.13
+level = 0.35
+
+[[say_dash.layer]]
+kind = "thump"
+hz = [810, 1200]
+sweep = 0.055
+glide = "line"
+decay = 0.018
+seconds = 0.1
+level = 0.12
+
+[[say_dash.layer]]
+kind = "noise"
+filter = "band"
+hz = [500, 1100]
+sweep = 0.055
+glide = "line"
+q = 4.0
+rise = 0.02
+decay = 0.016
+seconds = 0.12
+level = 2.0
+
+# an old robot: a scrap of a note on his squeezebox
+[say_gasket]
+energy = -42.7
+vary = 0.5
+
+[[say_gasket.layer]]
+kind = "modes"
+hz = 262
+modes = [[1.0, 0.5, 0.05], [2.0, 0.6, 0.045], [3.0, 0.6, 0.035], [4.0, 0.25, 0.025], [5.0, 0.25, 0.018]]
+attack = 0.012
+hold = 0.025
+release = 0.045
+level = 0.4
+
+[[say_gasket.layer]]
+kind = "noise"
+filter = "band"
+hz = 900
+q = 0.9
+rise = 0.012
+decay = 0.02
+seconds = 0.1
+level = 0.6
+
+# a child: a small, high "pip"
+[say_blip]
+energy = -44.3
+vary = 0.7
+
+[[say_blip.layer]]
+kind = "thump"
+hz = [620, 800]
+sweep = 0.025
+decay = 0.019
+seconds = 0.1
+level = 0.3
+
+[[say_blip.layer]]
+kind = "thump"
+hz = [1240, 1600]
+sweep = 0.025
+decay = 0.015
+seconds = 0.08
+level = 0.2
+
+[[say_blip.layer]]
+kind = "thump"
+hz = [1860, 2400]
+sweep = 0.025
+decay = 0.01
+seconds = 0.06
+level = 0.08
+
+[[say_blip.layer]]
+kind = "noise"
+filter = "band"
+hz = [1000, 1500]
+sweep = 0.025
+q = 1.0
+attack = 0.006
+decay = 0.013
+seconds = 0.09
+level = 1.0
+
+# crops that sing, a note each: two small voices as one, a round "doo" with a little breath
+[la_1]
+energy = -39.2
+pitch = 1.0
+
+[[la_1.layer]]
+kind = "modes"
+hz = 392.0
+modes = [[1.0, 1.0, 0.25], [1.006, 0.7, 0.25], [2.0, 0.6, 0.16], [3.0, 0.4, 0.1], [4.0, 0.15, 0.06]]
+attack = 0.025
+hold = 0.12
+release = 0.2
+level = 0.5
+
+[[la_1.layer]]
+kind = "noise"
+filter = "band"
+hz = 650
+q = 1.0
+rise = 0.03
+decay = 0.05
+seconds = 0.25
+level = 1.0
+
+# the same two, a step or more up
+[la_2]
+energy = -39.8
+pitch = 1.122
+
+[[la_2.layer]]
+kind = "modes"
+hz = 392.0
+modes = [[1.0, 1.0, 0.25], [1.006, 0.7, 0.25], [2.0, 0.6, 0.16], [3.0, 0.4, 0.1], [4.0, 0.15, 0.06]]
+attack = 0.025
+hold = 0.12
+release = 0.2
+level = 0.5
+
+[[la_2.layer]]
+kind = "noise"
+filter = "band"
+hz = 650
+q = 1.0
+rise = 0.03
+decay = 0.05
+seconds = 0.25
+level = 1.0
+
+# the same two, higher
+[la_3]
+energy = -40.5
+pitch = 1.26
+
+[[la_3.layer]]
+kind = "modes"
+hz = 392.0
+modes = [[1.0, 1.0, 0.25], [1.006, 0.7, 0.25], [2.0, 0.6, 0.16], [3.0, 0.4, 0.1], [4.0, 0.15, 0.06]]
+attack = 0.025
+hold = 0.12
+release = 0.2
+level = 0.5
+
+[[la_3.layer]]
+kind = "noise"
+filter = "band"
+hz = 650
+q = 1.0
+rise = 0.03
+decay = 0.05
+seconds = 0.25
+level = 1.0
+
+# the same two, higher
+[la_5]
+energy = -41.4
+pitch = 1.498
+
+[[la_5.layer]]
+kind = "modes"
+hz = 392.0
+modes = [[1.0, 1.0, 0.25], [1.006, 0.7, 0.25], [2.0, 0.6, 0.16], [3.0, 0.4, 0.1], [4.0, 0.15, 0.06]]
+attack = 0.025
+hold = 0.12
+release = 0.2
+level = 0.5
+
+[[la_5.layer]]
+kind = "noise"
+filter = "band"
+hz = 650
+q = 1.0
+rise = 0.03
+decay = 0.05
+seconds = 0.25
+level = 1.0
+
+# the same two, higher
+[la_6]
+energy = -41.8
+pitch = 1.682
+
+[[la_6.layer]]
+kind = "modes"
+hz = 392.0
+modes = [[1.0, 1.0, 0.25], [1.006, 0.7, 0.25], [2.0, 0.6, 0.16], [3.0, 0.4, 0.1], [4.0, 0.15, 0.06]]
+attack = 0.025
+hold = 0.12
+release = 0.2
+level = 0.5
+
+[[la_6.layer]]
+kind = "noise"
+filter = "band"
+hz = 650
+q = 1.0
+rise = 0.03
+decay = 0.05
+seconds = 0.25
+level = 1.0
+
+# the same two, higher
+[la_8]
+energy = -42.5
+pitch = 2.0
+
+[[la_8.layer]]
+kind = "modes"
+hz = 392.0
+modes = [[1.0, 1.0, 0.25], [1.006, 0.7, 0.25], [2.0, 0.6, 0.16], [3.0, 0.4, 0.1], [4.0, 0.15, 0.06]]
+attack = 0.025
+hold = 0.12
+release = 0.2
+level = 0.5
+
+[[la_8.layer]]
+kind = "noise"
+filter = "band"
+hz = 650
+q = 1.0
+rise = 0.03
+decay = 0.05
+seconds = 0.25
+level = 1.0
+
+# the band on the square: a squeezebox up the scale, two reeds to a note and the air of its bellows
+[note_1]
+energy = -40.1
+pitch = 1.0
+
+[[note_1.layer]]
+kind = "modes"
+hz = 392.0
+modes = [[1.0, 0.42, 0.5], [1.005, 0.34, 0.5], [2.0, 0.33, 0.4], [2.01, 0.27, 0.4], [3.0, 0.4, 0.3], [4.0, 0.17, 0.2], [5.0, 0.11, 0.15]]
+attack = 0.03
+hold = 0.13
+release = 0.08
+level = 0.4
+
+[[note_1.layer]]
+kind = "noise"
+filter = "band"
+hz = 1300
+q = 0.8
+rise = 0.04
+hold = 0.05
+decay = 0.04
+seconds = 0.24
+level = 0.45
+
+# step 2 of its scale
+[note_2]
+energy = -40.3
+pitch = 1.122
+
+[[note_2.layer]]
+kind = "modes"
+hz = 392.0
+modes = [[1.0, 0.42, 0.5], [1.005, 0.34, 0.5], [2.0, 0.32, 0.4], [2.01, 0.26, 0.4], [3.0, 0.37, 0.3], [4.0, 0.15, 0.2], [5.0, 0.09, 0.15]]
+attack = 0.03
+hold = 0.13
+release = 0.08
+level = 0.4
+
+[[note_2.layer]]
+kind = "noise"
+filter = "band"
+hz = 1159
+q = 0.8
+rise = 0.04
+hold = 0.05
+decay = 0.04
+seconds = 0.24
+level = 0.42
+
+# step 3 of its scale
+[note_3]
+energy = -40.7
+pitch = 1.26
+
+[[note_3.layer]]
+kind = "modes"
+hz = 392.0
+modes = [[1.0, 0.42, 0.5], [1.005, 0.34, 0.5], [2.0, 0.3, 0.4], [2.01, 0.25, 0.4], [3.0, 0.34, 0.3], [4.0, 0.13, 0.2], [5.0, 0.08, 0.15]]
+attack = 0.03
+hold = 0.13
+release = 0.08
+level = 0.4
+
+[[note_3.layer]]
+kind = "noise"
+filter = "band"
+hz = 1032
+q = 0.8
+rise = 0.04
+hold = 0.05
+decay = 0.04
+seconds = 0.24
+level = 0.38
+
+# step 4 of its scale
+[note_4]
+energy = -40.9
+pitch = 1.335
+
+[[note_4.layer]]
+kind = "modes"
+hz = 392.0
+modes = [[1.0, 0.42, 0.5], [1.005, 0.34, 0.5], [2.0, 0.3, 0.4], [2.01, 0.24, 0.4], [3.0, 0.33, 0.3], [4.0, 0.13, 0.2], [5.0, 0.07, 0.15]]
+attack = 0.03
+hold = 0.13
+release = 0.08
+level = 0.4
+
+[[note_4.layer]]
+kind = "noise"
+filter = "band"
+hz = 974
+q = 0.8
+rise = 0.04
+hold = 0.05
+decay = 0.04
+seconds = 0.24
+level = 0.37
+
+# step 5 of its scale
+[note_5]
+energy = -41.2
+pitch = 1.498
+
+[[note_5.layer]]
+kind = "modes"
+hz = 392.0
+modes = [[1.0, 0.42, 0.5], [1.005, 0.34, 0.5], [2.0, 0.29, 0.4], [2.01, 0.23, 0.4], [3.0, 0.3, 0.3], [4.0, 0.11, 0.2], [5.0, 0.06, 0.15]]
+attack = 0.03
+hold = 0.13
+release = 0.08
+level = 0.4
+
+[[note_5.layer]]
+kind = "noise"
+filter = "band"
+hz = 868
+q = 0.8
+rise = 0.04
+hold = 0.05
+decay = 0.04
+seconds = 0.24
+level = 0.34
+
+# step 6 of its scale
+[note_6]
+energy = -41.6
+pitch = 1.682
+
+[[note_6.layer]]
+kind = "modes"
+hz = 392.0
+modes = [[1.0, 0.42, 0.5], [1.005, 0.34, 0.5], [2.0, 0.28, 0.4], [2.01, 0.23, 0.4], [3.0, 0.28, 0.3], [4.0, 0.1, 0.2], [5.0, 0.05, 0.15]]
+attack = 0.03
+hold = 0.13
+release = 0.08
+level = 0.4
+
+[[note_6.layer]]
+kind = "noise"
+filter = "band"
+hz = 773
+q = 0.8
+rise = 0.04
+hold = 0.05
+decay = 0.04
+seconds = 0.24
+level = 0.31
+
+# step 7 of its scale
+[note_7]
+energy = -41.9
+pitch = 1.888
+
+[[note_7.layer]]
+kind = "modes"
+hz = 392.0
+modes = [[1.0, 0.42, 0.5], [1.005, 0.34, 0.5], [2.0, 0.26, 0.4], [2.01, 0.22, 0.4], [3.0, 0.26, 0.3], [4.0, 0.09, 0.2], [5.0, 0.05, 0.15]]
+attack = 0.03
+hold = 0.13
+release = 0.08
+level = 0.4
+
+[[note_7.layer]]
+kind = "noise"
+filter = "band"
+hz = 689
+q = 0.8
+rise = 0.04
+hold = 0.05
+decay = 0.04
+seconds = 0.24
+level = 0.29
+
+# step 8 of its scale
+[note_8]
+energy = -42.0
+pitch = 2.0
+
+[[note_8.layer]]
+kind = "modes"
+hz = 392.0
+modes = [[1.0, 0.42, 0.5], [1.005, 0.34, 0.5], [2.0, 0.26, 0.4], [2.01, 0.21, 0.4], [3.0, 0.25, 0.3], [4.0, 0.08, 0.2], [5.0, 0.04, 0.15]]
+attack = 0.03
+hold = 0.13
+release = 0.08
+level = 0.4
+
+[[note_8.layer]]
+kind = "noise"
+filter = "band"
+hz = 650
+q = 0.8
+rise = 0.04
+hold = 0.05
+decay = 0.04
+seconds = 0.24
+level = 0.28
+
+# a barrel on its end for a drum, struck in the middle
+[drum_low]
+preset = "thud"
+energy = -34.4
+
+# and on its rim
+[drum_high]
+preset = "knock"
+energy = -38.0
+pitch = 1.3
+
+# an old record: the needle goes down, and a tune through a tin horn. The tunes are the game's own
+[tune]
+energy = -22
+
+[[tune.layer]]
+kind = "modes"
+hz = 440
+modes = [[1.0, 0.8, 0.3], [2, 0.6, 0.22], [3, 0.25, 0.14]]
+attack = 0.02
+hold = 0.26
+release = 0.14
+notes = [[1.61, 587.33], [2.87, 880.0], [4.97, 523.25], [6.23, 698.46]]
+
+[[tune.layer]]
+kind = "modes"
+hz = 440
+modes = [[1.0, 0.8, 0.3], [2, 0.6, 0.22], [3, 0.25, 0.14]]
+attack = 0.02
+hold = 0.09
+release = 0.08
+notes = [[0.35, 523.25], [0.623, 587.33], [0.77, 698.46], [1.043, 880.0], [1.19, 783.99], [1.463, 698.46], [2.03, 523.25], [2.303, 587.33], [2.45, 698.46], [2.723, 783.99], [3.71, 932.33], [3.983, 880.0], [4.13, 783.99], [4.403, 698.46], [4.55, 587.33], [4.823, 698.46], [5.39, 587.33], [5.663, 659.26], [5.81, 783.99], [6.083, 659.26]]
+
+[[tune.layer]]
+kind = "modes"
+hz = 220
+modes = [[1, 0.8, 0.11], [2, 0.45, 0.08], [3, 0.15, 0.05]]
+attack = 0.008
+seconds = 0.5
+level = 0.6
+notes = [[0.35, 174.62], [0.77, 261.62], [1.19, 233.08], [1.61, 174.62], [2.03, 174.62], [2.45, 220.0], [2.87, 261.62], [3.29, 174.62], [3.71, 233.08], [4.13, 293.66], [4.55, 196.0], [4.97, 261.62], [5.39, 261.62], [5.81, 164.82], [6.23, 174.62], [6.65, 174.62]]
+
+[[tune.layer]]
+kind = "thump"
+hz = [180, 120]
+decay = 0.025
+seconds = 0.15
+level = 0.2
+
+[[tune.layer]]
+kind = "grains"
+at = 0.02
+count = 7
+over = 0.3
+hz = [900, 2600]
+decay = 0.004
+each = [2.0, 5.0]
+fade = 0.2
+
+# the carousel's little organ. It ends on a chord
+[organ]
+energy = -24.5
+
+[[organ.layer]]
+kind = "modes"
+hz = 440
+modes = [[1, 0.8, 0.7], [2, 0.5, 0.6], [3, 0.12, 0.4], [4, 0.2, 0.4]]
+attack = 0.022
+hold = 0.26
+release = 0.1
+level = 1.0
+notes = [[0.0, 783.99], [0.57, 523.25], [1.71, 659.26], [2.28, 698.46], [2.85, 493.88], [3.99, 587.33]]
+
+[[organ.layer]]
+kind = "modes"
+hz = 440
+modes = [[1, 0.8, 0.7], [2, 0.5, 0.6], [3, 0.12, 0.4], [4, 0.2, 0.4]]
+attack = 0.022
+hold = 0.11
+release = 0.08
+level = 1.0
+notes = [[0.38, 659.26], [0.95, 659.26], [1.14, 783.99], [1.33, 880.0], [1.52, 783.99], [2.66, 587.33], [3.23, 587.33], [3.42, 698.46], [3.61, 783.99], [3.8, 698.46], [4.56, 523.25], [4.75, 659.26], [4.94, 783.99]]
+
+[[organ.layer]]
+kind = "modes"
+hz = 1046.5
+modes = [[1, 0.8, 0.7], [2, 0.5, 0.6], [3, 0.12, 0.4], [4, 0.2, 0.4]]
+attack = 0.03
+hold = 0.45
+release = 0.5
+level = 0.8999999999999999
+notes = [[5.13, 1046.5, 1.0], [5.13, 783.99, 0.7], [5.13, 523.25, 0.6]]
+
+[[organ.layer]]
+kind = "noise"
+filter = "band"
+hz = 2400
+q = 0.9
+rise = 0.015
+decay = 0.02
+seconds = 0.12
+level = 1.8
+notes = [[0.0, 2370], [0.38, 2296], [0.57, 2214], [0.95, 2296], [1.14, 2370], [1.33, 2428], [1.52, 2370], [1.71, 2296], [2.28, 2319], [2.66, 2252], [2.85, 2196], [3.23, 2252], [3.42, 2319], [3.61, 2370], [3.8, 2319], [3.99, 2252], [4.56, 2214], [4.75, 2296], [4.94, 2370], [5.13, 2528]]
+
+[[organ.layer]]
+kind = "modes"
+hz = 196
+modes = [[1, 0.5, 0.13], [2, 0.6, 0.12], [4, 0.12, 0.06]]
+attack = 0.012
+seconds = 0.4
+level = 0.38
+notes = [[0.0, 130.81, 1.0], [0.19, 196.0, 0.8], [0.38, 196.0, 0.8], [0.57, 130.81, 1.0], [0.76, 196.0, 0.8], [0.95, 196.0, 0.8], [1.14, 130.81, 1.0], [1.33, 196.0, 0.8], [1.52, 196.0, 0.8], [1.71, 130.81, 1.0], [1.9, 196.0, 0.8], [2.09, 196.0, 0.8], [2.28, 98.0, 1.0], [2.47, 174.61, 0.8], [2.66, 174.61, 0.8], [2.85, 98.0, 1.0], [3.04, 174.61, 0.8], [3.23, 174.61, 0.8], [3.42, 98.0, 1.0], [3.61, 174.61, 0.8], [3.8, 174.61, 0.8], [3.99, 98.0, 1.0], [4.18, 174.61, 0.8], [4.37, 174.61, 0.8], [4.56, 130.81, 1.0], [4.75, 196.0, 0.8], [4.94, 196.0, 0.8], [5.13, 130.81, 1.0]]
+
+# the great flower opens, and the last patch is sewn on: the whole organ of the fair
+[flower]
+energy = -22
+
+[[flower.layer]]
+kind = "modes"
+hz = 440
+modes = [[1, 0.8, 0.7], [2, 0.5, 0.6], [3, 0.12, 0.4], [4, 0.2, 0.4]]
+attack = 0.022
+hold = 0.26
+release = 0.1
+level = 1.0
+notes = [[0.0, 783.99], [0.57, 523.25], [1.71, 659.26], [2.28, 698.46], [2.85, 493.88], [3.99, 587.33]]
+
+[[flower.layer]]
+kind = "modes"
+hz = 440
+modes = [[1, 0.8, 0.7], [2, 0.5, 0.6], [3, 0.12, 0.4], [4, 0.2, 0.4]]
+attack = 0.022
+hold = 0.11
+release = 0.08
+level = 1.0
+notes = [[0.38, 659.26], [0.95, 659.26], [1.14, 783.99], [1.33, 880.0], [1.52, 783.99], [2.66, 587.33], [3.23, 587.33], [3.42, 698.46], [3.61, 783.99], [3.8, 698.46], [4.56, 523.25], [4.75, 659.26], [4.94, 783.99]]
+
+[[flower.layer]]
+kind = "modes"
+hz = 1046.5
+modes = [[1, 0.8, 0.7], [2, 0.5, 0.6], [3, 0.12, 0.4], [4, 0.2, 0.4]]
+attack = 0.03
+hold = 0.45
+release = 0.5
+level = 0.8999999999999999
+notes = [[5.13, 1046.5, 1.0], [5.13, 783.99, 0.7], [5.13, 523.25, 0.6]]
+
+[[flower.layer]]
+kind = "noise"
+filter = "band"
+hz = 2400
+q = 0.9
+rise = 0.015
+decay = 0.02
+seconds = 0.12
+level = 1.8
+notes = [[0.0, 2370], [0.38, 2296], [0.57, 2214], [0.95, 2296], [1.14, 2370], [1.33, 2428], [1.52, 2370], [1.71, 2296], [2.28, 2319], [2.66, 2252], [2.85, 2196], [3.23, 2252], [3.42, 2319], [3.61, 2370], [3.8, 2319], [3.99, 2252], [4.56, 2214], [4.75, 2296], [4.94, 2370], [5.13, 2528]]
+
+[[flower.layer]]
+kind = "modes"
+hz = 196
+modes = [[1, 0.5, 0.13], [2, 0.6, 0.12], [4, 0.12, 0.06]]
+attack = 0.012
+seconds = 0.4
+level = 0.38
+notes = [[0.0, 130.81, 1.0], [0.19, 196.0, 0.8], [0.38, 196.0, 0.8], [0.57, 130.81, 1.0], [0.76, 196.0, 0.8], [0.95, 196.0, 0.8], [1.14, 130.81, 1.0], [1.33, 196.0, 0.8], [1.52, 196.0, 0.8], [1.71, 130.81, 1.0], [1.9, 196.0, 0.8], [2.09, 196.0, 0.8], [2.28, 98.0, 1.0], [2.47, 174.61, 0.8], [2.66, 174.61, 0.8], [2.85, 98.0, 1.0], [3.04, 174.61, 0.8], [3.23, 174.61, 0.8], [3.42, 98.0, 1.0], [3.61, 174.61, 0.8], [3.8, 174.61, 0.8], [3.99, 98.0, 1.0], [4.18, 174.61, 0.8], [4.37, 174.61, 0.8], [4.56, 130.81, 1.0], [4.75, 196.0, 0.8], [4.94, 196.0, 0.8], [5.13, 130.81, 1.0]]
+# stars come out, seen through the telescope: four small glasses, upward
+[twinkle]
+energy = -33.6
 
 [[twinkle.layer]]
 kind = "modes"
 hz = 1318.5
-modes = [[1.0, 0.8, 0.3], [3.0, 0.14, 0.1]]
-seconds = 1.0
-notes = [[0.0, 1318.51], [0.09, 1567.98], [0.18, 1975.53], [0.27, 2637.02]]
-[planets]
-energy = -31
+modes = [[1, 1.0, 0.3], [2.76, 0.3, 0.12], [4.1, 0.12, 0.06]]
+attack = 0.012
+seconds = 1.2
+level = 0.5
+notes = [[0.0, 1318.51, 0.9], [0.1, 1567.98, 0.9], [0.2, 1975.53, 0.8], [0.32, 2637.02, 0.6]]
 
+[[twinkle.layer]]
+kind = "noise"
+filter = "band"
+hz = [2200, 4200]
+sweep = 0.4
+glide = "line"
+q = 1.2
+rise = 0.3
+decay = 0.15
+seconds = 1.0
+level = 0.35
+
+# the little planets are spun: they whirl round, and tap wooden bars as they pass
+[planets]
+energy = -29.0
 
 [[planets.layer]]
 kind = "modes"
 hz = 880
-modes = [[1.0, 0.8, 0.4], [2.76, 0.2, 0.14]]
-seconds = 1.2
+modes = [[1, 1.0, 0.11], [3.98, 0.28, 0.04], [9.9, 0.08, 0.015]]
+seconds = 0.45
 notes = [[0.0, 1174.66], [0.13, 880.0], [0.26, 698.46], [0.39, 880.0], [0.52, 1174.66], [0.65, 880.0], [0.78, 698.46], [1.04, 587.33]]
-[giggle]
-energy = -33
 
+[[planets.layer]]
+kind = "noise"
+filter = "band"
+hz = [420, 900]
+sweep = 0.5
+glide = "line"
+q = 1.4
+rise = 0.35
+decay = 0.35
+seconds = 1.6
+level = 2.2
+
+# the glow caps are tickled: a giggle on small wooden bars
+[giggle]
+energy = -31.6
 
 [[giggle.layer]]
 kind = "modes"
 hz = 880
-modes = [[1.0, 0.9, 0.07], [2.0, 0.2, 0.04]]
-attack = 0.004
-seconds = 0.4
-notes = [[0.0, 880.0], [0.075, 1108.73], [0.15, 1318.51], [0.225, 1108.73], [0.3, 1479.98], [0.375, 1318.51], [0.45, 1760.0]]
-# a balloon, booped
-[boop]
-energy = -31
-vary = 1.0
-
-
-[[boop.layer]]
-kind = "thump"
-hz = [240, 430]
-sweep = 0.07
-decay = 0.08
-seconds = 0.4
-
-[[boop.layer]]
-kind = "noise"
-filter = "band"
-hz = 1900
-q = 3.0
-decay = 0.02
-level = 0.12
-# three pips and a small lift off
-[count_down]
-energy = -27
-
-
-[[count_down.layer]]
-kind = "modes"
-hz = 660
-modes = [[1.0, 0.7, 0.07], [2.0, 0.3, 0.05]]
-seconds = 0.4
-notes = [[0.0, 660], [0.34, 660], [0.68, 660]]
-
-[[count_down.layer]]
-preset = "fireball"
-at = 1.02
-pitch = 1.4
-level = 0.7
-# straw rustles
-[rustle]
-energy = -36
-vary = 1.0
-
-
-[[rustle.layer]]
-kind = "grains"
-over = 0.7
-count = 60
-hz = [1800, 5200]
-decay = 0.004
-each = [0.1, 0.6]
-fade = 0.5
-# a porter's whistle, with a pea in it
-[whistle]
-energy = -31
-
-[[whistle.layer]]
-kind = "noise"
-filter = "band"
-q = 28.0
-hz = [2050, 2350]
-sweep = 0.12
-glide = "line"
-attack = 0.03
-hold = 0.5
-decay = 0.12
-seconds = 0.9
-notes = [[0.0, 2200, 1.0], [0.05, 2330, 0.8], [0.1, 2200, 1.0], [0.15, 2330, 0.8], [0.2, 2200, 1.0]]
-
-[[whistle.layer]]
-kind = "noise"
-filter = "band"
-hz = 4200
-q = 1.0
-attack = 0.03
-hold = 0.45
-decay = 0.12
-seconds = 0.8
-level = 0.1
+modes = [[1, 1.0, 0.05], [3.98, 0.25, 0.018], [9.9, 0.06, 0.008]]
+attack = 0.002
+seconds = 0.25
+notes = [[0.0, 880.0], [0.09, 1108.73], [0.18, 880.0], [0.27, 1108.73], [0.36, 1318.51], [0.45, 1108.73], [0.54, 1318.51, 0.8], [0.66, 1760.0, 0.55]]
